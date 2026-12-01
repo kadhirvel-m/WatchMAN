@@ -17,7 +17,7 @@ path = "src/main.rs"
 
 [dependencies]
 anyhow = "1"
-async-nats = { version = "0.42", default-features = false, features = ["ring", "server_2_10"] }
+async-nats = { version = "0.53", default-features = false, features = ["ring", "server_2_10"] }
 async-trait = "0.1"
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio", "tracing", "matched-path"] }
 bytes = "1"
