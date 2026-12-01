@@ -14,3 +14,14 @@
 3. Extra fields: clip.ready {quality_served, coverage_ratio, requested_from, requested_to, created_at}; health.camera {pts_drift_ms, degrade_level}.
 4. Gateway persists pts_drift_ms → recorders.clock_offset_ms (V07).
 5. Reload kinds: camera, subscription, flags; site/recorder edits published as kind=camera.
+
+## From ai-brain
+1. ai-brain is also a producer of wm.alert.ack.<tenant> (assistant acks; inserts alert_acks).
+2. Gateway internal endpoint GET /internal/v1/whatsapp/media/{media_id} (Bearer WM_MEDIA_FETCH_TOKEN, X-WM-Tenant-Id); optional chat.inbound.audio_duration_s, audio_mime.
+3. vision-worker must send Authorization: Bearer WM_INTERNAL_API_TOKEN to /v1/verify.
+4. Seed permissions: assistant:use, event:read, clip:read, camera:read, site:read, alert:read, alert:ack, attendance:read, vehicle:read, report:read.
+5. Shared WM_API_KEY_PEPPER; JWT carries tenant_id (or app_metadata.tenant_id); MCP support tokens carry gateway-minted wm_scope.
+6. Storage bucket `assistant` (<tenant>/assistant/*.wav); notifier sends audio parts.
+7. Gateway owns SOS/உதவி panic; ai-brain replies with safety text only.
+8. event_embeddings: one combined en+ta caption per event, model key "provider/model".
+9. clip.ready and config.changed consumed via core NATS fan-out (see WM_CTRL proposal).
