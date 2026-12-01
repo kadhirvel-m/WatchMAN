@@ -1,0 +1,175 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * WatchMAN design tokens. Direction: a calm, dense "control room" console.
+ * Neutral slate surfaces, one teal signal accent, and a dedicated severity scale
+ * (never colour-only: severity always ships with a text label + icon).
+ */
+:root {
+  --background: #f7f8f9;
+  --foreground: #11181c;
+  --surface: #ffffff;
+  --surface-2: #f1f3f5;
+  --muted-foreground: #52606b;
+  --border: #dde2e6;
+  --input: #c9d1d7;
+  --ring: #0f766e;
+  --primary: #0f766e;
+  --primary-hover: #115e59;
+  --primary-foreground: #ffffff;
+  --accent: #e6f3f1;
+  --destructive: #b91c1c;
+  --destructive-foreground: #ffffff;
+  --warning: #92400e;
+  --warning-bg: #fef3c7;
+  --success: #166534;
+  --success-bg: #dcfce7;
+  --sev-info: #1d4ed8;
+  --sev-low: #475569;
+  --sev-medium: #854d0e;
+  --sev-high: #9a3412;
+  --sev-critical: #b91c1c;
+  --shadow-1: 0 1px 2px rgb(16 24 40 / 0.06), 0 1px 3px rgb(16 24 40 / 0.08);
+  --shadow-2: 0 8px 24px rgb(16 24 40 / 0.12), 0 2px 6px rgb(16 24 40 / 0.08);
+  --radius: 10px;
+  color-scheme: light;
+}
+
+.dark {
+  --background: #0c1114;
+  --foreground: #e7ecef;
+  --surface: #131a1f;
+  --surface-2: #1a232a;
+  --muted-foreground: #9aa8b2;
+  --border: #26323a;
+  --input: #33424c;
+  --ring: #2dd4bf;
+  --primary: #2dd4bf;
+  --primary-hover: #5eead4;
+  --primary-foreground: #04201d;
+  --accent: #10302d;
+  --destructive: #f87171;
+  --destructive-foreground: #1b0606;
+  --warning: #fbbf24;
+  --warning-bg: #3a2a07;
+  --success: #4ade80;
+  --success-bg: #0d2a17;
+  --sev-info: #60a5fa;
+  --sev-low: #94a3b8;
+  --sev-medium: #facc15;
+  --sev-high: #fb923c;
+  --sev-critical: #f87171;
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-2: 0 8px 24px rgb(0 0 0 / 0.5);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-warning: var(--warning);
+  --color-warning-bg: var(--warning-bg);
+  --color-success: var(--success);
+  --color-success-bg: var(--success-bg);
+  --color-sev-info: var(--sev-info);
+  --color-sev-low: var(--sev-low);
+  --color-sev-medium: var(--sev-medium);
+  --color-sev-high: var(--sev-high);
+  --color-sev-critical: var(--sev-critical);
+  --shadow-card: var(--shadow-1);
+  --shadow-pop: var(--shadow-2);
+  --radius-lg: var(--radius);
+  --font-sans: ui-sans-serif, system-ui, 'Segoe UI', Roboto, 'Noto Sans', 'Noto Sans Tamil', 'Latha', 'Nirmala UI', 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', 'JetBrains Mono', Menlo, Consolas, monospace;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-size-adjust: 100%;
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    min-width: 320px;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p,
+  li,
+  dd {
+    text-wrap: pretty;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  img.media {
+    outline: 1px solid rgb(0 0 0 / 0.1);
+    outline-offset: -1px;
+  }
+  .dark img.media {
+    outline-color: rgb(255 255 255 / 0.1);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes wm-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@utility animate-enter {
+  animation: wm-enter 160ms ease-out;
+}
+@keyframes wm-pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--sev-critical) 50%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 8px transparent;
+  }
+}
+@utility animate-live {
+  animation: wm-pulse-ring 1.6s ease-out infinite;
+}

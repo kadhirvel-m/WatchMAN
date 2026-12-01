@@ -45,3 +45,11 @@
 6. web exposes /healthz, /readyz, /metrics.
 7. vision-worker reaches stream-gateway-<n>.stream-gateway-headless for its shard.
 8. wm_ops.heartbeat + wm_metrics role currently in infra SQL; consider moving to migrations.
+
+## From web (BLOCKING integration gap: 62/88 client calls don't match openapi.yaml)
+- Re-point: /admin/feature-flags→/feature-flags, /privacy/requests→/data-requests, /technician/surveys→/site-surveys, /dvrs→/recorders, zone versions→/config-versions.
+- Gateway must add: GET /dashboard, GET /admin/overview, POST /recorders/test, POST /recorders/discover, POST /assistant/query (proxy ai-brain), aggregate /notification-settings, /reports/{jewellery,logistics,claims}, POST /admin/dlq/replay, POST/DELETE /admin/impersonations (+ X-WM-View-As read-only), POST /push/subscriptions.
+- /me returns tenant names + verticals.
+- Tenant selection: X-WM-Tenant-Id header (+ ?tenant_id= on GET) — confirm.
+- Gateway OpenAPI response schemas must be fully typed (currently generic objects).
+- Realtime publication on alerts + camera_health (DB says done; verify).

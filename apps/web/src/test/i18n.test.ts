@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+// @ts-expect-error -- plain ESM script without type declarations
+import { checkI18n, flatten, placeholders } from '../../scripts/check-i18n.mjs';
+import en from '@/messages/en.json';
+import ta from '@/messages/ta.json';
+import { NAV } from '@/lib/nav';
+import { ROLES, PERMISSION_GROUPS } from '@/lib/rbac/permissions';
+import { AI_TASKS, CAMERA_STATUSES, DVR_VENDORS, EMERGENCY_ACTIONS, SEVERITIES, ZONE_KINDS } from '@/lib/api/types';
+import { RULE_DEFINITIONS } from '@/mocks/fixtures';
+
+const EN = flatten(en) as Record<string, string>;
+const TA = flatten(ta) as Record<string, string>;
+
+describe('i18n: English ↔ Tamil parity', () => {
+  it('ta.json has exactly the same keys as en.json, no empty strings, matching placeholders, and every literal key used in code exists', () => {
+    expect(checkI18n()).toEqual([]);
+  });
+
+  it('Tamil strings are actually translated (mostly Tamil script)', () => {
+    const tamil = Object.values(TA).filter((v) => /[஀-௿]/.test(v));
+    expect(tamil.length / Object.keys(TA).length).toBeGreaterThan(0.9);
+  });
+
+  it('placeholder extraction handles plurals', () => {
+    expect([...placeholders('{count, plural, one {# x} other {# y}} for {name}')].sort()).toEqual(['count', 'name']);
+  });
+
+  it('covers every dynamically-built key (enums, nav, roles, rule packs)', () => {
+    const need: string[] = [
+      ...NAV.flatMap((g) => [`nav.groups.${g.key}`, ...g.items.map((i) => `nav.items.${i.key}`)]),
+      ...ROLES.map((r) => `shell.roles.${r}`),
+      ...SEVERITIES.map((s) => `severity.${s}`),
+      ...CAMERA_STATUSES.map((s) => `cameraStatus.${s}`),
+      ...ZONE_KINDS.map((k) => `zones.kinds.${k}`),
+      ...DVR_VENDORS.map((v) => `dvr.vendors.${v}`),
+      ...EMERGENCY_ACTIONS.flatMap((a) => ['label', 'description', 'cta', 'confirm'].map((x) => `emergency.actions.${a}.${x}`).concat(`shell.emergencyAction.${a}`)),
+      ...AI_TASKS.map((t) => `admin.ai.tasks.${t}`),
+      ...[...new Set(RULE_DEFINITIONS.map((d) => d.pack))].map((p) => `rules.packs.${p.replace('.', '_')}`),
+      ...RULE_DEFINITIONS.flatMap((d) => Object.values(d.params_schema.properties).flatMap((p) => (p.unit ? [`rules.units.${p.unit}`] : []))),
+      ...PERMISSION_GROUPS.tenant.flatMap((p) => [`permissions.resources.${p.split(':')[0]}`, `permissions.actions.${p.split(':')[1]}`]),
+      ...['open', 'acknowledged', 'false_alarm', 'real_incident', 'escalated', 'resolved'].map((s) => `alertStatus.${s}`),
+      ...['ack', 'false_alarm', 'real_incident', 'escalate'].flatMap((a) => [`alerts.actions.${a}`, `alerts.ackDone.${a}`]),
+      ...['verified', 'rejected', 'skipped', 'pending', 'unverified'].map((s) => `alerts.verificationStatus.${s}`),
+      ...['auth_failed', 'unreachable', 'timeout', 'max_connections', 'unsupported'].flatMap((c) => [`dvr.testErrors.${c}`, `dvr.testHelp.${c}`]),
+      ...['tooFewPoints', 'tooManyPoints', 'selfIntersecting', 'tooSmall', 'outOfBounds', 'nameRequired', 'duplicateName'].map((i) => `zones.issues.${i}`),
+    ];
+    const missing = need.filter((k) => !(k in EN) || !(k in TA));
+    expect(missing).toEqual([]);
+  });
+});
