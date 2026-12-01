@@ -1,0 +1,83 @@
+# Supabase CLI configuration for WatchMAN.
+#   Dev:  Supabase Cloud project (link with `supabase link --project-ref <ref>`; push with `supabase db push`).
+#   Prod: self-hosted Supabase in the office k3s cluster; apply the same migrations with
+#         `supabase db push --db-url "$WM_DATABASE_URL"` (or psql in order) — see supabase/README.md.
+# Secrets are NEVER stored here: use env(...) substitutions supplied by the shell / k8s Secret.
+project_id = "watchman"
+
+[api]
+enabled = true
+port = 54321
+# `wm` (helpers) is intentionally NOT exposed. Only public RPCs/tables go through PostgREST.
+schemas = ["public", "storage", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 16
+
+[db.pooler]
+enabled = true
+port = 54329
+pool_mode = "transaction"
+default_pool_size = 20
+max_client_conn = 200
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[realtime]
+enabled = true
+
+[studio]
+enabled = true
+port = 54323
+
+[inbucket]
+enabled = true
+port = 54324
+
+[storage]
+enabled = true
+file_size_limit = "500MiB"
+
+[auth]
+enabled = true
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["http://localhost:3000/auth/callback"]
+# P06: short-lived access tokens with refresh rotation
+jwt_expiry = 900
+enable_refresh_token_rotation = true
+refresh_token_reuse_interval = 10
+enable_signup = false
+minimum_password_length = 12
+password_requirements = "lower_upper_letters_digits_symbols"
+
+[auth.rate_limit]
+sign_in_sign_ups = 30
+token_verifications = 30
+
+[auth.mfa]
+max_enrolled_factors = 10
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+
+[auth.email]
+enable_signup = false
+double_confirm_changes = true
+enable_confirmations = true
+secure_password_change = true
+
+[auth.sms]
+enable_signup = false
+enable_confirmations = true
+
+[edge_runtime]
+enabled = false
+
+[analytics]
+enabled = false
