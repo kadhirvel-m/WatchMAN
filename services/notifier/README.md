@@ -1,0 +1,81 @@
+# WatchMAN notifier (Go)
+
+Delivers alerts raised by the gateway over WhatsApp (Cloud API, Tamil/English templates with image header and
+✅/🚨/❌ quick-reply buttons), SMS and voice calls (Exotel or Twilio) and push (Expo or FCM HTTP v1), with
+escalation chains, quiet hours and digests, per-recipient rate limits, retries, channel fallback, a dead-letter
+queue and delivery receipts. Assistant replies (`wm.chat.outbound`) are sent as WhatsApp session messages.
+
+## Architecture
+
+```
+cmd/notifier                 composition root (consumers, scheduler loop, /healthz /readyz /metrics on :8081)
+templates/catalog.json       en/ta text for every rule + WhatsApp template names (source of truth; gateway copies it)
+internal/domain              escalation planning (N03), quiet hours across midnight + digests (N04), 24 h session
+                             window (N02), retry backoff and fallback chain WhatsApp → SMS → voice (N01)
+internal/engine              HandleRaise / HandleAck / HandleChatInbound / HandleChatOutbound + Tick (job runner)
+internal/ports               JobStore, StateStore, Directory, WhatsApp, SMS, Voice, Push, Media, Publisher
+internal/adapters/kv         JetStream KV: durable jobs (timers, retries, digests) with leases, dedupe/ack/session state
+internal/adapters/whatsapp   Graph API client + error classification (131026 invalid, 131050 opted out, 131047 window, 132xxx template …)
+internal/adapters/sms        Exotel (DLT ids) and Twilio SMS + voice (TwiML ta-IN/en-IN), log adapter for dev
+internal/adapters/push       Expo push, FCM HTTP v1 (service-account JWT → OAuth token, cached)
+internal/adapters/directory  Postgres: opt-out / invalid phone + notification_policies (user > site > tenant), 60 s cache
+internal/adapters/storage    signed-URL fetch with size cap + SSRF host allow-list, Supabase storage signing
+internal/adapters/natsbus    JetStream consumers (explicit ack, max_deliver 8, backoff, DLQ) and publisher
+```
+
+Flow: `wm.alert.raise.*` → schema validation → dedupe on `alert_id` → one durable job per recipient/level
+(level 0 now, level N at `created_at + after_s`; force-escalate/lockdown/panic fire all levels now) → the
+scheduler (`Tick`, every second, leased per job so replicas never double-send) checks ack state, opt-out,
+quiet hours/hourly cap, then sends. Inside the 24 h window WhatsApp gets an interactive message with buttons,
+otherwise the approved template (`wm_alert_v1` with uploaded snapshot header, or `wm_alert_text_v1`).
+Transient failures retry after 5 s / 30 s / 2 min (or `Retry-After`); then fallback SMS (high+) and voice
+(critical); when every channel fails the job is published to `wm.dlq.wm.alert.raise.<tenant>` and an ops
+alert is logged + counted (`wm_notifier_dlq_total`). Each attempt publishes `wm.alert.delivery.<tenant>`
+(`queued`, `sent`, `failed`, `suppressed`, `opted_out`). `wm.alert.ack.*` cancels pending escalations
+(`escalate` pulls the next level forward). Timers, retries and digests survive restarts (JetStream KV).
+
+## Configuration
+
+| Variable | Default | Notes |
+|---|---|---|
+| `WM_ENV`, `WM_HTTP_ADDR`, `WM_LOG_LEVEL` | `prod`, `:8081`, `info` | |
+| `WM_NATS_URL`, `WM_NATS_CREDS`, `WM_CONSUMER_PREFIX` | –, –, `notifier` | required |
+| `WM_DATABASE_URL` | – | opt-outs + notification policies (required outside dev) |
+| `WM_SUPABASE_URL`, `WM_SUPABASE_SERVICE_ROLE_KEY`, `WM_MEDIA_ALLOWED_HOSTS` | – | media fetch/sign; fetches limited to these hosts |
+| `WM_WHATSAPP_API_BASE`, `WM_WHATSAPP_PHONE_NUMBER_ID`, `WM_WHATSAPP_TOKEN` | `https://graph.facebook.com/v21.0`, –, – | |
+| `WM_SMS_PROVIDER`, `WM_VOICE_PROVIDER` | `exotel`, `exotel` | `exotel`, `twilio`, `log` (not in prod), `none` |
+| `WM_EXOTEL_BASE_URL`, `WM_EXOTEL_SID`, `WM_EXOTEL_API_KEY`, `WM_EXOTEL_API_TOKEN` | `https://api.exotel.com` | |
+| `WM_SMS_SENDER_ID`, `WM_SMS_DLT_ENTITY_ID`, `WM_SMS_DLT_TEMPLATE_ID` | – | India DLT registration |
+| `WM_EXOTEL_CALLER_ID`, `WM_EXOTEL_FLOW_URL` | – | ExoPhone + ExoML applet reading `CustomField` |
+| `WM_TWILIO_BASE_URL`, `WM_TWILIO_ACCOUNT_SID`, `WM_TWILIO_AUTH_TOKEN`, `WM_TWILIO_FROM`, `WM_TWILIO_MESSAGING_SERVICE_SID` | | |
+| `WM_PUSH_PROVIDER`, `WM_EXPO_PUSH_URL`, `WM_EXPO_ACCESS_TOKEN`, `WM_FCM_SERVICE_ACCOUNT_JSON` | `expo` | `expo`, `fcm`, `none` |
+| `WM_TICK_INTERVAL`, `WM_JOB_LEASE_TTL`, `WM_WORKERS` | 1s, 60s, 16 | |
+| `WM_OTEL_EXPORTER_OTLP_ENDPOINT`, `WM_TRACE_SAMPLE_RATIO`, `WM_SHUTDOWN_TIMEOUT` | –, 0.1, 25s | |
+
+## Run / test
+
+```bash
+make test race vet fmt-check     # unit, fake WhatsApp/SMS/push servers, embedded nats-server (KV + e2e)
+make run                         # dev: needs a local NATS with JetStream; SMS/voice log only
+WM_TEST_DATABASE_URL=postgres://… make it
+make docker                      # distroless, non-root
+```
+
+## Failure-mode coverage
+
+| ID | Behaviour | Tests |
+|---|---|---|
+| N01 | retry with backoff, SMS → voice fallback for critical, DLQ + ops alert | `TestN01_RetryBackoffThenSMSAndVoiceFallbackThenDLQ`, `TestTemplateRejectedIsPermanentAndFallsBack`, `TestErrorClassification` |
+| N02 | free-form only inside 24 h (inbound messages and WhatsApp button replies open it), templates otherwise; 131047 → template | `TestN02_SessionWindowUsesFreeFormButtons`, `TestResolvedNoticeAndChatOutbound` |
+| N03 | level timers (owner → manager → support desk), ack stops, escalate pulls forward, durable across restarts | `TestN03_*`, `TestEscalateActionPullsNextLevel`, `TestJobsSurviveRestart`, `TestDurableTimersSurviveServerRestart`, `TestAlertPipelineOverJetStream` |
+| N04 | quiet hours (crossing midnight) hold below-passthrough alerts into a digest sent at quiet end; critical always delivered; hourly cap | `TestN04_QuietHoursDigestAndCriticalAlwaysDelivered`, `TestQuietHours`, `TestPerRecipientRateLimit` |
+| N05 | opted-out / invalid numbers never get WhatsApp; `opted_out` receipts; critical goes by SMS | `TestN05_OptedOutRecipientNotMessagedOnWhatsApp` |
+| P03 | DB down → last known policy, alerts still sent | `TestP03_DirectoryDownStillDelivers` |
+
+## Known limitations
+
+* WhatsApp templates (`wm_alert_v1`, `wm_alert_text_v1`, `wm_notice_v1`, `wm_digest_v1`, en + ta) must be created and
+  approved in Meta Business Manager with the body parameters listed in `templates/catalog.json`.
+* Push requires device tokens in `alert.raise.recipients[].push_token`; the database has no device-token table yet.
+* The per-recipient hourly cap is tracked per replica.
+* Real provider credentials (Meta, Exotel/Twilio, FCM/Expo) are required for end-to-end delivery; tests use fakes.

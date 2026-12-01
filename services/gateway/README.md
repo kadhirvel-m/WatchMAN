@@ -1,0 +1,117 @@
+# WatchMAN gateway (Go)
+
+Public REST API (`/api/v1`, OpenAPI 3.1 in [`contracts/openapi.yaml`](../../contracts/openapi.yaml)), webhook intake
+(WhatsApp, Razorpay, ERP pushes), event and camera-health ingestion from NATS, alert policy, emergency controls,
+billing (GST), DPDP workflows and the admin health overview.
+
+## Architecture (hexagonal)
+
+```
+cmd/gateway            composition root: config, adapters, consumers, periodic jobs, graceful shutdown
+cmd/openapi-gen        writes contracts/openapi.yaml from the route table + resource registry
+internal/domain        pure rules: RBAC (scopes global/dealer/tenant/site), alert policy (severity, cooldown,
+                       storm A05, maintenance N06, mute/lockdown/force-escalate, P11, shadow), health (V01/V02/V12),
+                       zone polygons, GST (CGST/SGST vs IGST), GSTIN checksum, evidence manifest signing (P08)
+internal/app           use cases; generic tenant-scoped resource CRUD (registry.go) + specific flows:
+                       events.go (A06 idempotent ingest → policy → alert.raise), health.go, alerts.go, emergency.go,
+                       whatsapp.go, clips.go, evidence.go, rules.go (validation + versioning/rollback P13),
+                       users.go (tenants, dealers, invitations, memberships, custom roles), auth.go (principals,
+                       API keys), billing.go (invoices, Razorpay, P11 sweep), privacy.go (DPDP P09, consent P10),
+                       integrations.go (ERP CSV/webhook, ANPR gate ledger, e-way bill reconciliation), reports.go
+internal/ports         Store (generic, tenant-scoped), SecretStore, Publisher, ObjectSigner, IdentityProvider, RPC …
+internal/adapters      postgres (pgx v5, identifier-whitelisted SQL builder), memory (tests/dev), natsbus
+                       (JetStream publisher + durable consumers + DLQ), httpapi (chi), supabase (storage/auth admin),
+                       whatsapp (signature + payload parsing)
+internal/tables        generated from supabase/migrations (`make gen-tables`): real table/column names, types, defaults
+internal/contracts     embedded copy of contracts/schemas; every consumed message is schema-validated
+internal/alerttext     en/ta alert text catalog (copy of services/notifier/templates/catalog.json)
+```
+
+Request pipeline: request id + trace → security headers → CORS (explicit origins) → per-IP rate limit → timeout →
+authentication (Supabase JWT HS256 or JWKS RS256/ES256, or `X-API-Key`) with brute-force lockout → per-principal
+rate limit → `Idempotency-Key` replay → handler → RFC 9457 problem+json errors. Every mutation writes an
+`audit_logs` row in the same transaction. Tenant isolation is enforced in every SQL statement (the store refuses
+queries on tenant tables without a tenant scope) in addition to Supabase RLS; other tenants' objects return 404.
+
+Event pipeline (`wm.event.detected.*`): schema validation → camera/site/tenant ownership check → advisory lock per
+camera → `insert … on conflict do nothing` (A06) → ANPR gate ledger + unknown-vehicle check → policy → alert row +
+recipients (escalation policy, opt-outs, shadow mode) → `wm.alert.raise.<tenant>` (Nats-Msg-Id = alert_id).
+Publishing failures surface to JetStream; redelivery republishes the persisted alert. Permanent errors go to
+`wm.dlq.*` immediately, transient ones after `max_deliver=8` with backoff 1s,5s,15s,30s,60s,120s,300s.
+
+## Configuration
+
+| Variable | Default | Notes |
+|---|---|---|
+| `WM_ENV` | `prod` | `dev` / `staging` / `prod` |
+| `WM_HTTP_ADDR` | `:8080` | |
+| `WM_STORE` | `postgres` | `memory` only with `WM_ENV=dev` |
+| `WM_DATABASE_URL` | – | required with postgres (service connection; RLS is defence in depth) |
+| `WM_DB_MAX_CONNS` / `WM_DB_STATEMENT_TIMEOUT` | 20 / 10s | |
+| `WM_DB_SECRET_KEK` | – | KEK for the pgcrypto secret backend (`set_config('wm.kek')`); unused with Supabase Vault |
+| `WM_DB_MAINTENANCE` | `true` | runs `wm.maintain_partitions()` 6-hourly and `wm.apply_retention()` daily when pg_cron is unavailable; processes `storage_purge_queue` |
+| `WM_NATS_URL`, `WM_NATS_CREDS`, `WM_CONSUMER_PREFIX` | –, –, `gateway` | |
+| `WM_SUPABASE_URL`, `WM_SUPABASE_SERVICE_ROLE_KEY` | – | storage signed URLs, auth invitations |
+| `WM_SUPABASE_JWT_SECRET` / `WM_SUPABASE_JWKS_URL` | – | at least one; HS256 secret ≥ 32 bytes |
+| `WM_JWT_ISSUER`, `WM_JWT_AUDIENCE`, `WM_JWT_MAX_TTL` | –, `authenticated`, `1h` | P06: tokens with a longer lifetime are rejected |
+| `WM_REQUIRE_MFA_PLATFORM` | `true` | P07: WatchMAN staff need `aal2` |
+| `WM_API_KEY_PEPPER` | – | ≥ 32 bytes; keys stored as HMAC-SHA256(pepper, key) |
+| `WM_EVIDENCE_SIGNING_KEY`, `WM_EVIDENCE_KEY_ID` | –, `v1` | ≥ 32 bytes; evidence manifests + public clip links |
+| `WM_WHATSAPP_VERIFY_TOKEN`, `WM_WHATSAPP_APP_SECRET` | – | webhook verification + `X-Hub-Signature-256` |
+| `WM_RAZORPAY_WEBHOOK_SECRET` | – | `X-Razorpay-Signature` |
+| `WM_PUBLIC_BASE_URL` | – | used for clip links in alerts (`/c/{token}`) |
+| `WM_CORS_ORIGINS` | – | explicit list (no `*`) |
+| `WM_TRUSTED_PROXIES`, `WM_CLIENT_IP_HEADER` | `127.0.0.1/32,::1/128,10.0.0.0/8`, `CF-Connecting-IP` | header honoured only from trusted peers |
+| `WM_MAX_BODY_BYTES`, `WM_MAX_UPLOAD_BYTES` | 1 MiB, 20 MiB | |
+| `WM_RATE_IP_RPS`/`_BURST`, `WM_RATE_PRINCIPAL_RPS`/`_BURST` | 20/60, 10/40 | per replica |
+| `WM_AUTH_FAIL_LIMIT`, `WM_AUTH_FAIL_WINDOW`, `WM_AUTH_LOCKOUT` | 10, 5m, 15m | P07 |
+| `WM_STORM_THRESHOLD`, `WM_STORM_WINDOW` | 6, 2m | A05 |
+| `WM_SUPPORT_USER_IDS` | – | WatchMAN support desk profiles (escalation, shadow mode, V02) |
+| `WM_SUPPLIER_STATE_CODE`, `WM_SUPPLIER_GSTIN` | `33`, – | GST place-of-supply logic |
+| `WM_SWEEP_INTERVAL` | 30s | emergency auto-expiry, offline sweeper |
+| `WM_OTEL_EXPORTER_OTLP_ENDPOINT`, `WM_TRACE_SAMPLE_RATIO` | –, 0.1 | |
+| `WM_LOG_LEVEL`, `WM_REQUEST_TIMEOUT`, `WM_SHUTDOWN_TIMEOUT` | info, 30s, 25s | |
+
+Invalid configuration is reported in full at start-up and the process exits.
+
+## Run / test
+
+```bash
+make run          # in-memory dev server on :8080 (no external services)
+make test         # unit + httptest + embedded nats-server tests
+make race vet fmt-check
+WM_TEST_DATABASE_URL=postgres://… make it   # against a database with supabase/migrations applied
+make gen          # regenerate tables/permissions from migrations, sync schemas + catalog, rebuild openapi.yaml
+make docker       # distroless, non-root image
+```
+
+## Failure-mode coverage
+
+| ID | Implementation | Tests |
+|---|---|---|
+| V01 / V12 | health.go + domain/health.go: site_offline after 2 min (all cameras down), cooldown 30 min, auto-resolve + "back online", power/internet text; offline sweeper | `TestV01_V12_SiteOfflineOnceCooldownAndAutoResolve`, `TestHealthEvaluation/test_V01_*`, `TestOfflineSweeperRaisesWithoutNewReports` |
+| V02 | auth_failed alert to tenant admin + support once; recorder `auth_failures`; reset on credential change | `TestV02_AuthFailedAlertsAdminAndSupportOnce` |
+| A01 | unverified ≥ high still alerts, flagged | `TestAlertPolicy/test_A01_*` |
+| A05 | per-rule cooldown + per-camera storm detector → one summary alert, rest collapsed | `TestA05_AlertStormCollapsesIntoSummary`, `TestCooldownCollapsesRepeats` |
+| A06 | idempotent event insert, republish on redelivery, JetStream dedupe | `TestA06_*`, `TestEventPipelineOverJetStream` |
+| N05 | WhatsApp STOP → opt-out, admins notified, opted-out users routed off WhatsApp; invalid numbers marked from status callbacks | `TestN05_WhatsAppStopOptOutAndChat` |
+| N06 | maintenance windows suppress except critical fire/smoke | `TestN06_MaintenanceSuppressesExceptFire` |
+| P03 | `/readyz` fails without DB; consumers redeliver | `TestHealthAndSecurityHeaders` |
+| P05 | tenant scope in every query, cross-tenant references rejected, 404 for foreign objects | `TestP05_CrossTenantIsolation`, `TestRBACMatrixHTTP`, `TestCRUDScopeAndConstraints` |
+| P06 | short JWT TTL enforced, session revoke list, API keys hashed/scoped/expiring/revocable/CIDR | `TestP06_APIKeysScopedHashedExpiring`, `TestRevokedSession`, `TestProblemJSONAndAuthErrors` |
+| P07 | per-IP + per-principal rate limits, auth-failure lockout, spoof-proof client IP, MFA for staff | `TestP07_BruteForceLockout`, `TestSpoofedForwardedHeaderIgnoredFromUntrustedPeer`, `TestMFARequiredForPlatformStaff` |
+| P08 | clip sha256 immutable, HMAC-signed evidence manifest, verify endpoint | `TestClipsAndP08EvidencePack`, `TestP08_EvidenceManifestSignAndTamper` |
+| P09 | DPDP request → verify → erasure (wm.execute_erasure) / export, legal-hold exception, certificate sha256 | `TestP09_DPDPErasureAndLegalHold` |
+| P10 | consent withdrawal deletes face templates immediately, attendance → manual, vision notified | `TestP10_ConsentWithdrawalDeletesFaceTemplates` |
+| P11 | grace 7 d → read-only (402 on writes) → paused (alerts suppressed), restored on payment | `TestP11_*` |
+| P13 | threshold JSON-Schema validation, If-Match versions, config_versions + rollback | `TestP13_RuleConfigValidationVersioningRollback` |
+| P14 | UTC storage, Asia/Kolkata rendering and report periods | `TestRender`, `TestReportsSummary` |
+| Emergency | mute/pause/force-escalate/lockdown/panic, audited, auto-expiring, SOS/உதவி → panic + 2-min clips | `TestEmergency*`, `TestWhatsAppSOSPanic` |
+
+## Known limitations
+
+* Rate limits and brute-force counters are per replica (in memory); use Cloudflare WAF rate rules for global limits.
+* Evidence packs are sealed manifests (JSON) — PDF rendering of the pack is not implemented here.
+* No device-token table exists for push notifications; recipients are sent with WhatsApp/SMS/voice channels.
+* `GET /reports/summary` aggregates in the service (bounded to 100k rows per period); move to SQL views for very large tenants.
+* Integration tests require a Postgres with the Supabase `auth`/`storage` schemas (or shims) and the migrations applied.

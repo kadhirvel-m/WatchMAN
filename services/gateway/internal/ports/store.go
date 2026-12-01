@@ -1,0 +1,311 @@
+// Package ports declares the outbound interfaces the application layer needs.
+// Adapters (postgres, memory, nats, http clients) implement them.
+package ports
+
+import (
+	"context"
+	"errors"
+	"time"
+)
+
+// ColType is a logical column type used for scanning and parameter casts.
+type ColType string
+
+// Column types.
+const (
+	TUUID    ColType = "uuid"
+	TText    ColType = "text"
+	TInt     ColType = "int"
+	TBigInt  ColType = "bigint"
+	TFloat   ColType = "float"
+	TBool    ColType = "bool"
+	TTime    ColType = "timestamptz"
+	TDate    ColType = "date"
+	TClock   ColType = "time"
+	TJSON    ColType = "jsonb"
+	TUUIDArr ColType = "uuid[]"
+	TTextArr ColType = "text[]"
+	TEnum    ColType = "enum"   // PG enum: Col.PGType names it
+	TEnumArr ColType = "enum[]" // PG enum array
+	TInet    ColType = "inet"
+	TBytes   ColType = "bytea"
+)
+
+// Col is a column of a table.
+type Col struct {
+	Name   string
+	Type   ColType
+	PGType string // fully-qualified enum type for TEnum/TEnumArr, e.g. public.severity
+	// Default mirrors the column default (applied by the memory store only;
+	// Postgres applies its own). "now()" means the current time.
+	Default any
+}
+
+// Table describes a physical table. Identifiers come only from code (never
+// from user input), which is what makes the generic SQL builder injection-safe.
+type Table struct {
+	Name       string // e.g. public.sites
+	Cols       []Col
+	PK         string // usually "id"
+	TenantCol  string // "" = not tenant-scoped (global catalog)
+	SiteCol    string // optional site column for site-restricted principals
+	SoftDelete bool   // has deleted_at
+	AutoID     bool   // gateway generates id when absent
+	AppendOnly bool   // no update/delete permitted (audit logs)
+	colIndex   map[string]Col
+}
+
+// Col returns the column definition.
+func (t *Table) Col(name string) (Col, bool) {
+	if t.colIndex == nil {
+		m := make(map[string]Col, len(t.Cols))
+		for _, c := range t.Cols {
+			m[c.Name] = c
+		}
+		t.colIndex = m
+	}
+	c, ok := t.colIndex[name]
+	return c, ok
+}
+
+// Has reports whether the table has the column.
+func (t *Table) Has(name string) bool { _, ok := t.Col(name); return ok }
+
+// Op is a filter operator.
+type Op string
+
+// Filter operators.
+const (
+	OpEq       Op = "eq"
+	OpNeq      Op = "neq"
+	OpIn       Op = "in"
+	OpGt       Op = "gt"
+	OpGte      Op = "gte"
+	OpLt       Op = "lt"
+	OpLte      Op = "lte"
+	OpIsNull   Op = "isnull"
+	OpNotNull  Op = "notnull"
+	OpContains Op = "contains" // array column contains value
+	OpILike    Op = "ilike"    // case-insensitive substring
+)
+
+// Filter is one predicate (AND-combined).
+type Filter struct {
+	Col string
+	Op  Op
+	Val any
+}
+
+// Order is a sort key.
+type Order struct {
+	Col  string
+	Desc bool
+}
+
+// Query selects rows. TenantIDs is mandatory for tenant-scoped tables unless
+// AllTenants is set (platform staff) — adapters MUST refuse otherwise.
+type Query struct {
+	TenantIDs      []string
+	AllTenants     bool
+	SiteIDs        []string // nil = no site restriction; non-nil restricts SiteCol (NULL site rows allowed only when SiteNullOK)
+	SiteNullOK     bool
+	Filters        []Filter
+	OrderBy        []Order
+	Limit          int
+	After          []any // keyset cursor values matching OrderBy
+	IncludeDeleted bool
+	ForUpdate      bool
+}
+
+// Row is a generic record keyed by column name. Values are normalised to:
+// string (uuid/text/enum/date/time/inet), int64, float64, bool, time.Time,
+// []string, map[string]any / []any (jsonb), nil.
+type Row map[string]any
+
+// InsertOpts controls conflict handling.
+type InsertOpts struct {
+	OnConflict []string // conflict target columns
+	DoNothing  bool     // ON CONFLICT DO NOTHING (idempotent insert, A06)
+	Update     []string // ON CONFLICT DO UPDATE SET these columns
+}
+
+// Errors returned by stores.
+var (
+	ErrNotFound        = errors.New("not found")
+	ErrConflict        = errors.New("conflict")
+	ErrTenantScope     = errors.New("query without tenant scope on tenant table")
+	ErrConstraint      = errors.New("constraint violation")
+	ErrUnavailable     = errors.New("store unavailable")
+	ErrVersionMismatch = errors.New("version mismatch")
+)
+
+// ConstraintError carries the DB constraint name for mapping to 409/422.
+type ConstraintError struct {
+	Constraint string
+	Detail     string
+	Kind       error // ErrConflict (unique) or ErrConstraint (check/fk)
+}
+
+func (e *ConstraintError) Error() string { return e.Kind.Error() + ": " + e.Constraint }
+
+// Unwrap exposes the kind for errors.Is.
+func (e *ConstraintError) Unwrap() error { return e.Kind }
+
+// Store is the generic persistence port.
+type Store interface {
+	Find(ctx context.Context, t *Table, q Query) ([]Row, error)
+	Count(ctx context.Context, t *Table, q Query) (int64, error)
+	Insert(ctx context.Context, t *Table, r Row, o InsertOpts) (Row, bool, error)
+	Update(ctx context.Context, t *Table, q Query, set Row) ([]Row, error)
+	Delete(ctx context.Context, t *Table, q Query, soft bool) (int64, error)
+	// Tx runs fn in a transaction; nested calls reuse the outer transaction.
+	Tx(ctx context.Context, fn func(ctx context.Context) error) error
+	// Lock takes a transaction-scoped advisory lock on key (serialises policy
+	// decisions for one dedupe key across gateway replicas).
+	Lock(ctx context.Context, key string) error
+	Ping(ctx context.Context) error
+}
+
+// SecretStore stores secrets (DVR credentials) outside regular columns.
+type SecretStore interface {
+	PutSecret(ctx context.Context, id, name, secret string) (string, error)
+	DeleteSecret(ctx context.Context, id string) error
+}
+
+// Actor is set on the context for DB-side attribution (auth.uid() in triggers).
+type Actor struct {
+	UserID   string
+	TenantID string
+}
+
+type actorKey struct{}
+
+// WithActor annotates ctx with the acting user.
+func WithActor(ctx context.Context, a Actor) context.Context {
+	return context.WithValue(ctx, actorKey{}, a)
+}
+
+// ActorFrom returns the actor if set.
+func ActorFrom(ctx context.Context) (Actor, bool) {
+	a, ok := ctx.Value(actorKey{}).(Actor)
+	return a, ok
+}
+
+// Publisher publishes JSON payloads on NATS JetStream with a dedupe id.
+type Publisher interface {
+	Publish(ctx context.Context, subject, msgID string, payload any) error
+}
+
+// ObjectSigner creates expiring signed URLs for Supabase Storage objects.
+type ObjectSigner interface {
+	SignedURL(ctx context.Context, bucket, key string, ttl time.Duration) (string, error)
+}
+
+// Row helpers ---------------------------------------------------------------
+
+// Str returns a string value or "".
+func (r Row) Str(k string) string {
+	if v, ok := r[k].(string); ok {
+		return v
+	}
+	return ""
+}
+
+// Int returns an int64 value or 0.
+func (r Row) Int(k string) int64 {
+	switch v := r[k].(type) {
+	case int64:
+		return v
+	case int:
+		return int64(v)
+	case int32:
+		return int64(v)
+	case float64:
+		return int64(v)
+	}
+	return 0
+}
+
+// Float returns a float64 value or 0.
+func (r Row) Float(k string) float64 {
+	switch v := r[k].(type) {
+	case float64:
+		return v
+	case int64:
+		return float64(v)
+	case int:
+		return float64(v)
+	}
+	return 0
+}
+
+// Bool returns a bool value.
+func (r Row) Bool(k string) bool { b, _ := r[k].(bool); return b }
+
+// Time returns a time pointer (nil when null).
+func (r Row) Time(k string) *time.Time {
+	if v, ok := r[k].(time.Time); ok {
+		return &v
+	}
+	return nil
+}
+
+// Strings returns a []string value.
+func (r Row) Strings(k string) []string {
+	switch v := r[k].(type) {
+	case []string:
+		return v
+	case []any:
+		out := make([]string, 0, len(v))
+		for _, x := range v {
+			if s, ok := x.(string); ok {
+				out = append(out, s)
+			}
+		}
+		return out
+	}
+	return nil
+}
+
+// Map returns a jsonb object value.
+func (r Row) Map(k string) map[string]any {
+	if v, ok := r[k].(map[string]any); ok {
+		return v
+	}
+	return nil
+}
+
+// Clone shallow-copies the row.
+func (r Row) Clone() Row {
+	out := make(Row, len(r))
+	for k, v := range r {
+		out[k] = v
+	}
+	return out
+}
+
+// IdentityProvider invites users into Supabase Auth (admin API).
+type IdentityProvider interface {
+	// InviteUser creates (or finds) an auth user by email or phone and returns its id.
+	InviteUser(ctx context.Context, email, phone, fullName, redirectTo string) (string, error)
+}
+
+// SecretReader reads a stored secret (integration webhook secrets).
+type SecretReader interface {
+	GetSecret(ctx context.Context, id string) (string, error)
+}
+
+// RPC calls a database function returning JSON (wm.execute_erasure ...).
+type RPC interface {
+	CallJSON(ctx context.Context, fn string, args ...any) (any, error)
+}
+
+// BusHealth reports message-bus health for the admin overview.
+type BusHealth interface {
+	BusStatus(ctx context.Context) map[string]any
+}
+
+// ObjectDeleter removes storage objects (retention / erasure purge queue).
+type ObjectDeleter interface {
+	DeleteObjects(ctx context.Context, bucket string, keys []string) error
+}

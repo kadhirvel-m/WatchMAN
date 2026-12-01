@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.watchman.in/v1/chat.inbound.json",
+  "title": "ChatInbound",
+  "description": "Subject wm.chat.inbound.<tenant_id>. Producer gateway (WhatsApp webhook after X-Hub-Signature-256 verification); consumer ai-brain. Unknown additional properties MUST be ignored by consumers (forward compatibility).",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "message_id",
+    "tenant_id",
+    "phone_e164",
+    "wa_message_id",
+    "type",
+    "received_at"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1,
+      "description": "Payload schema version; currently 1."
+    },
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "trace_id": {
+      "type": "string",
+      "maxLength": 128,
+      "description": "W3C trace id (32 hex) or full traceparent; also propagated in NATS header `traceparent`."
+    },
+    "message_id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "user_id": {
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "phone_e164": {
+      "type": "string",
+      "pattern": "^\\+[1-9][0-9]{7,14}$",
+      "description": "E.164 phone number. Never log in full (mask to last 4)."
+    },
+    "wa_message_id": {
+      "type": "string",
+      "maxLength": 256
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "text",
+        "audio",
+        "button",
+        "image",
+        "interactive"
+      ]
+    },
+    "text": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 4096
+    },
+    "audio_media_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 256
+    },
+    "image_media_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 256
+    },
+    "button_payload": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 256
+    },
+    "locale_hint": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "en",
+            "ta"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "context_wa_message_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 256
+    },
+    "received_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "additionalProperties": true
+}

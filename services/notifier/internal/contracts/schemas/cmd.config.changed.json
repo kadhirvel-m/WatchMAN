@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.watchman.in/v1/cmd.config.changed.json",
+  "title": "CmdConfigChanged",
+  "description": "Subject wm.cmd.config.changed.<tenant_id>. Producer gateway; consumers stream-gateway, vision-worker, notifier, ai-brain (hot reload). Unknown additional properties MUST be ignored by consumers (forward compatibility).",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "tenant_id",
+    "kind",
+    "version"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1,
+      "description": "Payload schema version; currently 1."
+    },
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "trace_id": {
+      "type": "string",
+      "maxLength": 128,
+      "description": "W3C trace id (32 hex) or full traceparent; also propagated in NATS header `traceparent`."
+    },
+    "site_id": {
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "camera_id": {
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "camera",
+        "zone",
+        "rule",
+        "flags",
+        "ai_policy",
+        "notify_policy",
+        "schedule",
+        "maintenance",
+        "subscription",
+        "staff"
+      ]
+    },
+    "entity_id": {
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "op": {
+      "type": "string",
+      "enum": [
+        "upsert",
+        "delete",
+        "rollback"
+      ]
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "additionalProperties": true
+}

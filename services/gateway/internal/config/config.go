@@ -1,0 +1,220 @@
+// Package config loads and validates gateway configuration from WM_* env vars.
+package config
+
+import (
+	"encoding/base64"
+	"encoding/hex"
+	"net"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/watchman/gateway/internal/platform/envcfg"
+)
+
+// Config is the full gateway configuration.
+type Config struct {
+	Service       string
+	Version       string
+	Env           string // dev | staging | prod
+	HTTPAddr      string
+	LogLevel      string
+	PublicBaseURL string
+
+	Store              string // postgres | memory (memory only allowed when Env=dev)
+	DatabaseURL        string
+	DBMaxConns         int
+	DBStatementTimeout time.Duration
+	DBSecretKEK        string
+
+	NATSURL        string
+	NATSCreds      string
+	NATSName       string
+	ConsumerPrefix string
+
+	SupabaseURL            string
+	SupabaseServiceRoleKey string
+	JWTSecret              []byte
+	JWKSURL                string
+	JWTIssuer              string
+	JWTAudience            string
+	JWTMaxTTL              time.Duration
+	RequireMFAForPlatform  bool
+
+	APIKeyPepper  []byte
+	EvidenceKeyID string
+	EvidenceKey   []byte
+
+	WhatsAppVerifyToken   string
+	WhatsAppAppSecret     []byte
+	RazorpayWebhookSecret []byte
+
+	CORSOrigins         []string
+	TrustedProxies      []*net.IPNet
+	ClientIPHeader      string
+	MaxBodyBytes        int64
+	MaxUploadBytes      int64
+	RateIPPerSec        float64
+	RateIPBurst         int
+	RatePrincipalPerSec float64
+	RatePrincipalBurst  int
+	AuthFailLimit       int
+	AuthFailWindow      time.Duration
+	AuthLockout         time.Duration
+	RequestTimeout      time.Duration
+	ShutdownTimeout     time.Duration
+
+	OTLPEndpoint string
+	TraceSample  float64
+
+	SupportUserIDs    []string
+	SupplierStateCode string
+	SupplierGSTIN     string
+	StormThreshold    int
+	StormWindow       time.Duration
+	SweepInterval     time.Duration
+	DBMaintenance     bool
+}
+
+func decodeKey(s string) []byte {
+	if s == "" {
+		return nil
+	}
+	if b, err := base64.StdEncoding.DecodeString(s); err == nil && len(b) >= 32 {
+		return b
+	}
+	if b, err := hex.DecodeString(s); err == nil && len(b) >= 32 {
+		return b
+	}
+	return []byte(s)
+}
+
+// Load reads configuration from the environment via r.
+func Load(r *envcfg.Reader) (Config, error) {
+	c := Config{
+		Service:                "gateway",
+		Version:                r.String("WM_VERSION", "dev"),
+		Env:                    r.String("WM_ENV", "prod"),
+		HTTPAddr:               r.String("WM_HTTP_ADDR", ":8080"),
+		LogLevel:               r.String("WM_LOG_LEVEL", "info"),
+		PublicBaseURL:          r.String("WM_PUBLIC_BASE_URL", ""),
+		Store:                  r.String("WM_STORE", "postgres"),
+		DatabaseURL:            r.String("WM_DATABASE_URL", ""),
+		DBMaxConns:             r.Int("WM_DB_MAX_CONNS", 20),
+		DBStatementTimeout:     r.Duration("WM_DB_STATEMENT_TIMEOUT", 10*time.Second),
+		DBSecretKEK:            r.String("WM_DB_SECRET_KEK", ""),
+		NATSURL:                r.String("WM_NATS_URL", ""),
+		NATSCreds:              r.String("WM_NATS_CREDS", ""),
+		NATSName:               r.String("WM_NATS_NAME", "watchman-gateway"),
+		ConsumerPrefix:         r.String("WM_CONSUMER_PREFIX", "gateway"),
+		SupabaseURL:            strings.TrimSuffix(r.String("WM_SUPABASE_URL", ""), "/"),
+		SupabaseServiceRoleKey: r.String("WM_SUPABASE_SERVICE_ROLE_KEY", ""),
+		JWTSecret:              []byte(r.String("WM_SUPABASE_JWT_SECRET", "")),
+		JWKSURL:                r.String("WM_SUPABASE_JWKS_URL", ""),
+		JWTIssuer:              r.String("WM_JWT_ISSUER", ""),
+		JWTAudience:            r.String("WM_JWT_AUDIENCE", "authenticated"),
+		JWTMaxTTL:              r.Duration("WM_JWT_MAX_TTL", time.Hour),
+		RequireMFAForPlatform:  r.Bool("WM_REQUIRE_MFA_PLATFORM", true),
+		APIKeyPepper:           decodeKey(r.String("WM_API_KEY_PEPPER", "")),
+		EvidenceKeyID:          r.String("WM_EVIDENCE_KEY_ID", "v1"),
+		EvidenceKey:            decodeKey(r.String("WM_EVIDENCE_SIGNING_KEY", "")),
+		WhatsAppVerifyToken:    r.String("WM_WHATSAPP_VERIFY_TOKEN", ""),
+		WhatsAppAppSecret:      []byte(r.String("WM_WHATSAPP_APP_SECRET", "")),
+		RazorpayWebhookSecret:  []byte(r.String("WM_RAZORPAY_WEBHOOK_SECRET", "")),
+		CORSOrigins:            r.List("WM_CORS_ORIGINS", nil),
+		ClientIPHeader:         r.String("WM_CLIENT_IP_HEADER", "CF-Connecting-IP"),
+		MaxBodyBytes:           int64(r.Int("WM_MAX_BODY_BYTES", 1<<20)),
+		MaxUploadBytes:         int64(r.Int("WM_MAX_UPLOAD_BYTES", 20<<20)),
+		RateIPPerSec:           r.Float("WM_RATE_IP_RPS", 20),
+		RateIPBurst:            r.Int("WM_RATE_IP_BURST", 60),
+		RatePrincipalPerSec:    r.Float("WM_RATE_PRINCIPAL_RPS", 10),
+		RatePrincipalBurst:     r.Int("WM_RATE_PRINCIPAL_BURST", 40),
+		AuthFailLimit:          r.Int("WM_AUTH_FAIL_LIMIT", 10),
+		AuthFailWindow:         r.Duration("WM_AUTH_FAIL_WINDOW", 5*time.Minute),
+		AuthLockout:            r.Duration("WM_AUTH_LOCKOUT", 15*time.Minute),
+		RequestTimeout:         r.Duration("WM_REQUEST_TIMEOUT", 30*time.Second),
+		ShutdownTimeout:        r.Duration("WM_SHUTDOWN_TIMEOUT", 25*time.Second),
+		OTLPEndpoint:           r.String("WM_OTEL_EXPORTER_OTLP_ENDPOINT", ""),
+		TraceSample:            r.Float("WM_TRACE_SAMPLE_RATIO", 0.1),
+		SupportUserIDs:         r.List("WM_SUPPORT_USER_IDS", nil),
+		SupplierStateCode:      r.String("WM_SUPPLIER_STATE_CODE", "33"),
+		SupplierGSTIN:          r.String("WM_SUPPLIER_GSTIN", ""),
+		StormThreshold:         r.Int("WM_STORM_THRESHOLD", 6),
+		StormWindow:            r.Duration("WM_STORM_WINDOW", 2*time.Minute),
+		SweepInterval:          r.Duration("WM_SWEEP_INTERVAL", 30*time.Second),
+	}
+	for _, cidr := range r.List("WM_TRUSTED_PROXIES", []string{"127.0.0.1/32", "::1/128", "10.0.0.0/8"}) {
+		_, n, err := net.ParseCIDR(cidr)
+		if err != nil {
+			r.Fail("WM_TRUSTED_PROXIES: invalid CIDR %q", cidr)
+			continue
+		}
+		c.TrustedProxies = append(c.TrustedProxies, n)
+	}
+	switch c.Env {
+	case "dev", "staging", "prod":
+	default:
+		r.Fail("WM_ENV must be dev, staging or prod")
+	}
+	switch c.Store {
+	case "postgres":
+		if c.DatabaseURL == "" {
+			r.Fail("WM_DATABASE_URL is required when WM_STORE=postgres")
+		}
+	case "memory":
+		if c.Env != "dev" {
+			r.Fail("WM_STORE=memory is only allowed with WM_ENV=dev")
+		}
+	default:
+		r.Fail("WM_STORE must be postgres or memory")
+	}
+	if len(c.JWTSecret) == 0 && c.JWKSURL == "" {
+		r.Fail("one of WM_SUPABASE_JWT_SECRET or WM_SUPABASE_JWKS_URL is required")
+	}
+	if len(c.JWTSecret) > 0 && len(c.JWTSecret) < 32 {
+		r.Fail("WM_SUPABASE_JWT_SECRET must be at least 32 bytes")
+	}
+	if c.JWKSURL != "" {
+		if u, err := url.Parse(c.JWKSURL); err != nil || (u.Scheme != "https" && c.Env == "prod") {
+			r.Fail("WM_SUPABASE_JWKS_URL must be an https URL")
+		}
+	}
+	if len(c.APIKeyPepper) < 32 {
+		r.Fail("WM_API_KEY_PEPPER must be at least 32 bytes")
+	}
+	if len(c.EvidenceKey) < 32 {
+		r.Fail("WM_EVIDENCE_SIGNING_KEY must be at least 32 bytes")
+	}
+	if c.Env != "dev" {
+		if c.NATSURL == "" {
+			r.Fail("WM_NATS_URL is required")
+		}
+		if len(c.WhatsAppAppSecret) == 0 || c.WhatsAppVerifyToken == "" {
+			r.Fail("WM_WHATSAPP_APP_SECRET and WM_WHATSAPP_VERIFY_TOKEN are required")
+		}
+		if c.PublicBaseURL == "" {
+			r.Fail("WM_PUBLIC_BASE_URL is required")
+		}
+		if c.SupabaseURL == "" || c.SupabaseServiceRoleKey == "" {
+			r.Fail("WM_SUPABASE_URL and WM_SUPABASE_SERVICE_ROLE_KEY are required (storage signed URLs, invitations)")
+		}
+	}
+	if c.JWTMaxTTL <= 0 || c.JWTMaxTTL > 24*time.Hour {
+		r.Fail("WM_JWT_MAX_TTL must be within (0, 24h]")
+	}
+	if c.MaxBodyBytes < 1024 {
+		r.Fail("WM_MAX_BODY_BYTES too small")
+	}
+	if c.TraceSample < 0 || c.TraceSample > 1 {
+		r.Fail("WM_TRACE_SAMPLE_RATIO must be within [0,1]")
+	}
+	if c.SupplierStateCode == "" || len(c.SupplierStateCode) != 2 {
+		r.Fail("WM_SUPPLIER_STATE_CODE must be a 2-digit GST state code")
+	}
+	for _, o := range c.CORSOrigins {
+		if o == "*" {
+			r.Fail("WM_CORS_ORIGINS must list explicit origins (no wildcard with credentials)")
+		}
+	}
+	return c, r.Err()
+}

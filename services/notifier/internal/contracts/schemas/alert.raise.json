@@ -1,0 +1,294 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.watchman.in/v1/alert.raise.json",
+  "title": "AlertRaise",
+  "description": "Subject wm.alert.raise.<tenant_id>. Producer gateway after persist + policy; consumer notifier. Nats-Msg-Id = alert_id. Unknown additional properties MUST be ignored by consumers (forward compatibility).",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "alert_id",
+    "event_id",
+    "tenant_id",
+    "site_id",
+    "rule_id",
+    "severity",
+    "title",
+    "body",
+    "recipients",
+    "dedupe_key",
+    "created_at"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1,
+      "description": "Payload schema version; currently 1."
+    },
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "trace_id": {
+      "type": "string",
+      "maxLength": 128,
+      "description": "W3C trace id (32 hex) or full traceparent; also propagated in NATS header `traceparent`."
+    },
+    "alert_id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "event_id": {
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "null for synthetic alerts (health, storm summary, panic)."
+    },
+    "site_id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "camera_id": {
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "rule_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]+(\\.[a-z0-9_]+){1,4}$",
+      "maxLength": 128
+    },
+    "severity": {
+      "type": "string",
+      "enum": [
+        "info",
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ]
+    },
+    "title": {
+      "type": "object",
+      "required": [
+        "en",
+        "ta"
+      ],
+      "properties": {
+        "en": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "ta": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        }
+      },
+      "additionalProperties": false
+    },
+    "body": {
+      "type": "object",
+      "required": [
+        "en",
+        "ta"
+      ],
+      "properties": {
+        "en": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "ta": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        }
+      },
+      "additionalProperties": false
+    },
+    "site_name": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "camera_name": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "snapshot_url": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uri",
+      "maxLength": 2048
+    },
+    "clip_url": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uri",
+      "maxLength": 2048
+    },
+    "recipients": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "required": [
+          "user_id",
+          "channel",
+          "locale",
+          "escalation_level"
+        ],
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "phone_e164": {
+            "type": "string",
+            "pattern": "^\\+[1-9][0-9]{7,14}$",
+            "description": "E.164 phone number. Never log in full (mask to last 4)."
+          },
+          "push_token": {
+            "type": "string",
+            "maxLength": 512
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "whatsapp",
+              "sms",
+              "voice",
+              "push"
+            ]
+          },
+          "locale": {
+            "type": "string",
+            "enum": [
+              "en",
+              "ta"
+            ]
+          },
+          "escalation_level": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "escalation_policy_id": {
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "escalation_policy": {
+      "type": "object",
+      "description": "Inline snapshot of the escalation policy so notifier works when DB is down (P03).",
+      "properties": {
+        "levels": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "level",
+              "after_s"
+            ],
+            "properties": {
+              "level": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "after_s": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "channels": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "whatsapp",
+                    "sms",
+                    "voice",
+                    "push"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "flags": {
+      "type": "object",
+      "properties": {
+        "unverified": {
+          "type": "boolean"
+        },
+        "storm_summary": {
+          "type": "boolean"
+        },
+        "collapsed_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "lockdown": {
+          "type": "boolean"
+        },
+        "panic": {
+          "type": "boolean"
+        },
+        "force_escalate": {
+          "type": "boolean"
+        },
+        "shadow_mode": {
+          "type": "boolean"
+        },
+        "resolved": {
+          "type": "boolean",
+          "description": "true for auto-resolve notices (e.g. site back online)."
+        }
+      }
+    },
+    "dedupe_key": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "additionalProperties": true
+}

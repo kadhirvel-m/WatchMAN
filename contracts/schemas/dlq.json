@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.watchman.in/v1/dlq.json",
+  "title": "DeadLetter",
+  "description": "Subject wm.dlq.<origin_subject>. Any consumer after max retries. Wraps the original message. Unknown additional properties MUST be ignored by consumers (forward compatibility).",
+  "type": "object",
+  "required": [
+    "origin_subject",
+    "error",
+    "attempts",
+    "payload",
+    "at"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1,
+      "description": "Payload schema version; currently 1."
+    },
+    "tenant_id": {
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "trace_id": {
+      "type": "string",
+      "maxLength": 128,
+      "description": "W3C trace id (32 hex) or full traceparent; also propagated in NATS header `traceparent`."
+    },
+    "origin_subject": {
+      "type": "string",
+      "maxLength": 256
+    },
+    "msg_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 256
+    },
+    "consumer": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "error": {
+      "type": "string",
+      "maxLength": 4000
+    },
+    "attempts": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "payload": {
+      "description": "Original message (parsed JSON when valid, else base64 string)."
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "additionalProperties": true
+}

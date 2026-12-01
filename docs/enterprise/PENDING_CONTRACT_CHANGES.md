@@ -53,3 +53,11 @@
 - Tenant selection: X-WM-Tenant-Id header (+ ?tenant_id= on GET) — confirm.
 - Gateway OpenAPI response schemas must be fully typed (currently generic objects).
 - Realtime publication on alerts + camera_health (DB says done; verify).
+
+## From gateway/notifier
+1. WM_CMD interest retention (gateway already creates it so; must match infra bootstrap).
+2. cmd.emergency scope = {type, tenant_id, site_id}; + emergency_id, source; actions + unmute, resume_analysis, end_force_escalate, lift_lockdown, panic, end_panic. (vision-worker accepts {type,id} — reconcile.)
+3. alert.raise + escalation_policy (inline), flags, site_name, camera_name, push_token; event_id/camera_id nullable; dedupe_key unique per alert.
+4. delivery_status enum needs suppressed, opted_out; chat.inbound type interactive + image_media_id.
+5. Add alert.ack action "resolve" (currently system user ack).
+6. DB: rule ids platform.health.site_back_online, platform.emergency.lockdown, platform.notify.*; fix config_versions FK blocking tenant hard delete; evidence_packs.signature comment (Ed25519 vs HMAC); device-token table (push).

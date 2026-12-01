@@ -1,0 +1,662 @@
+{
+  "version": 1,
+  "description": "WatchMAN alert text catalog (English + Tamil). Placeholders: {{site}}, {{camera}}, {{time}} (Asia/Kolkata, P14) and rule attributes. Gateway fills alert.raise title/body from this file; notifier uses it for templates and digests. Keep services/gateway/internal/alerttext/catalog.json identical (make sync-catalog). Keys without a rule_definitions row (platform.health.site_back_online, platform.emergency.lockdown, platform.notify.*, platform.report.*) are template-only keys used via alert flags / notices.",
+  "fallback": {
+    "title": {
+      "en": "WatchMAN alert",
+      "ta": "WatchMAN எச்சரிக்கை"
+    },
+    "body": {
+      "en": "{{rule}} at {{camera}}, {{site}} ({{time}}).",
+      "ta": "{{time}} மணிக்கு {{site}}, {{camera}} இல் {{rule}}."
+    }
+  },
+  "buttons": {
+    "ack": {
+      "en": "✅ OK",
+      "ta": "✅ சரி"
+    },
+    "real_incident": {
+      "en": "🚨 Real issue",
+      "ta": "🚨 உண்மைச் சிக்கல்"
+    },
+    "false_alarm": {
+      "en": "❌ False",
+      "ta": "❌ தவறு"
+    }
+  },
+  "whatsapp_templates": {
+    "alert": {
+      "name": "wm_alert_v1",
+      "category": "UTILITY",
+      "header": "video|image|none",
+      "body_params": [
+        "title",
+        "site",
+        "camera",
+        "time",
+        "body"
+      ],
+      "buttons": [
+        "ack",
+        "real_incident",
+        "false_alarm"
+      ]
+    },
+    "alert_text": {
+      "name": "wm_alert_text_v1",
+      "category": "UTILITY",
+      "header": "none",
+      "body_params": [
+        "title",
+        "site",
+        "camera",
+        "time",
+        "body"
+      ],
+      "buttons": [
+        "ack",
+        "real_incident",
+        "false_alarm"
+      ]
+    },
+    "notice": {
+      "name": "wm_notice_v1",
+      "category": "UTILITY",
+      "header": "none",
+      "body_params": [
+        "title",
+        "body"
+      ],
+      "buttons": []
+    },
+    "digest": {
+      "name": "wm_digest_v1",
+      "category": "UTILITY",
+      "header": "none",
+      "body_params": [
+        "count",
+        "summary"
+      ],
+      "buttons": []
+    }
+  },
+  "rules": {
+    "jewellery.counter.counter_unattended": {
+      "default_severity": "medium",
+      "emits_alert": true,
+      "title": {
+        "en": "Counter unattended",
+        "ta": "கவுண்டரில் ஆள் இல்லை"
+      },
+      "body": {
+        "en": "No staff at the counter for {{duration_min}} min at {{camera}}, {{site}}.",
+        "ta": "{{site}}, {{camera}} இல் {{duration_min}} நிமிடங்களாக கவுண்டரில் ஊழியர் இல்லை."
+      }
+    },
+    "jewellery.counter.customer_alone_with_tray": {
+      "default_severity": "critical",
+      "emits_alert": true,
+      "title": {
+        "en": "Customer alone with open tray",
+        "ta": "திறந்த தட்டுடன் வாடிக்கையாளர் தனியாக"
+      },
+      "body": {
+        "en": "A customer is alone with an open tray at {{camera}}, {{site}} for {{duration_s}} s. No staff at the counter.",
+        "ta": "{{site}}, {{camera}} இல் திறந்த தட்டுடன் வாடிக்கையாளர் {{duration_s}} விநாடிகளாக தனியாக உள்ளார். கவுண்டரில் ஊழியர் இல்லை."
+      }
+    },
+    "jewellery.counter.item_swap_suspicion": {
+      "default_severity": "high",
+      "emits_alert": true,
+      "title": {
+        "en": "Possible item swap",
+        "ta": "பொருள் மாற்றம் சந்தேகம்"
+      },
+      "body": {
+        "en": "Suspicious hand movement near the tray at {{camera}}, {{site}} ({{time}}). Please review the clip.",
+        "ta": "{{time}} மணிக்கு {{site}}, {{camera}} இல் தட்டின் அருகே சந்தேகமான கை அசைவு. வீடியோவைச் சரிபார்க்கவும்."
+      }
+    },
+    "jewellery.counter.tray_count_mismatch": {
+      "default_severity": "high",
+      "emits_alert": true,
+      "title": {
+        "en": "Tray count mismatch",
+        "ta": "தட்டு எண்ணிக்கை பொருந்தவில்லை"
+      },
+      "body": {
+        "en": "Trays taken out ({{count_out}}) and returned ({{count_in}}) do not match at {{camera}}, {{site}}.",
+        "ta": "{{site}}, {{camera}} இல் வெளியே எடுத்த தட்டுகள் ({{count_out}}) மற்றும் திருப்பிய தட்டுகள் ({{count_in}}) பொருந்தவில்லை."
+      }
+    },
+    "jewellery.counter.tray_out_too_long": {
+      "default_severity": "medium",
+      "emits_alert": true,
+      "title": {
+        "en": "Tray out too long",
+        "ta": "தட்டு நீண்ட நேரம் வெளியே உள்ளது"
+      },
+      "body": {
+        "en": "A jewellery tray has been on the counter for {{duration_min}} min at {{camera}}, {{site}}.",
+        "ta": "{{site}}, {{camera}} இல் நகைத் தட்டு {{duration_min}} நிமிடங்களாக கவுண்டரில் உள்ளது."
+      }
+    },
+    "jewellery.sales.conversion_rate": {
+      "default_severity": "info",
+      "emits_alert": false,
+      "title": {
+        "en": "Conversion report",
+        "ta": "விற்பனை மாற்று விகிதம்"
+      },
+      "body": {
+        "en": "Conversion {{percent}}% at {{site}} today.",
+        "ta": "இன்று {{site}} இல் மாற்று விகிதம் {{percent}}%."
+      }
+    },
+    "jewellery.sales.dwell_time": {
+      "default_severity": "info",
+      "emits_alert": false,
+      "title": {
+        "en": "Long dwell at counter",
+        "ta": "கவுண்டரில் நீண்ட நேரம்"
+      },
+      "body": {
+        "en": "Customer dwell of {{duration_min}} min at {{camera}}, {{site}}.",
+        "ta": "{{site}}, {{camera}} இல் வாடிக்கையாளர் {{duration_min}} நிமிடங்கள் இருந்தார்."
+      }
+    },
+    "jewellery.sales.footfall": {
+      "default_severity": "info",
+      "emits_alert": false,
+      "title": {
+        "en": "Footfall update",
+        "ta": "வருகையாளர் எண்ணிக்கை"
+      },
+      "body": {
+        "en": "{{count}} visitors in the last hour at {{site}}.",
+        "ta": "கடந்த ஒரு மணி நேரத்தில் {{site}} இல் {{count}} பார்வையாளர்கள்."
+      }
+    },
+    "jewellery.sales.walkout_without_purchase": {
+      "default_severity": "low",
+      "emits_alert": true,
+      "title": {
+        "en": "Walk-out without purchase",
+        "ta": "வாங்காமல் வெளியேறினார்"
+      },
+      "body": {
+        "en": "{{count}} visitor sessions without a bill between {{from}} and {{to}} at {{site}}.",
+        "ta": "{{site}} இல் {{from}} முதல் {{to}} வரை பில் இல்லாமல் {{count}} வருகைகள்."
+      }
+    },
+    "jewellery.security.after_hours_intrusion": {
+      "default_severity": "critical",
+      "emits_alert": true,
+      "title": {
+        "en": "After-hours intrusion",
+        "ta": "வேலை நேரத்திற்குப் பின் ஊடுருவல்"
+      },
+      "body": {
+        "en": "Person detected at {{camera}}, {{site}} outside business hours ({{time}}).",
+        "ta": "வேலை நேரம் அல்லாத நேரத்தில் ({{time}}) {{site}}, {{camera}} இல் ஒருவர் கண்டறியப்பட்டார்."
+      }
+    },
+    "jewellery.security.covered_face_entry": {
+      "default_severity": "high",
+      "emits_alert": true,
+      "title": {
+        "en": "Helmet/mask at entrance",
+        "ta": "நுழைவாயிலில் ஹெல்மெட்/முகமூடி"
+      },
+      "body": {
+        "en": "A person with a helmet or covered face entered at {{camera}}, {{site}} at {{time}}.",
+        "ta": "{{time}} மணிக்கு {{site}}, {{camera}} இல் ஹெல்மெட் அல்லது முகம் மூடிய நபர் நுழைந்தார்."
+      }
+    },
+    "jewellery.security.crowd_distraction": {
+      "default_severity": "high",
+      "emits_alert": true,
+      "title": {
+        "en": "Crowding at counter",
+        "ta": "கவுண்டரில் கூட்டம்"
+      },
+      "body": {
+        "en": "{{count}} people at one counter with a single staff member at {{camera}}, {{site}} ({{time}}).",
+        "ta": "{{time}} மணிக்கு {{site}}, {{camera}} இல் ஒரே ஊழியருடன் ஒரு கவுண்டரில் {{count}} பேர்."
+      }
+    },
+    "jewellery.security.safe_opening": {
+      "default_severity": "high",
+      "emits_alert": true,
+      "title": {
+        "en": "Safe/locker opened",
+        "ta": "பெட்டகம்/லாக்கர் திறக்கப்பட்டது"
+      },
+      "body": {
+        "en": "Safe zone activity at {{camera}}, {{site}} at {{time}}. Check the clip.",
+        "ta": "{{time}} மணிக்கு {{site}}, {{camera}} இல் பெட்டகப் பகுதியில் செயல்பாடு. வீடியோவைப் பார்க்கவும்."
+      }
+    },
+    "jewellery.staff.face_attendance": {
+      "default_severity": "info",
+      "emits_alert": false,
+      "title": {
+        "en": "Attendance recorded",
+        "ta": "வருகை பதிவு செய்யப்பட்டது"
+      },
+      "body": {
+        "en": "{{staff}} checked {{direction}} at {{time}} ({{site}}).",
+        "ta": "{{staff}} {{time}} மணிக்கு {{direction}} ({{site}})."
+      }
+    },
+    "jewellery.staff.phone_use_at_counter": {
+      "default_severity": "low",
+      "emits_alert": true,
+      "title": {
+        "en": "Phone use at counter",
+        "ta": "கவுண்டரில் கைபேசி பயன்பாடு"
+      },
+      "body": {
+        "en": "Staff using a phone at the counter for {{duration_min}} min at {{camera}}, {{site}}.",
+        "ta": "{{site}}, {{camera}} இல் ஊழியர் {{duration_min}} நிமிடங்களாக கவுண்டரில் கைபேசி பயன்படுத்துகிறார்."
+      }
+    },
+    "jewellery.staff.staff_absence": {
+      "default_severity": "low",
+      "emits_alert": true,
+      "title": {
+        "en": "Staff away from counter",
+        "ta": "ஊழியர் கவுண்டரில் இல்லை"
+      },
+      "body": {
+        "en": "{{staff}} has been away from the counter for {{duration_min}} min ({{site}}).",
+        "ta": "{{staff}} {{duration_min}} நிமிடங்களாக கவுண்டரில் இல்லை ({{site}})."
+      }
+    },
+    "jewellery.staff.workshop_gold_handling": {
+      "default_severity": "high",
+      "emits_alert": true,
+      "title": {
+        "en": "Workshop gold handling rule",
+        "ta": "பட்டறை தங்கக் கையாளுதல் விதி"
+      },
+      "body": {
+        "en": "Gold handling outside the allowed workshop zone at {{camera}}, {{site}}.",
+        "ta": "{{site}}, {{camera}} இல் அனுமதிக்கப்பட்ட பட்டறைப் பகுதிக்கு வெளியே தங்கம் கையாளப்பட்டது."
+      }
+    },
+    "logistics.claims.evidence_pack": {
+      "default_severity": "info",
+      "emits_alert": false,
+      "title": {
+        "en": "Evidence pack ready",
+        "ta": "ஆதாரத் தொகுப்பு தயார்"
+      },
+      "body": {
+        "en": "Evidence pack {{title}} is ready with {{count}} clips.",
+        "ta": "ஆதாரத் தொகுப்பு {{title}} {{count}} வீடியோக்களுடன் தயார்."
+      }
+    },
+    "logistics.claims.natural_language_search": {
+      "default_severity": "info",
+      "emits_alert": false,
+      "title": {
+        "en": "Search result",
+        "ta": "தேடல் முடிவு"
+      },
+      "body": {
+        "en": "{{count}} results for your search.",
+        "ta": "உங்கள் தேடலுக்கு {{count}} முடிவுகள்."
+      }
+    },
+    "logistics.claims.video_search": {
+      "default_severity": "info",
+      "emits_alert": false,
+      "title": {
+        "en": "Video search result",
+        "ta": "வீடியோ தேடல் முடிவு"
+      },
+      "body": {
+        "en": "{{count}} matching clips found.",
+        "ta": "{{count}} பொருத்தமான வீடியோக்கள் கிடைத்தன."
+      }
+    },
+    "logistics.claims.waybill_search": {
+      "default_severity": "info",
+      "emits_alert": false,
+      "title": {
+        "en": "Waybill clips ready",
+        "ta": "வே பில் வீடியோக்கள் தயார்"
+      },
+      "body": {
+        "en": "Clips for {{document}} are ready.",
+        "ta": "{{document}} க்கான வீடியோக்கள் தயார்."
+      }
+    },
+    "logistics.dock.carton_count": {
+      "default_severity": "high",
+      "emits_alert": true,
+      "title": {
+        "en": "Carton count mismatch",
+        "ta": "பெட்டி எண்ணிக்கை பொருந்தவில்லை"
+      },
+      "body": {
+        "en": "Counted {{count}} cartons vs {{expected}} expected for {{document}} at dock {{dock}} ({{site}}).",
+        "ta": "{{document}} க்கு எதிர்பார்த்த {{expected}} பெட்டிகளுக்குப் பதிலாக {{count}} எண்ணப்பட்டது — டாக் {{dock}} ({{site}})."
+      }
+    },
+    "logistics.dock.dock_occupancy": {
+      "default_severity": "info",
+      "emits_alert": false,
+      "title": {
+        "en": "Dock status",
+        "ta": "டாக் நிலை"
+      },
+      "body": {
+        "en": "Dock {{dock}} is {{state}} at {{site}}.",
+        "ta": "{{site}} இல் டாக் {{dock}} {{state}}."
+      }
+    },
+    "logistics.dock.idle_dock_truck_waiting": {
+      "default_severity": "medium",
+      "emits_alert": true,
+      "title": {
+        "en": "Truck waiting, dock idle",
+        "ta": "லாரி காத்திருக்கிறது, டாக் சும்மா உள்ளது"
+      },
+      "body": {
+        "en": "A truck is waiting at dock {{dock}} with no loading activity for {{duration_min}} min ({{site}}).",
+        "ta": "டாக் {{dock}} இல் {{duration_min}} நிமிடங்களாக ஏற்றுதல் இல்லாமல் லாரி காத்திருக்கிறது ({{site}})."
+      }
+    },
+    "logistics.dock.turnaround_time": {
+      "default_severity": "low",
+      "emits_alert": true,
+      "title": {
+        "en": "Slow truck turnaround",
+        "ta": "லாரி திரும்புதல் தாமதம்"
+      },
+      "body": {
+        "en": "Truck {{plate}} took {{duration_min}} min at dock {{dock}} ({{site}}).",
+        "ta": "லாரி {{plate}} டாக் {{dock}} இல் {{duration_min}} நிமிடங்கள் எடுத்தது ({{site}})."
+      }
+    },
+    "logistics.gate.anpr_entry_exit": {
+      "default_severity": "info",
+      "emits_alert": false,
+      "title": {
+        "en": "Vehicle movement",
+        "ta": "வாகன இயக்கம்"
+      },
+      "body": {
+        "en": "Vehicle {{plate}} {{direction}} at {{camera}}, {{site}} ({{time}}).",
+        "ta": "வாகனம் {{plate}} {{time}} மணிக்கு {{site}}, {{camera}} இல் {{direction}}."
+      }
+    },
+    "logistics.gate.detention_exceeded": {
+      "default_severity": "medium",
+      "emits_alert": true,
+      "title": {
+        "en": "Vehicle detention exceeded",
+        "ta": "வாகனம் அதிக நேரம் நிறுத்தம்"
+      },
+      "body": {
+        "en": "Vehicle {{plate}} has been on site for {{duration_h}} h at {{site}}.",
+        "ta": "வாகனம் {{plate}} {{site}} இல் {{duration_h}} மணி நேரமாக உள்ளது."
+      }
+    },
+    "logistics.gate.unknown_vehicle": {
+      "default_severity": "high",
+      "emits_alert": true,
+      "title": {
+        "en": "Unknown vehicle at gate",
+        "ta": "வாயிலில் அறியப்படாத வாகனம்"
+      },
+      "body": {
+        "en": "Vehicle {{plate}} is not in the expected list / e-way bill at {{site}} ({{time}}).",
+        "ta": "வாகனம் {{plate}} எதிர்பார்க்கப்பட்ட பட்டியல் / இ-வே பில்லில் இல்லை — {{site}} ({{time}})."
+      }
+    },
+    "logistics.gate.vahan_check_failed": {
+      "default_severity": "medium",
+      "emits_alert": true,
+      "title": {
+        "en": "Vehicle registration issue",
+        "ta": "வாகனப் பதிவுச் சிக்கல்"
+      },
+      "body": {
+        "en": "Vehicle {{plate}} has an invalid or expired registration/fitness/insurance ({{site}}).",
+        "ta": "வாகனம் {{plate}} பதிவு/தகுதி/காப்பீடு செல்லாது அல்லது காலாவதியானது ({{site}})."
+      }
+    },
+    "logistics.safety.after_hours_intrusion": {
+      "default_severity": "critical",
+      "emits_alert": true,
+      "title": {
+        "en": "After-hours intrusion",
+        "ta": "வேலை நேரத்திற்குப் பின் ஊடுருவல்"
+      },
+      "body": {
+        "en": "Person detected in {{zone}} at {{camera}}, {{site}} outside allowed hours ({{time}}).",
+        "ta": "அனுமதிக்கப்பட்ட நேரத்திற்கு வெளியே ({{time}}) {{site}}, {{camera}}, {{zone}} இல் ஒருவர் கண்டறியப்பட்டார்."
+      }
+    },
+    "logistics.safety.fire_smoke": {
+      "default_severity": "critical",
+      "emits_alert": true,
+      "title": {
+        "en": "FIRE / SMOKE detected",
+        "ta": "தீ / புகை கண்டறியப்பட்டது"
+      },
+      "body": {
+        "en": "Possible fire or smoke at {{camera}}, {{site}} ({{time}}). Act immediately.",
+        "ta": "{{time}} மணிக்கு {{site}}, {{camera}} இல் தீ அல்லது புகை. உடனே நடவடிக்கை எடுக்கவும்."
+      }
+    },
+    "logistics.safety.forklift_near_miss": {
+      "default_severity": "high",
+      "emits_alert": true,
+      "title": {
+        "en": "Forklift near-miss",
+        "ta": "ஃபோர்க்லிஃப்ட் விபத்து அபாயம்"
+      },
+      "body": {
+        "en": "Forklift came very close to a person at {{camera}}, {{site}} ({{time}}).",
+        "ta": "{{time}} மணிக்கு {{site}}, {{camera}} இல் ஃபோர்க்லிஃப்ட் ஒருவருக்கு மிக அருகில் வந்தது."
+      }
+    },
+    "logistics.safety.idle_labour": {
+      "default_severity": "low",
+      "emits_alert": true,
+      "title": {
+        "en": "Idle labour",
+        "ta": "செயலற்ற தொழிலாளர்கள்"
+      },
+      "body": {
+        "en": "{{count}} people idle in {{zone}} for {{duration_min}} min ({{site}}).",
+        "ta": "{{zone}} இல் {{count}} பேர் {{duration_min}} நிமிடங்களாக வேலையின்றி உள்ளனர் ({{site}})."
+      }
+    },
+    "logistics.safety.ppe_violation": {
+      "default_severity": "medium",
+      "emits_alert": true,
+      "title": {
+        "en": "PPE violation",
+        "ta": "பாதுகாப்பு உடை மீறல்"
+      },
+      "body": {
+        "en": "Person without {{ppe}} in {{zone}} at {{camera}}, {{site}}.",
+        "ta": "{{site}}, {{camera}}, {{zone}} இல் {{ppe}} இல்லாமல் ஒருவர்."
+      }
+    },
+    "logistics.safety.unauthorised_zone": {
+      "default_severity": "high",
+      "emits_alert": true,
+      "title": {
+        "en": "Unauthorised zone entry",
+        "ta": "அனுமதியற்ற பகுதியில் நுழைவு"
+      },
+      "body": {
+        "en": "Person in restricted zone {{zone}} at {{camera}}, {{site}} ({{time}}).",
+        "ta": "{{time}} மணிக்கு {{site}}, {{camera}} இல் தடைசெய்யப்பட்ட பகுதி {{zone}} இல் ஒருவர்."
+      }
+    },
+    "platform.emergency.lockdown": {
+      "default_severity": "critical",
+      "emits_alert": true,
+      "title": {
+        "en": "Lockdown mode active",
+        "ta": "பூட்டுதல் நிலை செயலில்"
+      },
+      "body": {
+        "en": "Lockdown is active for {{site}} until {{until}}. All after-hours rules are armed.",
+        "ta": "{{until}} வரை {{site}} க்கு பூட்டுதல் நிலை செயலில் உள்ளது. அனைத்து இரவு நேர விதிகளும் இயக்கத்தில் உள்ளன."
+      }
+    },
+    "platform.emergency.panic": {
+      "default_severity": "critical",
+      "emits_alert": true,
+      "title": {
+        "en": "PANIC / SOS raised",
+        "ta": "அவசர உதவி (SOS) கோரிக்கை"
+      },
+      "body": {
+        "en": "{{actor}} raised SOS for {{site}} at {{time}}. Call immediately.",
+        "ta": "{{time}} மணிக்கு {{site}} க்கு {{actor}} அவசர உதவி கோரினார். உடனே அழைக்கவும்."
+      }
+    },
+    "platform.health.alert_storm_summary": {
+      "default_severity": "medium",
+      "emits_alert": true,
+      "title": {
+        "en": "Many alerts collapsed",
+        "ta": "பல எச்சரிக்கைகள் ஒன்றாக்கப்பட்டன"
+      },
+      "body": {
+        "en": "{{count}} alerts from {{camera}}, {{site}} in a short time were collapsed into this summary (possible lighting flicker or obstruction).",
+        "ta": "குறுகிய நேரத்தில் {{site}}, {{camera}} இலிருந்து வந்த {{count}} எச்சரிக்கைகள் இந்தச் சுருக்கமாக ஒன்றாக்கப்பட்டன (விளக்கு மினுமினுப்பு அல்லது தடை இருக்கலாம்)."
+      }
+    },
+    "platform.health.camera_offline": {
+      "default_severity": "medium",
+      "emits_alert": true,
+      "title": {
+        "en": "Camera offline",
+        "ta": "கேமரா இணைப்பில் இல்லை"
+      },
+      "body": {
+        "en": "WatchMAN cannot see {{camera}} at {{site}} since {{time}}.",
+        "ta": "{{time}} முதல் {{site}} இல் உள்ள {{camera}} ஐ WatchMAN பார்க்க முடியவில்லை."
+      }
+    },
+    "platform.health.camera_tamper": {
+      "default_severity": "high",
+      "emits_alert": true,
+      "title": {
+        "en": "Camera tampered",
+        "ta": "கேமரா சேதப்படுத்தப்பட்டது"
+      },
+      "body": {
+        "en": "{{camera}} at {{site}} looks covered, blurred or moved ({{time}}).",
+        "ta": "{{time}} மணிக்கு {{site}} இல் உள்ள {{camera}} மூடப்பட்டோ, மங்கலாகவோ அல்லது நகர்த்தப்பட்டோ உள்ளது."
+      }
+    },
+    "platform.health.dvr_auth_failed": {
+      "default_severity": "high",
+      "emits_alert": true,
+      "title": {
+        "en": "DVR password rejected",
+        "ta": "DVR கடவுச்சொல் நிராகரிக்கப்பட்டது"
+      },
+      "body": {
+        "en": "The DVR at {{site}} rejected WatchMAN's password. Retries are stopped to avoid lock-out. Please update the password.",
+        "ta": "{{site}} இல் உள்ள DVR, WatchMAN கடவுச்சொல்லை நிராகரித்தது. பூட்டப்படாமல் இருக்க மீண்டும் முயற்சிப்பது நிறுத்தப்பட்டது. கடவுச்சொல்லைப் புதுப்பிக்கவும்."
+      }
+    },
+    "platform.health.frozen_stream": {
+      "default_severity": "medium",
+      "emits_alert": true,
+      "title": {
+        "en": "Video frozen",
+        "ta": "வீடியோ உறைந்துவிட்டது"
+      },
+      "body": {
+        "en": "{{camera}} at {{site}} shows a frozen picture since {{time}}. WatchMAN is reconnecting.",
+        "ta": "{{time}} முதல் {{site}} இல் உள்ள {{camera}} படம் உறைந்துள்ளது. WatchMAN மீண்டும் இணைக்கிறது."
+      }
+    },
+    "platform.health.site_back_online": {
+      "default_severity": "info",
+      "emits_alert": true,
+      "title": {
+        "en": "Site back online",
+        "ta": "தளம் மீண்டும் இணைப்பில்"
+      },
+      "body": {
+        "en": "{{site}} is back online. All cameras are visible again.",
+        "ta": "{{site}} மீண்டும் இணைப்பில் உள்ளது. அனைத்து கேமராக்களும் மீண்டும் தெரிகின்றன."
+      }
+    },
+    "platform.health.site_offline": {
+      "default_severity": "high",
+      "emits_alert": true,
+      "title": {
+        "en": "Site offline",
+        "ta": "தளம் இணைப்பில் இல்லை"
+      },
+      "body": {
+        "en": "WatchMAN cannot see any camera at {{site}} since {{time}}. Power or internet is likely down.",
+        "ta": "{{time}} முதல் {{site}} இல் எந்த கேமராவையும் WatchMAN பார்க்க முடியவில்லை. மின்சாரம் அல்லது இணையம் துண்டிக்கப்பட்டிருக்கலாம்."
+      }
+    },
+    "platform.health.stream_degraded": {
+      "default_severity": "low",
+      "emits_alert": false,
+      "title": {
+        "en": "Video quality degraded",
+        "ta": "வீடியோ தரம் குறைந்தது"
+      },
+      "body": {
+        "en": "Low bandwidth at {{site}}: {{camera}} is running in degraded mode.",
+        "ta": "{{site}} இல் குறைந்த இணைய வேகம்: {{camera}} குறைந்த தரத்தில் இயங்குகிறது."
+      }
+    },
+    "platform.notify.digest": {
+      "default_severity": "info",
+      "emits_alert": false,
+      "title": {
+        "en": "Alert digest",
+        "ta": "எச்சரிக்கைச் சுருக்கம்"
+      },
+      "body": {
+        "en": "{{count}} alerts were held during quiet hours: {{summary}}",
+        "ta": "அமைதி நேரத்தில் {{count}} எச்சரிக்கைகள் நிறுத்தி வைக்கப்பட்டன: {{summary}}"
+      }
+    },
+    "platform.notify.recipient_opted_out": {
+      "default_severity": "low",
+      "emits_alert": true,
+      "title": {
+        "en": "Recipient opted out",
+        "ta": "பெறுநர் விலகினார்"
+      },
+      "body": {
+        "en": "{{user}} replied STOP and will no longer receive WhatsApp alerts. Please update the escalation contacts.",
+        "ta": "{{user}} STOP என பதிலளித்தார்; இனி WhatsApp எச்சரிக்கைகள் பெறமாட்டார். அவசரத் தொடர்புகளைப் புதுப்பிக்கவும்."
+      }
+    },
+    "platform.report.daily_summary": {
+      "default_severity": "info",
+      "emits_alert": false,
+      "title": {
+        "en": "Daily summary",
+        "ta": "தினசரி சுருக்கம்"
+      },
+      "body": {
+        "en": "{{site}} today: {{alerts}} alerts, {{acked}} acknowledged, {{false_alarms}} false alarms, uptime {{uptime}}%.",
+        "ta": "{{site}} இன்று: {{alerts}} எச்சரிக்கைகள், {{acked}} ஒப்புக்கொள்ளப்பட்டது, {{false_alarms}} தவறான எச்சரிக்கைகள், இயக்க நேரம் {{uptime}}%."
+      }
+    }
+  }
+}

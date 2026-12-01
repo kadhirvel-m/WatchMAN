@@ -1,0 +1,242 @@
+// Command gateway is the WatchMAN public REST API, webhook intake and event /
+// health ingestion service.
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"sync"
+	"syscall"
+	"time"
+
+	"github.com/watchman/gateway/internal/adapters/httpapi"
+	"github.com/watchman/gateway/internal/adapters/memory"
+	"github.com/watchman/gateway/internal/adapters/natsbus"
+	"github.com/watchman/gateway/internal/adapters/postgres"
+	"github.com/watchman/gateway/internal/adapters/supabase"
+	"github.com/watchman/gateway/internal/app"
+	"github.com/watchman/gateway/internal/config"
+	"github.com/watchman/gateway/internal/platform/clock"
+	"github.com/watchman/gateway/internal/platform/envcfg"
+	"github.com/watchman/gateway/internal/platform/ids"
+	"github.com/watchman/gateway/internal/platform/logx"
+	"github.com/watchman/gateway/internal/platform/telemetry"
+	"github.com/watchman/gateway/internal/ports"
+)
+
+func main() {
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, "gateway:", err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
+	cfg, err := config.Load(envcfg.New())
+	if err != nil {
+		return fmt.Errorf("invalid configuration:\n%w", err)
+	}
+	log := logx.New(cfg.Service, cfg.LogLevel, os.Stdout)
+	slog.SetDefault(log)
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	shutdownTracing, err := telemetry.SetupTracing(ctx, "watchman-gateway", cfg.Version, cfg.OTLPEndpoint, cfg.TraceSample)
+	if err != nil {
+		return err
+	}
+	metrics := telemetry.NewMetrics("wm_gateway")
+
+	var store ports.Store
+	var secrets ports.SecretStore
+	var readyDB func(context.Context) error
+	switch cfg.Store {
+	case "postgres":
+		pg, err := postgres.Open(ctx, cfg.DatabaseURL, int32(cfg.DBMaxConns), postgres.Options{KEK: cfg.DBSecretKEK, StatementTimeout: cfg.DBStatementTimeout})
+		if err != nil {
+			return err
+		}
+		defer pg.Close()
+		store, secrets, readyDB = pg, pg, pg.Ping
+	default:
+		mem := memory.New()
+		store, secrets, readyDB = mem, mem, mem.Ping
+		log.Warn("using in-memory store (WM_ENV=dev only)")
+	}
+
+	var pub ports.Publisher
+	var bus *natsbus.Bus
+	if cfg.NATSURL != "" {
+		bus, err = natsbus.Connect(cfg.NATSURL, cfg.NATSName, cfg.NATSCreds, log)
+		if err != nil {
+			return err
+		}
+		defer bus.Close()
+		ectx, cancel := context.WithTimeout(ctx, 15*time.Second)
+		if err := bus.EnsureStreams(ectx); err != nil {
+			cancel()
+			return err
+		}
+		cancel()
+		pub = bus
+	} else {
+		pub = memory.NewBus()
+		log.Warn("WM_NATS_URL not set: messages are recorded in memory only (dev)")
+	}
+
+	var signer ports.ObjectSigner = memory.Signer{}
+	var idp ports.IdentityProvider = &memory.IdP{}
+	if cfg.SupabaseURL != "" && cfg.SupabaseServiceRoleKey != "" {
+		sb := supabase.New(cfg.SupabaseURL, cfg.SupabaseServiceRoleKey)
+		signer, idp = sb, sb
+	}
+
+	a := app.New(store, secrets, pub, signer, clock.Real{}, log, metrics, app.Config{
+		StormThreshold: cfg.StormThreshold, StormWindow: cfg.StormWindow, EvidenceKeyID: cfg.EvidenceKeyID, EvidenceKey: cfg.EvidenceKey,
+		APIKeyPepper: cfg.APIKeyPepper, SupportUserIDs: cfg.SupportUserIDs, SupplierStateCode: cfg.SupplierStateCode, SupplierGSTIN: cfg.SupplierGSTIN,
+		PublicBaseURL: cfg.PublicBaseURL, APIKeyEnv: map[bool]string{true: "live", false: "test"}[cfg.Env == "prod"],
+	})
+	a.IdP = idp
+	if bus != nil {
+		a.Bus = bus
+	}
+	reg := app.NewRegistry()
+	jwtv := &httpapi.JWTVerifier{Secret: cfg.JWTSecret, JWKSURL: cfg.JWKSURL, Issuer: cfg.JWTIssuer, Audience: cfg.JWTAudience, MaxTTL: cfg.JWTMaxTTL, Leeway: 30 * time.Second}
+	srv := httpapi.New(a, reg, jwtv, httpapi.Options{
+		CORSOrigins: cfg.CORSOrigins, TrustedProxies: cfg.TrustedProxies, ClientIPHeader: cfg.ClientIPHeader, MaxBodyBytes: cfg.MaxBodyBytes,
+		MaxUploadBytes: cfg.MaxUploadBytes, RateIPPerSec: cfg.RateIPPerSec, RateIPBurst: cfg.RateIPBurst, RatePrincipalPerSec: cfg.RatePrincipalPerSec,
+		RatePrincipalBurst: cfg.RatePrincipalBurst, AuthFailLimit: cfg.AuthFailLimit, AuthFailWindow: cfg.AuthFailWindow, AuthLockout: cfg.AuthLockout,
+		RequestTimeout: cfg.RequestTimeout, RequireMFAPlatform: cfg.RequireMFAForPlatform, WhatsAppVerifyToken: cfg.WhatsAppVerifyToken,
+		WhatsAppAppSecret: cfg.WhatsAppAppSecret, RazorpaySecret: cfg.RazorpayWebhookSecret, Version: cfg.Version,
+	}, log)
+	srv.Ready = func(ctx context.Context) error {
+		if err := readyDB(ctx); err != nil {
+			return errors.New("database unavailable") // P03: readiness fails, API drained
+		}
+		if bus != nil {
+			return bus.Ready()
+		}
+		return nil
+	}
+
+	var wg sync.WaitGroup
+	if bus != nil {
+		bus.Permanent = func(err error) bool { return errors.Is(err, app.ErrPermanent) }
+		bus.OnOutcome = func(c, o string, d time.Duration) {
+			metrics.ConsumerMsgs.WithLabelValues(c, o).Inc()
+			metrics.ConsumerLatency.WithLabelValues(c).Observe(d.Seconds())
+		}
+		p := cfg.ConsumerPrefix
+		consumers := []struct {
+			stream, durable, filter string
+			h                       natsbus.Handler
+		}{
+			{"WM_EVENTS", p + "-events", "wm.event.detected.>", func(ctx context.Context, subj string, b []byte) error {
+				_, err := a.IngestEvent(ctx, natsbus.LastToken(subj), b)
+				return err
+			}},
+			{"WM_HEALTH", p + "-camera-health", "wm.health.camera.>", func(ctx context.Context, subj string, b []byte) error {
+				_, err := a.HandleCameraHealth(ctx, natsbus.LastToken(subj), b)
+				return err
+			}},
+			{"WM_HEALTH", p + "-service-health", "wm.health.service.>", func(ctx context.Context, subj string, b []byte) error { return a.Health.Handle(b) }},
+			{"WM_ALERTS", p + "-deliveries", "wm.alert.delivery.>", func(ctx context.Context, subj string, b []byte) error {
+				return a.HandleDelivery(ctx, natsbus.LastToken(subj), b)
+			}},
+			{"WM_CMD", p + "-clip-ready", "wm.cmd.clip.ready.>", func(ctx context.Context, subj string, b []byte) error {
+				return a.HandleClipReady(ctx, natsbus.LastToken(subj), b)
+			}},
+		}
+		for _, c := range consumers {
+			if err := bus.Consume(ctx, c.stream, c.durable, c.filter, c.h); err != nil {
+				return err
+			}
+		}
+	}
+
+	// periodic jobs: emergency auto-expiry, offline sweeper (V01/V12), P11 billing.
+	ticker := func(name string, every time.Duration, f func(context.Context) error) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			t := time.NewTicker(every)
+			defer t.Stop()
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case <-t.C:
+					jctx, cancel := context.WithTimeout(ctx, every)
+					if err := f(jctx); err != nil {
+						log.Warn("periodic job failed", "job", name, "err", err)
+					}
+					cancel()
+				}
+			}
+		}()
+	}
+	ticker("expire_emergencies", cfg.SweepInterval, func(ctx context.Context) error { _, err := a.ExpireEmergencies(ctx); return err })
+	ticker("offline_sweep", cfg.SweepInterval, func(ctx context.Context) error { _, err := a.SweepOfflineCameras(ctx); return err })
+	ticker("billing_sweep", time.Hour, func(ctx context.Context) error { _, err := a.SweepBilling(ctx); return err })
+	if cfg.Store == "postgres" && cfg.DBMaintenance {
+		var lastRetention time.Time
+		ticker("db_maintenance", app.MaintenanceInterval, func(ctx context.Context) error {
+			daily := time.Since(lastRetention) > 20*time.Hour
+			if err := a.RunDBMaintenance(ctx, daily); err != nil {
+				return err
+			}
+			if daily {
+				lastRetention = time.Now()
+			}
+			return nil
+		})
+	}
+	if del, ok := signer.(ports.ObjectDeleter); ok && cfg.Store == "postgres" {
+		ticker("storage_purge", 5*time.Minute, func(ctx context.Context) error { _, err := a.ProcessPurgeQueue(ctx, del, 200); return err })
+	}
+	instance := ids.NewV4()[:8]
+	ticker("service_health", 30*time.Second, func(ctx context.Context) error {
+		st := "ok"
+		checks := map[string]any{"database": map[string]any{"status": "ok"}}
+		if err := readyDB(ctx); err != nil {
+			st = "degraded"
+			checks["database"] = map[string]any{"status": "down", "detail": "unreachable"}
+		}
+		return pub.Publish(ctx, "wm.health.service.gateway", "", map[string]any{"schema_version": 1, "service": "gateway", "instance": instance,
+			"version": cfg.Version, "status": st, "checks": checks, "at": time.Now().UTC().Format(time.RFC3339Nano)})
+	})
+	wg.Add(1)
+	go func() { defer wg.Done(); srv.Janitor(ctx) }()
+
+	hs := &http.Server{Addr: cfg.HTTPAddr, Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 60 * time.Second,
+		WriteTimeout: 60 * time.Second, IdleTimeout: 120 * time.Second, MaxHeaderBytes: 64 << 10}
+	errCh := make(chan error, 1)
+	go func() {
+		log.Info("gateway listening", "addr", cfg.HTTPAddr, "env", cfg.Env, "version", cfg.Version)
+		if err := hs.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			errCh <- err
+		}
+	}()
+	select {
+	case <-ctx.Done():
+	case err := <-errCh:
+		return err
+	}
+	log.Info("shutting down")
+	sctx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
+	defer cancel()
+	if err := hs.Shutdown(sctx); err != nil {
+		log.Error("http shutdown", "err", err)
+	}
+	if bus != nil {
+		bus.Close()
+	}
+	wg.Wait()
+	_ = shutdownTracing(sctx)
+	return nil
+}
