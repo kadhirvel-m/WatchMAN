@@ -1,0 +1,32 @@
+# cargo-deny policy (Rust): permissive licences only (ADR-0006), no yanked/vulnerable crates,
+# crates only from crates.io. Services may ship their own deny.toml; CI uses this one.
+[graph]
+all-features = true
+
+[advisories]
+version = 2
+yanked = "deny"
+ignore = []
+
+[licenses]
+version = 2
+confidence-threshold = 0.9
+allow = [
+  "MIT", "MIT-0", "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "BSD-2-Clause", "BSD-3-Clause",
+  "ISC", "Zlib", "0BSD", "Unicode-3.0", "Unicode-DFS-2016", "CC0-1.0", "BSL-1.0", "MPL-2.0",
+  "OpenSSL", "CDLA-Permissive-2.0",
+]
+# Anything not allowed above is denied: GPL-*, AGPL-*, LGPL-* (static linking in Rust), SSPL, BUSL, CC-BY-NC-*.
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+deny = [
+  # FFmpeg bindings that pull GPL builds; use system LGPL ffmpeg via process / LGPL-only bindings.
+  { name = "ffmpeg-sys-next", reason = "may link GPL FFmpeg builds; use LGPL ffmpeg CLI/segmenter" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

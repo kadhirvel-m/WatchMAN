@@ -1,0 +1,11 @@
+# SeaweedFS (Apache-2.0) as the in-office S3 for Supabase Storage (clips, snapshots, evidence
+# packs) and Loki/Tempo chunks. MinIO is avoided in production (AGPL, ADR-0006).
+# Off-site copy of the clips bucket to GCS asia-south1 is done by Velero fs-backup nightly.
+global: { enableSecurity: true, monitoring: { enabled: true } }
+master: { replicas: 1, data: { type: persistentVolumeClaim, size: 10Gi, storageClass: local-path } }
+volume:
+  replicas: 1
+  dataDirs:
+    - { name: data1, type: persistentVolumeClaim, size: 8Ti, storageClass: nas-nfs, maxVolumes: 0 }
+filer: { replicas: 1, s3: { enabled: true, enableAuth: true, existingConfigSecret: seaweedfs-s3-config } }
+s3: { enabled: false }

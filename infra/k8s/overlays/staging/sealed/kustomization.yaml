@@ -1,0 +1,5 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# SealedSecrets for staging, written by infra/k8s/scripts/seal-secrets.sh staging
+# (source of truth: infra/k8s/secrets/staging.sops.yaml, SOPS + age). Never commit plain Secrets.
+resources: []

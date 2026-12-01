@@ -1,0 +1,9 @@
+tempo:
+  retention: 168h
+  metricsGenerator:
+    enabled: true
+    remoteWriteUrl: http://kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090/api/v1/write
+  receivers:
+    otlp: { protocols: { grpc: { endpoint: 0.0.0.0:4317 }, http: { endpoint: 0.0.0.0:4318 } } }
+persistence: { enabled: true, size: 30Gi, storageClassName: local-path }
+serviceMonitor: { enabled: true, additionalLabels: { release: kube-prometheus-stack } }

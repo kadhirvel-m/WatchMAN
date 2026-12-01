@@ -1,0 +1,1 @@
+{{ define "__subject" }}[{{ .Status | toUpper }}{{ if eq .Status "firing" }}:{{ .Alerts.Firing | len }}{{ end }}] {{ .CommonLabels.alertname }}{{ if .CommonLabels.tenant_id }} tenant={{ .CommonLabels.tenant_id }}{{ end }}{{ end }}

@@ -1,0 +1,22 @@
+#!/bin/bash
+# GPU overflow node bootstrap: WireGuard to the office hub, then join k3s as a tainted GPU agent.
+# Secrets are read from instance metadata keys set by the operator at scale-up time
+# (gcloud compute instance-groups managed ... --metadata wg-private-key=...,k3s-token=...)
+# and are deleted from metadata after first boot.
+set -euo pipefail
+md() { curl -sf -H 'Metadata-Flavor: Google' "http://metadata.google.internal/computeMetadata/v1/instance/attributes/$1"; }
+apt-get update -y && apt-get install -y wireguard-tools
+umask 077
+cat > /etc/wireguard/wg0.conf <<WG
+[Interface]
+PrivateKey = $(md wg-private-key)
+Address = $(md wg-address)
+[Peer]
+PublicKey = $(md wg-hub-public-key)
+Endpoint = ${office_wg_endpoint}
+AllowedIPs = 10.10.10.0/24, 10.42.0.0/16, 10.43.0.0/16
+PersistentKeepalive = 25
+WG
+systemctl enable --now wg-quick@wg0
+curl -sfL https://get.k3s.io | K3S_URL="${k3s_server_url}" K3S_TOKEN="$(md k3s-token)" \
+  INSTALL_K3S_EXEC="agent --node-label nvidia.com/gpu.present=true --node-label watchman.io/pool=cloud-overflow --node-taint watchman.io/cloud=true:NoSchedule --flannel-iface wg0" sh -

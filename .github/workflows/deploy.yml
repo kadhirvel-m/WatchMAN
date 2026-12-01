@@ -1,0 +1,178 @@
+# GitOps promotion + canary verification.
+#   images.yml finished on main     -> staging (automatic)
+#   images.yml finished on tag v*   -> production (manual approval: GitHub environment `production`
+#                                      with required reviewers) + Argo Rollouts canary + vision canary
+# The cluster has no inbound ports: this workflow only writes the env/<env> branch (Argo CD pulls it)
+# and runs verification on a self-hosted runner INSIDE the office cluster (labels: watchman-office, <env>).
+name: deploy
+on:
+  workflow_run:
+    workflows: [images]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: staging or production
+        required: true
+        type: choice
+        options: [staging, production]
+      run_id:
+        description: images workflow run id whose digests to deploy
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: deploy-${{ github.event.workflow_run.head_branch || inputs.environment }}
+  cancel-in-progress: false
+jobs:
+  plan:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    outputs:
+      env: ${{ steps.e.outputs.env }}
+      overlay: ${{ steps.e.outputs.overlay }}
+      run_id: ${{ steps.e.outputs.run_id }}
+      sha: ${{ steps.e.outputs.sha }}
+    steps:
+      - id: e
+        env:
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          IN_ENV: ${{ inputs.environment }}
+          IN_RUN: ${{ inputs.run_id }}
+        run: |
+          if [ -n "$IN_ENV" ]; then env="$IN_ENV"; run="$IN_RUN"; sha="$GITHUB_SHA";
+          elif [ "$HEAD_BRANCH" = "main" ]; then env=staging; run="$RUN_ID"; sha="$HEAD_SHA";
+          elif echo "$HEAD_BRANCH" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then env=production; run="$RUN_ID"; sha="$HEAD_SHA";
+          else echo "nothing to deploy for $HEAD_BRANCH"; exit 1; fi
+          overlay=$([ "$env" = production ] && echo prod || echo staging)
+          { echo "env=$env"; echo "overlay=$overlay"; echo "run_id=$run"; echo "sha=$sha"; } >> "$GITHUB_OUTPUT"
+
+  prepare-canary:
+    needs: plan
+    if: needs.plan.outputs.env == 'production'
+    runs-on: [self-hosted, watchman-office, production]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+      - name: Pin vision-worker partition so only the canary shard updates
+        run: infra/k8s/scripts/vision-canary.sh prepare
+
+  promote:
+    needs: [plan, prepare-canary]
+    if: always() && needs.plan.result == 'success' && (needs.prepare-canary.result == 'success' || needs.prepare-canary.result == 'skipped')
+    runs-on: ubuntu-24.04
+    environment: ${{ needs.plan.outputs.env }}     # production requires reviewer approval
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    outputs:
+      commit: ${{ steps.push.outputs.commit }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16 # v4.1.8
+        with:
+          pattern: digest-*
+          merge-multiple: true
+          path: digests
+          run-id: ${{ needs.plan.outputs.run_id }}
+          github-token: ${{ github.token }}
+      - name: Install kustomize
+        run: |
+          curl -fsSL "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv5.5.0/kustomize_v5.5.0_linux_amd64.tar.gz" | tar xz -C /usr/local/bin kustomize
+      - name: Write env branch with image digests
+        id: push
+        env:
+          OVERLAY: ${{ needs.plan.outputs.overlay }}
+          ENV_NAME: ${{ needs.plan.outputs.env }}
+          SRC_SHA: ${{ needs.plan.outputs.sha }}
+        run: |
+          set -euo pipefail
+          branch="env/${OVERLAY}"
+          git config user.name "watchman-deploy[bot]"
+          git config user.email "deploy@users.noreply.github.com"
+          if git ls-remote --exit-code origin "refs/heads/$branch" >/dev/null; then
+            git fetch origin "$branch"; git checkout -B "$branch" "origin/$branch"
+            git checkout "$SRC_SHA" -- infra/k8s     # manifests always come from the released commit
+          else
+            git checkout -b "$branch"
+          fi
+          cd "infra/k8s/overlays/$OVERLAY"
+          for f in ../../../../digests/*; do
+            [ -f "$f" ] || continue
+            ref="$(cat "$f")"; name="${ref%@*}"
+            kustomize edit set image "${name}=${ref}"
+          done
+          cd -
+          kustomize build "infra/k8s/overlays/$OVERLAY" > /dev/null
+          git add infra/k8s
+          git commit -m "deploy(${ENV_NAME}): ${SRC_SHA::12}" -m "images from run ${{ needs.plan.outputs.run_id }}" || echo "no changes"
+          git push origin "$branch"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  verify:
+    needs: [plan, promote]
+    runs-on: [self-hosted, watchman-office, "${{ needs.plan.outputs.env }}"]
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    env:
+      APP: watchman-${{ needs.plan.outputs.overlay }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+      - name: Wait for Argo CD to sync the new revision
+        env:
+          REV: ${{ needs.promote.outputs.commit }}
+        run: |
+          for _ in $(seq 1 90); do
+            synced=$(kubectl -n argocd get application "$APP" -o jsonpath='{.status.sync.revision}')
+            health=$(kubectl -n argocd get application "$APP" -o jsonpath='{.status.health.status}')
+            echo "revision=$synced health=$health"
+            [ "$synced" = "$REV" ] && break
+            sleep 20
+          done
+          [ "$synced" = "$REV" ] || { echo "Argo CD did not sync $REV"; exit 1; }
+      - name: Canary analysis - gateway and ai-brain (Argo Rollouts)
+        run: |
+          for r in gateway ai-brain; do
+            kubectl argo rollouts status "$r" -n watchman --timeout 45m
+          done
+      - name: Canary analysis - vision-worker (StatefulSet partition)
+        run: infra/k8s/scripts/vision-canary.sh run
+      - name: Rolling services healthy
+        run: |
+          kubectl -n watchman rollout status deploy/notifier --timeout 10m
+          kubectl -n watchman rollout status deploy/web --timeout 10m
+          kubectl -n watchman rollout status sts/stream-gateway --timeout 20m
+      - name: Post-deploy smoke (canary-watch)
+        run: |
+          set -euo pipefail
+          for url in "http://gateway.watchman.svc.cluster.local:8080/readyz" "http://web.watchman.svc.cluster.local:3000/healthz" \
+                     "http://notifier.watchman.svc.cluster.local:8081/readyz" "http://ai-brain.watchman.svc.cluster.local:8070/readyz"; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$url"); echo "$url -> $code"; [ "$code" = 200 ]
+          done
+          # no burn-rate page fired since the deploy started
+          firing=$(curl -s "http://kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090/api/v1/query" \
+            --data-urlencode 'query=count(ALERTS{alertstate="firing",severity="page",namespace=~"watchman.*|"})' | python3 -c 'import json,sys;r=json.load(sys.stdin)["data"]["result"];print(r[0]["value"][1] if r else 0)')
+          echo "paging alerts firing: $firing"; [ "$firing" = "0" ]
+      - name: Roll back on failure
+        if: failure()
+        env:
+          OVERLAY: ${{ needs.plan.outputs.overlay }}
+          REV: ${{ needs.promote.outputs.commit }}
+        run: |
+          kubectl argo rollouts abort gateway -n watchman || true
+          kubectl argo rollouts abort ai-brain -n watchman || true
+          git config user.name "watchman-deploy[bot]"; git config user.email "deploy@users.noreply.github.com"
+          git fetch origin "env/${OVERLAY}" && git checkout "env/${OVERLAY}"
+          git revert --no-edit "$REV" && git push origin "env/${OVERLAY}"
+          echo "::error::deploy failed verification and was reverted (runbook: docs/runbooks/bad-deploy-rollback.md)"

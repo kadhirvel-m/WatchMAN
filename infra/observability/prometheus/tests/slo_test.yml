@@ -1,0 +1,103 @@
+# promtool unit tests: `promtool test rules infra/observability/prometheus/tests/*.yml`
+rule_files:
+  - ../rules/slo.rules.yml
+  - ../rules/platform.rules.yml
+evaluation_interval: 1m
+tests:
+  - name: API fast burn pages on 2% 5xx
+    interval: 1m
+    input_series:
+      - series: 'wm_gateway_http_requests_total{route="/api/v1/events",method="GET",status="200"}'
+        values: '0+980x90'
+      - series: 'wm_gateway_http_requests_total{route="/api/v1/events",method="GET",status="500"}'
+        values: '0+20x90'
+    alert_rule_test:
+      - eval_time: 75m
+        alertname: SLOBurnApiAvailability_1h
+        exp_alerts:
+          - exp_labels: { severity: page, slo: api-availability, burn_window: 1h/5m }
+            exp_annotations:
+              summary: "api-availability: burning error budget 14.4x (1h/5m)"
+              description: "Gateway API non-5xx ratio >= 99.9%. Error ratio over 1h is 2% (budget 0.100%)."
+              runbook_url: https://github.com/watchman-ai/watchman/blob/main/docs/runbooks/bad-deploy-rollback.md
+              dashboard: /d/wm-alert-slo
+  - name: API healthy does not page
+    interval: 1m
+    input_series:
+      - series: 'wm_gateway_http_requests_total{route="/api/v1/events",method="GET",status="200"}'
+        values: '0+1000x90'
+      - series: 'wm_gateway_http_requests_total{route="/api/v1/events",method="GET",status="500"}'
+        values: '0+0x90'
+    alert_rule_test:
+      - eval_time: 75m
+        alertname: SLOBurnApiAvailability_1h
+        exp_alerts: []
+  - name: Camera SLI counts offline as bad and excludes customer-side unreachable/auth_failed
+    interval: 1m
+    input_series:
+      - series: 'wm_sg_camera_state{tenant_id="t1",camera_id="c1",state="unreachable"}'
+        values: '1x10'
+      - series: 'wm_sg_camera_state{tenant_id="t1",camera_id="c1",state="offline"}'
+        values: '0x10'
+      - series: 'wm_sg_camera_state{tenant_id="t1",camera_id="c1",state="online"}'
+        values: '0x10'
+      - series: 'wm_sg_camera_state{tenant_id="t1",camera_id="c2",state="unreachable"}'
+        values: '0x10'
+      - series: 'wm_sg_camera_state{tenant_id="t1",camera_id="c2",state="offline"}'
+        values: '1x10'
+      - series: 'wm_sg_camera_state{tenant_id="t1",camera_id="c2",state="online"}'
+        values: '0x10'
+    promql_expr_test:
+      - expr: wm:camera_sli_bad:gauge
+        eval_time: 5m
+        exp_samples:
+          - labels: 'wm:camera_sli_bad:gauge{tenant_id="t1",camera_id="c1"}'
+            value: 0
+          - labels: 'wm:camera_sli_bad:gauge{tenant_id="t1",camera_id="c2"}'
+            value: 1
+      - expr: wm:camera_customer_outage:gauge
+        eval_time: 5m
+        exp_samples:
+          - labels: 'wm:camera_customer_outage:gauge{tenant_id="t1",camera_id="c1"}'
+            value: 1
+          - labels: 'wm:camera_customer_outage:gauge{tenant_id="t1",camera_id="c2"}'
+            value: 0
+      - expr: wm:analysed_cameras:count
+        eval_time: 5m
+        exp_samples:
+          - labels: 'wm:analysed_cameras:count{tenant_id="t1"}'
+            value: 2
+  - name: Critical alert latency p95 above 30s pages
+    interval: 1m
+    input_series:
+      - series: 'wm_alert_delivery_latency_seconds_bucket{severity="critical",channel="whatsapp",le="30"}'
+        values: '0+5x30'
+      - series: 'wm_alert_delivery_latency_seconds_bucket{severity="critical",channel="whatsapp",le="60"}'
+        values: '0+9x30'
+      - series: 'wm_alert_delivery_latency_seconds_bucket{severity="critical",channel="whatsapp",le="+Inf"}'
+        values: '0+10x30'
+      - series: 'wm_alert_delivery_latency_seconds_count{severity="critical",channel="whatsapp"}'
+        values: '0+10x30'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: AlertLatencyP95Above30s
+        exp_alerts:
+          - exp_labels: { severity: page, slo: alert-latency-p95 }
+            exp_annotations:
+              summary: "Critical alert p95 latency 1m 0s (> 30 s)"
+              runbook_url: https://github.com/watchman-ai/watchman/blob/main/docs/runbooks/whatsapp-number-ban.md
+  - name: WAL archive age breach pages (RPO)
+    interval: 1m
+    input_series:
+      - series: 'pg_stat_archiver_last_archive_age{instance="db"}'
+        values: '100+60x30'
+      - series: 'pg_stat_archiver_failed_count{instance="db"}'
+        values: '0x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: WalArchiveRPOBreached
+        exp_alerts:
+          - exp_labels: { severity: page, slo: rpo, instance: db }
+            exp_annotations:
+              summary: "WAL archiving stalled or failing: RPO 15 min breached"
+              runbook_url: https://github.com/watchman-ai/watchman/blob/main/docs/runbooks/db-restore-pitr.md

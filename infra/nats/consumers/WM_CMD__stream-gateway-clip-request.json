@@ -1,0 +1,22 @@
+{
+  "durable_name": "stream-gateway-clip-request",
+  "description": "stream-gateway-clip-request on wm.cmd.clip.request",
+  "filter_subject": "wm.cmd.clip.request",
+  "deliver_policy": "all",
+  "ack_policy": "explicit",
+  "ack_wait": 1000000000,
+  "max_deliver": 8,
+  "backoff": [
+    1000000000,
+    5000000000,
+    15000000000,
+    30000000000,
+    60000000000,
+    60000000000,
+    60000000000
+  ],
+  "replay_policy": "instant",
+  "max_ack_pending": 1000,
+  "max_waiting": 512,
+  "num_replicas": 0
+}

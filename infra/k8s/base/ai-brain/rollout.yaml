@@ -1,0 +1,141 @@
+# ai-brain: agentic WhatsApp assistant, AI router, event captioning/embeddings, MCP server.
+# Argo Rollouts canary with analysis on error rate and p95 latency (assistant SLO: 15 s text).
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: ai-brain
+  namespace: watchman
+  labels: { app.kubernetes.io/name: ai-brain, app.kubernetes.io/component: assistant }
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels: { app.kubernetes.io/name: ai-brain }
+  strategy:
+    canary:
+      maxSurge: 1
+      maxUnavailable: 0
+      analysis:
+        templates:
+          - templateName: wm-error-rate
+          - templateName: wm-latency-p95
+        startingStep: 1
+        args:
+          - { name: service, value: ai-brain }
+          - { name: latency-threshold-seconds, value: "8" }
+          - name: canary-hash
+            valueFrom: { podTemplateHashValue: Latest }
+      steps:
+        - setWeight: 10
+        - pause: { duration: 5m }
+        - setWeight: 25
+        - pause: { duration: 10m }
+        - setWeight: 50
+        - pause: { duration: 10m }
+        - setWeight: 100
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ai-brain
+        app.kubernetes.io/part-of: watchman
+        watchman.io/db-client: "true"
+        watchman.io/nats-client: "true"
+        watchman.io/internet-egress: "https"
+      annotations:
+        kubectl.kubernetes.io/default-container: ai-brain
+    spec:
+      serviceAccountName: ai-brain
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: { matchLabels: { app.kubernetes.io/name: ai-brain } }
+      containers:
+        - name: ai-brain
+          image: ghcr.io/watchman-ai/ai-brain:latest   # pinned by digest in overlays
+          # ai-brain talks to Vertex AI (asia-south1), Claude, OpenAI, Azure, Bedrock, Sarvam over 443 and to in-cluster vLLM.
+          imagePullPolicy: IfNotPresent
+          ports:
+            - { name: http, containerPort: 8070 }
+          envFrom:
+            - configMapRef: { name: wm-common }
+            - secretRef: { name: wm-ai-brain-env }
+          env:
+            - { name: WM_HTTP_ADDR, value: "0.0.0.0:8070" }
+            - { name: WM_LOG_LEVEL, value: info }
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: service.name=ai-brain,deployment.environment=$(WM_ENV)
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { cpu: "2", memory: 1536Mi }
+          startupProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 2
+          lifecycle:
+            preStop:
+              sleep: { seconds: 5 }   # let endpoints/cloudflared drain before SIGTERM
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 64Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ai-brain
+  namespace: watchman
+  labels: { app.kubernetes.io/name: ai-brain }
+spec:
+  selector: { app.kubernetes.io/name: ai-brain }
+  ports:
+    - { name: http, port: 8070, targetPort: http }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: ai-brain
+  namespace: watchman
+spec:
+  scaleTargetRef: { apiVersion: argoproj.io/v1alpha1, kind: Rollout, name: ai-brain }
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 70 } }
+    - type: Resource
+      resource: { name: memory, target: { type: Utilization, averageUtilization: 80 } }
+  behavior:
+    scaleDown: { stabilizationWindowSeconds: 300 }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: ai-brain
+  namespace: watchman
+spec:
+  minAvailable: 1
+  selector: { matchLabels: { app.kubernetes.io/name: ai-brain } }

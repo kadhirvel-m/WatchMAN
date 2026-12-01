@@ -1,0 +1,121 @@
+# Argo Rollouts analysis (Prometheus). Canary pods are told apart by the
+# rollouts_pod_template_hash label, which ServiceMonitors copy from the pod label
+# (podTargetLabels in monitoring.yaml). Services prefix their own metric namespace
+# (wm_gateway_*, ...), so HTTP metrics are matched by __name__ regex; status label = HTTP code.
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: wm-error-rate
+  namespace: watchman
+spec:
+  args:
+    - name: service
+    - name: canary-hash
+    - name: max-error-ratio
+      value: "0.01"
+  metrics:
+    - name: canary-5xx-ratio
+      interval: 1m
+      count: 0                 # run for the whole canary (background analysis)
+      failureLimit: 2
+      inconclusiveLimit: 3
+      successCondition: "len(result) == 0 || isNaN(result[0]) || result[0] <= {{args.max-error-ratio}}"
+      provider:
+        prometheus:
+          address: http://kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090
+          timeout: 20
+          query: |
+            sum(rate({__name__=~"wm_.*http_requests_total",service="{{args.service}}",status=~"5..",rollouts_pod_template_hash="{{args.canary-hash}}"}[2m]))
+            /
+            sum(rate({__name__=~"wm_.*http_requests_total",service="{{args.service}}",rollouts_pod_template_hash="{{args.canary-hash}}"}[2m]))
+    - name: canary-restarts
+      interval: 1m
+      count: 0
+      failureLimit: 0
+      successCondition: "len(result) == 0 || result[0] < 1"
+      provider:
+        prometheus:
+          address: http://kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090
+          query: |
+            sum(increase(kube_pod_container_status_restarts_total{namespace="watchman",pod=~"{{args.service}}-{{args.canary-hash}}-.*"}[5m]))
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: wm-latency-p95
+  namespace: watchman
+spec:
+  args:
+    - name: service
+    - name: canary-hash
+    - name: latency-threshold-seconds
+      value: "0.5"
+  metrics:
+    - name: canary-p95-latency
+      interval: 1m
+      count: 0
+      failureLimit: 2
+      inconclusiveLimit: 3
+      successCondition: "len(result) == 0 || isNaN(result[0]) || result[0] <= {{args.latency-threshold-seconds}}"
+      provider:
+        prometheus:
+          address: http://kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090
+          query: |
+            histogram_quantile(0.95, sum by (le) (rate({__name__=~"wm_.*http_request_duration_seconds_bucket",service="{{args.service}}",rollouts_pod_template_hash="{{args.canary-hash}}"}[2m])))
+---
+# vision-worker canary (StatefulSet partition). Run as a standalone AnalysisRun by
+# scripts/vision-canary.sh against the highest-ordinal pod for 20 minutes.
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: wm-vision-canary
+  namespace: watchman
+spec:
+  args:
+    - name: canary-pod
+    - name: baseline-regex
+  metrics:
+    - name: no-restarts
+      interval: 2m
+      count: 10
+      failureLimit: 0
+      successCondition: "len(result) == 0 || result[0] < 1"
+      provider:
+        prometheus:
+          address: http://kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090
+          query: sum(increase(kube_pod_container_status_restarts_total{namespace="watchman",pod="{{args.canary-pod}}"}[10m]))
+    - name: frames-processed
+      interval: 2m
+      count: 10
+      failureLimit: 2
+      # canary must process frames at >= 80% of the per-pod baseline rate
+      successCondition: "len(result) > 0 && result[0] >= 0.8"
+      provider:
+        prometheus:
+          address: http://kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090
+          query: |
+            sum(rate(wm_vw_frames_analysed_total{pod="{{args.canary-pod}}"}[5m]))
+            /
+            clamp_min(avg(sum by (pod) (rate(wm_vw_frames_analysed_total{pod=~"{{args.baseline-regex}}"}[5m]))), 0.001)
+    - name: inference-p95
+      interval: 2m
+      count: 10
+      failureLimit: 2
+      successCondition: "len(result) == 0 || isNaN(result[0]) || result[0] <= 0.25"
+      provider:
+        prometheus:
+          address: http://kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090
+          query: histogram_quantile(0.95, sum by (le) (rate(wm_vw_inference_seconds_bucket{pod="{{args.canary-pod}}"}[5m])))
+    - name: event-rate-sane
+      interval: 2m
+      count: 10
+      failureLimit: 2
+      # alert-storm guard (A05/A08): canary may not emit > 3x the baseline per-pod event rate
+      successCondition: "len(result) == 0 || isNaN(result[0]) || result[0] <= 3"
+      provider:
+        prometheus:
+          address: http://kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090
+          query: |
+            sum(rate(wm_vw_events_published_total{pod="{{args.canary-pod}}"}[10m]))
+            /
+            clamp_min(avg(sum by (pod) (rate(wm_vw_events_published_total{pod=~"{{args.baseline-regex}}"}[10m]))), 0.0001)

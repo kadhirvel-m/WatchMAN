@@ -1,0 +1,35 @@
+# Velero: cluster state + PVC file-system backups (kopia) to GCS asia-south1 (data stays in India).
+# Postgres is NOT backed up here (WAL-G PITR owns it; RPO 15 min) - its PVC is excluded.
+initContainers:
+  - name: velero-plugin-for-gcp
+    image: velero/velero-plugin-for-gcp:v1.11.0
+    volumeMounts: [{ mountPath: /target, name: plugins }]
+deployNodeAgent: true
+configuration:
+  backupStorageLocation:
+    - { name: gcs, provider: gcp, bucket: watchman-prod-velero, default: true, config: { serviceAccount: velero@watchman-prod.iam.gserviceaccount.com } }
+  volumeSnapshotLocation: []
+  defaultVolumesToFsBackup: false
+  uploaderType: kopia
+credentials:
+  existingSecret: velero-gcs
+metrics:
+  enabled: true
+  serviceMonitor: { enabled: true, additionalLabels: { release: kube-prometheus-stack } }
+schedules:
+  cluster-daily:
+    schedule: "0 21 * * *"          # 02:30 IST
+    template:
+      ttl: 720h
+      includedNamespaces: [watchman, watchman-edge, watchman-data, nats, monitoring, argocd, kube-system, storage]
+      excludedResources: [events, events.events.k8s.io]
+      labelSelector:
+        matchExpressions: [{ key: app.kubernetes.io/name, operator: NotIn, values: [supabase-db, backup-verify] }]
+      snapshotVolumes: false
+      defaultVolumesToFsBackup: false
+  evidence-clips-daily:              # SeaweedFS volumes (clips/evidence, P08) file-level off-site copy
+    schedule: "0 22 * * *"
+    template:
+      ttl: 2160h                     # 90 d (max customer retention tier is enforced in DB/storage)
+      includedNamespaces: [storage]
+      defaultVolumesToFsBackup: true

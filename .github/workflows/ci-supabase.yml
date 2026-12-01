@@ -1,0 +1,67 @@
+# Database: apply every migration to a real Supabase Postgres, run pgTAP (RLS / tenant isolation, P05).
+name: ci-supabase
+on:
+  pull_request:
+    paths: ["supabase/**", "infra/compose/supabase/**", ".github/workflows/ci-supabase.yml"]
+  push:
+    branches: [main]
+    paths: ["supabase/**", "infra/compose/supabase/**", ".github/workflows/ci-supabase.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  pgtap:
+    name: pgTAP suite (supabase/tests/run.sh, PostgreSQL 16 + shim)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Install PostgreSQL 16 + pgvector + pgTAP
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y --no-install-recommends postgresql-16 postgresql-16-pgvector postgresql-16-pgtap
+      - name: Run pgTAP tests (RLS isolation P05, audit P08, retention, DPDP P09/P10, idempotency A06)
+        run: sudo -E bash supabase/tests/run.sh
+
+  migrations:
+    name: migrations on the production image (supabase/postgres)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      db:
+        image: supabase/postgres:15.8.1.020
+        env:
+          POSTGRES_PASSWORD: postgres
+          JWT_SECRET: ci-only-jwt-secret-not-used-anywhere-else-000
+          JWT_EXP: "900"
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -h localhost"
+          --health-interval 5s --health-timeout 5s --health-retries 30
+    env:
+      DATABASE_URL: postgres://supabase_admin:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Install psql + pg_prove
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends postgresql-client libtap-parser-sourcehandler-pgtap-perl
+      - name: Infra bootstrap SQL (roles, ops heartbeat)
+        env:
+          POSTGRES_PASSWORD: postgres
+          PGPASSWORD: postgres
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f infra/compose/supabase/watchman.sql
+      - name: Apply migrations (twice, to prove idempotent tracking)
+        run: |
+          MIGRATIONS_DIR=supabase/migrations sh infra/compose/supabase/migrate.sh
+          MIGRATIONS_DIR=supabase/migrations sh infra/compose/supabase/migrate.sh
+      - name: Every public table has RLS enabled (P05)
+        run: |
+          n=$(psql "$DATABASE_URL" -tAc "select count(*) from pg_tables where schemaname='public' and not rowsecurity")
+          psql "$DATABASE_URL" -c "select tablename from pg_tables where schemaname='public' and not rowsecurity"
+          test "$n" = "0"
+      - name: Seed applies cleanly
+        run: |
+          if [ -f supabase/seed.sql ]; then psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f supabase/seed.sql; fi

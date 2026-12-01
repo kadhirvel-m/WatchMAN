@@ -1,0 +1,547 @@
+# WatchMAN full local development stack.
+#
+#   make dev-env   # generate infra/compose/.env with random secrets (once)
+#   make dev-up    # docker compose up -d --build
+#   make dev-down
+#
+# Profiles:   (default)  everything needed to run the product end-to-end on a laptop (CPU inference)
+#             objstore   MinIO S3 (set STORAGE_BACKEND=s3)          gpu: see docker-compose.gpu.yml
+# Ports bind to 127.0.0.1 only. Nothing here is production configuration; see infra/k8s.
+# Alternative for the database stack: `supabase start` (Supabase CLI) and point WM_SUPABASE_URL /
+# WM_DATABASE_URL at it, then `docker compose up` with `--scale db=0` (see README).
+
+name: watchman
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+x-hardening: &hardening
+  restart: unless-stopped
+  logging: *logging
+  security_opt: ["no-new-privileges:true"]
+
+x-wm-common-env: &wm-env
+  WM_ENV: ${WM_ENV:-dev}
+  WM_ENVIRONMENT: ${WM_ENV:-dev}
+  WM_LOG_LEVEL: ${WM_LOG_LEVEL:-info}
+  WM_SUPABASE_URL: http://kong:8000
+  WM_SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
+  WM_JWT_SECRET: ${JWT_SECRET}
+  WM_DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@db:5432/postgres?sslmode=disable
+  WM_OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+  WM_INTERNAL_TOKEN: ${WM_INTERNAL_TOKEN}
+  WM_INTERNAL_API_TOKEN: ${WM_INTERNAL_TOKEN}
+  WM_STREAM_GATEWAY_URL: http://stream-gateway:8090
+  WM_AI_BRAIN_URL: http://ai-brain:8070
+  WM_GATEWAY_URL: http://gateway:8080
+  TZ: UTC
+
+services:
+  # ------------------------------------------------------------------ event bus
+  nats:
+    <<: *hardening
+    image: nats:2.10.22-alpine
+    command: ["-c", "/etc/nats/nats.conf"]
+    environment:
+      NATS_SERVER_NAME: wm-dev-nats
+      NATS_SYS_PASSWORD: ${NATS_SYS_PASSWORD}
+      NATS_ADMIN_PASSWORD: ${NATS_ADMIN_PASSWORD}
+      NATS_GATEWAY_PASSWORD: ${NATS_GATEWAY_PASSWORD}
+      NATS_NOTIFIER_PASSWORD: ${NATS_NOTIFIER_PASSWORD}
+      NATS_STREAM_GATEWAY_PASSWORD: ${NATS_STREAM_GATEWAY_PASSWORD}
+      NATS_VISION_WORKER_PASSWORD: ${NATS_VISION_WORKER_PASSWORD}
+      NATS_AI_BRAIN_PASSWORD: ${NATS_AI_BRAIN_PASSWORD}
+    volumes:
+      - ../nats/nats.conf:/etc/nats/nats.conf:ro
+      - nats-data:/data
+    ports: ["127.0.0.1:4222:4222", "127.0.0.1:8222:8222"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8222/healthz?js-enabled-only=true"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  nats-bootstrap:
+    image: natsio/nats-box:0.14.5
+    restart: "no"
+    logging: *logging
+    entrypoint: ["/bin/sh", "/bootstrap/bootstrap.sh"]
+    environment:
+      NATS_URL: nats://nats:4222
+      NATS_USER: admin
+      NATS_PASSWORD: ${NATS_ADMIN_PASSWORD}
+      WM_NATS_REPLICAS: "1"
+      BOOTSTRAP_DIR: /bootstrap
+    volumes:
+      - ../nats:/bootstrap:ro
+    depends_on:
+      nats: { condition: service_healthy }
+
+  nats-exporter:
+    <<: *hardening
+    image: natsio/prometheus-nats-exporter:0.15.0
+    command: ["-varz", "-connz", "-jsz=all", "-healthz", "-port", "7777", "http://nats:8222"]
+    depends_on: [nats]
+
+  # ------------------------------------------------------------- Supabase (minimal self-hosted set)
+  db:
+    <<: *hardening
+    image: supabase/postgres:15.8.1.020
+    command:
+      - postgres
+      - -c
+      - config_file=/etc/postgresql/postgresql.conf
+      - -c
+      - log_min_messages=warning
+      - -c
+      - shared_preload_libraries=pg_stat_statements,pgaudit,plpgsql,plpgsql_check,pg_cron,pg_net,pgsodium,timescaledb,auto_explain,supautils,vault
+    environment:
+      POSTGRES_HOST: /var/run/postgresql
+      PGPORT: "5432"
+      POSTGRES_PORT: "5432"
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: postgres
+      POSTGRES_DB: postgres
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXP: ${JWT_EXPIRY:-900}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./supabase/realtime.sql:/docker-entrypoint-initdb.d/migrations/99-realtime.sql:ro
+      - ./supabase/roles.sql:/docker-entrypoint-initdb.d/init-scripts/99-roles.sql:ro
+      - ./supabase/jwt.sql:/docker-entrypoint-initdb.d/init-scripts/99-jwt.sql:ro
+      - ./supabase/watchman.sql:/docker-entrypoint-initdb.d/migrations/99-watchman.sql:ro
+    ports: ["127.0.0.1:54322:5432"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  db-migrate:
+    image: supabase/postgres:15.8.1.020
+    restart: "no"
+    logging: *logging
+    entrypoint: ["/bin/sh", "/scripts/migrate.sh"]
+    environment:
+      DATABASE_URL: postgres://supabase_admin:${POSTGRES_PASSWORD}@db:5432/postgres?sslmode=disable
+      MIGRATIONS_DIR: /supabase/migrations
+      SEED_FILE: /supabase/seed.sql
+    volumes:
+      - ./supabase/migrate.sh:/scripts/migrate.sh:ro
+      - ../../supabase:/supabase:ro
+    depends_on:
+      db: { condition: service_healthy }
+
+  auth:
+    <<: *hardening
+    image: supabase/gotrue:v2.164.0
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: "9999"
+      API_EXTERNAL_URL: ${API_EXTERNAL_URL}
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${POSTGRES_PASSWORD}@db:5432/postgres
+      GOTRUE_SITE_URL: ${SITE_URL}
+      GOTRUE_URI_ALLOW_LIST: ${SITE_URL}
+      GOTRUE_DISABLE_SIGNUP: "true"           # tenants are provisioned by admins / invites only
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_EXP: ${JWT_EXPIRY:-900}
+      GOTRUE_JWT_SECRET: ${JWT_SECRET}
+      GOTRUE_SECURITY_REFRESH_TOKEN_ROTATION_ENABLED: "true"
+      GOTRUE_SECURITY_REFRESH_TOKEN_REUSE_INTERVAL: "10"
+      GOTRUE_MFA_TOTP_ENROLL_ENABLED: "true"
+      GOTRUE_MFA_TOTP_VERIFY_ENABLED: "true"
+      GOTRUE_RATE_LIMIT_VERIFY: "30"
+      GOTRUE_RATE_LIMIT_TOKEN_REFRESH: "150"
+      GOTRUE_PASSWORD_MIN_LENGTH: "12"
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      GOTRUE_MAILER_AUTOCONFIRM: "false"
+      GOTRUE_SMTP_HOST: mailpit
+      GOTRUE_SMTP_PORT: "1025"
+      GOTRUE_SMTP_ADMIN_EMAIL: admin@watchman.local
+      GOTRUE_SMTP_SENDER_NAME: WatchMAN
+      GOTRUE_MAILER_URLPATHS_INVITE: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_CONFIRMATION: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_RECOVERY: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_EMAIL_CHANGE: /auth/v1/verify
+      GOTRUE_EXTERNAL_PHONE_ENABLED: "false"
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:9999/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  rest:
+    <<: *hardening
+    image: postgrest/postgrest:v12.2.3
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${POSTGRES_PASSWORD}@db:5432/postgres
+      PGRST_DB_SCHEMAS: public,storage,graphql_public
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_JWT_SECRET: ${JWT_SECRET}
+      PGRST_DB_USE_LEGACY_GUCS: "false"
+      PGRST_APP_SETTINGS_JWT_SECRET: ${JWT_SECRET}
+      PGRST_APP_SETTINGS_JWT_EXP: ${JWT_EXPIRY:-900}
+      PGRST_DB_MAX_ROWS: "1000"
+    command: ["postgrest"]
+
+  realtime:
+    <<: *hardening
+    image: supabase/realtime:v2.33.58
+    depends_on:
+      db: { condition: service_healthy }
+    networks:
+      default:
+        aliases: [realtime-dev.supabase-realtime]
+    environment:
+      PORT: "4000"
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_USER: supabase_admin
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      DB_NAME: postgres
+      DB_AFTER_CONNECT_QUERY: "SET search_path TO _realtime"
+      DB_ENC_KEY: ${REALTIME_DB_ENC_KEY}
+      API_JWT_SECRET: ${JWT_SECRET}
+      SECRET_KEY_BASE: ${SECRET_KEY_BASE}
+      ERL_AFLAGS: -proto_dist inet_tcp
+      DNS_NODES: "''"
+      RLIMIT_NOFILE: "10000"
+      APP_NAME: realtime
+      SEED_SELF_HOST: "true"
+      RUN_JANITOR: "true"
+
+  storage:
+    <<: *hardening
+    image: supabase/storage-api:v1.11.13
+    depends_on:
+      db: { condition: service_healthy }
+      rest: { condition: service_started }
+    environment:
+      ANON_KEY: ${ANON_KEY}
+      SERVICE_KEY: ${SERVICE_ROLE_KEY}
+      POSTGREST_URL: http://rest:3000
+      PGRST_JWT_SECRET: ${JWT_SECRET}
+      DATABASE_URL: postgres://supabase_storage_admin:${POSTGRES_PASSWORD}@db:5432/postgres
+      FILE_SIZE_LIMIT: "209715200"           # 200 MB (120 s main-stream clip upper bound)
+      STORAGE_BACKEND: ${STORAGE_BACKEND:-file}
+      FILE_STORAGE_BACKEND_PATH: /var/lib/storage
+      GLOBAL_S3_BUCKET: watchman
+      GLOBAL_S3_ENDPOINT: http://minio:9000
+      GLOBAL_S3_FORCE_PATH_STYLE: "true"
+      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
+      AWS_DEFAULT_REGION: ap-south-1
+      TENANT_ID: stub
+      REGION: ap-south-1
+      ENABLE_IMAGE_TRANSFORMATION: "false"
+    volumes:
+      - storage-data:/var/lib/storage
+
+  meta:
+    <<: *hardening
+    image: supabase/postgres-meta:v0.84.2
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      PG_META_PORT: "8080"
+      PG_META_DB_HOST: db
+      PG_META_DB_PORT: "5432"
+      PG_META_DB_NAME: postgres
+      PG_META_DB_USER: supabase_admin
+      PG_META_DB_PASSWORD: ${POSTGRES_PASSWORD}
+
+  studio:
+    <<: *hardening
+    image: supabase/studio:20241202-71e5240
+    depends_on: [meta]
+    environment:
+      STUDIO_PG_META_URL: http://meta:8080
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      DEFAULT_ORGANIZATION_NAME: WatchMAN
+      DEFAULT_PROJECT_NAME: watchman-dev
+      SUPABASE_URL: http://kong:8000
+      SUPABASE_PUBLIC_URL: ${API_EXTERNAL_URL}
+      SUPABASE_ANON_KEY: ${ANON_KEY}
+      SUPABASE_SERVICE_KEY: ${SERVICE_ROLE_KEY}
+      AUTH_JWT_SECRET: ${JWT_SECRET}
+      NEXT_PUBLIC_ENABLE_LOGS: "false"
+
+  kong:
+    <<: *hardening
+    image: kong:2.8.1
+    depends_on: [auth, rest, storage, meta]
+    entrypoint: >
+      bash -c 'eval "echo \"$$(cat /home/kong/temp.yml)\"" > /home/kong/kong.yml && /docker-entrypoint.sh kong docker-start'
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: /home/kong/kong.yml
+      KONG_DNS_ORDER: LAST,A,CNAME
+      KONG_PLUGINS: request-transformer,cors,key-auth,acl,basic-auth
+      KONG_NGINX_PROXY_PROXY_BUFFER_SIZE: 160k
+      KONG_NGINX_PROXY_PROXY_BUFFERS: 64 160k
+      SUPABASE_ANON_KEY: ${ANON_KEY}
+      SUPABASE_SERVICE_KEY: ${SERVICE_ROLE_KEY}
+      DASHBOARD_USERNAME: ${DASHBOARD_USERNAME}
+      DASHBOARD_PASSWORD: ${DASHBOARD_PASSWORD}
+    volumes:
+      - ./supabase/kong.yml:/home/kong/temp.yml:ro
+    ports: ["127.0.0.1:8000:8000"]
+
+  mailpit:
+    <<: *hardening
+    image: axllent/mailpit:v1.21.5
+    ports: ["127.0.0.1:8025:8025"]
+
+  minio:
+    <<: *hardening
+    profiles: [objstore]
+    image: minio/minio:RELEASE.2024-11-07T00-52-20Z
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    volumes: [minio-data:/data]
+    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
+
+  postgres-exporter:
+    <<: *hardening
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.16.0
+    environment:
+      DATA_SOURCE_NAME: postgresql://wm_metrics:${POSTGRES_PASSWORD}@db:5432/postgres?sslmode=disable
+    depends_on:
+      db: { condition: service_healthy }
+
+  # ------------------------------------------------------------------ fake cameras / DVRs
+  mediamtx:
+    <<: *hardening
+    image: bluenviron/mediamtx:1.9.3-ffmpeg
+    volumes:
+      - ./mediamtx/mediamtx.yml:/mediamtx.yml:ro
+      - ./mediamtx/fakecam.sh:/scripts/fakecam.sh:ro
+      - ${WM_FAKECAM_MEDIA_DIR:-./mediamtx/media}:/media:ro
+
+  dvr-xmeye:
+    <<: *hardening
+    build: { context: ./dvr-sim }
+    image: watchman/dvr-sim:dev
+    environment:
+      DVR_VENDOR: xmeye
+      DVR_USERNAME: ${DVR_USERNAME:-admin}
+      DVR_PASSWORD: ${DVR_PASSWORD}
+      DVR_MAX_SESSIONS: ${DVR_MAX_SESSIONS:-2}
+      DVR_UPSTREAM_HOST: mediamtx
+    depends_on: [mediamtx]
+    sysctls: { net.ipv4.ip_unprivileged_port_start: 0 }   # bind :554 as non-root
+    ports: ["127.0.0.1:5541:554"]
+
+  dvr-dahua:
+    <<: *hardening
+    image: watchman/dvr-sim:dev
+    environment:
+      DVR_VENDOR: dahua
+      DVR_USERNAME: ${DVR_USERNAME:-admin}
+      DVR_PASSWORD: ${DVR_PASSWORD}
+      DVR_MAX_SESSIONS: ${DVR_MAX_SESSIONS:-2}
+      DVR_UPSTREAM_HOST: mediamtx
+    depends_on: [mediamtx, dvr-xmeye]
+    sysctls: { net.ipv4.ip_unprivileged_port_start: 0 }
+    ports: ["127.0.0.1:5542:554"]
+
+  # ------------------------------------------------------------------ WatchMAN services
+  stream-gateway:
+    <<: *hardening
+    build: { context: ../../services/stream-gateway }
+    image: watchman/stream-gateway:dev
+    environment:
+      <<: *wm-env
+      WM_HTTP_ADDR: 0.0.0.0:8090
+      WM_NATS_URL: nats://stream-gateway:${NATS_STREAM_GATEWAY_PASSWORD}@nats:4222
+      WM_CREDENTIALS_KEY: ${WM_CREDENTIALS_KEY}
+      WM_SEGMENT_DIR: /var/lib/wm/segments
+      WM_CAMERA_QUOTA_MB: "512"
+    volumes: [segments:/var/lib/wm/segments]
+    depends_on:
+      nats-bootstrap: { condition: service_completed_successfully }
+      db-migrate: { condition: service_completed_successfully }
+    ports: ["127.0.0.1:8090:8090"]
+
+  vision-worker:
+    <<: *hardening
+    build: { context: ../../services/vision-worker }
+    image: watchman/vision-worker:dev
+    environment:
+      <<: *wm-env
+      WM_NATS_URL: nats://vision-worker:${NATS_VISION_WORKER_PASSWORD}@nats:4222
+      WM_LOG_LEVEL: INFO
+      WM_DEVICE: ${WM_DEVICE:-cpu}
+      WM_WORKER_INDEX: "0"
+      WM_WORKER_COUNT: "1"
+      WM_METRICS_PORT: "9100"
+    depends_on:
+      nats-bootstrap: { condition: service_completed_successfully }
+      stream-gateway: { condition: service_started }
+
+  ai-brain:
+    <<: *hardening
+    build: { context: ../../services/ai-brain }
+    image: watchman/ai-brain:dev
+    environment:
+      <<: *wm-env
+      WM_HTTP_ADDR: 0.0.0.0:8070
+      WM_NATS_URL: nats://ai-brain:${NATS_AI_BRAIN_PASSWORD}@nats:4222
+      WM_AI_DEFAULT_PROVIDER: ${WM_AI_DEFAULT_PROVIDER:-stub}
+      WM_ENABLE_FAKE_PROVIDER: "true"
+      WM_VERTEX_PROJECT: ${WM_VERTEX_PROJECT:-}
+      WM_VERTEX_LOCATION: ${WM_VERTEX_LOCATION:-asia-south1}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    depends_on:
+      nats-bootstrap: { condition: service_completed_successfully }
+      db-migrate: { condition: service_completed_successfully }
+    ports: ["127.0.0.1:8070:8070"]
+
+  gateway:
+    <<: *hardening
+    build: { context: ../../services/gateway }
+    image: watchman/gateway:dev
+    environment:
+      <<: *wm-env
+      WM_HTTP_ADDR: 0.0.0.0:8080
+      WM_NATS_URL: nats://gateway:${NATS_GATEWAY_PASSWORD}@nats:4222
+      WM_WHATSAPP_APP_SECRET: ${WM_WHATSAPP_APP_SECRET:-}
+      WM_WHATSAPP_VERIFY_TOKEN: ${WM_WHATSAPP_VERIFY_TOKEN:-}
+    depends_on:
+      nats-bootstrap: { condition: service_completed_successfully }
+      db-migrate: { condition: service_completed_successfully }
+    ports: ["127.0.0.1:8080:8080"]
+
+  notifier:
+    <<: *hardening
+    build: { context: ../../services/notifier }
+    image: watchman/notifier:dev
+    environment:
+      <<: *wm-env
+      WM_HTTP_ADDR: 0.0.0.0:8081
+      WM_NATS_URL: nats://notifier:${NATS_NOTIFIER_PASSWORD}@nats:4222
+      WM_WHATSAPP_PHONE_NUMBER_ID: ${WM_WHATSAPP_PHONE_NUMBER_ID:-}
+      WM_WHATSAPP_ACCESS_TOKEN: ${WM_WHATSAPP_ACCESS_TOKEN:-}
+    depends_on:
+      nats-bootstrap: { condition: service_completed_successfully }
+      db-migrate: { condition: service_completed_successfully }
+    ports: ["127.0.0.1:8081:8081"]
+
+  web:
+    <<: *hardening
+    build: { context: ../../apps/web }
+    image: watchman/web:dev
+    environment:
+      NEXT_PUBLIC_SUPABASE_URL: ${API_EXTERNAL_URL}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${ANON_KEY}
+      NEXT_PUBLIC_API_BASE_URL: http://localhost:8080/api/v1
+      WM_GATEWAY_URL: http://gateway:8080
+      WM_LOG_LEVEL: ${WM_LOG_LEVEL:-info}
+    depends_on: [gateway, kong]
+    ports: ["127.0.0.1:3000:3000"]
+
+  # ------------------------------------------------------------------ observability
+  prometheus:
+    <<: *hardening
+    image: prom/prometheus:v2.55.1
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=15d
+      - --web.enable-remote-write-receiver
+      - --enable-feature=exemplar-storage
+    volumes:
+      - ../observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../observability/prometheus/rules:/etc/prometheus/rules:ro
+      - prometheus-data:/prometheus
+    ports: ["127.0.0.1:9090:9090"]
+
+  alertmanager:
+    <<: *hardening
+    image: prom/alertmanager:v0.27.0
+    command: ["--config.file=/etc/alertmanager/alertmanager.yml", "--storage.path=/alertmanager"]
+    environment:
+      WM_INTERNAL_TOKEN: ${WM_INTERNAL_TOKEN}
+    entrypoint:
+      - /bin/sh
+      - -c
+      - mkdir -p /etc/alertmanager/secrets && printf '%s' "$$WM_INTERNAL_TOKEN" > /etc/alertmanager/secrets/internal_token && exec /bin/alertmanager "$$@"
+      - --
+    volumes:
+      - ../observability/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ../observability/alertmanager/templates:/etc/alertmanager/templates:ro
+    ports: ["127.0.0.1:9093:9093"]
+
+  loki:
+    <<: *hardening
+    image: grafana/loki:3.3.0
+    command: ["-config.file=/etc/loki/loki.yml"]
+    volumes:
+      - ../observability/loki/loki.yml:/etc/loki/loki.yml:ro
+      - loki-data:/loki
+
+  alloy:
+    <<: *hardening
+    image: grafana/alloy:v1.5.0
+    command: ["run", "--server.http.listen-addr=0.0.0.0:12345", "--storage.path=/var/lib/alloy/data", "/etc/alloy/config.alloy"]
+    volumes:
+      - ../observability/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on: [loki]
+
+  tempo:
+    <<: *hardening
+    image: grafana/tempo:2.6.1
+    command: ["-config.file=/etc/tempo/tempo.yml"]
+    volumes:
+      - ../observability/tempo/tempo.yml:/etc/tempo/tempo.yml:ro
+      - tempo-data:/var/tempo
+
+  otel-collector:
+    <<: *hardening
+    image: otel/opentelemetry-collector-contrib:0.114.0
+    command: ["--config=/etc/otelcol/config.yml"]
+    volumes:
+      - ../observability/otel/collector.yml:/etc/otelcol/config.yml:ro
+    depends_on: [tempo]
+
+  grafana:
+    <<: *hardening
+    image: grafana/grafana-oss:11.3.1
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_DATE_FORMATS_DEFAULT_TIMEZONE: Asia/Kolkata
+      GF_FEATURE_TOGGLES_ENABLE: traceToMetrics
+    volumes:
+      - ../observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    depends_on: [prometheus, loki, tempo]
+    ports: ["127.0.0.1:3001:3000"]
+
+volumes:
+  nats-data:
+  db-data:
+  storage-data:
+  minio-data:
+  segments:
+  prometheus-data:
+  loki-data:
+  tempo-data:
+  grafana-data:

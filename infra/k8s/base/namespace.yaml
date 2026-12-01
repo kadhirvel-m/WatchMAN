@@ -1,0 +1,29 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: watchman
+  labels:
+    # Pod Security Standards: restricted, enforced (P05 / least privilege)
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+    watchman.io/zone: app
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: watchman-edge
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    watchman.io/zone: edge
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: watchman-data
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    watchman.io/zone: data

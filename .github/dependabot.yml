@@ -1,0 +1,59 @@
+# Weekly dependency updates, grouped to keep PR noise low. Security updates are always
+# raised immediately (repository setting "Dependabot security updates" = on).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday, time: "04:00", timezone: Asia/Kolkata }
+    groups: { actions: { patterns: ["*"] } }
+    commit-message: { prefix: "ci(deps)" }
+  - package-ecosystem: gomod
+    directories: [/services/gateway, /services/notifier]
+    schedule: { interval: weekly, day: monday, time: "04:00", timezone: Asia/Kolkata }
+    groups: { go-minor: { update-types: [minor, patch] } }
+    commit-message: { prefix: "build(deps)" }
+  - package-ecosystem: cargo
+    directory: /services/stream-gateway
+    schedule: { interval: weekly, day: monday, time: "04:00", timezone: Asia/Kolkata }
+    groups: { rust-minor: { update-types: [minor, patch] } }
+    commit-message: { prefix: "build(deps)" }
+  - package-ecosystem: pip
+    directories: [/services/vision-worker, /services/ai-brain]
+    schedule: { interval: weekly, day: monday, time: "04:00", timezone: Asia/Kolkata }
+    groups: { python-minor: { update-types: [minor, patch] } }
+    commit-message: { prefix: "build(deps)" }
+  - package-ecosystem: npm
+    directories: [/apps/web, /apps/mobile, /infra/watchdog]
+    schedule: { interval: weekly, day: monday, time: "04:00", timezone: Asia/Kolkata }
+    groups:
+      npm-minor: { update-types: [minor, patch] }
+    ignore:
+      - dependency-name: "expo*"          # Expo SDK upgrades are done deliberately (expo-doctor)
+        update-types: [version-update:semver-major]
+    commit-message: { prefix: "build(deps)" }
+  - package-ecosystem: docker
+    directories:
+      - /services/gateway
+      - /services/notifier
+      - /services/stream-gateway
+      - /services/vision-worker
+      - /services/ai-brain
+      - /apps/web
+      - /infra/k8s/images/postgres
+      - /infra/k8s/images/db-migrations
+      - /infra/compose/dvr-sim
+    schedule: { interval: weekly, day: tuesday, time: "04:00", timezone: Asia/Kolkata }
+    groups: { base-images: { patterns: ["*"] } }
+    commit-message: { prefix: "build(docker)" }
+  - package-ecosystem: docker-compose
+    directory: /infra/compose
+    schedule: { interval: weekly, day: tuesday, time: "04:00", timezone: Asia/Kolkata }
+    groups: { compose-images: { patterns: ["*"] } }
+    commit-message: { prefix: "build(compose)" }
+  - package-ecosystem: terraform
+    directories: [/infra/terraform/cloudflare, /infra/terraform/gcp, /infra/terraform/supabase-dev]
+    schedule: { interval: weekly, day: wednesday, time: "04:00", timezone: Asia/Kolkata }
+    groups: { terraform: { patterns: ["*"] } }
+    commit-message: { prefix: "build(terraform)" }
+  # Helm chart versions in infra/k8s/platform/helmfile.yaml are bumped monthly by the platform
+  # owner (helmfile deps + diff review); Dependabot does not parse helmfiles.

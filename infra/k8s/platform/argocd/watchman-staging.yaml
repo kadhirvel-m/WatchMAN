@@ -1,0 +1,28 @@
+# Argo CD Application: staging app workloads. Tracks branch env/staging, written by the
+# deploy workflow on every push to main.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: watchman-staging
+  namespace: argocd
+  finalizers: [resources-finalizer.argocd.argoproj.io]
+spec:
+  project: watchman
+  source:
+    repoURL: https://github.com/watchman-ai/watchman.git
+    targetRevision: env/staging
+    path: infra/k8s/overlays/staging
+  destination:
+    server: https://kubernetes.default.svc
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [ServerSideApply=true, PruneLast=true, RespectIgnoreDifferences=true]
+    retry: { limit: 5, backoff: { duration: 30s, factor: 2, maxDuration: 5m } }
+  ignoreDifferences:
+    - group: apps
+      kind: StatefulSet
+      name: vision-worker
+      jqPathExpressions: ['.spec.updateStrategy.rollingUpdate.partition']
+    - group: argoproj.io
+      kind: Rollout
+      jqPathExpressions: ['.spec.replicas']     # owned by HPA

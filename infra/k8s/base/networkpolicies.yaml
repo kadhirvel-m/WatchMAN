@@ -1,0 +1,351 @@
+# Default-deny NetworkPolicies (k3s enforces them with its embedded kube-router controller).
+# Every allowed flow below maps to an edge in contracts/README.md or docs/enterprise/00-blueprint.md §1.
+# Namespaces: watchman (apps) · watchman-edge (cloudflared) · watchman-data (Postgres + Supabase)
+#             nats · monitoring · kube-system (DNS) · llm (optional self-hosted vLLM)
+# ---------------------------------------------------------------- watchman: baseline
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: default-deny-all, namespace: watchman }
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: allow-dns-and-telemetry, namespace: watchman }
+spec:
+  podSelector: {}
+  policyTypes: [Egress, Ingress]
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+          podSelector: { matchLabels: { k8s-app: kube-dns } }
+      ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
+    - to:   # OTLP traces
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: opentelemetry-collector } }
+      ports: [{ port: 4317, protocol: TCP }, { port: 4318, protocol: TCP }]
+  ingress:
+    - from:  # Prometheus scrapes /metrics
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: prometheus } }
+      ports: [{ port: 8080 }, { port: 8081 }, { port: 8090 }, { port: 9100 }, { port: 8070 }, { port: 3000 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: allow-nats-clients, namespace: watchman }
+spec:
+  podSelector: { matchLabels: { watchman.io/nats-client: "true" } }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: nats } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: nats } }
+      ports: [{ port: 4222, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: allow-db-clients, namespace: watchman }
+spec:
+  podSelector: { matchLabels: { watchman.io/db-client: "true" } }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: watchman-data } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: supabase-db } }
+      ports: [{ port: 5432, protocol: TCP }]
+    - to:   # Supabase REST/Storage/Realtime through Kong
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: watchman-data } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: supabase-kong } }
+      ports: [{ port: 8000, protocol: TCP }]
+---
+# Public HTTPS egress for third-party APIs (WhatsApp Cloud API, SMS/voice, Vertex AI, Claude,
+# OpenAI, Sarvam, ERP/e-way bill GSPs). Private/cluster ranges are excluded so this rule can
+# never be used to reach internal services or customer LANs.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: allow-internet-https, namespace: watchman }
+spec:
+  podSelector: { matchLabels: { watchman.io/internet-egress: https } }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, 127.0.0.0/8]
+      ports: [{ port: 443, protocol: TCP }]
+---
+# ---------------------------------------------------------------- per service
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: gateway, namespace: watchman }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: gateway } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: watchman-edge } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: cloudflared } }
+        - podSelector: { matchLabels: { app.kubernetes.io/name: web } }
+        - podSelector: { matchLabels: { app.kubernetes.io/name: ai-brain } }   # MCP ack_alert / list_alerts
+      ports: [{ port: 8080 }]
+  egress:
+    - to:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: stream-gateway } }
+      ports: [{ port: 8090 }]
+    - to:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: ai-brain } }
+      ports: [{ port: 8070 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: notifier, namespace: watchman }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: notifier } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:   # Alertmanager pages the on-call through the notifier ops endpoint
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: alertmanager } }
+      ports: [{ port: 8081 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: stream-gateway, namespace: watchman }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: stream-gateway } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: vision-worker } }
+        - podSelector: { matchLabels: { app.kubernetes.io/name: gateway } }
+        - podSelector: { matchLabels: { app.kubernetes.io/name: ai-brain } }
+        - podSelector: { matchLabels: { app.kubernetes.io/name: stream-gateway } }   # shard-to-shard clip routing
+      ports: [{ port: 8090 }]
+  egress:
+    - to:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: stream-gateway } }
+      ports: [{ port: 8090 }]
+    # Option A sites: DVRs behind GL.iNet WireGuard connectors (site subnets routed via the office hub).
+    - to:
+        - ipBlock: { cidr: 10.200.0.0/16 }
+      ports:
+        - { port: 554, protocol: TCP }
+        - { port: 80, protocol: TCP }      # ONVIF discovery / snapshot
+        - { port: 1024, endPort: 65535, protocol: TCP }
+    # Option B/C sites: port-forwarded DVRs on customer public IPs. Policy: RTSP on 554 or a
+    # non-default port in 10000-65535 (docs/runbooks/dvr-hardening-checklist.md).
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, 127.0.0.0/8]
+      ports:
+        - { port: 554, protocol: TCP }
+        - { port: 10000, endPort: 65535, protocol: TCP }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: vision-worker, namespace: watchman }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: vision-worker } }
+  policyTypes: [Ingress, Egress]
+  ingress: []          # metrics scrape is allowed by allow-dns-and-telemetry
+  egress:
+    - to:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: stream-gateway } }
+      ports: [{ port: 8090 }]
+    - to:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: ai-brain } }
+      ports: [{ port: 8070 }]
+    - to:   # snapshot upload to Storage via Kong (no direct DB access)
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: watchman-data } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: supabase-kong } }
+      ports: [{ port: 8000 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: ai-brain, namespace: watchman }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: ai-brain } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: gateway } }
+        - podSelector: { matchLabels: { app.kubernetes.io/name: vision-worker } }
+      ports: [{ port: 8070 }]
+  egress:
+    - to:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: stream-gateway } }
+      ports: [{ port: 8090 }]
+    - to:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: gateway } }
+      ports: [{ port: 8080 }]
+    - to:   # optional self-hosted VLM/LLM (vLLM Qwen-VL) in the llm namespace
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: llm } }
+      ports: [{ port: 8000 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: web, namespace: watchman }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: web } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: watchman-edge } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: cloudflared } }
+      ports: [{ port: 3000 }]
+  egress:
+    - to:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: gateway } }
+      ports: [{ port: 8080 }]
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: watchman-data } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: supabase-kong } }
+      ports: [{ port: 8000 }]
+---
+# ---------------------------------------------------------------- watchman-edge
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: default-deny-all, namespace: watchman-edge }
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: cloudflared, namespace: watchman-edge }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: cloudflared } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
+      ports: [{ port: 2000 }]
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+          podSelector: { matchLabels: { k8s-app: kube-dns } }
+      ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
+    - to:   # Cloudflare edge (outbound-only tunnel: QUIC/7844 with HTTP2 fallback, API on 443)
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10]
+      ports: [{ port: 7844, protocol: UDP }, { port: 7844, protocol: TCP }, { port: 443, protocol: TCP }]
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: watchman } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: gateway } }
+      ports: [{ port: 8080 }]
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: watchman } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: web } }
+      ports: [{ port: 3000 }]
+    - to:   # auth.<domain> -> Supabase Kong (GoTrue for web/mobile login)
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: watchman-data } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: supabase-kong } }
+      ports: [{ port: 8000 }]
+    - to:   # admin hosts behind Cloudflare Access: grafana, argocd, supabase studio
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: grafana } }
+      ports: [{ port: 3000 }]
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: argocd } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: argocd-server } }
+      ports: [{ port: 8080 }]
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: watchman-data } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: supabase-studio } }
+      ports: [{ port: 3000 }]
+---
+# ---------------------------------------------------------------- watchman-data
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: default-deny-all, namespace: watchman-data }
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: allow-dns, namespace: watchman-data }
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+          podSelector: { matchLabels: { k8s-app: kube-dns } }
+      ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: supabase-db, namespace: watchman-data }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: supabase-db } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: watchman } }
+          podSelector: { matchLabels: { watchman.io/db-client: "true" } }
+        - podSelector: { matchLabels: { app.kubernetes.io/part-of: supabase } }      # auth/rest/realtime/storage/meta
+        - podSelector: { matchLabels: { app.kubernetes.io/name: postgres-exporter } }
+      ports: [{ port: 5432 }]
+  egress:
+    - to:   # WAL-G -> GCS (storage.googleapis.com)
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10]
+      ports: [{ port: 443, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: supabase-components, namespace: watchman-data }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/part-of: supabase } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app.kubernetes.io/part-of: supabase } }
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: watchman } }
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: watchman-edge } }
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
+  egress:
+    - to:
+        - podSelector: { matchLabels: { app.kubernetes.io/part-of: supabase } }
+        - podSelector: { matchLabels: { app.kubernetes.io/name: supabase-db } }
+    - to:   # Storage -> SeaweedFS S3; GoTrue -> SMTP relay
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: storage } }
+      ports: [{ port: 8333 }]
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10]
+      ports: [{ port: 587, protocol: TCP }, { port: 443, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: postgres-exporter, namespace: watchman-data }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: postgres-exporter } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
+      ports: [{ port: 9187 }]
+  egress:
+    - to:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: supabase-db } }
+      ports: [{ port: 5432 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: backup-verify, namespace: watchman-data }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: backup-verify } }
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10]
+      ports: [{ port: 443, protocol: TCP }]

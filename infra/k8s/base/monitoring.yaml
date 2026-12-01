@@ -1,0 +1,63 @@
+# Prometheus Operator scrape config for WatchMAN services (kube-prometheus-stack).
+# podTargetLabels copies the Argo Rollouts hash so AnalysisTemplates can isolate canary pods.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: watchman-services
+  namespace: watchman
+  labels: { release: kube-prometheus-stack }
+spec:
+  selector:
+    matchExpressions:
+      - { key: app.kubernetes.io/name, operator: In, values: [gateway, notifier, ai-brain, web, stream-gateway] }
+  namespaceSelector: { matchNames: [watchman] }
+  podTargetLabels: [rollouts-pod-template-hash, app.kubernetes.io/name]
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+      scrapeTimeout: 10s
+      relabelings:
+        - { sourceLabels: [__meta_kubernetes_service_label_app_kubernetes_io_name], targetLabel: service }
+        - { sourceLabels: [__meta_kubernetes_service_label_app_kubernetes_io_name], targetLabel: job, replacement: "wm-$1" }
+        - { sourceLabels: [__meta_kubernetes_pod_name], targetLabel: pod }
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: vision-worker
+  namespace: watchman
+  labels: { release: kube-prometheus-stack }
+spec:
+  selector: { matchLabels: { app.kubernetes.io/name: vision-worker } }
+  namespaceSelector: { matchNames: [watchman] }
+  endpoints:
+    - port: metrics
+      interval: 15s
+      relabelings:
+        - { targetLabel: service, replacement: vision-worker }
+        - { targetLabel: job, replacement: wm-vision-worker }
+        - { sourceLabels: [__meta_kubernetes_pod_name], targetLabel: pod }
+        - { sourceLabels: [__meta_kubernetes_pod_label_apps_kubernetes_io_pod_index], targetLabel: shard }
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: cloudflared
+  namespace: watchman-edge
+  labels: { release: kube-prometheus-stack }
+spec:
+  selector: { matchLabels: { app.kubernetes.io/name: cloudflared } }
+  endpoints:
+    - { port: metrics, interval: 30s }
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: postgres-exporter
+  namespace: watchman-data
+  labels: { release: kube-prometheus-stack }
+spec:
+  selector: { matchLabels: { app.kubernetes.io/name: postgres-exporter } }
+  endpoints:
+    - { port: metrics, interval: 30s }

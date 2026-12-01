@@ -1,0 +1,17 @@
+name: Bug
+description: Something is broken
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: What happened, description: "Redact phone numbers, DVR credentials, customer names." }
+    validations: { required: true }
+  - type: input
+    id: component
+    attributes: { label: Component, placeholder: "gateway / notifier / stream-gateway / vision-worker / ai-brain / web / mobile / infra" }
+  - type: textarea
+    id: repro
+    attributes: { label: Steps to reproduce }
+  - type: input
+    id: trace
+    attributes: { label: trace_id / alert_id / event_id (if any) }

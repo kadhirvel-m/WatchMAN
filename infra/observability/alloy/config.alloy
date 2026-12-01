@@ -1,0 +1,56 @@
+// Grafana Alloy (dev compose): ship JSON logs from every container to Loki.
+// Labels: service (compose service name), level. trace_id/tenant_id are kept as
+// structured metadata (not labels) to avoid cardinality blow-up; Grafana links
+// trace_id to Tempo.
+discovery.docker "containers" {
+  host             = "unix:///var/run/docker.sock"
+  refresh_interval = "10s"
+}
+
+discovery.relabel "containers" {
+  targets = discovery.docker.containers.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+    target_label  = "project"
+  }
+}
+
+loki.source.docker "containers" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.relabel.containers.output
+  relabel_rules = discovery.relabel.containers.rules
+  forward_to    = [loki.process.json.receiver]
+}
+
+loki.process "json" {
+  stage.json {
+    expressions = { level = "level", trace_id = "trace_id", tenant_id = "tenant_id" }
+  }
+  stage.labels {
+    values = { level = "" }
+  }
+  stage.structured_metadata {
+    values = { trace_id = "", tenant_id = "" }
+  }
+  // Defence in depth: mask phone numbers / DVR passwords that slipped into logs.
+  stage.replace {
+    expression = "\\+?\\d{6,11}(\\d{4})"
+    replace    = "******"
+  }
+  stage.replace {
+    expression = "password=([^&\\s\"]+)"
+    replace    = "***"
+  }
+  forward_to = [loki.write.default.receiver]
+}
+
+loki.write "default" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

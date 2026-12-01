@@ -1,0 +1,51 @@
+# Rust: stream-gateway.
+name: ci-rust
+on:
+  pull_request:
+    paths: ["services/stream-gateway/**", "contracts/**", ".github/policies/deny.toml", ".github/workflows/ci-rust.yml"]
+  push:
+    branches: [main]
+    paths: ["services/stream-gateway/**", "contracts/**", ".github/policies/deny.toml", ".github/workflows/ci-rust.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+jobs:
+  rust:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: services/stream-gateway
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: System deps (FFmpeg/GStreamer headers for RTSP/segmenting)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libssl-dev clang ffmpeg
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@82a92a6e8fbeee089604da2575dc567ae9ddeaab # v2.7.5
+        with:
+          workspaces: services/stream-gateway
+      - name: cargo fmt
+        run: cargo fmt --all -- --check
+      - name: cargo clippy
+        run: cargo clippy --all-targets --all-features --locked -- -D warnings
+      - name: cargo test
+        run: cargo test --all-features --locked
+      - name: cargo audit
+        run: |
+          cargo install cargo-audit --locked --version 0.21.0
+          cargo audit --deny warnings
+      - name: cargo deny (licences + advisories + bans + sources)
+        uses: EmbarkStudios/cargo-deny-action@e2f4ede4a4e60ea15ff31bc0647485d80c66cfba # v2.0.4
+        with:
+          manifest-path: services/stream-gateway/Cargo.toml
+          command: check
+          arguments: --all-features
+          command-arguments: --config ${{ github.workspace }}/.github/policies/deny.toml

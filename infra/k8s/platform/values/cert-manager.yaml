@@ -1,0 +1,4 @@
+# Internal certificates (Postgres TLS, NATS TLS, webhook certs). Public TLS terminates at Cloudflare.
+crds: { enabled: true }
+prometheus: { enabled: true, servicemonitor: { enabled: true, labels: { release: kube-prometheus-stack } } }
+securityContext: { runAsNonRoot: true, seccompProfile: { type: RuntimeDefault } }

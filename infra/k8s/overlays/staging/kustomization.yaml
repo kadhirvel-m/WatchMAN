@@ -1,0 +1,55 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Staging: single-node k3s (office mini-PC or the GCP overflow VM). No GPU: vision-worker
+# runs CPU inference on the fake-camera fleet; NATS single replica. Deployed on every push
+# to main by .github/workflows/deploy.yml.
+resources:
+  - ../../base
+  - sealed
+patches:
+  - target: { kind: ConfigMap, name: wm-common }
+    patch: |-
+      - { op: replace, path: /data/WM_ENV, value: staging }
+      - { op: replace, path: /data/WM_ENVIRONMENT, value: staging }
+  - target: { kind: Rollout }
+    patch: |-
+      - { op: replace, path: /spec/replicas, value: 1 }
+      - { op: replace, path: /spec/strategy/canary/steps, value: [{ setWeight: 50 }, { pause: { duration: 3m } }, { setWeight: 100 }] }
+  - target: { kind: HorizontalPodAutoscaler }
+    patch: |-
+      - { op: replace, path: /spec/minReplicas, value: 1 }
+      - { op: replace, path: /spec/maxReplicas, value: 2 }
+  - target: { kind: PodDisruptionBudget, name: "^(gateway|ai-brain|notifier|web)$" }
+    patch: |-
+      - { op: remove, path: /spec/minAvailable }
+      - { op: add, path: /spec/maxUnavailable, value: 1 }
+  - target: { kind: StatefulSet, name: stream-gateway }
+    patch: |-
+      - { op: replace, path: /spec/replicas, value: 1 }
+      - { op: replace, path: /spec/template/spec/containers/0/env/3/value, value: "1" }
+      - { op: replace, path: /spec/volumeClaimTemplates/0/spec/resources/requests/storage, value: 20Gi }
+  - target: { kind: StatefulSet, name: vision-worker }
+    patch: |-
+      - { op: remove, path: /spec/template/spec/runtimeClassName }
+      - { op: remove, path: /spec/template/spec/nodeSelector }
+      - { op: replace, path: /spec/template/spec/containers/0/env/1/value, value: cpu }
+      - { op: replace, path: /spec/template/spec/containers/0/resources, value: { requests: { cpu: "1", memory: 2Gi }, limits: { cpu: "3", memory: 4Gi } } }
+  - target: { kind: StatefulSet, name: supabase-db }
+    patch: |-
+      - { op: replace, path: /spec/template/spec/containers/0/resources, value: { requests: { cpu: 500m, memory: 1Gi }, limits: { cpu: "2", memory: 4Gi } } }
+      - { op: replace, path: /spec/volumeClaimTemplates/0/spec/resources/requests/storage, value: 50Gi }
+  - target: { kind: Job, name: nats-bootstrap }
+    patch: |-
+      - { op: replace, path: /spec/template/spec/containers/0/env/3/value, value: "1" }
+  - target: { kind: CronJob, name: backup-verify }
+    patch: |-
+      - { op: replace, path: /spec/jobTemplate/spec/template/spec/volumes/2/ephemeral/volumeClaimTemplate/spec/resources/requests/storage, value: 60Gi }
+images:
+  - { name: ghcr.io/watchman-ai/gateway, newTag: main }
+  - { name: ghcr.io/watchman-ai/notifier, newTag: main }
+  - { name: ghcr.io/watchman-ai/stream-gateway, newTag: main }
+  - { name: ghcr.io/watchman-ai/vision-worker, newTag: main }
+  - { name: ghcr.io/watchman-ai/ai-brain, newTag: main }
+  - { name: ghcr.io/watchman-ai/web, newTag: main }
+  - { name: ghcr.io/watchman-ai/postgres, newTag: main }
+  - { name: ghcr.io/watchman-ai/db-migrations, newTag: main }

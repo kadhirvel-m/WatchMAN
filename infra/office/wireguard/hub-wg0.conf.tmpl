@@ -1,0 +1,17 @@
+# Office WireGuard hub (OPNsense os-wireguard, or a Linux VM on the servers VLAN).
+# Rendered by hand / OPNsense UI; peers are appended from new-site.sh hub-peer.conf output.
+# Private key: generated ON the hub, never leaves it. Listen port 51820/udp is the ONLY
+# port-forward on the office WAN (Cloudflare Tunnel covers all HTTP ingress).
+[Interface]
+Address = 10.199.255.254/16
+ListenPort = 51820
+PrivateKey = <hub-private-key: generated on the hub>
+# Routing: 10.200.0.0/16 (per-site routed /28s) -> wg0; k3s pod CIDR 10.42.0.0/16 reaches it via
+# the servers VLAN gateway. Firewall (OPNsense rules, see README): only SERVERS_NET -> WG_SITES
+# on tcp/554,80,8000-8999,34567,37777; nothing from WG_SITES may initiate to the office.
+
+# ---- peers (one block per site; generated) ----
+# [Peer]
+# PublicKey = <site public key>
+# PresharedKey = <per-site psk>
+# AllowedIPs = 10.199.0.17/32, 10.200.1.16/28

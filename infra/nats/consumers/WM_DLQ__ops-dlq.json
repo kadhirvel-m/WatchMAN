@@ -1,0 +1,13 @@
+{
+  "durable_name": "ops-dlq",
+  "description": "ops-dlq on wm.dlq.>",
+  "filter_subject": "wm.dlq.>",
+  "deliver_policy": "all",
+  "ack_policy": "explicit",
+  "ack_wait": 300000000000,
+  "max_deliver": -1,
+  "replay_policy": "instant",
+  "max_ack_pending": 1000,
+  "max_waiting": 512,
+  "num_replicas": 0
+}

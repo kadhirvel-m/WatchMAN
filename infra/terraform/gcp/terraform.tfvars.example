@@ -1,0 +1,4 @@
+project_id = "watchman-prod"
+env        = "prod"
+# gpu_overflow = { enabled = true, size = 1, machine_type = "g2-standard-8",
+#                  office_wg_endpoint = "203.0.113.10:51820", k3s_server_url = "https://10.10.10.11:6443" }

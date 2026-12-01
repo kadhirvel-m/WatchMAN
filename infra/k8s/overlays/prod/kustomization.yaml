@@ -1,0 +1,35 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Production: office k3s cluster (3 nodes: GPU server + 2 control-plane/NATS nodes).
+# Image tags are rewritten to immutable digests by .github/workflows/deploy.yml
+# (`kustomize edit set image ...@sha256:...`) on the env/prod branch Argo CD tracks.
+resources:
+  - ../../base
+  - sealed
+patches:
+  - target: { kind: ConfigMap, name: wm-common }
+    patch: |-
+      - { op: replace, path: /data/WM_ENV, value: prod }
+      - { op: replace, path: /data/WM_ENVIRONMENT, value: prod }
+  - target: { kind: Rollout, name: gateway }
+    patch: |-
+      - { op: replace, path: /spec/replicas, value: 3 }
+  - target: { kind: HorizontalPodAutoscaler, name: gateway }
+    patch: |-
+      - { op: replace, path: /spec/minReplicas, value: 3 }
+  - target: { kind: StatefulSet, name: vision-worker }
+    patch: |-
+      - { op: replace, path: /spec/replicas, value: 2 }
+      - { op: replace, path: /spec/template/spec/containers/0/env/3/value, value: "2" }
+  - target: { kind: Job, name: nats-bootstrap }
+    patch: |-
+      - { op: replace, path: /spec/template/spec/containers/0/env/3/value, value: "3" }
+images:
+  - { name: ghcr.io/watchman-ai/gateway, newTag: v0.0.0 }
+  - { name: ghcr.io/watchman-ai/notifier, newTag: v0.0.0 }
+  - { name: ghcr.io/watchman-ai/stream-gateway, newTag: v0.0.0 }
+  - { name: ghcr.io/watchman-ai/vision-worker, newTag: v0.0.0 }
+  - { name: ghcr.io/watchman-ai/ai-brain, newTag: v0.0.0 }
+  - { name: ghcr.io/watchman-ai/web, newTag: v0.0.0 }
+  - { name: ghcr.io/watchman-ai/postgres, newTag: v0.0.0 }
+  - { name: ghcr.io/watchman-ai/db-migrations, newTag: v0.0.0 }

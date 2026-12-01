@@ -35,3 +35,13 @@
 6. health.service heartbeat: {service, instance, worker_index, status, cameras, spool_bytes, batch_size_limit, at}.
 7. Rejected events still published with verification.status="rejected"; gateway must NOT alert on them.
 8. Gate ANPR ledger is per-worker volume; open visits lost on resharding (consider gateway-side pairing).
+
+## From infra
+1. WM_CMD → interest retention (not work-queue) so config/emergency/clip.ready fan out.
+2. NATS backoff first step 1s ⇒ ack_wait 1s; handlers >1s must send in-progress acks, or start backoff at 5s.
+3. Services bind to the 13 bootstrap-created durables; per-replica fan-out uses ephemeral ordered consumers.
+4. Metrics: gateway wm_alert_delivery_latency_seconds{severity,channel} (30/60s buckets), wm_alert_feedback_total; notifier wm_notify_messages_total, wm_notify_dlq_total, wm_notify_escalations_total, wm_whatsapp_quality_rating; ai-brain channel="whatsapp_voice", tenant_id on cost metric; all services wm_<svc>_http_requests_total{route,method,status}.
+5. notifier POST /internal/v1/ops-alerts (Alertmanager webhook, Bearer WM_INTERNAL_TOKEN).
+6. web exposes /healthz, /readyz, /metrics.
+7. vision-worker reaches stream-gateway-<n>.stream-gateway-headless for its shard.
+8. wm_ops.heartbeat + wm_metrics role currently in infra SQL; consider moving to migrations.

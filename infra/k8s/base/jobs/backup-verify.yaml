@@ -1,0 +1,63 @@
+# Nightly restore test: restores the latest WAL-G backup + WAL into a scratch volume and checks
+# RPO (heartbeat age <= 15 min), schema/RLS integrity and RTO (<= 1 h). See
+# infra/k8s/images/postgres/restore-verify.sh and docs/runbooks/db-restore-pitr.md.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: backup-verify
+  namespace: watchman-data
+spec:
+  schedule: "30 23 * * *"          # 05:00 IST
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 5400
+      template:
+        metadata:
+          labels: { app.kubernetes.io/name: backup-verify, watchman.io/internet-egress: "https" }
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 101
+            runAsGroup: 102
+            fsGroup: 102
+            seccompProfile: { type: RuntimeDefault }
+          containers:
+            - name: verify
+              image: ghcr.io/watchman-ai/postgres:latest
+              command: [/usr/local/bin/restore-verify.sh]
+              envFrom:
+                - secretRef: { name: supabase-db-env }       # WALG_GS_PREFIX, WALG_LIBSODIUM_KEY, PGPASSWORD
+              env:
+                - { name: RESTORE_DIR, value: /restore/pgdata }
+                - { name: RPO_SECONDS, value: "900" }
+                - { name: RTO_SECONDS, value: "3600" }
+                - { name: GOOGLE_APPLICATION_CREDENTIALS, value: /secrets/walg/key.json }
+                - { name: PGUSER, value: supabase_admin }
+              resources:
+                requests: { cpu: "1", memory: 2Gi }
+                limits: { cpu: "4", memory: 8Gi }
+              securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+              volumeMounts:
+                - { name: restore, mountPath: /restore }
+                - { name: walg, mountPath: /secrets/walg, readOnly: true }
+                - { name: run, mountPath: /var/run/postgresql }
+          volumes:
+            - name: walg
+              secret: { secretName: walg-gcs, defaultMode: 0400 }
+            - name: run
+              emptyDir: {}
+            - name: restore
+              ephemeral:
+                volumeClaimTemplate:
+                  spec:
+                    accessModes: [ReadWriteOnce]
+                    storageClassName: local-path
+                    resources: { requests: { storage: 500Gi } }

@@ -1,0 +1,58 @@
+# Self-hosted Supabase components (prod system of record, ADR-0004). The database itself is
+# infra/k8s/base/database/postgres.yaml (WAL-G PITR), so the chart's db is disabled.
+# Every component reads credentials from SealedSecrets created by scripts/seal-secrets.sh.
+fullnameOverride: supabase
+secret:
+  jwt: { secretRef: supabase-jwt }          # anonKey, serviceKey, secret
+  db: { secretRef: supabase-db-credentials }
+  dashboard: { secretRef: supabase-dashboard }
+  smtp: { secretRef: supabase-smtp }
+  s3: { secretRef: supabase-s3 }
+db:
+  enabled: false
+studio:
+  environment:
+    SUPABASE_PUBLIC_URL: https://api.{{ .Values.domain }}
+    STUDIO_DEFAULT_ORGANIZATION: WatchMAN
+    STUDIO_DEFAULT_PROJECT: watchman-{{ .Values.env }}
+auth:
+  environment:
+    DB_HOST: supabase-db.watchman-data.svc.cluster.local
+    API_EXTERNAL_URL: https://auth.{{ .Values.domain }}
+    GOTRUE_SITE_URL: https://app.{{ .Values.domain }}
+    GOTRUE_URI_ALLOW_LIST: https://app.{{ .Values.domain }}/*
+    GOTRUE_DISABLE_SIGNUP: "true"
+    GOTRUE_JWT_EXP: "900"                                  # P06 short-lived access tokens
+    GOTRUE_SECURITY_REFRESH_TOKEN_ROTATION_ENABLED: "true"
+    GOTRUE_MFA_TOTP_ENROLL_ENABLED: "true"                 # P07 MFA for admins (enforced by gateway RBAC)
+    GOTRUE_MFA_TOTP_VERIFY_ENABLED: "true"
+    GOTRUE_PASSWORD_MIN_LENGTH: "12"
+    GOTRUE_SECURITY_CAPTCHA_ENABLED: "true"                # Cloudflare Turnstile on login (terraform)
+    GOTRUE_SECURITY_CAPTCHA_PROVIDER: turnstile
+rest:
+  environment:
+    DB_HOST: supabase-db.watchman-data.svc.cluster.local
+    PGRST_DB_SCHEMAS: public,storage,graphql_public
+    PGRST_DB_MAX_ROWS: "1000"
+realtime:
+  environment:
+    DB_HOST: supabase-db.watchman-data.svc.cluster.local
+meta:
+  environment:
+    DB_HOST: supabase-db.watchman-data.svc.cluster.local
+storage:
+  environment:
+    DB_HOST: supabase-db.watchman-data.svc.cluster.local
+    STORAGE_BACKEND: s3
+    GLOBAL_S3_ENDPOINT: http://seaweedfs-filer.storage.svc.cluster.local:8333
+    GLOBAL_S3_FORCE_PATH_STYLE: "true"
+    GLOBAL_S3_BUCKET: watchman-{{ .Values.env }}
+    FILE_SIZE_LIMIT: "209715200"
+  persistence: { enabled: false }
+kong:
+  podLabels: { app.kubernetes.io/name: supabase-kong }
+imgproxy: { enabled: false }
+analytics: { enabled: false }       # logs go to Loki instead of Logflare
+vector: { enabled: false }
+functions: { enabled: false }
+minio: { enabled: false }

@@ -1,0 +1,81 @@
+# Non-secret configuration shared by all WatchMAN services. Secrets live in
+# per-service Secrets `wm-<service>-env` (SealedSecrets, see infra/k8s/README.md).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: wm-common
+  namespace: watchman
+data:
+  WM_ENV: prod
+  WM_ENVIRONMENT: prod
+  WM_SUPABASE_URL: http://supabase-kong.watchman-data.svc.cluster.local:8000
+  WM_OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.monitoring.svc.cluster.local:4317
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.monitoring.svc.cluster.local:4317
+  WM_STREAM_GATEWAY_URL: http://stream-gateway.watchman.svc.cluster.local:8090
+  WM_STREAM_GATEWAY_HEADLESS: stream-gateway-headless.watchman.svc.cluster.local
+  WM_AI_BRAIN_URL: http://ai-brain.watchman.svc.cluster.local:8070
+  WM_GATEWAY_URL: http://gateway.watchman.svc.cluster.local:8080
+  TZ: UTC
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: wm-defaults
+  namespace: watchman
+spec:
+  limits:
+    - type: Container
+      defaultRequest: { cpu: 100m, memory: 128Mi }
+      default: { cpu: 500m, memory: 512Mi }
+      max: { cpu: "8", memory: 24Gi }
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: wm-quota
+  namespace: watchman
+spec:
+  hard:
+    requests.cpu: "40"
+    requests.memory: 96Gi
+    limits.memory: 160Gi
+    requests.nvidia.com/gpu: "4"
+    persistentvolumeclaims: "20"
+    services.loadbalancer: "0"      # zero open inbound ports: Cloudflare Tunnel is the only ingress (ADR-0007)
+    services.nodeports: "0"
+---
+# ServiceAccounts: no API token mounted (no service needs the k8s API).
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: gateway, namespace: watchman }
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: notifier, namespace: watchman }
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: stream-gateway, namespace: watchman }
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: vision-worker, namespace: watchman }
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: ai-brain, namespace: watchman }
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: web, namespace: watchman }
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: wm-jobs, namespace: watchman }
+automountServiceAccountToken: false

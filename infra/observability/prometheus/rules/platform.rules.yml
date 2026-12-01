@@ -1,0 +1,286 @@
+# WatchMAN operational alerts (hand-written). SLO burn-rate alerts are generated
+# into slo.rules.yml by infra/observability/build.py.
+# severity: page (wake someone, 24x7) | ticket (next business day) | info
+# Every alert has a runbook_url into docs/runbooks/.
+groups:
+  - name: wm-services
+    rules:
+      - alert: WatchmanServiceDown
+        expr: up{job=~"wm-.*|watchman/.*"} == 0
+        for: 2m
+        labels: { severity: page }
+        annotations:
+          summary: "{{ $labels.job }} target {{ $labels.instance }} is down"
+          description: "Prometheus cannot scrape {{ $labels.job }} for 2 minutes."
+          runbook_url: https://github.com/watchman-ai/watchman/blob/main/docs/runbooks/bad-deploy-rollback.md
+      - alert: WatchmanHighErrorRate
+        expr: |
+          sum by (service) (rate({__name__=~"wm_.*http_requests_total",status=~"5.."}[5m]))
+            / sum by (service) (rate({__name__=~"wm_.*http_requests_total"}[5m])) > 0.05
+          and sum by (service) (rate({__name__=~"wm_.*http_requests_total"}[5m])) > 0.1
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "{{ $labels.service }} 5xx ratio {{ $value | humanizePercentage }}"
+          runbook_url: https://github.com/watchman-ai/watchman/blob/main/docs/runbooks/bad-deploy-rollback.md
+      - alert: WatchmanReadinessFailing
+        expr: kube_pod_status_ready{namespace=~"watchman.*",condition="false"} == 1
+        for: 10m
+        labels: { severity: ticket }
+        annotations:
+          summary: "Pod {{ $labels.pod }} not ready for 10 minutes (DB down? P03)"
+          runbook_url: https://github.com/watchman-ai/watchman/blob/main/docs/runbooks/db-restore-pitr.md
+      - alert: WatchmanCrashLooping
+        expr: increase(kube_pod_container_status_restarts_total{namespace=~"watchman.*"}[15m]) > 3
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "{{ $labels.container }} in {{ $labels.pod }} restarted {{ $value }} times in 15m"
+          runbook_url: https://github.com/watchman-ai/watchman/blob/main/docs/runbooks/bad-deploy-rollback.md
+
+  - name: wm-cameras
+    rules:
+      - alert: MassDvrOutage
+        expr: |
+          (sum(wm:camera_customer_outage:gauge) + sum(wm:camera_sli_bad:gauge)) / count(wm:camera_customer_outage:gauge) > 0.2
+          and count(wm:camera_customer_outage:gauge) >= 20
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of cameras unreachable/offline at once"
+          description: "Many sites failing together points at the office uplink, WireGuard hub or a regional ISP outage, not at customers."
+          runbook_url: https://github.com/watchman-ai/watchman/blob/main/docs/runbooks/mass-dvr-outage.md
+      - alert: CameraAuthFailed
+        expr: wm_sg_camera_state{state="auth_failed"} == 1
+        for: 1m
+        labels: { severity: ticket }
+        annotations:
+          summary: "Camera {{ $labels.camera_id }} (tenant {{ $labels.tenant_id }}) auth failed; retries stopped (V02)"
+          runbook_url: https://github.com/watchman-ai/watchman/blob/main/docs/runbooks/dvr-hardening-checklist.md
+      - alert: SegmentBufferNearlyFull
+        expr: wm_sg_disk_usage_ratio > 0.85
+        for: 10m
+        labels: { severity: ticket }
+        annotations:
+          summary: "stream-gateway segment buffer {{ $value | humanizePercentage }} full on {{ $labels.pod }} (V11)"
+          runbook_url: https://github.com/watchman-ai/watchman/blob/main/docs/runbooks/mass-dvr-outage.md
+      - alert: CameraFleetDegraded
+        expr: sum(wm_sg_camera_state{state="degraded"}) / count(wm:camera_up:gauge) > 0.1
+        for: 15m
+        labels: { severity: ticket }
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of cameras degraded (bandwidth/frozen, V04/V09)"
+          runbook_url: https://github.com/watchman-ai/watchman/blob/main/docs/runbooks/mass-dvr-outage.md
+
+  - name: wm-pipeline
+    rules:
+      - alert: NatsConsumerLagHigh
+        expr: max by (stream_name, consumer_name) (jetstream_consumer_num_pending) > 5000
+        for: 10m
+        labels: { severity: page }
+        annotations:
+          summary: "{{ $labels.stream_name }}/{{ $labels.consumer_name }} has {{ $value }} pending messages"
+          runbook_url: https://github.com/watchman-ai/watchman/blob/main/docs/runbooks/nats-rebuild.md
+      - alert: NatsAlertConsumerStalled
+        expr: max(jetstream_consumer_num_pending{consumer_name="notifier-alert-raise"}) > 0 and rate(jetstream_consumer_delivered_consumer_seq{consumer_name="notifier-alert-raise"}[5m]) == 0
+        for: 2m
+        labels: { severity: page }
+        annotations:
+          summary: "notifier is not consuming wm.alert.raise; alerts are queuing"
+          runbook_url: https://github.com/watchman-ai/watchman/blob/main/docs/runbooks/whatsapp-number-ban.md
+      - alert: DeadLetterQueueGrowing
+        expr: increase(jetstream_stream_total_messages{stream_name="WM_DLQ"}[15m]) > 0
+        for: 0m
+        labels: { severity: ticket }
+        annotations:
+          summary: "{{ $value }} messages dead-lettered in the last 15m"
+          runbook_url: https://github.com/watchman-ai/watchman/blob/main/docs/runbooks/nats-rebuild.md
+      - alert: NatsJetStreamStorageHigh
+        expr: sum(jetstream_server_total_bytes) / sum(jetstream_server_max_storage) > 0.8
+        for: 15m
+        labels: { severity: page }
+        annotations:
+          summary: "JetStream storage {{ $value | humanizePercentage }} used; P03 buffering capacity shrinking"
+          runbook_url: https://github.com/watchman-ai/watchman/blob/main/docs/runbooks/nats-rebuild.md
+      - alert: ProducerSpoolActive
+        expr: sum by (service) ({__name__=~"wm_(vw|sg)_spool_bytes"}) > 0
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "{{ $labels.service }} is spooling to local disk: NATS unreachable (P04)"
+          runbook_url: https://github.com/watchman-ai/watchman/blob/main/docs/runbooks/nats-rebuild.md
+      - alert: AlertStormDetected
+        expr: increase(wm_vw_alert_storms_total[15m]) > 0 or sum(rate(wm_gateway_alerts_raised_total[5m])) * 60 > 30
+        for: 5m
+        labels: { severity: ticket }
+        annotations:
+          summary: "Alert storm collapsed/raised (A05): check the noisiest rules and cameras"
+          runbook_url: https://github.com/watchman-ai/watchman/blob/main/docs/runbooks/customer-onboarding.md
+
+  - name: wm-notify
+    rules:
+      - alert: WhatsAppDeliveryFailing
+        expr: |
+          sum(rate(wm_notify_messages_total{channel="whatsapp",status="failed"}[10m]))
+            / sum(rate(wm_notify_messages_total{channel="whatsapp"}[10m])) > 0.2
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of WhatsApp sends failing (N01); SMS/voice fallback should be active"
+          runbook_url: https://github.com/watchman-ai/watchman/blob/main/docs/runbooks/whatsapp-number-ban.md
+      - alert: WhatsAppQualityDropped
+        expr: wm_whatsapp_quality_rating < 2
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "WhatsApp number quality rating dropped to {{ if eq $value 1.0 }}YELLOW{{ else }}RED{{ end }}"
+          runbook_url: https://github.com/watchman-ai/watchman/blob/main/docs/runbooks/whatsapp-number-ban.md
+      - alert: NotifierDeadLetters
+        expr: increase(wm_notify_dlq_total[15m]) > 0
+        labels: { severity: page }
+        annotations:
+          summary: "{{ $value }} notifications dead-lettered in 15m (all channels exhausted)"
+          runbook_url: https://github.com/watchman-ai/watchman/blob/main/docs/runbooks/whatsapp-number-ban.md
+      - alert: EscalationReachedSupportDesk
+        expr: increase(wm_notify_escalations_total{level="3"}[10m]) > 0
+        labels: { severity: page }
+        annotations:
+          summary: "A critical alert went unacknowledged to the WatchMAN support desk level (N03)"
+          runbook_url: https://github.com/watchman-ai/watchman/blob/main/docs/runbooks/security-incident.md
+
+  - name: wm-ai
+    rules:
+      - alert: AIProviderCircuitOpen
+        expr: wm_ai_circuit_state == 2
+        for: 2m
+        labels: { severity: ticket }
+        annotations:
+          summary: "AI provider {{ $labels.provider }} circuit open; router is falling back (A01)"
+          runbook_url: https://github.com/watchman-ai/watchman/blob/main/docs/runbooks/ai-provider-outage.md
+      - alert: AllAIProvidersFailing
+        expr: sum(rate(wm_ai_requests_total{outcome="ok"}[5m])) == 0 and sum(rate(wm_ai_requests_total[5m])) > 0
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "No AI provider is answering; critical alerts are going out unverified (A01)"
+          runbook_url: https://github.com/watchman-ai/watchman/blob/main/docs/runbooks/ai-provider-outage.md
+      - alert: TenantAIBudget80Percent
+        expr: sum by (kind) (increase(wm_ai_budget_events_total[15m])) > 0
+        labels: { severity: ticket }
+        annotations:
+          summary: "AI budget event '{{ $labels.kind }}' (tenant budget >= 80% or exceeded, A02)"
+          runbook_url: https://github.com/watchman-ai/watchman/blob/main/docs/runbooks/ai-provider-outage.md
+      - alert: AISpendSpike
+        expr: sum(increase(wm_ai_cost_paise_total[1h])) > 3 * sum(increase(wm_ai_cost_paise_total[1h] offset 1d)) and sum(increase(wm_ai_cost_paise_total[1h])) > 50000
+        for: 15m
+        labels: { severity: page }
+        annotations:
+          summary: "AI spend in the last hour is 3x yesterday (> INR 500/h): cost runaway? (A02)"
+          runbook_url: https://github.com/watchman-ai/watchman/blob/main/docs/runbooks/ai-provider-outage.md
+
+  - name: wm-gpu
+    rules:
+      - alert: GPUNodeMissing
+        expr: absent(DCGM_FI_DEV_GPU_UTIL) or count(DCGM_FI_DEV_GPU_UTIL) < count(kube_node_labels{label_nvidia_com_gpu_present="true"})
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "A GPU disappeared from DCGM; vision shards will rebalance (A07)"
+          runbook_url: https://github.com/watchman-ai/watchman/blob/main/docs/runbooks/gpu-node-failure.md
+      - alert: GPUXidError
+        expr: DCGM_FI_DEV_XID_ERRORS > 0
+        for: 0m
+        labels: { severity: page }
+        annotations:
+          summary: "GPU {{ $labels.gpu }} on {{ $labels.Hostname }} reported XID {{ $value }}"
+          runbook_url: https://github.com/watchman-ai/watchman/blob/main/docs/runbooks/gpu-node-failure.md
+      - alert: GPUTemperatureHigh
+        expr: DCGM_FI_DEV_GPU_TEMP > 85
+        for: 10m
+        labels: { severity: ticket }
+        annotations:
+          summary: "GPU {{ $labels.gpu }} at {{ $value }} C (check office cooling / UPS room)"
+          runbook_url: https://github.com/watchman-ai/watchman/blob/main/docs/runbooks/gpu-node-failure.md
+      - alert: GPUMemoryNearlyFull
+        expr: DCGM_FI_DEV_FB_USED / (DCGM_FI_DEV_FB_USED + DCGM_FI_DEV_FB_FREE) > 0.95
+        for: 10m
+        labels: { severity: ticket }
+        annotations:
+          summary: "GPU {{ $labels.gpu }} memory {{ $value | humanizePercentage }}: OOM risk (A07)"
+          runbook_url: https://github.com/watchman-ai/watchman/blob/main/docs/runbooks/gpu-node-failure.md
+      - alert: GPUSaturated
+        expr: avg_over_time(DCGM_FI_DEV_GPU_UTIL[30m]) > 90
+        for: 30m
+        labels: { severity: ticket }
+        annotations:
+          summary: "GPU {{ $labels.gpu }} > 90% for 30m: add capacity or enable cloud overflow pool"
+          runbook_url: https://github.com/watchman-ai/watchman/blob/main/docs/runbooks/gpu-node-failure.md
+
+  - name: wm-data
+    rules:
+      - alert: PostgresDown
+        expr: pg_up == 0
+        for: 1m
+        labels: { severity: page }
+        annotations:
+          summary: "Postgres unreachable (P03): API not ready, events buffering in JetStream"
+          runbook_url: https://github.com/watchman-ai/watchman/blob/main/docs/runbooks/db-restore-pitr.md
+      - alert: PostgresConnectionsHigh
+        expr: sum(pg_stat_activity_count) / max(pg_settings_max_connections) > 0.85
+        for: 10m
+        labels: { severity: ticket }
+        annotations:
+          summary: "Postgres connections at {{ $value | humanizePercentage }}"
+          runbook_url: https://github.com/watchman-ai/watchman/blob/main/docs/runbooks/db-restore-pitr.md
+      - alert: VeleroBackupFailed
+        expr: increase(velero_backup_failure_total[1h]) > 0 or (time() - velero_backup_last_successful_timestamp{schedule!=""}) > 26 * 3600
+        for: 5m
+        labels: { severity: ticket }
+        annotations:
+          summary: "Velero backup failed or stale for schedule {{ $labels.schedule }}"
+          runbook_url: https://github.com/watchman-ai/watchman/blob/main/docs/runbooks/db-restore-pitr.md
+      - alert: RetentionJobFailed
+        expr: time() - max(kube_cronjob_status_last_successful_time{cronjob="retention"}) > 26 * 3600
+        for: 15m
+        labels: { severity: ticket }
+        annotations:
+          summary: "wm.apply_retention() has not succeeded for > 26 h (DPDP retention tiers not enforced)"
+          runbook_url: https://github.com/watchman-ai/watchman/blob/main/docs/runbooks/db-restore-pitr.md
+
+  - name: wm-edge
+    rules:
+      - alert: CloudflareTunnelDown
+        expr: sum(cloudflared_tunnel_ha_connections) < 2
+        for: 3m
+        labels: { severity: page }
+        annotations:
+          summary: "cloudflared has {{ $value }} HA connections (< 2); public ingress at risk (P01)"
+          runbook_url: https://github.com/watchman-ai/watchman/blob/main/docs/runbooks/isp-failover.md
+      - alert: UPSOnBattery
+        expr: network_ups_tools_ups_status{flag="OB"} == 1
+        for: 1m
+        labels: { severity: page }
+        annotations:
+          summary: "Office UPS on battery (P02); graceful drain starts at low-battery"
+          runbook_url: https://github.com/watchman-ai/watchman/blob/main/docs/runbooks/power-cut.md
+      - alert: UPSBatteryLow
+        expr: network_ups_tools_battery_charge < 40
+        for: 1m
+        labels: { severity: page }
+        annotations:
+          summary: "UPS battery {{ $value }}%: k3s drain imminent"
+          runbook_url: https://github.com/watchman-ai/watchman/blob/main/docs/runbooks/power-cut.md
+      - alert: CertificateExpiringSoon
+        expr: certmanager_certificate_expiration_timestamp_seconds - time() < 14 * 86400
+        for: 1h
+        labels: { severity: ticket }
+        annotations:
+          summary: "Certificate {{ $labels.name }} expires in {{ $value | humanizeDuration }}"
+          runbook_url: https://github.com/watchman-ai/watchman/blob/main/docs/runbooks/secret-rotation.md
+      - alert: WireGuardPeerStale
+        expr: time() - wireguard_latest_handshake_seconds > 300 and wireguard_latest_handshake_seconds > 0
+        for: 5m
+        labels: { severity: ticket }
+        annotations:
+          summary: "WireGuard site {{ $labels.friendly_name }} no handshake for {{ $value | humanizeDuration }}"
+          runbook_url: https://github.com/watchman-ai/watchman/blob/main/docs/runbooks/mass-dvr-outage.md

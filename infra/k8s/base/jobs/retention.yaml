@@ -1,0 +1,48 @@
+# DPDP retention tiers (30/90/365 d) enforced in the database by wm.apply_retention()
+# (owned by supabase/migrations). Storage objects are removed by the function's queue
+# + gateway worker. Failure -> RetentionJobFailed alert.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: retention
+  namespace: watchman
+spec:
+  schedule: "15 21 * * *"          # 02:45 IST, after the nightly base backup
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:
+      backoffLimit: 3
+      activeDeadlineSeconds: 3600
+      template:
+        metadata:
+          labels: { app.kubernetes.io/name: retention, watchman.io/db-client: "true" }
+        spec:
+          restartPolicy: OnFailure
+          serviceAccountName: wm-jobs
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 70
+            seccompProfile: { type: RuntimeDefault }
+          containers:
+            - name: retention
+              image: postgres:16.6-alpine
+              command: [psql]
+              args:
+                - "$(DATABASE_URL)"
+                - --no-psqlrc
+                - -v
+                - ON_ERROR_STOP=1
+                - -c
+                - "SET statement_timeout = '55min'; SELECT wm.apply_retention();"
+              env:
+                - name: DATABASE_URL
+                  valueFrom: { secretKeyRef: { name: wm-jobs-db, key: url } }   # role wm_jobs: EXECUTE on wm.apply_retention only
+              resources:
+                requests: { cpu: 10m, memory: 32Mi }
+                limits: { cpu: 200m, memory: 128Mi }
+              securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }

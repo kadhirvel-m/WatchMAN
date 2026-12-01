@@ -1,0 +1,56 @@
+# Python services: vision-worker, ai-brain.
+name: ci-python
+on:
+  pull_request:
+    paths: ["services/vision-worker/**", "services/ai-brain/**", "contracts/**", ".github/workflows/ci-python.yml"]
+  push:
+    branches: [main]
+    paths: ["services/vision-worker/**", "services/ai-brain/**", "contracts/**", ".github/workflows/ci-python.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  python:
+    name: ${{ matrix.service }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [vision-worker, ai-brain]
+    defaults:
+      run:
+        working-directory: services/${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: services/${{ matrix.service }}/pyproject.toml
+      - name: Install (CPU-only; GPU paths are exercised with fakes)
+        env:
+          PIP_EXTRA_INDEX_URL: https://download.pytorch.org/whl/cpu
+        run: |
+          python -m pip install --upgrade pip==24.3.1
+          pip install -e ".[dev]"
+      - name: ruff lint
+        run: ruff check .
+      - name: ruff format
+        run: ruff format --check .
+      - name: mypy
+        run: mypy src
+      - name: pytest
+        run: pytest -q --maxfail=1 --cov --cov-report=xml
+      - name: pip-audit
+        run: |
+          pip install pip-audit==2.7.3
+          pip-audit --strict --progress-spinner off --skip-editable
+      - name: Licence policy (no GPL/AGPL/non-commercial)
+        run: |
+          pip install pip-licenses==5.0.0
+          pip-licenses --from=mixed --partial-match \
+            --fail-on="GNU General Public License;GNU Affero General Public License;AGPL;GPLv2;GPLv3;Creative Commons Attribution-NonCommercial;CC BY-NC" \
+            --ignore-packages "${{ matrix.service }}"

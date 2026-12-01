@@ -1,0 +1,3 @@
+# Trivy ignore list. Every entry needs: CVE id, reason, owner, review-by date (max 90 days).
+# Example:
+# CVE-2024-00000  # not reachable: affects X which we do not use; owner @sre; review-by 2027-03-01

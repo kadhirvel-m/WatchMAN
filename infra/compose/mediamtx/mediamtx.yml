@@ -1,0 +1,53 @@
+# mediamtx backing store for the fake DVRs (dev/test only).
+# Real vendor URLs are served by dvr-sim (infra/compose/dvr-sim), which rewrites
+#   XMEye  /user=..&password=..&channel=N&stream=S.sdp  -> xmeye/chN/<main|sub>
+#   Dahua  /cam/realmonitor?channel=N&subtype=S          -> dahua/chN/<main|sub>
+# Streams are generated on demand by ffmpeg, so idle channels cost no CPU.
+#
+# Channel behaviours (same for both vendors) used by stream-gateway / vision-worker tests:
+#   ch1-ch4  healthy synthetic scene with burnt-in wall clock (H.264)
+#   ch5      frozen picture: identical frames, advancing PTS          (V04)
+#   ch6      black / covered lens                                       (V05)
+#   ch7      H.265 main stream, H.264 substream                         (V08)
+#   ch8      flapping: publisher exits every 45 s                       (V01 reconnect)
+#   ch9      optional loop of a real clip mounted at /media/sample.mp4 (falls back to ch1 pattern)
+logLevel: info
+logDestinations: [stdout]
+
+readTimeout: 10s
+writeTimeout: 10s
+
+rtsp: yes
+protocols: [tcp]          # interleaved only, so the whole session flows through dvr-sim
+rtspAddress: :8554
+rtmp: no
+hls: no
+webrtc: no
+srt: no
+api: yes
+apiAddress: :9997
+metrics: yes
+metricsAddress: :9998
+
+authMethod: internal
+authInternalUsers:
+  # Only reachable on the private compose network; dvr-sim does vendor auth in front.
+  - user: any
+    pass:
+    ips: []
+    permissions:
+      - action: publish
+      - action: read
+      - action: api
+      - action: metrics
+
+pathDefaults:
+  sourceOnDemandStartTimeout: 10s
+  sourceOnDemandCloseAfter: 15s
+  runOnDemandStartTimeout: 10s
+  runOnDemandCloseAfter: 15s
+  runOnDemandRestart: yes
+
+paths:
+  "~^(xmeye|dahua)/ch([0-9]+)/(main|sub)$":
+    runOnDemand: /bin/sh /scripts/fakecam.sh $G1 $G2 $G3 rtsp://localhost:$RTSP_PORT/$MTX_PATH

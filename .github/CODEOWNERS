@@ -1,0 +1,22 @@
+# Review ownership. Branch protection on main requires a CODEOWNERS review.
+# Replace team handles with the real GitHub teams once the org is set up.
+*                                   @watchman-ai/maintainers
+/services/gateway/                  @watchman-ai/backend
+/services/notifier/                 @watchman-ai/backend
+/services/stream-gateway/           @watchman-ai/video
+/services/vision-worker/            @watchman-ai/video @watchman-ai/ml
+/services/ai-brain/                 @watchman-ai/ml
+/apps/web/                          @watchman-ai/frontend
+/apps/mobile/                       @watchman-ai/frontend
+/supabase/                          @watchman-ai/backend @watchman-ai/security
+/contracts/                         @watchman-ai/maintainers
+/infra/                             @watchman-ai/sre
+/infra/terraform/                   @watchman-ai/sre @watchman-ai/security
+/infra/k8s/base/networkpolicies.yaml @watchman-ai/sre @watchman-ai/security
+/infra/nats/nats.conf               @watchman-ai/sre @watchman-ai/security
+/.github/                           @watchman-ai/sre @watchman-ai/security
+/docs/adr/                          @watchman-ai/maintainers
+/docs/runbooks/                     @watchman-ai/sre
+/docs/enterprise/security.md        @watchman-ai/security
+/SECURITY.md                        @watchman-ai/security
+/THIRD_PARTY_LICENSES.md            @watchman-ai/maintainers

@@ -1,0 +1,45 @@
+# Argo CD Application: production app workloads. Tracks branch env/prod, which only the
+# deploy workflow writes (after manual approval in the `production` GitHub environment).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: watchman-prod
+  namespace: argocd
+  finalizers: [resources-finalizer.argocd.argoproj.io]
+spec:
+  project: watchman
+  source:
+    repoURL: https://github.com/watchman-ai/watchman.git
+    targetRevision: env/prod
+    path: infra/k8s/overlays/prod
+  destination:
+    server: https://kubernetes.default.svc
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [ServerSideApply=true, PruneLast=true, RespectIgnoreDifferences=true]
+    retry: { limit: 5, backoff: { duration: 30s, factor: 2, maxDuration: 5m } }
+  ignoreDifferences:
+    - group: apps
+      kind: StatefulSet
+      name: vision-worker
+      jqPathExpressions: ['.spec.updateStrategy.rollingUpdate.partition']
+    - group: argoproj.io
+      kind: Rollout
+      jqPathExpressions: ['.spec.replicas']     # owned by HPA
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: watchman
+  namespace: argocd
+spec:
+  description: WatchMAN application workloads
+  sourceRepos: [https://github.com/watchman-ai/watchman.git]
+  destinations:
+    - { server: https://kubernetes.default.svc, namespace: watchman }
+    - { server: https://kubernetes.default.svc, namespace: watchman-edge }
+    - { server: https://kubernetes.default.svc, namespace: watchman-data }
+  clusterResourceWhitelist:
+    - { group: "", kind: Namespace }
+    - { group: scheduling.k8s.io, kind: PriorityClass }
+  orphanedResources: { warn: true }

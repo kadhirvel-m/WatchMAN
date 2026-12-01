@@ -1,0 +1,17 @@
+# NVIDIA GPU Operator on k3s: driver installed on the host (pinned), toolkit + device plugin +
+# DCGM exporter managed here. Time-slicing lets 2 vision-worker shards share one RTX 5090
+# (capacity planning in docs/enterprise/operations.md).
+driver: { enabled: false }
+toolkit:
+  enabled: true
+  env:
+    - { name: CONTAINERD_CONFIG, value: /var/lib/rancher/k3s/agent/etc/containerd/config.toml.tmpl }
+    - { name: CONTAINERD_SOCKET, value: /run/k3s/containerd/containerd.sock }
+    - { name: CONTAINERD_RUNTIME_CLASS, value: nvidia }
+devicePlugin:
+  enabled: true
+  config: { name: time-slicing, default: any, create: true, data: { any: "version: v1\nsharing:\n  timeSlicing:\n    renameByDefault: false\n    resources:\n      - name: nvidia.com/gpu\n        replicas: 2\n" } }
+dcgmExporter:
+  enabled: true
+  serviceMonitor: { enabled: true, additionalLabels: { release: kube-prometheus-stack }, interval: 15s }
+nfd: { enabled: true }

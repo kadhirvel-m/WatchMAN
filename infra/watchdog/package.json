@@ -1,0 +1,13 @@
+{
+  "name": "@watchman/watchdog",
+  "private": true,
+  "version": "1.0.0",
+  "description": "External office watchdog (Cloudflare Worker) for WatchMAN failure mode P01",
+  "type": "module",
+  "license": "UNLICENSED",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "deploy": "wrangler deploy"
+  }
+}

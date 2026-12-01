@@ -1,0 +1,5 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# SealedSecrets for prod, written by infra/k8s/scripts/seal-secrets.sh prod
+# (source of truth: infra/k8s/secrets/prod.sops.yaml, SOPS + age). Never commit plain Secrets.
+resources: []

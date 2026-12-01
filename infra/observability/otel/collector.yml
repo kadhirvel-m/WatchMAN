@@ -1,0 +1,63 @@
+# OpenTelemetry Collector. Services export OTLP to
+#   WM_OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
+# Traces -> Tempo. Scrub/mask processors strip auth headers, phone numbers and DVR
+# credentials before spans are stored (contracts §0: never store secrets / full phones).
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_percentage: 80
+    spike_limit_percentage: 20
+  batch:
+    send_batch_size: 1024
+    timeout: 5s
+  attributes/scrub:
+    actions:
+      - { key: http.request.header.authorization, action: delete }
+      - { key: http.request.header.x-api-key, action: delete }
+      - { key: http.request.header.cookie, action: delete }
+      - { key: rtsp.url, action: delete }
+      - { key: db.statement, action: hash }
+  transform/mask:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - replace_all_patterns(attributes, "value", "\\+?\\d{6,11}(\\d{4})", "******$$1")
+          - replace_all_patterns(attributes, "value", "rtsp://[^@/]+@", "rtsp://***@")
+          - replace_all_patterns(attributes, "value", "password=[^&]+", "password=***")
+  tail_sampling:
+    decision_wait: 10s
+    policies:
+      - { name: errors, type: status_code, status_code: { status_codes: [ERROR] } }
+      - { name: slow, type: latency, latency: { threshold_ms: 2000 } }
+      - { name: alert-pipeline, type: string_attribute, string_attribute: { key: wm.pipeline, values: [alert] } }
+      - { name: baseline, type: probabilistic, probabilistic: { sampling_percentage: 10 } }
+
+exporters:
+  otlp/tempo:
+    endpoint: tempo:4317
+    tls:
+      insecure: true
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+
+service:
+  extensions: [health_check]
+  telemetry:
+    metrics:
+      address: 0.0.0.0:8888
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, attributes/scrub, transform/mask, tail_sampling, batch]
+      exporters: [otlp/tempo]

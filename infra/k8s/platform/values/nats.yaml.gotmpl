@@ -1,0 +1,46 @@
+# NATS JetStream cluster (contracts §1). Auth/permissions mirror infra/nats/nats.conf;
+# passwords come from Secret nats-users (SealedSecret).
+config:
+  cluster:
+    enabled: {{ if gt (int .Values.natsReplicas) 1 }}true{{ else }}false{{ end }}
+    replicas: {{ .Values.natsReplicas }}
+  jetstream:
+    enabled: true
+    fileStore:
+      enabled: true
+      dir: /data
+      pvc: { enabled: true, size: 60Gi, storageClassName: local-path }
+    memoryStore: { enabled: true, maxSize: 512Mi }
+  monitor: { enabled: true, port: 8222 }
+  merge:
+    max_payload: 1MB
+    lame_duck_duration: 30s
+    # include the generated accounts block (users + permissions) from the Secret below
+    include: /etc/nats-auth/auth.conf
+container:
+  env:
+    GOMEMLIMIT: 1800MiB
+  merge:
+    envFrom: [{ secretRef: { name: nats-users } }]     # NATS_*_PASSWORD referenced by auth.conf
+    resources: { requests: { cpu: 250m, memory: 512Mi }, limits: { memory: 2Gi } }
+    securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+  patch:
+    - op: add
+      path: /volumeMounts/-
+      value: { name: nats-auth, mountPath: /etc/nats-auth, readOnly: true }
+podTemplate:
+  patch:
+    - op: add
+      path: /spec/volumes/-
+      value: { name: nats-auth, secret: { secretName: nats-auth } }   # auth.conf rendered from infra/nats/nats.conf accounts block
+  topologySpreadConstraints:
+    kubernetes.io/hostname: { maxSkew: 1, whenUnsatisfiable: DoNotSchedule }
+promExporter:
+  enabled: true
+  port: 7777
+  podMonitor: { enabled: true, merge: { metadata: { labels: { release: kube-prometheus-stack } } } }
+  # -jsz=all exports jetstream_stream_* / jetstream_consumer_* used by dashboards + alerts
+  merge:
+    args: ["-port=7777", "-connz", "-routez", "-subz", "-varz", "-healthz", "-jsz=all", "http://localhost:8222/"]
+podDisruptionBudget: { enabled: true }
+natsBox: { enabled: false }

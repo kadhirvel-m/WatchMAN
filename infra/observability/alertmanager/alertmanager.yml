@@ -1,0 +1,65 @@
+# Alertmanager routing for WatchMAN (compose dev; k8s uses the same tree via
+# kube-prometheus-stack values with secrets from SealedSecrets).
+# Paging path is deliberately NOT only through our own notifier: if the cluster is down,
+# the external Cloudflare watchdog (infra/watchdog) pages instead (P01).
+global:
+  resolve_timeout: 5m
+  smtp_smarthost: mailpit:1025
+  smtp_from: alerts@watchman.local
+  smtp_require_tls: false
+
+templates:
+  - /etc/alertmanager/templates/*.tmpl
+
+route:
+  receiver: ops-email
+  group_by: [alertname, tenant_id, slo]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    - matchers: [severity="page"]
+      receiver: oncall-page
+      group_wait: 10s
+      repeat_interval: 30m
+      continue: false
+    - matchers: [severity="ticket"]
+      receiver: ops-email
+      repeat_interval: 24h
+    - matchers: [severity="info"]
+      receiver: blackhole
+
+inhibit_rules:
+  # DB down explains readiness failures and API burn.
+  - source_matchers: [alertname="PostgresDown"]
+    target_matchers: [alertname=~"WatchmanReadinessFailing|SLOBurnApiAvailability.*"]
+  # A mass outage explains per-camera SLO tickets.
+  - source_matchers: [alertname="MassDvrOutage"]
+    target_matchers: [alertname=~"CameraStreamMonthlySLOBreached|CameraFleetDegraded|WireGuardPeerStale"]
+  # Page suppresses the ticket for the same SLO.
+  - source_matchers: [severity="page"]
+    target_matchers: [severity="ticket"]
+    equal: [slo]
+  # All providers failing supersedes single circuit-open tickets.
+  - source_matchers: [alertname="AllAIProvidersFailing"]
+    target_matchers: [alertname="AIProviderCircuitOpen"]
+
+receivers:
+  - name: blackhole
+  - name: ops-email
+    email_configs:
+      - to: ops@watchman.local
+        send_resolved: true
+  - name: oncall-page
+    # notifier exposes an internal ops endpoint that sends WhatsApp + SMS to the on-call rota.
+    webhook_configs:
+      - url: http://notifier:8081/internal/v1/ops-alerts
+        send_resolved: true
+        max_alerts: 20
+        http_config:
+          authorization:
+            type: Bearer
+            credentials_file: /etc/alertmanager/secrets/internal_token
+    email_configs:
+      - to: oncall@watchman.local
+        send_resolved: true

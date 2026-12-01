@@ -1,0 +1,123 @@
+# notifier: alert fan-out (WhatsApp templates/session, SMS/voice fallback, escalation, DLQ).
+# Rolling update; alert delivery is protected by JetStream redelivery during rollouts.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notifier
+  namespace: watchman
+  labels: { app.kubernetes.io/name: notifier, app.kubernetes.io/component: notify }
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels: { app.kubernetes.io/name: notifier }
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  progressDeadlineSeconds: 300
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: notifier
+        app.kubernetes.io/part-of: watchman
+        watchman.io/db-client: "true"
+        watchman.io/nats-client: "true"
+        watchman.io/internet-egress: "https"
+      annotations:
+        kubectl.kubernetes.io/default-container: notifier
+    spec:
+      serviceAccountName: notifier
+      priorityClassName: wm-critical
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 40
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: { matchLabels: { app.kubernetes.io/name: notifier } }
+      containers:
+        - name: notifier
+          image: ghcr.io/watchman-ai/notifier:latest   # pinned by digest in overlays
+          imagePullPolicy: IfNotPresent
+          ports:
+            - { name: http, containerPort: 8081 }
+          envFrom:
+            - configMapRef: { name: wm-common }
+            - secretRef: { name: wm-notifier-env }
+          env:
+            - { name: WM_HTTP_ADDR, value: "0.0.0.0:8081" }
+            - { name: WM_LOG_LEVEL, value: info }
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: service.name=notifier,deployment.environment=$(WM_ENV)
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          startupProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 2
+          lifecycle:
+            preStop:
+              sleep: { seconds: 5 }   # let endpoints/cloudflared drain before SIGTERM
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 64Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notifier
+  namespace: watchman
+  labels: { app.kubernetes.io/name: notifier }
+spec:
+  selector: { app.kubernetes.io/name: notifier }
+  ports:
+    - { name: http, port: 8081, targetPort: http }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: notifier
+  namespace: watchman
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: notifier }
+  minReplicas: 2
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 70 } }
+    - type: Resource
+      resource: { name: memory, target: { type: Utilization, averageUtilization: 80 } }
+  behavior:
+    scaleDown: { stabilizationWindowSeconds: 300 }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: notifier
+  namespace: watchman
+spec:
+  minAvailable: 1
+  selector: { matchLabels: { app.kubernetes.io/name: notifier } }

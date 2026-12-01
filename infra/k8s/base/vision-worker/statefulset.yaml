@@ -1,0 +1,144 @@
+# vision-worker: GPU inference. One pod per GPU (or per time-sliced GPU share), cameras sharded
+# by ordinal (WM_WORKER_INDEX from the pod-index label, WM_WORKER_COUNT == replicas).
+# Canary (ADR-0010 / A08): Argo Rollouts cannot drive StatefulSets, so the deploy pipeline sets
+# rollingUpdate.partition = replicas-1, lets the highest ordinal pick up the new image, runs the
+# `wm-vision-canary` AnalysisTemplate as a standalone AnalysisRun against that pod, then sets
+# partition = 0 (promote) or reverts the image (abort). See infra/k8s/scripts/vision-canary.sh.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: vision-worker
+  namespace: watchman
+  labels: { app.kubernetes.io/name: vision-worker, app.kubernetes.io/component: inference }
+spec:
+  serviceName: vision-worker-headless
+  replicas: 1
+  podManagementPolicy: Parallel
+  revisionHistoryLimit: 5
+  updateStrategy:
+    type: RollingUpdate
+    rollingUpdate: { partition: 0 }
+  selector:
+    matchLabels: { app.kubernetes.io/name: vision-worker }
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: vision-worker
+        app.kubernetes.io/part-of: watchman
+        watchman.io/nats-client: "true"
+    spec:
+      serviceAccountName: vision-worker
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 45
+      runtimeClassName: nvidia
+      priorityClassName: wm-critical
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      nodeSelector:
+        nvidia.com/gpu.present: "true"
+      tolerations:
+        - { key: nvidia.com/gpu, operator: Exists, effect: NoSchedule }
+      containers:
+        - name: vision-worker
+          image: ghcr.io/watchman-ai/vision-worker:latest
+          ports:
+            - { name: metrics, containerPort: 9100 }
+          envFrom:
+            - configMapRef: { name: wm-common }
+            - secretRef: { name: wm-vision-worker-env }
+          env:
+            - { name: WM_LOG_LEVEL, value: INFO }
+            - { name: WM_DEVICE, value: cuda }
+            - name: WM_WORKER_INDEX
+              valueFrom: { fieldRef: { fieldPath: "metadata.labels['apps.kubernetes.io/pod-index']" } }
+            - { name: WM_WORKER_COUNT, value: "1" }   # keep equal to spec.replicas (overlays patch both)
+            - { name: WM_METRICS_PORT, value: "9100" }
+            - { name: WM_MODEL_DIR, value: /models }
+            - { name: WM_SPOOL_DIR, value: /var/lib/wm/spool }
+            - { name: NVIDIA_DRIVER_CAPABILITIES, value: "compute,utility,video" }
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: service.name=vision-worker,deployment.environment=$(WM_ENV)
+          resources:
+            requests: { cpu: "2", memory: 8Gi, nvidia.com/gpu: 1 }
+            limits: { cpu: "6", memory: 16Gi, nvidia.com/gpu: 1 }
+          startupProbe:                     # TensorRT engine build / model load can take minutes
+            httpGet: { path: /healthz, port: metrics }
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: { path: /healthz, port: metrics }
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: { path: /readyz, port: metrics }
+            periodSeconds: 5
+            timeoutSeconds: 2
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: models, mountPath: /models, readOnly: true }
+            - { name: spool, mountPath: /var/lib/wm }
+            - { name: tmp, mountPath: /tmp }
+            - { name: dshm, mountPath: /dev/shm }
+      volumes:
+        - name: models
+          persistentVolumeClaim: { claimName: vision-models, readOnly: true }
+        - name: tmp
+          emptyDir: { sizeLimit: 2Gi }
+        - name: dshm
+          emptyDir: { medium: Memory, sizeLimit: 2Gi }
+  volumeClaimTemplates:
+    - metadata: { name: spool }       # P04 bounded NATS outage spool
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: local-path
+        resources: { requests: { storage: 20Gi } }
+---
+# Model registry cache (version-pinned weights, A08). Filled by the model-sync job from the
+# private registry; read-only to workers. ReadOnlyMany needs NFS/Longhorn; on a single GPU node
+# local-path RWO works because all workers share the node.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: vision-models
+  namespace: watchman
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources: { requests: { storage: 50Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vision-worker-headless
+  namespace: watchman
+  labels: { app.kubernetes.io/name: vision-worker }
+spec:
+  clusterIP: None
+  selector: { app.kubernetes.io/name: vision-worker }
+  ports:
+    - { name: metrics, port: 9100, targetPort: metrics }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: vision-worker
+  namespace: watchman
+spec:
+  maxUnavailable: 1
+  selector: { matchLabels: { app.kubernetes.io/name: vision-worker } }
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: wm-critical
+value: 100000
+globalDefault: false
+description: WatchMAN alert-path workloads (vision-worker, notifier, gateway, nats) win over batch/AI jobs.

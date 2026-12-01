@@ -1,0 +1,18 @@
+{
+  "_comment": "OPNsense Firewall > Aliases import (System > Configuration > Backups or API /api/firewall/alias/import). Replace documentation IPs (RFC 5737) with real values.",
+  "aliases": {
+    "SERVERS_NET": { "type": "network", "content": "10.10.10.0/24", "description": "VLAN 10 k3s nodes, NAS" },
+    "CAMLAB_NET": { "type": "network", "content": "10.10.20.0/24", "description": "VLAN 20 lab DVRs/NVRs/cameras (untrusted)" },
+    "STAFF_NET": { "type": "network", "content": "10.10.30.0/24", "description": "VLAN 30 staff laptops" },
+    "GUEST_NET": { "type": "network", "content": "10.10.40.0/24", "description": "VLAN 40 guest Wi-Fi" },
+    "MGMT_NET": { "type": "network", "content": "10.10.99.0/24", "description": "VLAN 99 switch/AP/UPS/IPMI/OPNsense mgmt" },
+    "WG_TUNNEL": { "type": "network", "content": "10.199.0.0/16", "description": "WireGuard site tunnel addresses" },
+    "WG_SITES": { "type": "network", "content": "10.200.0.0/16", "description": "Per-site routed /28s (DNAT to DVRs on the connector)" },
+    "K3S_PODS": { "type": "network", "content": "10.42.0.0/16", "description": "k3s pod CIDR (routed via k3s nodes)" },
+    "OFFICE_WAN_IPS": { "type": "host", "content": "203.0.113.10\n198.51.100.20", "description": "Static IPs of ISP1/ISP2 - customers allow-list BOTH for option B" },
+    "DVR_PORTS": { "type": "port", "content": "80\n554\n8000:8999\n34567\n37777", "description": "ONVIF/HTTP, RTSP, vendor SDK ports" },
+    "PORTFWD_DVR_PORTS": { "type": "port", "content": "554\n10000:65535", "description": "Allowed destination ports for option B (port-forwarded) customers" },
+    "PORTFWD_CUSTOMERS": { "type": "urltable", "content": "https://ops.watchman.internal/inventory/portfwd-customers.txt", "description": "Public IPs of option B/C customer DVRs (from ops inventory, refreshed hourly)" },
+    "ADMIN_HOSTS": { "type": "host", "content": "10.10.30.10\n10.10.30.11", "description": "Founder/engineer workstations allowed into MGMT" }
+  }
+}

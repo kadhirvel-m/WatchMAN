@@ -1,0 +1,44 @@
+# Prometheus for local docker-compose. In k8s, kube-prometheus-stack discovers
+# the same targets through ServiceMonitors (infra/k8s/base/monitoring.yaml).
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    cluster: dev-compose
+
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: [alertmanager:9093]
+
+scrape_configs:
+  # job names use the wm-* prefix: alert rules key on it.
+  - job_name: wm-gateway
+    static_configs: [{ targets: [gateway:8080], labels: { service: gateway } }]
+  - job_name: wm-notifier
+    static_configs: [{ targets: [notifier:8081], labels: { service: notifier } }]
+  - job_name: wm-stream-gateway
+    static_configs: [{ targets: [stream-gateway:8090], labels: { service: stream-gateway } }]
+  - job_name: wm-vision-worker
+    static_configs: [{ targets: [vision-worker:9100], labels: { service: vision-worker } }]
+  - job_name: wm-ai-brain
+    static_configs: [{ targets: [ai-brain:8070], labels: { service: ai-brain } }]
+  - job_name: wm-web
+    static_configs: [{ targets: [web:3000], labels: { service: web } }]
+
+  - job_name: nats
+    static_configs: [{ targets: [nats-exporter:7777] }]
+  - job_name: postgres
+    static_configs: [{ targets: [postgres-exporter:9187] }]
+  - job_name: mediamtx
+    static_configs: [{ targets: [mediamtx:9998] }]
+  - job_name: dcgm
+    static_configs: [{ targets: [dcgm-exporter:9400] }]
+  - job_name: otel-collector
+    static_configs: [{ targets: [otel-collector:8888] }]
+  - job_name: observability
+    static_configs:
+      - targets: [prometheus:9090, alertmanager:9093, loki:3100, tempo:3200, grafana:3000, alloy:12345]

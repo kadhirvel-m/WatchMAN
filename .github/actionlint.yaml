@@ -1,0 +1,7 @@
+# actionlint config: labels of the self-hosted runners inside the office k3s cluster
+# (Actions Runner Controller scale set, outbound-only).
+self-hosted-runner:
+  labels:
+    - watchman-office
+    - staging
+    - production

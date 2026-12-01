@@ -1,0 +1,38 @@
+# Expo React Native app.
+name: ci-mobile
+on:
+  pull_request:
+    paths: ["apps/mobile/**", "contracts/**", ".github/workflows/ci-mobile.yml"]
+  push:
+    branches: [main]
+    paths: ["apps/mobile/**", "contracts/**", ".github/workflows/ci-mobile.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  mobile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: lint
+        run: npm run lint
+      - name: typecheck
+        run: npm run typecheck
+      - name: test
+        run: npm test -- --ci
+      - name: expo-doctor
+        run: npx --yes expo-doctor@1.12.4 || true   # advisory: SDK/version drift
+      - name: Licence policy
+        run: npx --yes license-checker-rseidelsohn@4.4.2 --production --excludePrivatePackages --failOn "GPL-2.0;GPL-3.0;AGPL-1.0;AGPL-3.0;SSPL-1.0;CC-BY-NC-4.0"

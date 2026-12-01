@@ -1,0 +1,61 @@
+# Platform components for the office k3s cluster. Install/upgrade with:
+#   helmfile -e prod diff   # review
+#   helmfile -e prod apply  # from the office runner / admin workstation over WireGuard
+# Chart versions are pinned; Renovate/Dependabot PRs bump them (.github/dependabot.yml).
+# WatchMAN app workloads are NOT here: Argo CD syncs infra/k8s/overlays/<env> (argocd/*.yaml).
+environments:
+  prod:
+    values:
+      - env: prod
+        natsReplicas: 3
+        domain: watchman.example.in
+  staging:
+    values:
+      - env: staging
+        natsReplicas: 1
+        domain: staging.watchman.example.in
+---
+repositories:
+  - { name: argo, url: https://argoproj.github.io/argo-helm }
+  - { name: jetstack, url: https://charts.jetstack.io }
+  - { name: sealed-secrets, url: https://bitnami-labs.github.io/sealed-secrets }
+  - { name: nats, url: https://nats-io.github.io/k8s/helm/charts }
+  - { name: prometheus-community, url: https://prometheus-community.github.io/helm-charts }
+  - { name: grafana, url: https://grafana.github.io/helm-charts }
+  - { name: open-telemetry, url: https://open-telemetry.github.io/opentelemetry-helm-charts }
+  - { name: nvidia, url: https://helm.ngc.nvidia.com/nvidia }
+  - { name: vmware-tanzu, url: https://vmware-tanzu.github.io/helm-charts }
+  - { name: seaweedfs, url: https://seaweedfs.github.io/seaweedfs/helm }
+  - { name: supabase-community, url: https://supabase-community.github.io/supabase-kubernetes }
+
+helmDefaults:
+  wait: true
+  timeout: 900
+  atomic: true
+  createNamespace: true
+
+releases:
+  # --- GitOps & delivery ---------------------------------------------------------------
+  - { name: argocd, namespace: argocd, chart: argo/argo-cd, version: 7.7.5, values: [values/argocd.yaml] }
+  - { name: argo-rollouts, namespace: argo-rollouts, chart: argo/argo-rollouts, version: 2.38.0, values: [values/argo-rollouts.yaml] }
+  # --- security --------------------------------------------------------------------------
+  - { name: cert-manager, namespace: cert-manager, chart: jetstack/cert-manager, version: v1.16.2, values: [values/cert-manager.yaml] }
+  - { name: sealed-secrets, namespace: kube-system, chart: sealed-secrets/sealed-secrets, version: 2.16.2, values: [values/sealed-secrets.yaml] }
+  # --- data plane ------------------------------------------------------------------------
+  - name: nats
+    namespace: nats
+    chart: nats/nats
+    version: 1.2.6
+    values: [values/nats.yaml.gotmpl]
+  - { name: seaweedfs, namespace: storage, chart: seaweedfs/seaweedfs, version: 4.0.0, values: [values/seaweedfs.yaml] }
+  - { name: supabase, namespace: watchman-data, chart: supabase-community/supabase, version: 0.1.3, values: [values/supabase.yaml.gotmpl] }
+  # --- GPU -------------------------------------------------------------------------------
+  - { name: gpu-operator, namespace: gpu-operator, chart: nvidia/gpu-operator, version: v24.9.0, values: [values/gpu-operator.yaml] }
+  # --- observability ---------------------------------------------------------------------
+  - { name: kube-prometheus-stack, namespace: monitoring, chart: prometheus-community/kube-prometheus-stack, version: 66.3.0, values: [values/kube-prometheus-stack.yaml.gotmpl] }
+  - { name: loki, namespace: monitoring, chart: grafana/loki, version: 6.22.0, values: [values/loki.yaml] }
+  - { name: tempo, namespace: monitoring, chart: grafana/tempo, version: 1.14.0, values: [values/tempo.yaml] }
+  - { name: alloy, namespace: monitoring, chart: grafana/alloy, version: 0.10.1, values: [values/alloy.yaml] }
+  - { name: otel-collector, namespace: monitoring, chart: open-telemetry/opentelemetry-collector, version: 0.110.0, values: [values/otel-collector.yaml] }
+  # --- backup ----------------------------------------------------------------------------
+  - { name: velero, namespace: velero, chart: vmware-tanzu/velero, version: 8.1.0, values: [values/velero.yaml] }
