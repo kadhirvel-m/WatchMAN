@@ -1,0 +1,26 @@
+# D-FINE-M (Apache-2.0) fine-tune for logistics yards: gate (ANPR), docks, warehouse safety.
+# Uses the D-FINE repo trainer: torchrun --nproc_per_node=1 train.py -c <generated yaml> --use-amp --seed=1337
+model:
+  family: d-fine
+  config: configs/dfine/objects365/dfine_hgnetv2_m_obj2coco.yml
+  pretrain: dfine_m_obj2coco.pth            # Apache-2.0 weights
+  input_size: [640, 640]
+dataset:
+  format: coco
+  root: /data/watchman/logistics/v2
+  classes: [person, car, truck, bus, motorcycle, forklift, license_plate, carton, bag, fire, smoke, tempo]
+  split_policy: by_site_and_date
+train:
+  seed: 1337
+  epochs: 72
+  batch_size: 16
+  lr: 2.5e-4
+  amp: true
+  ema: true
+eval:
+  primary_metric: map50_95
+  slices: [day, night, rain, dust]
+export:
+  opset: 17
+  deploy_postprocess: true                  # outputs labels/boxes/scores (rtdetr_post layout)
+  registry_name: detector-logistics

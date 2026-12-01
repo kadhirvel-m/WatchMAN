@@ -1,0 +1,335 @@
+"""Tenant / site / camera / zone / rule configuration: models, sources (Supabase PostgREST or file)
+and validation. A config that fails validation never replaces the last known-good one (P13)."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any, Protocol
+
+import httpx
+import structlog
+import yaml
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+
+from vision_worker.geometry import Zone
+from vision_worker.models.faces import StaffTemplate
+from vision_worker.plates import parse_plate
+from vision_worker.rules.base import CameraContext, RuleConfig
+from vision_worker.schedules import ALWAYS, DEFAULT_TZ, DayNightConfig, Schedule, tz
+
+log = structlog.get_logger(__name__)
+
+
+class ConfigError(ValueError):
+    pass
+
+
+class CameraConfig(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    id: str
+    tenant_id: str
+    site_id: str
+    name: str = ""
+    enabled: bool = True
+    role: str = Field(default="general", pattern="^(general|counter|anpr|dock|entrance|safety)$")
+    fps: float | None = Field(default=None, gt=0, le=15)
+    priority: int | None = Field(default=None, ge=0, le=10)
+    zones: list[Zone] = Field(default_factory=list)
+    rules: list[RuleConfig] = Field(default_factory=list)
+    day_night: DayNightConfig = Field(default_factory=DayNightConfig)
+    detector: str = "detector-general"
+
+    @model_validator(mode="after")
+    def _unique(self) -> CameraConfig:
+        ids = [z.id for z in self.zones]
+        if len(ids) != len(set(ids)):
+            raise ValueError(f"camera {self.id}: duplicate zone ids")
+        rids = [r.rule_id for r in self.rules]
+        if len(rids) != len(set(rids)):
+            raise ValueError(f"camera {self.id}: duplicate rule configs")
+        return self
+
+    @property
+    def effective_priority(self) -> int:
+        if self.priority is not None:
+            return self.priority
+        return 5 if self.role in ("counter", "anpr") else 0
+
+
+class SiteConfig(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    id: str
+    timezone: str = DEFAULT_TZ
+    business_hours: Schedule = ALWAYS
+    schedules: dict[str, Schedule] = Field(default_factory=dict)
+    expected_plates: list[str] | None = None
+
+    @field_validator("timezone")
+    @classmethod
+    def _tz(cls, v: str) -> str:
+        tz(v)
+        return v
+
+    @field_validator("expected_plates")
+    @classmethod
+    def _plates(cls, v: list[str] | None) -> list[str] | None:
+        if v is None:
+            return None
+        out = []
+        for p in v:
+            parsed = parse_plate(p, max_corrections=0)
+            out.append(parsed.text if parsed else p.upper().replace(" ", ""))
+        return out
+
+
+class TenantConfig(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    tenant_id: str
+    version: int = 0
+    flags: dict[str, bool] = Field(default_factory=dict)
+    model_pins: dict[str, str] = Field(default_factory=dict)
+    sites: dict[str, SiteConfig] = Field(default_factory=dict)
+    cameras: list[CameraConfig] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _refs(self) -> TenantConfig:
+        for c in self.cameras:
+            if c.tenant_id != self.tenant_id:
+                raise ValueError(f"camera {c.id} belongs to another tenant")  # P05 defence in depth
+            if c.site_id not in self.sites:
+                raise ValueError(f"camera {c.id}: unknown site {c.site_id}")
+        return self
+
+    def context_for(self, cam: CameraConfig, ledger: Any | None = None) -> CameraContext:
+        site = self.sites[cam.site_id]
+        ctx = CameraContext(
+            tenant_id=self.tenant_id,
+            site_id=cam.site_id,
+            camera_id=cam.id,
+            name=cam.name,
+            zones={z.id: z for z in cam.zones},
+            schedule=site.business_hours,
+            schedules=site.schedules,
+            timezone=site.timezone,
+            flags=dict(self.flags),
+            expected_plates=frozenset(site.expected_plates) if site.expected_plates is not None else None,
+        )
+        if ledger is not None:
+            ctx.gate_ledger = ledger
+        return ctx
+
+
+class ConfigSource(Protocol):
+    async def tenant_ids(self) -> list[str]: ...
+
+    async def load_tenant(self, tenant_id: str) -> TenantConfig: ...
+
+    async def staff_templates(self, tenant_id: str) -> list[StaffTemplate]: ...
+
+
+def validate_tenant(raw: dict[str, Any]) -> TenantConfig:
+    try:
+        cfg = TenantConfig.model_validate(raw)
+    except ValidationError as e:
+        raise ConfigError(str(e)) from e
+    # instantiate every rule once to surface threshold / zone errors before swapping (P13)
+    from vision_worker.rules.engine import build_rules
+
+    errors = []
+    for cam in cfg.cameras:
+        try:
+            build_rules(cfg.context_for(cam), cam.rules)
+        except ValueError as e:
+            errors.append(f"camera {cam.id}: {e}")
+    if errors:
+        raise ConfigError("; ".join(errors))
+    return cfg
+
+
+class FileConfigSource:
+    """YAML/JSON file: ``{tenants: [TenantConfig...], staff_templates: {tenant: [...]}}``."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+
+    def _read(self) -> dict[str, Any]:
+        text = self.path.read_text(encoding="utf-8")
+        data = json.loads(text) if self.path.suffix == ".json" else yaml.safe_load(text)
+        if not isinstance(data, dict):
+            raise ConfigError("config file must be a mapping")
+        return data
+
+    async def tenant_ids(self) -> list[str]:
+        data = await asyncio.to_thread(self._read)
+        return [str(t["tenant_id"]) for t in data.get("tenants", [])]
+
+    async def load_tenant(self, tenant_id: str) -> TenantConfig:
+        data = await asyncio.to_thread(self._read)
+        for t in data.get("tenants", []):
+            if str(t.get("tenant_id")) == tenant_id:
+                return validate_tenant(t)
+        raise ConfigError(f"tenant {tenant_id} not found")
+
+    async def staff_templates(self, tenant_id: str) -> list[StaffTemplate]:
+        data = await asyncio.to_thread(self._read)
+        rows = (data.get("staff_templates") or {}).get(tenant_id, [])
+        return [
+            StaffTemplate.from_raw(r["staff_id"], r["embedding"])
+            for r in rows
+            if r.get("consent_active", True)
+        ]
+
+
+class SupabaseConfigSource:
+    """Reads configuration through PostgREST with the service role (cluster-internal).
+
+    Assumed tables/columns (``supabase/migrations`` is owned by another agent; see README):
+    tenants(id,status) · sites(id,tenant_id,timezone,business_hours jsonb,schedules jsonb) ·
+    cameras(id,tenant_id,site_id,name,enabled,role,analysis_fps,priority,day_night jsonb,detector) ·
+    zones(id,tenant_id,camera_id,name,kind,group_key,polygon jsonb,in_direction) ·
+    rule_configs(tenant_id,camera_id,rule_id,enabled,zone_ids,schedule_id,schedule_mode,severity,
+    cooldown_s,thresholds jsonb,profile_thresholds jsonb,verification,on_verifier_unavailable,version) ·
+    feature_flags(tenant_id,key,enabled) · model_pins via feature_flags key ``model_pin:<name>`` ·
+    erp_records(tenant_id,site_id,kind,vehicle_number,expected_at) · RPC
+    ``vision_staff_face_templates(p_tenant_id)`` -> [{staff_id, embedding, consent_active}].
+    """
+
+    def __init__(
+        self, base_url: str, service_key: str, client: httpx.AsyncClient, allow: list[str] | None
+    ) -> None:
+        self._base = base_url.rstrip("/") + "/rest/v1"
+        self._client = client
+        self._headers = {
+            "apikey": service_key,
+            "Authorization": f"Bearer {service_key}",
+            "Accept": "application/json",
+        }
+        self._allow = allow or []
+
+    async def _get(self, table: str, params: dict[str, str]) -> list[dict[str, Any]]:
+        last: Exception | None = None
+        for attempt in range(3):
+            try:
+                r = await self._client.get(f"{self._base}/{table}", params=params, headers=self._headers)
+                r.raise_for_status()
+                data = r.json()
+                if not isinstance(data, list):
+                    raise ConfigError(f"{table}: expected array")
+                return data
+            except (httpx.HTTPError, ValueError) as e:
+                last = e
+                await asyncio.sleep(0.5 * 2**attempt)
+        raise ConfigError(f"{table}: {last}")
+
+    async def tenant_ids(self) -> list[str]:
+        if self._allow:
+            return list(self._allow)
+        rows = await self._get("tenants", {"select": "id", "status": "in.(active,trial,grace)"})
+        return [str(r["id"]) for r in rows]
+
+    async def load_tenant(self, tenant_id: str) -> TenantConfig:
+        q = {"tenant_id": f"eq.{tenant_id}"}
+        sites, cams, zones, rules, flags = await asyncio.gather(
+            self._get("sites", {**q, "select": "id,timezone,business_hours,schedules"}),
+            self._get(
+                "cameras",
+                {
+                    **q,
+                    "enabled": "eq.true",
+                    "select": "id,site_id,name,role,analysis_fps,priority,day_night,detector",
+                },
+            ),
+            self._get("zones", {**q, "select": "id,camera_id,name,kind,group_key,polygon,in_direction"}),
+            self._get("rule_configs", {**q, "select": "*"}),
+            self._get("feature_flags", {**q, "select": "*"}),
+        )
+        since = (datetime.now(UTC) - timedelta(hours=24)).isoformat()
+        try:
+            erp = await self._get(
+                "erp_records",
+                {**q, "kind": "eq.trip", "expected_at": f"gte.{since}", "select": "site_id,vehicle_number"},
+            )
+        except ConfigError:
+            erp = []  # ERP integration optional; unknown-vehicle rule then stays silent
+        plates: dict[str, list[str]] = {}
+        for r in erp:
+            if r.get("vehicle_number"):
+                plates.setdefault(str(r["site_id"]), []).append(str(r["vehicle_number"]))
+        raw_flags = {str(f["key"]): bool(f["enabled"]) for f in flags}
+        pins = {k.split(":", 1)[1]: v for k, v in _pin_flags(flags).items()}
+        raw = {
+            "tenant_id": tenant_id,
+            "version": max([int(r.get("version") or 0) for r in rules] or [0]),
+            "flags": {k: v for k, v in raw_flags.items() if not k.startswith("model_pin:")},
+            "model_pins": pins,
+            "sites": {
+                str(s["id"]): {
+                    "id": str(s["id"]),
+                    "timezone": s.get("timezone") or DEFAULT_TZ,
+                    "business_hours": s.get("business_hours") or ALWAYS.model_dump(),
+                    "schedules": s.get("schedules") or {},
+                    "expected_plates": plates.get(str(s["id"])),
+                }
+                for s in sites
+            },
+            "cameras": [
+                {
+                    "id": str(c["id"]),
+                    "tenant_id": tenant_id,
+                    "site_id": str(c["site_id"]),
+                    "name": c.get("name") or "",
+                    "role": c.get("role") or "general",
+                    "fps": c.get("analysis_fps"),
+                    "priority": c.get("priority"),
+                    "day_night": c.get("day_night") or {},
+                    "detector": c.get("detector") or "detector-general",
+                    "zones": [
+                        {
+                            "id": str(z["id"]),
+                            "name": z.get("name") or "",
+                            "kind": z.get("kind") or "generic",
+                            "group": z.get("group_key"),
+                            "polygon": z["polygon"],
+                            "in_direction": z.get("in_direction") or 1,
+                        }
+                        for z in zones
+                        if str(z.get("camera_id")) == str(c["id"])
+                    ],
+                    "rules": [r for r in rules if str(r.get("camera_id")) == str(c["id"])],
+                }
+                for c in cams
+            ],
+        }
+        return validate_tenant(raw)
+
+    async def staff_templates(self, tenant_id: str) -> list[StaffTemplate]:
+        r = await self._client.post(
+            f"{self._base}/rpc/vision_staff_face_templates",
+            json={"p_tenant_id": tenant_id},
+            headers=self._headers,
+        )
+        r.raise_for_status()
+        out = []
+        for row in r.json():
+            if not row.get("consent_active", False):
+                continue  # P10: withdrawn consent => template never used
+            try:
+                out.append(StaffTemplate.from_raw(str(row["staff_id"]), row["embedding"]))
+            except (ValueError, KeyError):
+                log.warning("invalid_face_template_skipped", tenant_id=tenant_id)
+        return out
+
+
+def _pin_flags(flags: list[dict[str, Any]]) -> dict[str, str]:
+    """``feature_flags`` rows ``{key:"model_pin:detector-general", enabled:true, value:"1.2.0"}``."""
+    return {
+        str(f["key"]): str(f.get("value"))
+        for f in flags
+        if str(f["key"]).startswith("model_pin:") and f.get("value")
+    }

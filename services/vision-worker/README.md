@@ -1,0 +1,209 @@
+# vision-worker
+
+GPU video-analytics worker for WatchMAN. It pulls MJPEG frames from `stream-gateway`, batches
+detection across cameras on the GPU, tracks objects, runs the jewellery / logistics / platform
+rule packs, verifies events through `ai-brain`, and publishes `wm.event.detected.<tenant_id>`.
+It never connects to DVRs itself (ADR 2) and never runs a VLM on continuous video.
+
+## Architecture
+
+```
+stream-gateway ──MJPEG (X-WM-Frame-Ts)──▶ MjpegSource (per camera, reconnect + backoff)
+                                            │  fps gate (BatchScheduler.due) · ring buffer of JPEGs
+                                            ▼
+                     decode ─▶ TamperAnalyzer (V05) + DayNightSelector (V06)
+                                            ▼
+              BatchScheduler: latest-frame-wins, priority+ageing, groups by model@version,
+              GPU OOM => halve batch (A07) ──▶ Detector (ONNX RF-DETR / D-FINE / RT-DETR | Fake)
+                                            ▼
+              ByteTracker (numpy, class-aware) ─▶ secondary models on demand per active rule:
+              attribute classifiers (face cover / PPE / phone), PaddleOCR plates + voting,
+              RTMPose (flagged v2), YuNet+SFace consented staff faces, safe-door ROI model
+                                            ▼
+              CameraRuleEngine: 28 pluggable rules, crash-isolated ─▶ Suppressor (A05:
+              cooldown · per-camera rate limit · storm collapse into platform.health.alert_storm)
+                                            ▼
+              verify (ai-brain POST /v1/verify, ≤ 8 frames, breaker; A01 fallback)
+                                            ▼
+              snapshot ─▶ Supabase Storage `snapshots/<tenant>/<site>/<camera>/<yyyy>/<mm>/<dd>/<event>.jpg`
+              clip     ─▶ wm.cmd.clip.request (main stream, ≤ 120 s)
+              event    ─▶ wm.event.detected.<tenant> (JetStream, Nats-Msg-Id = event_id)
+                          └─ NATS down ─▶ DiskSpool (bounded, priority lane) ─▶ replay (P04)
+```
+
+Control plane: `wm.cmd.config.changed.<tenant>` (hot reload, validated, P13),
+`wm.cmd.emergency.<tenant|global>` (pause/resume analysis, lockdown), heartbeats on
+`wm.health.service.vision-worker` (dynamic shard ring). Every camera runs in its own supervised
+asyncio task; a crash restarts only that camera with backoff.
+
+Sharding: consistent hashing over worker ordinals (StatefulSet `vision-worker-<n>`); gate cameras
+hash by site so the ANPR entry/exit ledger is co-located. `static` membership uses
+`WM_WORKER_COUNT`; `dynamic` uses live heartbeats and moves a dead worker's cameras (~1/N) to the
+survivors.
+
+### Modules (`src/vision_worker/`)
+
+| Module | Responsibility |
+|---|---|
+| `config.py` | `WM_*` settings (pydantic-settings, validated, fail-fast) |
+| `app.py`, `__main__.py` | wiring, sharding/rebalance, supervisors, bus handlers, graceful shutdown |
+| `camera_worker.py` | per-camera pipeline, secondary models, door-state model, event handling |
+| `intake/mjpeg.py` | streaming multipart parser, reconnect/backoff, stall detection |
+| `scheduler.py` | cross-camera GPU batching, fps targets, priority, OOM backoff |
+| `models/` | `Detector` protocol, ONNX backend (TRT/CUDA/CPU), fakes, registry (pins/canary/rollback/sha256/licence), secondary models, faces |
+| `tracking/` | ByteTrack + Hungarian assignment in numpy |
+| `rules/` | rule framework + `jewellery.py`, `logistics.py`, `platform.py`, engine |
+| `suppression.py` | A05 cooldown / rate limit / storm collapse |
+| `verification.py` | ai-brain client, circuit breaker, A01 policy |
+| `publisher.py` | contract payload, schema validation, clip requests, snapshots, spool replay |
+| `spool.py`, `bus.py` | P04 disk spool, NATS JetStream / in-memory bus |
+| `geometry.py`, `schedules.py`, `plates.py`, `tamper.py` | zones & tripwires, TZ schedules + day/night, Indian plates, tamper |
+| `eval/` | replay harness + synthetic scenarios (used by `ml/eval`) |
+| `health.py`, `metrics.py`, `tracing.py`, `logging_setup.py` | `/healthz` `/readyz` `/metrics` on :9100, OTel, JSON logs with PII scrubbing |
+
+### Rules (every row of docs/07-product-spec-mvp.md that is a vision task)
+
+| Rule id | Severity | Notes |
+|---|---|---|
+| `jewellery.security.covered_face_entry` | high | door zone, business hours, helmet/mask/covered-face classifier |
+| `jewellery.security.after_hours_intrusion` | critical | outside hours or during emergency lockdown |
+| `jewellery.security.safe_opening` | info / high | door-state ROI model; high if outside allowed hours or no authorised staff; clip always |
+| `jewellery.security.crowd_distraction` | high | v1.5: ≥N customers, ≤M staff, rapid movement |
+| `jewellery.counter.tray_out_too_long` | high | gap-tolerant presence timer |
+| `jewellery.counter.customer_alone_with_tray` | high | tray + customer side occupied + staff side empty |
+| `jewellery.counter.counter_unattended` | medium | staff zone empty during hours |
+| `jewellery.counter.tray_count` | info / high | v1.5: out vs in per session (tripwire or presence) |
+| `jewellery.counter.item_swap_suspicion` | high | v2, flag `item_swap_v2`, RTMPose tray→pocket, always VLM-verified |
+| `jewellery.staff.phone_use` | low | phone detection in hand region or classifier |
+| `jewellery.staff.staff_absence` | medium | named consented staff not seen |
+| `jewellery.staff.face_attendance` | info | consented YuNet+SFace in/out records |
+| `jewellery.staff.workshop_zone_violation` | high | v2 karigar workshop zone |
+| `jewellery.sales.footfall` | info | door tripwire, hourly local-time buckets |
+| `jewellery.sales.counter_dwell` | info | visitor sessions (gateway joins ERP bills for walk-outs / conversion) |
+| `logistics.gate.vehicle_movement` | info | ANPR entry/exit, plate voting, site-level pairing, time on site |
+| `logistics.gate.detention` | high | open visit > N hours |
+| `logistics.gate.unknown_vehicle` | medium | plate not in ERP / e-way-bill expected list |
+| `logistics.dock.occupancy` | info / medium | occupied / vacated + turnaround (medium if exceeded) |
+| `logistics.dock.idle_with_truck` | medium | truck present, no loading activity |
+| `logistics.dock.carton_count` | info | v1.5 tripwire counting loaded / unloaded |
+| `logistics.safety.ppe_violation` | medium | vest / hard hat; never alerts on unclassified people |
+| `logistics.safety.fire_smoke` | critical | k-of-n voting, ignore zones (puja lamp), always verified, never dropped |
+| `logistics.safety.intrusion` | high | after-hours intrusion for yards |
+| `logistics.safety.idle_labour` | low | stationary person during hours |
+| `logistics.safety.unauthorised_zone` | high | restricted zone, staff allow-list |
+| `logistics.safety.forklift_proximity` | high | v2 moving forklift near pedestrian (scale-relative distance) |
+| `platform.health.camera_tamper` | high | V05 black / covered / blurred / moved, persistence + re-arm; added to every camera |
+| `platform.health.alert_storm` | medium / info | A05 summary emitted by the suppressor |
+
+Every rule supports zones (normalised polygons, `group` ties counter/staff/customer zones),
+schedule mode (`always` / `during` / `outside` business hours in the tenant TZ), cooldown,
+severity override, per-profile (day/night) thresholds, and verification policy
+(`auto|always|never`, `on_verifier_unavailable: publish|drop`).
+
+## Configuration (`WM_*`)
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `WM_ENV` | `dev` | `dev/test/staging/prod` (fake backend refused in prod) |
+| `WM_LOG_LEVEL` | `INFO` | log level |
+| `WM_NATS_URL` | `nats://nats:4222` | comma-separated servers |
+| `WM_NATS_TOKEN` / `WM_NATS_CREDS_FILE` | – | NATS auth (k8s Secret) |
+| `WM_STREAM_GATEWAY_URL` | `http://stream-gateway:8090` | frame source |
+| `WM_AI_BRAIN_URL` | `http://ai-brain:8070` | verifier |
+| `WM_SUPABASE_URL`, `WM_SUPABASE_SERVICE_ROLE_KEY` | – | config (PostgREST) + snapshot storage |
+| `WM_OTEL_EXPORTER_OTLP_ENDPOINT` | – | OTLP gRPC traces |
+| `WM_METRICS_PORT` / `WM_HTTP_HOST` | `9100` / `0.0.0.0` | health + metrics |
+| `WM_WORKER_INDEX` | from `HOSTNAME` ordinal | shard index |
+| `WM_WORKER_COUNT` | `1` | replicas (static ring) |
+| `WM_SHARD_MEMBERSHIP` | `static` | `static` or `dynamic` (heartbeat ring) |
+| `WM_CONFIG_SOURCE` / `WM_CONFIG_FILE` | `supabase` / – | `file` for dev (see `config.example.yaml`) |
+| `WM_TENANT_IDS` | all active | restrict tenants |
+| `WM_CONFIG_REFRESH_S` | `300` | periodic reload (in addition to `config.changed`) |
+| `WM_MODELS_FILE` / `WM_MODELS_DIR` | `/app/ml/models.yaml` / `/models` | registry + weights volume |
+| `WM_MODEL_PINS` | `{}` | JSON `{name: version}` global pins (A08 rollback) |
+| `WM_INFERENCE_BACKEND` | `onnx` | `onnx` or `fake` |
+| `WM_ONNX_PROVIDERS` | `Tensorrt…,CUDA…,CPU…` | provider preference |
+| `WM_TRT_CACHE_DIR` | `/var/lib/vision-worker/trt-cache` | TensorRT engine cache |
+| `WM_MAX_BATCH_SIZE` / `WM_BATCH_TIMEOUT_MS` | `16` / `25` | batching |
+| `WM_DEFAULT_FPS` / `WM_PRIORITY_FPS` | `3` / `8` | per-camera targets (counter/ANPR = priority) |
+| `WM_OOM_RECOVER_AFTER_BATCHES` | `200` | batch-size recovery after OOM |
+| `WM_MJPEG_WIDTH` | `960` | requested frame width |
+| `WM_INTAKE_*` | 5 s / 10 s / 1→60 s | connect / read timeout / backoff |
+| `WM_VERIFY_MIN_SEVERITY` / `WM_VERIFY_TIMEOUT_S` / `WM_VERIFY_MAX_FRAMES` | `medium` / `8` / `8` | verification |
+| `WM_PUBLISH_REJECTED` | `true` | publish VLM-rejected events (training data; gateway does not alert) |
+| `WM_VERIFIER_BREAKER_FAILURES` / `_RESET_S` | `5` / `30` | circuit breaker |
+| `WM_SPOOL_DIR` / `WM_SPOOL_MAX_BYTES` | `/var/lib/vision-worker/spool` / 512 MiB | P04 spool (PVC) |
+| `WM_STATE_DIR` | `/var/lib/vision-worker/state` | gate ledger persistence (PVC) |
+| `WM_EVENT_SCHEMA_PATH` | `/app/contracts/schemas/event.detected.json` | contract validation if present |
+| `WM_CLIP_PRE_S` / `WM_CLIP_POST_S` | `10` / `10` | clip window (capped at 120 s) |
+| `WM_RATE_LIMIT_PER_CAMERA_PER_HOUR` | `30` | A05 |
+| `WM_STORM_THRESHOLD` / `WM_STORM_WINDOW_S` / `WM_STORM_QUIET_S` | `12` / `300` / `300` | A05 |
+| `WM_TAMPER_CHECK_INTERVAL_S` | `5` | V05 |
+| `WM_FACE_TEMPLATE_TTL_S` | `3600` | consent refresh (P10 ≤ 24 h) |
+| `WM_SHUTDOWN_GRACE_S` | `20` | drain in-flight events on SIGTERM |
+| `WM_FEATURE_FLAGS` | `{}` | process-level flags (tenant flags come from DB) |
+
+## Run / test
+
+```bash
+cd services/vision-worker
+uv venv .venv && uv pip install -e '.[dev]'          # or: pip install -r requirements.lock -e '.[dev]'
+.venv/bin/pytest -q                                   # 213 tests, CPU only, no weights, no Docker
+.venv/bin/ruff check src tests && .venv/bin/ruff format --check src tests
+.venv/bin/mypy src                                     # strict
+python ../../ml/eval/run_replay.py --gate              # replay regression gate (A08)
+python ../../ml/scripts/check_licences.py --python-env --pyproject pyproject.toml
+
+# local run against the example config with the fake detector
+WM_CONFIG_SOURCE=file WM_CONFIG_FILE=config.example.yaml WM_INFERENCE_BACKEND=fake \
+WM_SPOOL_DIR=/tmp/vw/spool WM_STATE_DIR=/tmp/vw/state python -m vision_worker
+
+# images (build from the repo root)
+docker build -f services/vision-worker/Dockerfile -t watchman/vision-worker:gpu .      # CUDA 12 / cuDNN 9
+docker build -f services/vision-worker/Dockerfile --build-arg WITH_TENSORRT=1 -t watchman/vision-worker:gpu-trt .
+docker build -f services/vision-worker/Dockerfile.cpu -t watchman/vision-worker:cpu .
+```
+
+k8s: run as a StatefulSet (stable ordinals) with PVCs for `/var/lib/vision-worker` (spool, state,
+TRT cache), the models volume read-only at `/models`, `readOnlyRootFilesystem`, non-root uid 10001,
+liveness `/healthz`, readiness `/readyz`, `terminationGracePeriodSeconds` ≥ 30.
+
+## Failure-mode coverage
+
+| ID | Behaviour | Tests |
+|---|---|---|
+| A01 | verifier down/timeout/breaker open ⇒ ≥ high published `verification.status="skipped"`; medium per policy; critical never dropped (also when rejected) | `test_verification_A01.py`, `test_A01_pipeline_*`, `test_e2e_intrusion_event_published_with_clip_and_A01_unverified` |
+| A05 | per-rule cooldown, per-camera hourly rate limit, storm ⇒ one `platform.health.alert_storm` start + closing summary; critical bypass | `test_suppression_A05.py` |
+| A07 | GPU OOM ⇒ batch halving + retry + recovery; repeated OOM at batch 1 ⇒ unhealthy (liveness fails → restart); per-camera task crash isolation; shard rebalance on worker loss | `test_scheduler_A07.py`, `test_sharding_A07.py`, `test_engine_isolates_a_crashing_rule_*` |
+| A08 | registry pins (global/tenant), canary cohorts, one-click rollback, sha256 + licence gate at load, replay promotion gate | `test_registry_A08.py`, `test_eval_regression.py` |
+| V05 | black / covered / blurred / moved via luma, std, Laplacian, phase correlation + NCC vs learned per-profile reference; persistence + re-arm | `test_tamper.py`, `test_V05_*` |
+| V06 | per-camera day/night profile (IR saturation + clock, hysteresis), per-profile thresholds and tamper references | `test_V06_*` |
+| V07 | gateway `X-WM-Frame-Ts` is the time base; out-of-order frames ignored by the tracker | `test_mjpeg.py`, `test_out_of_order_frames_ignored` |
+| P03 | DB down ⇒ keep last config, keep detecting | `test_P13_*`, `Service.load_all` |
+| P04 | NATS down ⇒ bounded disk spool (priority lane), replay with original `Nats-Msg-Id`; startup never blocks on NATS | `test_spool_P04.py`, `test_P04_*`, `test_e2e_P04_nats_outage_spools_and_replays` |
+| P05 | tenant isolation: config rejects foreign cameras, face gallery per tenant, emergency commands cannot cross tenants, config messages checked against subject | `test_config_P13.py`, `test_faces_P10.py`, `test_emergency.py`, `test_e2e_cross_tenant_config_message_ignored` |
+| P10 | consent withdrawal ⇒ template removed on refresh (≤ TTL, fail-closed after 24 h) | `test_faces_P10.py` |
+| P13 | invalid config never replaces the last good one | `test_config_P13.py`, `test_e2e_config_reload_and_emergency_pause` |
+| P14 | schedules in tenant TZ (Asia/Kolkata default), UTC everywhere else | `test_schedules_tz.py` |
+
+## Privacy and security
+
+- Faces: only on cameras with face rules, only if the tenant has consented templates, matched only
+  against that tenant's templates; embeddings are never logged, stored or published.
+- Logs: JSON, secrets redacted by key, phone numbers masked to last 4 digits.
+- Models: only registry entries with permissive licences and matching sha256 are loaded; model
+  paths cannot escape `WM_MODELS_DIR`.
+- Service-role key is used only cluster-internally (config read + snapshot upload).
+
+## Known limitations / needs real hardware or credentials
+
+- No trained weights are in the repo: `ml/models.yaml` entries have `sha256: TBD` until exported
+  with `ml/export/export_onnx.py --write-registry`; real accuracy needs labelled site data.
+- Supabase column names / the `vision_staff_face_templates` RPC are assumptions (see
+  `config_store.SupabaseConfigSource` docstring) until the `supabase/` migrations land.
+- `contracts/schemas/event.detected.json` did not exist yet; the built-in pydantic mirror of the
+  contract is used and the JSON schema is applied automatically once present.
+- Gate ledger is per worker (persisted to the PVC); on a shard move the new owner starts empty.
+- Walk-out / conversion analytics need the ERP join in gateway/ai-brain (worker emits sessions).
+- Monocular forklift distance is approximate (person-height units); needs per-camera calibration.
+- TensorRT/CUDA paths are exercised only on GPU nodes; CI runs CPU + fake detector.

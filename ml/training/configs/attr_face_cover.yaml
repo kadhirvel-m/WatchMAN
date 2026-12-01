@@ -1,0 +1,14 @@
+# Crop-level multi-label attribute classifier (person crops from the detector + tracker).
+# Backbone: torchvision MobileNetV3-Small (BSD-3-Clause, ImageNet weights); head trained in-house.
+# Run: python ml/training/train_attr.py --config ml/training/configs/attr_face_cover.yaml
+model: {backbone: mobilenet_v3_small, pretrained: imagenet, input_size: [224, 224], dropout: 0.2}
+labels: [helmet, mask, covered_face]
+dataset:
+  format: coco_attributes        # CVAT person boxes with boolean attributes, see ml/datasets/spec.yaml
+  root: /data/watchman/attributes/face_cover/v1
+  split_policy: by_site_and_date
+train: {seed: 1337, epochs: 40, batch_size: 128, lr: 3.0e-4, loss: bce_with_logits, pos_weight: auto, amp: true}
+eval:
+  primary_metric: recall_at_precision_0.95   # alerts must be precise (<= 2 false alerts / camera / day)
+  slices: [day, night, backlit_door]
+export: {opset: 17, dynamic_batch: true, registry_name: attr-face-cover}

@@ -1,0 +1,43 @@
+# WatchMAN dataset specification (CVAT -> COCO). Validated by ml/datasets/validate_coco.py.
+#
+# Privacy / legal (DPDP 2023, see docs/10-legal-compliance.md)
+# - Only footage from sites with a signed data-processing agreement that allows model improvement.
+# - Faces of customers are never labelled with identity. Staff face templates are NOT training data.
+# - Plates are labelled (text) only for logistics sites under contract; exports are access-controlled.
+# - Retention: raw clips follow the tenant retention tier; derived crops are deleted with the source.
+#
+# Labelling (CVAT, self-hosted, MIT)
+# - Task per (site, camera, date); annotate at 1-2 fps keyframes + interpolation for tracks.
+# - Boxes are tight around the visible extent; occluded > 70% => attribute occluded=true.
+# - Night IR, glare and reflections in jewellery glass are labelled as hard negatives (no box) and
+#   tagged at image level so slice metrics can be computed.
+# - Export format: "COCO 1.0" with attributes; one export per task, merged by validate_coco.py.
+version: 3
+splits:
+  policy: by_site_and_date     # whole (site, date) groups go to one split: no near-duplicate leakage
+  ratios: {train: 0.8, val: 0.1, test: 0.1}
+  frozen_test_sites: true      # the test split never changes between model versions (A08 comparability)
+image_tags: [day, night, ir, glare, rain, dust, crowded, backlit_door]
+categories:
+  # id: name  (ids are stable forever; never renumber - add new ids instead)
+  1: person
+  2: tray
+  3: phone
+  4: fire
+  5: smoke
+  6: bag
+  7: car
+  8: truck
+  9: bus
+  10: motorcycle
+  11: forklift
+  12: license_plate
+  13: carton
+  14: tempo
+attributes:
+  person: [helmet, mask, covered_face, hi_vis_vest, hard_hat, phone_in_hand, occluded]
+  license_plate: [text, two_line, occluded]
+  tray: [open, occluded]
+limits:
+  min_box_px: 6
+  max_boxes_per_image: 300

@@ -1,0 +1,24 @@
+# Regression gates for the replay set (enforced by services/vision-worker/tests/unit/test_eval_regression.py
+# and by ml/eval/run_replay.py --gate in CI). Raise thresholds only with evidence; never lower them to
+# make a change pass (see docs: mle-workflow promotion gates).
+max_false_alerts_per_camera_day: 2.0   # founder SLO: <= 2 false alerts per analysed camera per day
+default_min_precision: 0.9
+default_min_recall: 0.9
+min_precision:
+  jewellery.security.after_hours_intrusion: 1.0
+  logistics.safety.fire_smoke: 1.0
+min_recall:
+  jewellery.security.after_hours_intrusion: 1.0   # critical: no misses allowed on the replay set
+  logistics.safety.fire_smoke: 1.0
+  jewellery.counter.tray_out_too_long: 1.0
+  jewellery.counter.customer_alone_with_tray: 1.0
+  jewellery.counter.counter_unattended: 1.0
+  jewellery.security.covered_face_entry: 1.0
+  logistics.safety.ppe_violation: 1.0
+  logistics.safety.forklift_proximity: 1.0
+  logistics.safety.unauthorised_zone: 1.0
+  platform.health.camera_tamper: 1.0
+# A08 promotion gate (candidate model / rule version vs current production on the same replay set)
+promotion:
+  max_recall_drop: 0.02
+  max_false_alerts_increase: 0.25

@@ -1,0 +1,186 @@
+"""Service configuration loaded from ``WM_*`` environment variables (validated at startup)."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from enum import StrEnum
+from pathlib import Path
+from typing import Annotated, Any
+
+from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+from vision_worker.domain import Severity
+
+
+class InferenceBackend(StrEnum):
+    ONNX = "onnx"
+    FAKE = "fake"  # deterministic, for tests / CPU smoke runs without weights
+
+
+class ConfigSourceKind(StrEnum):
+    SUPABASE = "supabase"
+    FILE = "file"
+
+
+class MembershipMode(StrEnum):
+    STATIC = "static"  # ring built from WM_WORKER_COUNT
+    DYNAMIC = "dynamic"  # ring built from live heartbeats (rebalances on worker loss, A07)
+
+
+_ORDINAL_RE = re.compile(r"-(\d+)$")
+
+
+def _split_csv(value: Any) -> Any:
+    if isinstance(value, str):
+        return [v.strip() for v in value.split(",") if v.strip()]
+    return value
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="WM_", extra="ignore", case_sensitive=False)
+
+    service_name: str = "vision-worker"
+    env: str = Field(default="dev", pattern=r"^(dev|test|staging|prod)$")
+    log_level: str = Field(default="INFO", pattern=r"^(DEBUG|INFO|WARNING|ERROR|CRITICAL)$")
+
+    # --- endpoints -------------------------------------------------------------------------
+    nats_url: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["nats://nats:4222"])
+    nats_token: SecretStr | None = None
+    nats_creds_file: Path | None = None
+    nats_publish_timeout_s: float = Field(default=2.0, gt=0, le=30)
+    stream_gateway_url: str = "http://stream-gateway:8090"
+    ai_brain_url: str = "http://ai-brain:8070"
+    supabase_url: str | None = None
+    supabase_service_role_key: SecretStr | None = None
+    otel_exporter_otlp_endpoint: str | None = None
+
+    http_host: str = "0.0.0.0"  # noqa: S104 - container listens on all interfaces; NetworkPolicy restricts
+    metrics_port: int = Field(default=9100, ge=0, le=65535)  # 0 = ephemeral (tests)
+
+    # --- sharding --------------------------------------------------------------------------
+    worker_index: int | None = Field(default=None, ge=0)
+    worker_count: int = Field(default=1, ge=1, le=1024)
+    shard_membership: MembershipMode = MembershipMode.STATIC
+    heartbeat_interval_s: float = Field(default=5.0, gt=0)
+    member_ttl_s: float = Field(default=20.0, gt=0)
+
+    # --- config source ---------------------------------------------------------------------
+    config_source: ConfigSourceKind = ConfigSourceKind.SUPABASE
+    config_file: Path | None = None
+    tenant_ids: Annotated[list[str], NoDecode] = Field(default_factory=list)
+    config_refresh_s: float = Field(default=300.0, ge=10)
+
+    # --- models ----------------------------------------------------------------------------
+    models_file: Path = Path("/app/ml/models.yaml")
+    models_dir: Path = Path("/models")
+    model_pins: dict[str, str] = Field(default_factory=dict)
+    inference_backend: InferenceBackend = InferenceBackend.ONNX
+    onnx_providers: Annotated[list[str], NoDecode] = Field(
+        default_factory=lambda: ["TensorrtExecutionProvider", "CUDAExecutionProvider", "CPUExecutionProvider"]
+    )
+    trt_cache_dir: Path = Path("/var/lib/vision-worker/trt-cache")
+    intra_op_threads: int = Field(default=2, ge=1, le=64)
+
+    # --- scheduler -------------------------------------------------------------------------
+    max_batch_size: int = Field(default=16, ge=1, le=256)
+    batch_timeout_ms: int = Field(default=25, ge=1, le=1000)
+    default_fps: float = Field(default=3.0, gt=0, le=30)
+    priority_fps: float = Field(default=8.0, gt=0, le=30)
+    oom_recover_after_batches: int = Field(default=200, ge=1)
+
+    # --- intake ----------------------------------------------------------------------------
+    mjpeg_width: int = Field(default=960, ge=160, le=3840)
+    intake_connect_timeout_s: float = Field(default=5.0, gt=0)
+    intake_read_timeout_s: float = Field(default=10.0, gt=0)
+    intake_backoff_initial_s: float = Field(default=1.0, gt=0)
+    intake_backoff_max_s: float = Field(default=60.0, gt=0)
+    max_frame_bytes: int = Field(default=8 * 1024 * 1024, ge=1024)
+    frame_ring_size: int = Field(default=48, ge=8, le=1000)
+
+    # --- verification ----------------------------------------------------------------------
+    verify_min_severity: Severity = Severity.MEDIUM
+    verify_timeout_s: float = Field(default=8.0, gt=0, le=60)
+    verify_max_frames: int = Field(default=8, ge=1, le=8)
+    publish_rejected: bool = True
+    verifier_breaker_failures: int = Field(default=5, ge=1)
+    verifier_breaker_reset_s: float = Field(default=30.0, gt=0)
+
+    # --- publishing / resilience -----------------------------------------------------------
+    spool_dir: Path = Path("/var/lib/vision-worker/spool")
+    spool_max_bytes: int = Field(default=512 * 1024 * 1024, ge=1024 * 1024)
+    state_dir: Path = Path("/var/lib/vision-worker/state")
+    event_schema_path: Path = Path("/app/contracts/schemas/event.detected.json")
+    clip_pre_s: float = Field(default=10.0, ge=0, le=60)
+    clip_post_s: float = Field(default=10.0, ge=0, le=60)
+    snapshot_bucket: str = "snapshots"
+    http_timeout_s: float = Field(default=10.0, gt=0)
+
+    # --- alert hygiene (A05) ---------------------------------------------------------------
+    rate_limit_per_camera_per_hour: int = Field(default=30, ge=1)
+    storm_threshold: int = Field(default=12, ge=2)
+    storm_window_s: float = Field(default=300.0, gt=0)
+    storm_quiet_s: float = Field(default=300.0, gt=0)
+
+    # --- misc ------------------------------------------------------------------------------
+    tamper_check_interval_s: float = Field(default=5.0, gt=0)
+    face_template_ttl_s: float = Field(default=3600.0, ge=60, le=86400)
+    default_timezone: str = "Asia/Kolkata"
+    shutdown_grace_s: float = Field(default=20.0, gt=0)
+    feature_flags: dict[str, bool] = Field(default_factory=dict)
+
+    @field_validator("nats_url", "tenant_ids", "onnx_providers", mode="before")
+    @classmethod
+    def _csv(cls, v: Any) -> Any:
+        return _split_csv(v)
+
+    @field_validator("model_pins", "feature_flags", mode="before")
+    @classmethod
+    def _json_dict(cls, v: Any) -> Any:
+        if isinstance(v, str):
+            v = v.strip()
+            return json.loads(v) if v else {}
+        return v
+
+    @field_validator("stream_gateway_url", "ai_brain_url", "supabase_url")
+    @classmethod
+    def _http_url(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
+        if not re.match(r"^https?://[^\s/]+", v):
+            raise ValueError("must be an http(s) URL")
+        return v.rstrip("/")
+
+    @model_validator(mode="after")
+    def _derive(self) -> Settings:
+        if self.worker_index is None:
+            self.worker_index = derive_worker_index(os.environ.get("HOSTNAME", ""))
+        if self.shard_membership is MembershipMode.STATIC and self.worker_index >= self.worker_count:
+            raise ValueError(f"worker_index {self.worker_index} must be < worker_count {self.worker_count}")
+        if self.config_source is ConfigSourceKind.FILE and self.config_file is None:
+            raise ValueError("WM_CONFIG_FILE is required when WM_CONFIG_SOURCE=file")
+        if self.config_source is ConfigSourceKind.SUPABASE and (
+            not self.supabase_url or self.supabase_service_role_key is None
+        ):
+            raise ValueError(
+                "WM_SUPABASE_URL and WM_SUPABASE_SERVICE_ROLE_KEY are required for supabase config"
+            )
+        if self.intake_backoff_initial_s > self.intake_backoff_max_s:
+            raise ValueError("intake_backoff_initial_s must be <= intake_backoff_max_s")
+        return self
+
+    @property
+    def index(self) -> int:
+        assert self.worker_index is not None
+        return self.worker_index
+
+    def flag(self, name: str, default: bool = False) -> bool:
+        return self.feature_flags.get(name, default)
+
+
+def derive_worker_index(hostname: str) -> int:
+    """StatefulSet pods are named ``<name>-<ordinal>``; fall back to 0 for dev."""
+    m = _ORDINAL_RE.search(hostname)
+    return int(m.group(1)) if m else 0

@@ -1,0 +1,216 @@
+"""Message bus abstraction over NATS JetStream (publish with ack) and core NATS (fan-out commands)."""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+from typing import Any, Protocol
+
+import structlog
+
+log = structlog.get_logger(__name__)
+
+Handler = Callable[[str, bytes, dict[str, str]], Awaitable[None]]
+
+
+class BusUnavailable(RuntimeError):
+    pass
+
+
+class Bus(Protocol):
+    @property
+    def connected(self) -> bool: ...
+
+    async def publish(self, subject: str, data: bytes, headers: dict[str, str] | None = None) -> None:
+        """Durable publish (JetStream ack). Raises :class:`BusUnavailable` on failure."""
+        ...
+
+    async def subscribe(self, subject: str, handler: Handler) -> None:
+        """Fan-out subscription (every worker replica receives every message)."""
+        ...
+
+    async def close(self) -> None: ...
+
+
+class NatsBus:
+    def __init__(
+        self,
+        servers: list[str],
+        name: str,
+        publish_timeout_s: float = 2.0,
+        token: str | None = None,
+        creds_file: str | None = None,
+        on_reconnect: Callable[[], Awaitable[None]] | None = None,
+    ) -> None:
+        self._servers = servers
+        self._name = name
+        self._timeout = publish_timeout_s
+        self._token = token
+        self._creds = creds_file
+        self._on_reconnect = on_reconnect
+        self._nc: Any = None
+        self._js: Any = None
+        self._subs_wanted: list[tuple[str, Handler]] = []
+        self._retry_task: asyncio.Task[None] | None = None
+        self._connect_budget_s = 8.0
+
+    @property
+    def connected(self) -> bool:
+        return bool(self._nc is not None and self._nc.is_connected)
+
+    async def connect(self) -> None:
+        """Connect without ever blocking startup: if NATS is down the worker keeps detecting and
+        spooling (P04) while a background task retries the initial connection."""
+        if await self._try_connect():
+            return
+        if self._retry_task is None or self._retry_task.done():
+            self._retry_task = asyncio.create_task(self._retry_loop(), name="nats-initial-connect")
+
+    def _options(self) -> dict[str, Any]:
+        async def _err(e: Exception) -> None:
+            log.warning("nats_error", error=str(e))
+
+        async def _disc() -> None:
+            log.warning("nats_disconnected")
+
+        async def _reconn() -> None:
+            log.info("nats_reconnected")
+            if self._on_reconnect:
+                await self._on_reconnect()
+
+        opts: dict[str, Any] = {
+            "servers": self._servers,
+            "name": self._name,
+            "allow_reconnect": True,
+            "max_reconnect_attempts": -1,
+            "reconnect_time_wait": 1.0,
+            "connect_timeout": 3,
+            "ping_interval": 10,
+            "max_outstanding_pings": 3,
+            "error_cb": _err,
+            "disconnected_cb": _disc,
+            "reconnected_cb": _reconn,
+        }
+        if self._token:
+            opts["token"] = self._token
+        if self._creds:
+            opts["user_credentials"] = self._creds
+        return opts
+
+    async def _try_connect(self) -> bool:
+        import nats
+
+        try:
+            # nats-py keeps retrying the *initial* connect when allow_reconnect is set; bound it.
+            nc = await asyncio.wait_for(nats.connect(**self._options()), timeout=self._connect_budget_s)
+        except (TimeoutError, OSError, Exception) as e:
+            log.error("nats_connect_failed", error=str(e) or type(e).__name__)
+            return False
+        self._nc = nc
+        self._js = nc.jetstream(timeout=self._timeout)
+        for subject, handler in list(self._subs_wanted):
+            await self._do_subscribe(subject, handler)
+        return True
+
+    async def _retry_loop(self) -> None:
+        delay = 2.0
+        while not self.connected:
+            await asyncio.sleep(delay)
+            delay = min(delay * 2, 30.0)
+            if await self._try_connect():
+                log.info("nats_connected_after_retry")
+                if self._on_reconnect:
+                    await self._on_reconnect()
+                return
+
+    async def publish(self, subject: str, data: bytes, headers: dict[str, str] | None = None) -> None:
+        if not self.connected or self._js is None:
+            raise BusUnavailable("not connected")
+        try:
+            ack = await self._js.publish(subject, data, timeout=self._timeout, headers=headers or None)
+        except Exception as e:
+            raise BusUnavailable(f"publish failed: {type(e).__name__}: {e}") from e
+        if getattr(ack, "duplicate", False):
+            log.debug("nats_duplicate_ack", subject=subject)
+
+    async def subscribe(self, subject: str, handler: Handler) -> None:
+        self._subs_wanted.append((subject, handler))
+        if self._nc is not None:
+            await self._do_subscribe(subject, handler)
+
+    async def _do_subscribe(self, subject: str, handler: Handler) -> None:
+        async def _cb(msg: Any) -> None:
+            try:
+                await handler(msg.subject, msg.data, dict(msg.headers or {}))
+            except Exception:
+                log.exception("subscription_handler_failed", subject=msg.subject)
+
+        await self._nc.subscribe(subject, cb=_cb)
+
+    async def close(self) -> None:
+        if self._retry_task is not None:
+            self._retry_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await self._retry_task
+        if self._nc is not None:
+            with contextlib.suppress(Exception):
+                await asyncio.wait_for(self._nc.drain(), timeout=5)
+
+
+@dataclass
+class InMemoryBus:
+    """Test double: records publishes, supports wildcard subscriptions and simulated outages."""
+
+    published: list[tuple[str, bytes, dict[str, str]]] = field(default_factory=list)
+    up: bool = True
+    _subs: list[tuple[str, Handler]] = field(default_factory=list)
+    _seen_ids: set[str] = field(default_factory=set)
+
+    @property
+    def connected(self) -> bool:
+        return self.up
+
+    async def publish(self, subject: str, data: bytes, headers: dict[str, str] | None = None) -> None:
+        if not self.up:
+            raise BusUnavailable("simulated outage")
+        hdrs = dict(headers or {})
+        mid = hdrs.get("Nats-Msg-Id")
+        if mid and mid in self._seen_ids:  # JetStream dedupe window semantics
+            return
+        if mid:
+            self._seen_ids.add(mid)
+        self.published.append((subject, data, hdrs))
+        await self.deliver(subject, data, hdrs)
+
+    async def deliver(self, subject: str, data: bytes, headers: dict[str, str] | None = None) -> None:
+        for pattern, h in list(self._subs):
+            if subject_matches(pattern, subject):
+                await h(subject, data, dict(headers or {}))
+
+    async def subscribe(self, subject: str, handler: Handler) -> None:
+        self._subs.append((subject, handler))
+
+    async def close(self) -> None:
+        self.up = False
+
+    def subjects(self, prefix: str = "") -> list[str]:
+        return [s for s, _, _ in self.published if s.startswith(prefix)]
+
+
+def subject_matches(pattern: str, subject: str) -> bool:
+    """NATS wildcard semantics: ``*`` one token, ``>`` one-or-more trailing tokens."""
+    p = pattern.split(".")
+    s = subject.split(".")
+    for i, tok in enumerate(p):
+        if tok == ">":
+            return len(s) > i
+        if i >= len(s):
+            return False
+        if tok != "*" and tok != s[i]:
+            return False
+    return len(p) == len(s)
+
+
+__all__ = ["Bus", "BusUnavailable", "InMemoryBus", "NatsBus", "subject_matches"]

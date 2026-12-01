@@ -1,0 +1,33 @@
+# RF-DETR-M (Apache-2.0) fine-tune for jewellery shops (overhead counter + shop floor cameras).
+# Run: python ml/training/train_rfdetr.py --config ml/training/configs/rfdetr_jewellery.yaml
+model:
+  family: rf-detr
+  variant: medium
+  pretrain_weights: rf-detr-medium.pth      # Apache-2.0 COCO weights from roboflow/rf-detr releases
+  resolution: 576
+dataset:
+  format: coco                              # exported from CVAT ("COCO 1.0"), see ml/datasets/spec.yaml
+  root: /data/watchman/jewellery/v3
+  classes: [person, tray, phone, fire, smoke, bag]
+  split_policy: by_site_and_date            # never random-split frames of the same clip (leakage)
+  hard_negatives: [gold_glare, night_ir, puja_lamp, mirror_reflection, mannequin]
+train:
+  seed: 1337
+  epochs: 60
+  batch_size: 8
+  grad_accum_steps: 4
+  lr: 1.0e-4
+  lr_encoder: 1.5e-4
+  weight_decay: 1.0e-4
+  amp: true
+  ema: true
+  early_stopping_patience: 10
+  augment: {hflip: 0.5, color_jitter: 0.3, ir_grayscale: 0.2, motion_blur: 0.1, jpeg_quality: [35, 95]}
+eval:
+  primary_metric: map50
+  slices: [day, night, glare, crowded]
+  promotion_gate: ml/eval/thresholds.yaml   # replay-set gate must pass before status: canary
+export:
+  opset: 17
+  dynamic_batch: true
+  registry_name: detector-jewellery

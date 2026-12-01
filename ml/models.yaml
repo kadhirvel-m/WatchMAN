@@ -1,0 +1,188 @@
+# WatchMAN model registry (source of truth for vision-worker; A08 pin / canary / rollback).
+#
+# Rules
+# - PERMISSIVE licences only, for code AND weights (checked by ml/scripts/check_licences.py in CI and
+#   again at load time by vision-worker). No Ultralytics/YOLOv5-11 (AGPL), no YOLO-NAS weights
+#   (non-commercial), no InsightFace weights (non-commercial).
+# - sha256 is recorded by ml/export/export_onnx.py --write-registry after export. Entries with
+#   sha256 "TBD" can never be loaded (vision-worker refuses unverified artifacts).
+# - status: stable | canary (tenant list / percentage) | shadow (replay-only) | retired.
+# - file paths are relative to WM_MODELS_DIR (mounted read-only volume / PVC).
+schema_version: 1
+models:
+  # ---------------------------------------------------------------- detection
+  - name: detector-jewellery
+    task: detection
+    family: rf-detr
+    version: 1.0.0
+    licence: Apache-2.0
+    weights_licence: Apache-2.0
+    source: https://github.com/roboflow/rf-detr (RF-DETR-M COCO weights, fine-tuned on WatchMAN jewellery set)
+    file: detector-jewellery/1.0.0/model.onnx
+    sha256: TBD
+    input_size: [576, 576]
+    input_format: rgb_imagenet
+    output_format: detr
+    classes: [__background__, person, tray, phone, fire, smoke, bag]
+    status: stable
+    min_score: 0.35
+    notes: overhead counter + shop floor cameras; trained with ml/training/configs/rfdetr_jewellery.yaml
+  - name: detector-jewellery
+    task: detection
+    family: rf-detr
+    version: 1.1.0
+    licence: Apache-2.0
+    weights_licence: Apache-2.0
+    source: https://github.com/roboflow/rf-detr
+    file: detector-jewellery/1.1.0/model.onnx
+    sha256: TBD
+    input_size: [576, 576]
+    input_format: rgb_imagenet
+    output_format: detr
+    classes: [__background__, person, tray, phone, fire, smoke, bag]
+    status: canary
+    canary_percent: 10
+    min_score: 0.35
+    notes: adds night-IR and gold-glare hard negatives (V06); promoted only after ml/eval promotion gate
+  - name: detector-logistics
+    task: detection
+    family: d-fine
+    version: 1.0.0
+    licence: Apache-2.0
+    weights_licence: Apache-2.0
+    source: https://github.com/Peterande/D-FINE (D-FINE-M Objects365+COCO, fine-tuned on WatchMAN logistics set)
+    file: detector-logistics/1.0.0/model.onnx
+    sha256: TBD
+    input_size: [640, 640]
+    input_format: rgb_unit
+    output_format: rtdetr_post
+    classes: [person, car, truck, bus, motorcycle, forklift, license_plate, carton, bag, fire, smoke, tempo]
+    status: stable
+    min_score: 0.35
+  - name: detector-general
+    task: detection
+    family: rt-detr
+    version: 1.0.0
+    licence: Apache-2.0
+    weights_licence: Apache-2.0
+    source: https://github.com/lyuwenyu/RT-DETR (rtdetrv2_r18vd COCO)
+    file: detector-general/1.0.0/model.onnx
+    sha256: TBD
+    input_size: [640, 640]
+    input_format: rgb_unit
+    output_format: rtdetr_post
+    classes: [person, bicycle, car, motorcycle, airplane, bus, train, truck, boat, traffic light, fire hydrant,
+      stop sign, parking meter, bench, bird, cat, dog, horse, sheep, cow, elephant, bear, zebra, giraffe,
+      backpack, umbrella, handbag, tie, suitcase, frisbee, skis, snowboard, sports ball, kite, baseball bat,
+      baseball glove, skateboard, surfboard, tennis racket, bottle, wine glass, cup, fork, knife, spoon, bowl,
+      banana, apple, sandwich, orange, broccoli, carrot, hot dog, pizza, donut, cake, chair, couch,
+      potted plant, bed, dining table, toilet, tv, laptop, mouse, remote, keyboard, cell phone, microwave,
+      oven, toaster, sink, refrigerator, book, clock, vase, scissors, teddy bear, hair drier, toothbrush]
+    class_map: {cell phone: phone, handbag: bag, backpack: bag, suitcase: bag}
+    status: stable
+    min_score: 0.4
+    notes: generic fallback for cameras without a vertical model (intrusion / tamper only)
+
+  # ---------------------------------------------------------------- attribute classifiers (crop level)
+  - name: attr-face-cover
+    task: classification
+    family: mobilenetv3-small-multilabel
+    version: 1.0.0
+    licence: Apache-2.0
+    weights_licence: Proprietary-WatchMAN
+    source: torchvision MobileNetV3 (BSD-3-Clause backbone), head trained in-house (ml/training/configs/attr_face_cover.yaml)
+    file: attr-face-cover/1.0.0/model.onnx
+    sha256: TBD
+    input_size: [224, 224]
+    input_format: rgb_imagenet
+    output_format: multilabel
+    classes: [helmet, mask, covered_face, none]
+    status: stable
+  - name: attr-ppe
+    task: classification
+    family: mobilenetv3-small-multilabel
+    version: 1.0.0
+    licence: Apache-2.0
+    weights_licence: Proprietary-WatchMAN
+    source: in-house (ml/training/configs/attr_ppe.yaml)
+    file: attr-ppe/1.0.0/model.onnx
+    sha256: TBD
+    input_size: [224, 224]
+    input_format: rgb_imagenet
+    output_format: multilabel
+    classes: [hi_vis_vest, hard_hat, none]
+    status: stable
+  - name: attr-phone
+    task: classification
+    family: mobilenetv3-small-multilabel
+    version: 1.0.0
+    licence: Apache-2.0
+    weights_licence: Proprietary-WatchMAN
+    source: in-house (ml/training/configs/attr_phone.yaml)
+    file: attr-phone/1.0.0/model.onnx
+    sha256: TBD
+    input_size: [224, 224]
+    input_format: rgb_imagenet
+    output_format: multilabel
+    classes: [phone_in_hand, none]
+    status: stable
+
+  # ---------------------------------------------------------------- OCR / pose / faces
+  - name: plate-ocr
+    task: ocr
+    family: paddleocr-ppocrv4-rec
+    version: 1.0.0
+    licence: Apache-2.0
+    weights_licence: Apache-2.0
+    source: https://github.com/PaddlePaddle/PaddleOCR (PP-OCRv4 en rec, fine-tuned on Indian plates)
+    file: plate-ocr/1.0.0/model.onnx
+    sha256: TBD
+    input_size: [48, 320]
+    input_format: paddle_rec
+    output_format: ctc
+    classes: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P,
+      Q, R, S, T, U, V, W, X, Y, Z]
+    status: stable
+  - name: pose-rtmpose
+    task: pose
+    family: rtmpose-m-body7
+    version: 1.0.0
+    licence: Apache-2.0
+    weights_licence: Apache-2.0
+    source: https://github.com/open-mmlab/mmpose/tree/main/projects/rtmpose (rtmpose-m_simcc-body7_pt-body7_420e-256x192)
+    file: pose-rtmpose/1.0.0/model.onnx
+    sha256: TBD
+    input_size: [256, 192]
+    input_format: rgb_imagenet
+    output_format: simcc
+    classes: [nose, left_eye, right_eye, left_ear, right_ear, left_shoulder, right_shoulder, left_elbow,
+      right_elbow, left_wrist, right_wrist, left_hip, right_hip, left_knee, right_knee, left_ankle, right_ankle]
+    status: stable
+  - name: face-yunet
+    task: face_detection
+    family: yunet
+    version: 2023.3.0
+    licence: MIT
+    weights_licence: MIT
+    source: https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet (face_detection_yunet_2023mar.onnx)
+    file: face-yunet/2023.3.0/face_detection_yunet_2023mar.onnx
+    sha256: TBD
+    input_size: [320, 320]
+    input_format: bgr_raw
+    output_format: yunet
+    status: stable
+    notes: consented staff attendance only (never customers)
+  - name: face-sface
+    task: face_recognition
+    family: sface
+    version: 2021.12.0
+    licence: Apache-2.0
+    weights_licence: Apache-2.0
+    source: https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface (face_recognition_sface_2021dec.onnx)
+    file: face-sface/2021.12.0/face_recognition_sface_2021dec.onnx
+    sha256: TBD
+    input_size: [112, 112]
+    input_format: bgr_raw
+    output_format: sface
+    status: stable
+    notes: matching only against staff_face_templates of the same tenant with active consent

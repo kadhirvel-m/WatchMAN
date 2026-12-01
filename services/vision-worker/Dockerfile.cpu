@@ -1,0 +1,31 @@
+# syntax=docker/dockerfile:1.7
+# CPU variant (dev, CI smoke tests, low-camera-count overflow nodes). Same entrypoint and config.
+#   docker build -f services/vision-worker/Dockerfile.cpu -t watchman/vision-worker:cpu .
+FROM python:3.12-slim-bookworm AS build
+ENV PIP_NO_CACHE_DIR=1 PYTHONDONTWRITEBYTECODE=1
+RUN python -m venv /opt/venv
+ENV PATH=/opt/venv/bin:$PATH
+COPY services/vision-worker/requirements.lock /tmp/requirements.lock
+RUN pip install --upgrade pip && pip install -r /tmp/requirements.lock
+COPY services/vision-worker/pyproject.toml services/vision-worker/README.md /src/
+COPY services/vision-worker/src /src/src
+RUN pip install --no-deps /src
+
+FROM python:3.12-slim-bookworm AS runtime
+RUN apt-get update && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 tzdata \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system --gid 10001 vw && useradd --system --uid 10001 --gid vw --home /var/lib/vision-worker vw \
+    && mkdir -p /var/lib/vision-worker/spool /var/lib/vision-worker/state /models && chown -R vw:vw /var/lib/vision-worker
+COPY --from=build /opt/venv /opt/venv
+COPY ml/models.yaml /app/ml/models.yaml
+COPY contracts /app/contracts
+ENV PATH=/opt/venv/bin:$PATH PYTHONUNBUFFERED=1 WM_MODELS_FILE=/app/ml/models.yaml WM_MODELS_DIR=/models \
+    WM_EVENT_SCHEMA_PATH=/app/contracts/schemas/event.detected.json WM_ONNX_PROVIDERS=CPUExecutionProvider \
+    WM_MAX_BATCH_SIZE=4 TZ=UTC
+USER 10001:10001
+WORKDIR /var/lib/vision-worker
+EXPOSE 9100
+HEALTHCHECK --interval=15s --timeout=3s --start-period=30s --retries=4 \
+  CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:9100/healthz',timeout=2).status==200 else 1)"
+STOPSIGNAL SIGTERM
+ENTRYPOINT ["vision-worker"]

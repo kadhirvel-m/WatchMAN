@@ -1,0 +1,27 @@
+# PaddleOCR PP-OCRv4 recognition (Apache-2.0) fine-tuned on Indian plates (incl. 2-line and BH series).
+# Run inside PaddleOCR checkout: python tools/train.py -c <this merged into configs/rec/PP-OCRv4/en_PP-OCRv4_rec.yml>
+Global:
+  seed: 1337
+  epoch_num: 100
+  character_dict_path: ml/training/configs/plate_charset.txt   # 0-9 A-Z (no lowercase, no punctuation)
+  max_text_length: 12
+  use_space_char: false
+  pretrained_model: en_PP-OCRv4_rec_train/best_accuracy
+Train:
+  dataset:
+    name: SimpleDataSet
+    data_dir: /data/watchman/plates/v2/crops
+    label_file_list: [/data/watchman/plates/v2/train.txt]
+  transforms: [DecodeImage, RecConAug, RecAug, MultiLabelEncode, RecResizeImg: {image_shape: [3, 48, 320]}]
+Eval:
+  dataset:
+    name: SimpleDataSet
+    data_dir: /data/watchman/plates/v2/crops
+    label_file_list: [/data/watchman/plates/v2/val.txt]
+Metric:
+  name: RecMetric
+  # post-processing in vision-worker (plates.parse_plate) adds position-aware correction + voting;
+  # report both raw and corrected exact-match accuracy
+export:
+  tool: paddle2onnx --opset_version 17
+  registry_name: plate-ocr

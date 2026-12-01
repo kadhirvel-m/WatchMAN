@@ -25,3 +25,13 @@
 7. Gateway owns SOS/உதவி panic; ai-brain replies with safety text only.
 8. event_embeddings: one combined en+ta caption per event, model key "provider/model".
 9. clip.ready and config.changed consumed via core NATS fan-out (see WM_CTRL proposal).
+
+## From vision-worker
+1. Validate against contracts/schemas/event.detected.json once present; allowed rule_id/pack set = vision-worker README rules table.
+2. snapshot_key = key in `snapshots` bucket: <tenant>/<site>/<camera>/<yyyy>/<mm>/<dd>/<event_id>.jpg.
+3. Add config.changed kind "staff_faces" (also handles "staff", "consent") for P10.
+4. DB RPC vision_staff_face_templates(p_tenant_id) → [{staff_id, embedding, consent_active}]; feature_flags rows model_pin:<name> with value for rollback. (Verify names vs supabase/SCHEMA.md.)
+5. Emergency scope shape: {type: global|tenant|site|camera, id} (or "type:id").
+6. health.service heartbeat: {service, instance, worker_index, status, cameras, spool_bytes, batch_size_limit, at}.
+7. Rejected events still published with verification.status="rejected"; gateway must NOT alert on them.
+8. Gate ANPR ledger is per-worker volume; open visits lost on resharding (consider gateway-side pairing).

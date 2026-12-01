@@ -1,0 +1,85 @@
+"""Per-camera rule engine: runs enabled rules with crash isolation, then applies A05 suppression."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+import structlog
+
+from vision_worker.domain import FrameObservation
+from vision_worker.rules.base import RULES, CameraContext, Rule, RuleConfig, RuleConfigError
+from vision_worker.rules.platform import CameraTamper
+from vision_worker.suppression import Decision, SuppressionConfig, Suppressor
+
+log = structlog.get_logger(__name__)
+
+# Rules every camera gets unless explicitly disabled (platform pack applies to all sites).
+DEFAULT_RULES = (CameraTamper.rule_id,)
+
+
+def build_rules(ctx: CameraContext, configs: list[RuleConfig]) -> list[Rule]:
+    """Instantiate rules; raises :class:`RuleConfigError` on any invalid config (P13: the caller keeps
+    the previous, known-good configuration)."""
+    by_id = {c.rule_id: c for c in configs}
+    for rid in DEFAULT_RULES:
+        by_id.setdefault(rid, RuleConfig(rule_id=rid))
+    rules: list[Rule] = []
+    errors: list[str] = []
+    for rid, cfg in by_id.items():
+        if not cfg.enabled:
+            continue
+        cls = RULES.get(rid)
+        if cls is None:
+            errors.append(f"unknown rule id {rid!r}")
+            continue
+        try:
+            rule = cls(cfg, ctx)
+        except RuleConfigError as e:
+            errors.append(str(e))
+            continue
+        if cls.requires_zones and not rule.zones(ctx):
+            errors.append(f"{rid}: requires zones of kind {[k.value for k in cls.zone_kinds]} on camera")
+            continue
+        rules.append(rule)
+    if errors:
+        raise RuleConfigError("; ".join(errors))
+    # deterministic order: gate movement must run before rules that read the gate ledger
+    rules.sort(key=lambda r: (0 if r.rule_id == "logistics.gate.vehicle_movement" else 1, r.rule_id))
+    return rules
+
+
+class CameraRuleEngine:
+    def __init__(
+        self,
+        ctx: CameraContext,
+        configs: list[RuleConfig],
+        supp: SuppressionConfig,
+        on_rule_error: Callable[[str, BaseException], None] | None = None,
+    ) -> None:
+        self.ctx = ctx
+        self.configs = {c.rule_id: c for c in configs}
+        self.rules = build_rules(ctx, configs)
+        self.suppressor = Suppressor(supp, cooldowns={r.rule_id: r.cooldown_s for r in self.rules})
+        self._on_rule_error = on_rule_error
+
+    @property
+    def needs(self) -> frozenset[str]:
+        out: set[str] = set()
+        for r in self.rules:
+            if r.is_active_flagged(self.ctx):
+                out |= r.needs
+        return frozenset(out)
+
+    def rule_config(self, rule_id: str) -> RuleConfig | None:
+        return self.configs.get(rule_id)
+
+    def evaluate(self, obs: FrameObservation) -> Decision:
+        cands = []
+        for rule in self.rules:
+            try:
+                cands.extend(rule.evaluate(obs, self.ctx))
+            except Exception as e:  # crash isolation per rule: one buggy rule never stops a camera
+                log.exception("rule_failed", rule_id=rule.rule_id, camera_id=obs.camera_id)
+                if self._on_rule_error:
+                    self._on_rule_error(rule.rule_id, e)
+        return self.suppressor.process(cands, obs.t)
