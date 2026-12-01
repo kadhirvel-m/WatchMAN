@@ -1,0 +1,31 @@
+[
+  {
+    "id": "6f1c1b7e-2f0a-4a51-9a8e-1d2c3b4a5f60",
+    "tenant_id": "0b9f8d1e-1111-4c22-8a33-445566778899",
+    "site_id": "1c2d3e4f-2222-4d33-9b44-5566778899aa",
+    "name": "Counter overhead",
+    "vendor": "dahua",
+    "host": "10.8.0.5",
+    "port": 554,
+    "channel": 3,
+    "username": "watchman",
+    "password": "set-via-secret-file-not-in-git",
+    "record_main": true,
+    "analysis_fps": 5,
+    "recorder_id": "7a7a7a7a-3333-4e44-8c55-66778899aabb",
+    "recorder_max_sessions": 4
+  },
+  {
+    "id": "8e2d2c8f-3f1b-4b62-8b9f-2e3d4c5b6a71",
+    "tenant_id": "0b9f8d1e-1111-4c22-8a33-445566778899",
+    "site_id": "1c2d3e4f-2222-4d33-9b44-5566778899aa",
+    "name": "Entrance (ONVIF IP cam)",
+    "vendor": "generic",
+    "host": "10.8.0.9",
+    "port": 8554,
+    "channel": 1,
+    "username": "viewer",
+    "password": "set-via-secret-file-not-in-git",
+    "sub_url_template": "rtsp://{user}:{password}@{host}:{port}/onvif/profile{stream}/media.smp"
+  }
+]

@@ -1,0 +1,27 @@
+//! WatchMAN stream-gateway library crate (the binary is a thin wrapper).
+// Test names carry failure-mode IDs (e.g. test_V02_...) per the brief.
+#![cfg_attr(test, allow(non_snake_case))]
+
+pub mod app;
+pub mod backoff;
+pub mod bus;
+pub mod camera;
+pub mod circuit;
+pub mod clips;
+pub mod config;
+pub mod disk;
+pub mod http;
+pub mod media;
+pub mod metrics;
+pub mod nats;
+pub mod registry;
+pub mod rtsp_url;
+pub mod runtime;
+pub mod secret;
+pub mod segments;
+pub mod source;
+pub mod spool;
+pub mod state;
+pub mod storage;
+pub mod supervisor;
+pub mod telemetry;
