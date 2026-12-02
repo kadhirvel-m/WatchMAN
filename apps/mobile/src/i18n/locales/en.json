@@ -1,0 +1,511 @@
+{
+  "common": {
+    "loading": "Loading…",
+    "retry": "Try again",
+    "cancel": "Cancel",
+    "save": "Save",
+    "saved": "Saved",
+    "remove": "Remove",
+    "noSite": "No site is linked to your account yet."
+  },
+  "tabs": {
+    "alerts": "Alerts",
+    "cameras": "Cameras",
+    "sos": "SOS",
+    "sosA11y": "SOS panic button",
+    "assistant": "Assistant",
+    "more": "More"
+  },
+  "mode": {
+    "customer": "Shop owner / manager",
+    "technician": "Technician",
+    "unsupportedTitle": "Use the web control panel",
+    "unsupportedBody": "Your role is not available in the mobile app. Please sign in at the WatchMAN web control panel."
+  },
+  "auth": {
+    "tagline": "AI video security for your shop",
+    "mockHint": "Demo mode: use code 123456. Email name sets the role (e.g. technician@demo.in).",
+    "phone": "Phone",
+    "email": "Email",
+    "phoneLabel": "Mobile number",
+    "sendCode": "Send code",
+    "codeSent": "We sent a 6-digit code by SMS to the number ending {{last4}}.",
+    "codeLabel": "6-digit code",
+    "verify": "Verify and sign in",
+    "changeNumber": "Use a different number",
+    "emailLabel": "Email address",
+    "passwordLabel": "Password",
+    "signIn": "Sign in",
+    "signOut": "Sign out",
+    "errors": {
+      "invalid_phone": "Enter a valid mobile number (for example +91 98765 43210).",
+      "invalid_code": "That code is wrong or has expired. Request a new one.",
+      "invalid_credentials": "Email or password is incorrect.",
+      "rate_limited": "Too many attempts. Please wait a minute and try again.",
+      "network": "No internet connection. Check your network and try again.",
+      "unknown": "Sign-in failed. Please try again."
+    }
+  },
+  "lock": {
+    "title": "WatchMAN is locked",
+    "body": "Unlock with your fingerprint, face or device PIN.",
+    "unlock": "Unlock",
+    "prompt": "Unlock WatchMAN",
+    "failed": "Could not verify. Try again."
+  },
+  "offline": {
+    "banner": "You are offline. Showing the last saved data.",
+    "bannerWithQueue_one": "You are offline. {{count}} item will upload when you reconnect.",
+    "bannerWithQueue_other": "You are offline. {{count}} items will upload when you reconnect."
+  },
+  "errors": {
+    "title": "Something went wrong",
+    "unknown": "An unexpected error occurred. Please try again.",
+    "network": "Could not reach WatchMAN. Check your internet connection.",
+    "timeout": "WatchMAN took too long to respond. Please try again.",
+    "unauthorized": "Your session has expired. Please sign in again.",
+    "forbidden": "You do not have permission to do this.",
+    "not_found": "This item no longer exists.",
+    "conflict": "This was already changed by someone else. Refresh and try again.",
+    "rate_limited": "Too many requests. Please wait a moment.",
+    "bad_request": "The request was not accepted. Check the details and try again.",
+    "server": "WatchMAN is having a problem. We are on it — please try again shortly.",
+    "invalid_response": "Received an unexpected response. Please update the app.",
+    "blocked_host": "Blocked a connection to an untrusted server.",
+    "aborted": "The request was cancelled.",
+    "saveFailed": "Could not save. Please try again.",
+    "boundaryTitle": "This screen hit a problem",
+    "boundaryBody": "The error has been reported. Tap below to reload this screen."
+  },
+  "severity": {
+    "label": "Severity: {{severity}}",
+    "info": "Info",
+    "low": "Low",
+    "medium": "Medium",
+    "high": "High",
+    "critical": "Critical"
+  },
+  "alertStatus": {
+    "open": "Open",
+    "acknowledged": "Acknowledged",
+    "false_alarm": "False alarm",
+    "real_incident": "Real incident",
+    "escalated": "Escalated",
+    "resolved": "Resolved"
+  },
+  "alerts": {
+    "title": "Alerts",
+    "detailTitle": "Alert",
+    "filterOpen": "Open",
+    "filterAll": "All",
+    "emptyOpen": "No open alerts",
+    "emptyAll": "No alerts yet",
+    "emptyBody": "New alerts appear here instantly.",
+    "listA11y_one": "{{count}} alert",
+    "listA11y_other": "{{count}} alerts",
+    "cardA11y": "{{severity}} alert: {{title}}. {{where}}. {{when}}. Status {{status}}.",
+    "cardHint": "Opens the alert with clip and actions",
+    "unverified": "Unverified",
+    "unverifiedLong": "AI verification was unavailable, so this alert was sent unverified. Please check the clip.",
+    "clip": "Clip",
+    "clipPending": "The clip is being prepared. It will appear here shortly.",
+    "clipA11y": "Video clip for {{title}}",
+    "evidenceHash": "Evidence fingerprint (SHA-256): {{hash}}…",
+    "snapshot": "Snapshot",
+    "snapshotA11y": "Snapshot for {{title}}",
+    "status": "Status",
+    "ackedBy": "By {{name}} at {{at}}",
+    "offlineActions": "You are offline. Actions are disabled until you reconnect.",
+    "readOnly": "You can view this alert but cannot respond to it.",
+    "ackFailed": "Could not send your response. Please try again.",
+    "action": {
+      "ack": "OK, seen it",
+      "real_incident": "Real incident",
+      "false_alarm": "False alarm",
+      "escalate": "Escalate"
+    },
+    "actionHint": {
+      "ack": "Marks the alert as acknowledged and stops escalation",
+      "real_incident": "Marks this as a real incident and keeps it on record",
+      "false_alarm": "Marks this as a false alarm to help improve detection",
+      "escalate": "Sends this alert to the next contact"
+    }
+  },
+  "media": {
+    "snapshotUnavailable": "Snapshot not available",
+    "clipUnavailable": "Clip not available"
+  },
+  "cameraStatus": {
+    "online": "Online",
+    "degraded": "Degraded",
+    "offline": "Offline",
+    "tampered": "Tampered",
+    "auth_failed": "Login failed",
+    "unreachable": "Unreachable"
+  },
+  "cameraReason": {
+    "low_bandwidth": "Low internet speed at the site",
+    "view_covered": "The camera view looks covered or blocked",
+    "unreachable": "The DVR cannot be reached",
+    "auth_failed": "Wrong DVR password",
+    "frozen": "The picture is frozen"
+  },
+  "cameras": {
+    "summary": "{{online}} of {{total}} cameras online",
+    "statusLabel": "Status: {{status}}",
+    "snapshotA11y": "Live snapshot from {{name}}",
+    "updated": "Updated {{when}}",
+    "lastFrame": "Last picture {{when}}",
+    "empty": "No cameras yet"
+  },
+  "health": {
+    "title": "Site health",
+    "status": {
+      "healthy": "Healthy",
+      "degraded": "Needs attention",
+      "offline": "Offline"
+    },
+    "camerasOnline": "{{online}} of {{total}} cameras online",
+    "upload": "Upload speed {{mbps}} Mbps",
+    "uploadLow": "too low for all cameras",
+    "heartbeat": "Last heartbeat {{when}}",
+    "offlineHint": "We cannot reach this site. Power or internet at the shop is likely down."
+  },
+  "summary": {
+    "screenTitle": "Daily summary",
+    "title": "Summary for {{date}}",
+    "yesterday": "Yesterday",
+    "today": "Today so far",
+    "alerts_one": "{{count}} alert",
+    "alerts_other": "{{count}} alerts",
+    "critical_one": "{{count}} critical",
+    "critical_other": "{{count}} critical",
+    "acknowledged_one": "{{count}} acknowledged",
+    "acknowledged_other": "{{count}} acknowledged",
+    "falseAlarms_one": "{{count}} false alarm",
+    "falseAlarms_other": "{{count}} false alarms",
+    "uptime": "Camera uptime {{pct}}%",
+    "highlights": "Highlights"
+  },
+  "panic": {
+    "title": "Emergency SOS",
+    "explain": "Hold the button for 3 seconds. WatchMAN will immediately call your emergency contacts and save 2-minute clips from all cameras.",
+    "chooseSite": "Choose the site",
+    "hold": "HOLD FOR SOS",
+    "holding": "Keep holding… {{seconds}}",
+    "holdHint": "Press and hold for 3 seconds to send an SOS. Release to cancel.",
+    "a11yArmed": "SOS ready. Activate again within 6 seconds to send.",
+    "sending": "Sending SOS…",
+    "failed": "SOS could not be sent. Try again, or call 112 now.",
+    "offline": "You are offline. The SOS may not go through — call 112 directly if you are in danger.",
+    "notAllowed": "SOS is not enabled for your account.",
+    "call112": "Call 112 (police / emergency)",
+    "elapsed": "Time since SOS: {{time}}",
+    "clipsRequested_one": "Saving clips from {{count}} camera",
+    "clipsRequested_other": "Saving clips from {{count}} cameras",
+    "whoCalled": "Who is being called",
+    "noCallees": "No contacts configured. Call 112.",
+    "cancel": "I am safe — cancel SOS",
+    "cancelHint": "Stops further calls. Contacts already reached will be told it was cancelled.",
+    "status": {
+      "triggered": "SOS sent",
+      "calling": "Calling your contacts…",
+      "acknowledged": "Someone has responded",
+      "cancelled": "SOS cancelled",
+      "expired": "SOS ended"
+    },
+    "channel": {
+      "voice": "Phone call",
+      "sms": "SMS",
+      "whatsapp": "WhatsApp",
+      "push": "App notification"
+    },
+    "calleeStatus": {
+      "queued": "Waiting",
+      "calling": "Calling…",
+      "answered": "Answered",
+      "sent": "Sent",
+      "delivered": "Delivered",
+      "failed": "Failed",
+      "no_answer": "No answer"
+    }
+  },
+  "emergency": {
+    "title": "Emergency controls",
+    "explain": "These controls apply to the selected site and switch off automatically after the chosen time. Every action is recorded.",
+    "until": "Active until {{at}}",
+    "reason": "Reason (required)",
+    "reasonPlaceholder": "e.g. Festival rush, electrician working",
+    "reasonRequired": "Enter a reason of at least 3 characters first",
+    "duration": "For how long",
+    "hours_one": "{{count}} hour",
+    "hours_other": "{{count}} hours",
+    "on": "ON",
+    "off": "OFF",
+    "noPermission": "Your role cannot change this.",
+    "notAllowed": "Emergency controls are not available for your role",
+    "notAllowedBody": "Ask the shop owner to change these settings.",
+    "failed": "The change could not be applied. Please try again.",
+    "mute": {
+      "title": "Mute alerts",
+      "body": "Stops non-critical notifications. Critical safety alerts are still delivered.",
+      "enable": "Mute alerts",
+      "disable": "Unmute alerts"
+    },
+    "pause": {
+      "title": "Pause analysis",
+      "body": "Stops AI analysis of the cameras (for example during maintenance). Recording continues on your DVR.",
+      "enable": "Pause analysis",
+      "disable": "Resume analysis"
+    },
+    "lockdown": {
+      "title": "Lockdown mode",
+      "body": "Turns on all after-hours rules now and escalates critical alerts to every contact.",
+      "enable": "Start lockdown",
+      "disable": "End lockdown"
+    }
+  },
+  "assistant": {
+    "intro": "Ask about your shop in English or Tamil — for example “Who opened the safe yesterday?” or “Show today's alerts”.",
+    "placeholder": "Ask WatchMAN…",
+    "inputLabel": "Message to WatchMAN assistant",
+    "send": "Send",
+    "record": "Voice",
+    "recordHint": "Records a voice note of up to 2 minutes",
+    "stopRecording": "Stop and send ({{seconds}} s left)",
+    "voiceSent": "Voice note ({{seconds}} s)",
+    "thinking": "WatchMAN is looking into it…",
+    "failed": "The assistant could not answer right now. Please try again.",
+    "image": "Image from the assistant",
+    "video": "Video clip from the assistant",
+    "from": {
+      "user": "You",
+      "assistant": "WatchMAN",
+      "error": "Error"
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "language": "Language",
+    "theme": "Appearance",
+    "themes": {
+      "system": "System",
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "security": "Security",
+    "biometric": "Unlock with fingerprint / face",
+    "biometricUnavailable": "Set up a fingerprint or face unlock on this phone to use this.",
+    "site": "Site",
+    "allSites": "All sites",
+    "notifications": "Notifications",
+    "pushEnabled": "Push notifications",
+    "minSeverity": "Notify me from this level",
+    "quietHours": "Quiet hours",
+    "quiet": {
+      "start": "Start (HH:MM)",
+      "end": "End (HH:MM)",
+      "invalid": "Enter times as HH:MM in 24-hour format, for example 22:00."
+    },
+    "criticalAlwaysDelivered": "Critical alerts are always delivered, even during quiet hours. Others are collected into the daily summary.",
+    "mode": "App mode",
+    "signedInAs": "Signed in as {{name}}"
+  },
+  "time": {
+    "justNow": "just now",
+    "minutesAgo_one": "{{count}} min ago",
+    "minutesAgo_other": "{{count}} min ago",
+    "hoursAgo_one": "{{count}} hour ago",
+    "hoursAgo_other": "{{count}} hours ago"
+  },
+  "push": {
+    "channelCritical": "Critical alerts",
+    "channelAlerts": "Alerts",
+    "channelGeneral": "General"
+  },
+  "permissions": {
+    "cameraDenied": "Camera access is off. Allow it in Settings to take site photos.",
+    "photosDenied": "Photo access is off. Allow it in Settings to attach photos.",
+    "microphoneDenied": "Microphone access is off. Allow it in Settings to send voice notes.",
+    "native": {
+      "camera": "WatchMAN uses the camera to take site survey photos of your DVR and camera positions.",
+      "photos": "WatchMAN needs access to your photos to attach site survey pictures.",
+      "microphone": "WatchMAN uses the microphone to record voice questions for the assistant.",
+      "faceId": "WatchMAN uses Face ID to unlock the app securely."
+    }
+  },
+  "jobs": {
+    "title": "My jobs",
+    "empty": "No jobs assigned",
+    "scheduled": "Scheduled {{at}}",
+    "pendingUpload": "Survey waiting to upload",
+    "cardA11y": "{{kind}} at {{site}}, {{status}}",
+    "kind": {
+      "survey": "Site survey",
+      "install": "Installation",
+      "maintenance": "Maintenance"
+    },
+    "status": {
+      "assigned": "Assigned",
+      "in_progress": "In progress",
+      "submitted": "Submitted",
+      "completed": "Completed",
+      "cancelled": "Cancelled"
+    }
+  },
+  "survey": {
+    "title": "Site survey",
+    "dvr": "DVR / NVR",
+    "brand": {
+      "xmeye": "XMEye",
+      "dahua": "Dahua",
+      "hikvision": "Hikvision",
+      "cpplus": "CP Plus",
+      "prama": "Prama",
+      "onvif": "ONVIF",
+      "other": "Other"
+    },
+    "model": "Model",
+    "host": "IP address or host name",
+    "port": "RTSP port",
+    "channels": "Channels",
+    "username": "DVR username",
+    "password": "DVR password",
+    "passwordNote": "The password is stored only in this phone's secure storage until the survey uploads, then deleted.",
+    "testDvr": "Test DVR connection",
+    "dvrOk": "Connected: {{channels}} channels, {{latency}} ms, {{codec}}",
+    "dvrError": {
+      "unreachable": "DVR not reachable. Check the IP, port and the connector.",
+      "auth_failed": "Wrong username or password. Do not retry many times — the DVR may lock the account.",
+      "max_connections": "The DVR has too many viewers connected. Close other apps and try again.",
+      "timeout": "The DVR did not respond in time.",
+      "unsupported": "This DVR model or stream is not supported yet.",
+      "other": "The connection test failed."
+    },
+    "dvrTestFailed": "Could not run the test. Check your internet connection.",
+    "connection": "How the shop connects",
+    "conn": {
+      "connector": "Secure connector (recommended)",
+      "port_forward": "Port forward on the router",
+      "fibre_direct": "Fibre with public IP"
+    },
+    "portForwardWarning": "Port forwarding is less secure. Use a strong unique DVR password, a non-default port, allow only the WatchMAN office IP, and collect the signed risk acknowledgement.",
+    "connectorInstalled": "Connector installed",
+    "connectorSteps": "Connector install steps",
+    "network": "Internet",
+    "isp": "Internet provider",
+    "runSpeedTest": "Run upload speed test",
+    "speedResult": "Upload {{mbps}} Mbps (needs at least {{need}} Mbps)",
+    "speedFailed": "Speed test failed. Try again.",
+    "photos": "Photos ({{count}}/{{max}})",
+    "takePhoto": "Take photo",
+    "pickPhoto": "Choose photo",
+    "photoN": "Site photo {{n}}",
+    "checklist": "Camera checklist",
+    "placementGuide": "Camera placement guide",
+    "addCamera": "Add camera",
+    "cameraDefault": "Camera {{n}}",
+    "cameraLabel": "Name of camera {{n}}",
+    "purpose": {
+      "entry": "Entry",
+      "counter_overhead": "Counter (overhead)",
+      "counter": "Counter",
+      "safe": "Safe / locker",
+      "gate": "Gate",
+      "dock": "Dock",
+      "general": "General"
+    },
+    "check": {
+      "focus_ok": "Focus is sharp",
+      "angle_ok": "Angle covers the zone",
+      "ir_ok": "Night (IR) view is clear"
+    },
+    "notes": "Notes",
+    "submit": "Submit survey",
+    "submitOffline": "Save — will upload when online",
+    "errors": {
+      "model": "Enter the DVR model.",
+      "host": "Enter a valid IP address or host name.",
+      "port": "Port must be between 1 and 65535.",
+      "channels": "Channels must be between 1 and 256.",
+      "cameras": "Add at least one camera to the checklist.",
+      "photos": "Add at least one photo."
+    }
+  },
+  "guide": {
+    "title": "Camera placement guide",
+    "counter": {
+      "title": "Counter overhead camera",
+      "p1": "Mount directly above the counter, 2.5–3 m high, looking straight down.",
+      "p2": "The full counter top, the trays and both the staff and customer sides must be in view.",
+      "p3": "Avoid pointing at lights or mirrors; gold reflections cause glare — tilt slightly if needed.",
+      "p4": "Use the main stream at 5–10 fps; check that a ring on the tray is clearly visible."
+    },
+    "entry": {
+      "title": "Entrance camera",
+      "p1": "Place inside, facing the door, at about head height (2–2.3 m).",
+      "p2": "Faces should be visible for at least 2 metres as people enter.",
+      "p3": "Avoid strong backlight from the glass door; enable WDR on the camera.",
+      "p4": "Draw the line-crossing zone just inside the door for footfall counting."
+    },
+    "safe": {
+      "title": "Safe / locker room",
+      "p1": "The safe door and the person opening it must both be visible.",
+      "p2": "Check the IR night view — the room is often dark.",
+      "p3": "Keep the camera out of reach to prevent covering or turning it.",
+      "p4": "Note the allowed opening hours with the owner."
+    },
+    "gate": {
+      "title": "Gate / number plate camera",
+      "p1": "Aim at the lane where vehicles slow down, 3–5 m from the camera.",
+      "p2": "Plates should be at least 120 pixels wide in the picture.",
+      "p3": "Use a fast shutter at night to avoid motion blur and headlight glare.",
+      "p4": "Cover both entry and exit lanes, or use one camera per lane."
+    },
+    "general": {
+      "title": "All cameras",
+      "p1": "Clean the lens and check the focus at full zoom.",
+      "p2": "Set the DVR time correctly (Asia/Kolkata).",
+      "p3": "Enable the substream (D1/720p) on every channel.",
+      "p4": "Change the default DVR password and note it only in this app."
+    }
+  },
+  "connector": {
+    "title": "Secure connector",
+    "code": "Enrollment code",
+    "expires": "Valid until {{at}}",
+    "device": "Recommended device: {{model}}",
+    "status": {
+      "pending": "Waiting for the connector to enroll",
+      "enrolled": "Enrolled — connecting…",
+      "online": "Connector online",
+      "offline": "Connector offline"
+    },
+    "step1": "Plug the connector into power and connect its LAN port to the shop router.",
+    "step2": "Wait for the status light to turn solid (about 1 minute).",
+    "step3": "Join the connector's setup Wi-Fi on this phone, or open its setup page from the shop network.",
+    "step4": "Choose WatchMAN enrollment and enter the enrollment code shown above.",
+    "step5": "The connector downloads its own WireGuard keys — never type or share keys by hand.",
+    "step6": "Keep this screen open until the status shows “Connector online”.",
+    "step7": "Run the DVR connection test from the survey to confirm the cameras can be reached.",
+    "step8": "Label the connector and tell the owner not to unplug it."
+  },
+  "queue": {
+    "title": "Upload queue",
+    "empty": "Nothing waiting to upload",
+    "emptyBody": "Surveys saved offline appear here and upload automatically.",
+    "openWithCount_one": "{{count}} survey waiting to upload",
+    "openWithCount_other": "{{count}} surveys waiting to upload",
+    "pendingBar_one": "{{count}} survey waiting to upload — tap to view",
+    "pendingBar_other": "{{count}} surveys waiting to upload — tap to view",
+    "syncNow": "Upload now",
+    "item": "Survey: {{model}} ({{photos}} photos)",
+    "progress": "Photos uploaded {{done}}/{{total}} · attempts {{attempts}}",
+    "discard": "Discard",
+    "status": {
+      "pending": "Waiting to upload",
+      "sending": "Uploading…",
+      "failed": "Rejected — check and retry or discard"
+    }
+  }
+}

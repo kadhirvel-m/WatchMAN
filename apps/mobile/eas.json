@@ -1,0 +1,50 @@
+{
+  "cli": { "version": ">= 16.0.0", "appVersionSource": "remote" },
+  "build": {
+    "base": {
+      "node": "22.13.0",
+      "env": { "EXPO_PUBLIC_WM_API_HOST_ALLOWLIST": "api.watchman.in" }
+    },
+    "development": {
+      "extends": "base",
+      "developmentClient": true,
+      "distribution": "internal",
+      "channel": "development",
+      "env": {
+        "WM_APP_VARIANT": "development",
+        "EXPO_PUBLIC_WM_ENV": "development",
+        "EXPO_PUBLIC_WM_MOCK": "1"
+      },
+      "ios": { "simulator": true }
+    },
+    "preview": {
+      "extends": "base",
+      "distribution": "internal",
+      "channel": "preview",
+      "env": {
+        "WM_APP_VARIANT": "preview",
+        "EXPO_PUBLIC_WM_ENV": "preview",
+        "EXPO_PUBLIC_WM_API_BASE_URL": "https://staging-api.watchman.in",
+        "EXPO_PUBLIC_WM_API_HOST_ALLOWLIST": "staging-api.watchman.in",
+        "EXPO_PUBLIC_WM_MEDIA_HOST_ALLOWLIST": "staging-api.watchman.in,staging-supabase.watchman.in"
+      },
+      "android": { "buildType": "apk" }
+    },
+    "production": {
+      "extends": "base",
+      "channel": "production",
+      "autoIncrement": true,
+      "env": {
+        "WM_APP_VARIANT": "production",
+        "EXPO_PUBLIC_WM_ENV": "production",
+        "EXPO_PUBLIC_WM_API_BASE_URL": "https://api.watchman.in",
+        "EXPO_PUBLIC_WM_API_HOST_ALLOWLIST": "api.watchman.in",
+        "EXPO_PUBLIC_WM_MEDIA_HOST_ALLOWLIST": "api.watchman.in,supabase.watchman.in"
+      },
+      "android": { "buildType": "app-bundle" }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}
