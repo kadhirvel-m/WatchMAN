@@ -4,7 +4,9 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"io"
 	"regexp"
 	"strings"
 	"time"
@@ -14,6 +16,7 @@ import (
 	"github.com/watchman/gateway/internal/domain"
 	"github.com/watchman/gateway/internal/platform/ids"
 	"github.com/watchman/gateway/internal/platform/logx"
+	"github.com/watchman/gateway/internal/platform/problem"
 	"github.com/watchman/gateway/internal/ports"
 	"github.com/watchman/gateway/internal/tables"
 )
@@ -23,8 +26,8 @@ var (
 	stopWords  = map[string]bool{"stop": true, "unsubscribe": true, "stop all": true, "நிறுத்து": true, "நிறுத்தவும்": true}
 	startWords = map[string]bool{"start": true, "subscribe": true, "தொடங்கு": true}
 	sosWords   = map[string]bool{"sos": true, "உதவி": true, "panic": true}
-	buttonRe   = regexp.MustCompile(`^(ACK|FALSE|REAL|ESC):([0-9a-fA-F-]{36})$`)
-	buttonMap  = map[string]string{"ACK": "ack", "FALSE": "false_alarm", "REAL": "real_incident", "ESC": "escalate"}
+	buttonRe   = regexp.MustCompile(`^(ACK|FALSE|REAL|ESC|RES):([0-9a-fA-F-]{36})$`)
+	buttonMap  = map[string]string{"ACK": "ack", "FALSE": "false_alarm", "REAL": "real_incident", "ESC": "escalate", "RES": "resolve"}
 )
 
 func normaliseKeyword(s string) string {
@@ -199,6 +202,13 @@ func (a *App) whatsappButton(ctx context.Context, s *sender, payload string) err
 		return fmt.Errorf("sender cannot ack alerts of this tenant")
 	}
 	uctx := WithPrincipal(ctx, p)
+	if buttonMap[m[1]] == "resolve" {
+		if !p.Can(domain.PermAlertsManage, domain.Target{TenantID: al.Str("tenant_id"), SiteID: al.Str("site_id")}, a.Now()) {
+			return fmt.Errorf("sender cannot resolve alerts of this tenant")
+		}
+		_, err = a.resolveAlertRowVia(uctx, al, s.UserID, "", "whatsapp")
+		return err
+	}
 	_, err = a.applyAck(uctx, al, s.UserID, buttonMap[m[1]], "whatsapp", "")
 	return err
 }
@@ -222,10 +232,84 @@ func (a *App) publishChatInbound(ctx context.Context, s *sender, m whatsapp.Mess
 	if m.ButtonPayload != "" {
 		msg["button_payload"] = m.ButtonPayload
 	}
+	if m.AudioMime != "" {
+		msg["audio_mime"] = m.AudioMime
+	}
+	if m.InteractiveID != "" {
+		msg["interactive_id"] = m.InteractiveID
+	}
 	if m.ContextID != "" {
 		msg["context_wa_message_id"] = m.ContextID
 	}
+	for _, id := range []string{m.AudioMediaID, m.ImageMediaID} {
+		if id != "" {
+			if err := a.recordMediaOwner(ctx, s.TenantID, id); err != nil {
+				return err
+			}
+		}
+	}
 	return a.Publish(ctx, "wm.chat.inbound."+s.TenantID, m.WAMessageID, msg)
+}
+
+// MediaOwnerTTL bounds how long ai-brain may fetch inbound media (Meta keeps
+// media for 30 days; the assistant needs it only while answering).
+const MediaOwnerTTL = 7 * 24 * time.Hour
+
+var mediaIDRe = regexp.MustCompile(`^[0-9A-Za-z_-]{1,128}$`)
+
+// recordMediaOwner binds an inbound WhatsApp media id to its tenant so the
+// internal media endpoint can enforce tenant isolation (R4).
+func (a *App) recordMediaOwner(ctx context.Context, tenantID, mediaID string) error {
+	if !mediaIDRe.MatchString(mediaID) {
+		return nil
+	}
+	h := sha256.Sum256([]byte(mediaID))
+	_, _, err := a.Store.Insert(ctx, tables.IdempotencyKeys, ports.Row{"key": "wamedia:" + mediaID, "method": "WAMEDIA", "path": "/internal/v1/whatsapp/media",
+		"tenant_id": tenantID, "request_hash": hex.EncodeToString(h[:]), "response_status": int64(200), "expires_at": a.Now().Add(MediaOwnerTTL)},
+		ports.InsertOpts{DoNothing: true})
+	return err
+}
+
+// MediaContent is a fetched inbound media object.
+type MediaContent struct {
+	Body io.ReadCloser
+	Mime string
+	Size int64
+}
+
+// FetchInboundMedia streams an inbound WhatsApp media object for ai-brain
+// (GET /internal/v1/whatsapp/media/{media_id}, X-WM-Tenant-Id). The media id
+// must have arrived for that tenant; anything else is 404.
+func (a *App) FetchInboundMedia(ctx context.Context, tenantID, mediaID string) (MediaContent, error) {
+	var out MediaContent
+	tn, err := ids.Normalize(tenantID)
+	if err != nil {
+		return out, problem.Validation("tenant_id", "X-WM-Tenant-Id must be a UUID")
+	}
+	if !mediaIDRe.MatchString(mediaID) {
+		return out, problem.NotFound("media")
+	}
+	sys := WithPrincipal(ctx, SystemPrincipal())
+	n, err := a.Store.Count(sys, tables.IdempotencyKeys, ports.Query{TenantIDs: []string{tn}, Filters: []ports.Filter{{Col: "key", Op: ports.OpEq, Val: "wamedia:" + mediaID},
+		{Col: "method", Op: ports.OpEq, Val: "WAMEDIA"}, {Col: "expires_at", Op: ports.OpGt, Val: a.Now()}}})
+	if err != nil {
+		return out, a.StoreErr(err, "media")
+	}
+	if n == 0 {
+		return out, problem.NotFound("media")
+	}
+	if a.Media == nil {
+		return out, problem.Unavailable("WhatsApp media download is not configured", nil)
+	}
+	body, mime, size, err := a.Media.FetchMedia(ctx, mediaID)
+	if err != nil {
+		var pe *problem.Error
+		if errors.As(err, &pe) {
+			return out, err
+		}
+		return out, problem.Unavailable("media download failed", err)
+	}
+	return MediaContent{Body: body, Mime: mime, Size: size}, nil
 }
 
 // markOptOut honours STOP (N05): the profile stops receiving WhatsApp alerts
@@ -294,7 +378,10 @@ func (a *App) HandleWhatsAppStatuses(ctx context.Context, sts []whatsapp.Status)
 		if s.ErrorCode != 0 {
 			row["error"] = fmt.Sprintf("%d %s", s.ErrorCode, s.ErrorTitle)
 		}
-		_, _, _ = a.Store.Insert(ctx, tables.AlertDeliveries, row, ports.InsertOpts{DoNothing: true})
+		_, inserted, _ := a.Store.Insert(ctx, tables.AlertDeliveries, row, ports.InsertOpts{DoNothing: true})
+		if inserted && st == "delivered" {
+			a.observeDeliveryLatency(ctx, p.Str("tenant_id"), p.Str("alert_id"), "whatsapp", s.Timestamp)
+		}
 		// 131026: message undeliverable (not a WhatsApp user / invalid number)
 		if st == "failed" && (s.ErrorCode == 131026 || s.ErrorCode == 131021) && p.Str("recipient_user_id") != "" {
 			_, _ = a.Store.Update(ctx, tables.Profiles, ports.Query{AllTenants: true, Filters: []ports.Filter{{Col: "id", Op: ports.OpEq, Val: p.Str("recipient_user_id")}, {Col: "phone_invalid_at", Op: ports.OpIsNull}}},

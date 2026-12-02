@@ -55,6 +55,10 @@ type Principal struct {
 	APIKeyScopes map[string]bool
 	SessionID    string
 	IssuedAt     time.Time
+	// ReadOnly is set for support view-as sessions (X-WM-View-As): only safe
+	// (GET/HEAD) requests are allowed. ImpersonatedBy is the staff user id.
+	ReadOnly       bool
+	ImpersonatedBy string
 }
 
 // Target is the object a permission is checked against.

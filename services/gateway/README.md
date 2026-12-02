@@ -50,7 +50,14 @@ Publishing failures surface to JetStream; redelivery republishes the persisted a
 | `WM_DB_MAX_CONNS` / `WM_DB_STATEMENT_TIMEOUT` | 20 / 10s | |
 | `WM_DB_SECRET_KEK` | – | KEK for the pgcrypto secret backend (`set_config('wm.kek')`); unused with Supabase Vault |
 | `WM_DB_MAINTENANCE` | `true` | runs `wm.maintain_partitions()` 6-hourly and `wm.apply_retention()` daily when pg_cron is unavailable; processes `storage_purge_queue` |
-| `WM_NATS_URL`, `WM_NATS_CREDS`, `WM_CONSUMER_PREFIX` | –, –, `gateway` | |
+| `WM_NATS_URL`, `WM_NATS_CREDS`, `WM_CONSUMER_PREFIX` | –, –, `gateway` | durables `gateway-events`, `-health-camera`, `-health-service`, `-alert-delivery`, `-clip-ready` (WM_CTRL) come from infra/nats |
+| `WM_NATS_AUTO_CREATE` | `false` | dev/test only (refused in prod): create streams/durables with the infra/nats config |
+| `WM_INTERNAL_API_TOKEN` | – (required outside dev) | Bearer for `/internal/*` (R5) and for calls to ai-brain / stream-gateway |
+| `WM_MEDIA_FETCH_TOKEN` | – | extra Bearer accepted by `GET /internal/v1/whatsapp/media/{id}` (R4) |
+| `WM_AI_BRAIN_URL` | – | ai-brain base URL for `POST /assistant/query` |
+| `WM_STREAM_GATEWAY_URL`, `WM_STREAM_GATEWAY_REPLICAS` | –, `1` | template e.g. `http://stream-gateway-{shard}.stream-gateway-headless:8090` (shard = fnv1a32(camera_id) % N) for live snapshots |
+| `WM_WHATSAPP_API_BASE`, `WM_WHATSAPP_TOKEN`, `WM_MEDIA_MAX_BYTES` | Graph v21.0, –, 16 MiB | inbound media download for ai-brain |
+| `WM_DETENTION_LIMIT`, `WM_VISIT_PAIR_WINDOW` | `4h`, `72h` | gate visit ledger defaults (rule thresholds `max_hours` / `pairing_window_h` override) |
 | `WM_SUPABASE_URL`, `WM_SUPABASE_SERVICE_ROLE_KEY` | – | storage signed URLs, auth invitations |
 | `WM_SUPABASE_JWT_SECRET` / `WM_SUPABASE_JWKS_URL` | – | at least one; HS256 secret ≥ 32 bytes |
 | `WM_JWT_ISSUER`, `WM_JWT_AUDIENCE`, `WM_JWT_MAX_TTL` | –, `authenticated`, `1h` | P06: tokens with a longer lifetime are rejected |
@@ -108,10 +115,25 @@ make docker       # distroless, non-root image
 | P14 | UTC storage, Asia/Kolkata rendering and report periods | `TestRender`, `TestReportsSummary` |
 | Emergency | mute/pause/force-escalate/lockdown/panic, audited, auto-expiring, SOS/உதவி → panic + 2-min clips | `TestEmergency*`, `TestWhatsAppSOSPanic` |
 
+## Contract v1.1 coverage
+
+| Item | Where | Tests |
+|---|---|---|
+| R1 streams/durables bound not created, WM_CTRL clip.ready durable, clip.request.<tenant>.<camera>, backoff 5s…600s, in-progress acks, ordered fan-out | `adapters/natsbus`, `cmd/gateway` | `TestR1_*`, `TestDLQReplayRepublishesToOrigin` |
+| R2 emergency payload | `app/emergency.go` | `TestR2_EmergencyPayloadShape` |
+| R3 rejected never alert, unverified ≥ high + prefix, resolve action (manual + auto via system), suppressed/opted_out receipts, no push_token | `domain/policy.go`, `app/alerting.go`, `app/alerts.go` | `TestR3_*`, `TestPostgresV11` |
+| R4 chat fields, internal media endpoint with tenant binding | `app/whatsapp.go`, `adapters/whatsapp/media.go` | `TestR4_*`, `TestR5_InternalAuthAndR4_MediaEndpoint`, `TestMediaClient*` |
+| R5 internal bearer on `/internal/*` | `adapters/httpapi/server.go` | `TestR5_*` |
+| R7 dashboard, admin overview, recorder test/discover, assistant proxy (text + voice), notification settings, vertical reports, DLQ replay, impersonation, push subscriptions, enriched /me, X-WM-Tenant-Id, typed OpenAPI | `app/v11.go`, `app/mobile.go`, `adapters/httpapi/routes_v11.go`, `respschemas.go` | `TestR7_*`, `TestMobile_*`, `TestR7_ResponsesFullyTyped` |
+| R8 `wm_alert_delivery_latency_seconds`, `wm_alert_feedback_total` | `platform/telemetry` | `TestR3_R8_DeliveryStatusesAndLatency` |
+| R9 plate_seen / vehicle_movement pairing, detention (exit + sweeper), unpaired, pts_drift → recorders.clock_offset_ms | `app/integrations.go`, `app/health.go` | `TestR9_*`, `TestV07_PtsDriftPersistedToRecorder`, `TestPostgresV11` |
+
 ## Known limitations
 
 * Rate limits and brute-force counters are per replica (in memory); use Cloudflare WAF rate rules for global limits.
 * Evidence packs are sealed manifests (JSON) — PDF rendering of the pack is not implemented here.
-* No device-token table exists for push notifications; recipients are sent with WhatsApp/SMS/voice channels.
+* `min_push_severity` (mobile notification prefs) is persisted only once `notification_policies.min_push_severity` exists (requested from supabase/); until then GET returns `info`.
+* `POST /recorders/test` does not detect channel count / resolution (needs ONVIF media profile calls); `channels_detected`/`resolution` are null.
+* DLQ replay publishes to the origin subject with the gateway's NATS user: infra must allow those subjects (or ops runs replay with an ops credential).
 * `GET /reports/summary` aggregates in the service (bounded to 100k rows per period); move to SQL views for very large tenants.
 * Integration tests require a Postgres with the Supabase `auth`/`storage` schemas (or shims) and the migrations applied.

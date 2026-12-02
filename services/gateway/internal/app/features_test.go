@@ -396,7 +396,7 @@ func TestClipsAndP08EvidencePack(t *testing.T) {
 		t.Fatalf("clips over 120s must be rejected: %v", err)
 	}
 	clipID := readyClip(t, w, w.CamA1, w.SiteA1)
-	if req := w.Bus.BySubjectPrefix("wm.cmd.clip.request"); len(req) != 1 || req[0].Payload["camera_id"] != w.CamA1 {
+	if req := w.Bus.BySubjectPrefix("wm.cmd.clip.request." + w.TenantA + "." + w.CamA1); len(req) != 1 || req[0].Payload["camera_id"] != w.CamA1 {
 		t.Fatalf("clip request not published: %v", req)
 	}
 	u, err := w.App.ClipURL(ctx, w.Reg, clipID)

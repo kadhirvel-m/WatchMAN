@@ -133,6 +133,7 @@ func (a *App) applyAck(ctx context.Context, alert ports.Row, userID, action, via
 	if err := a.Publish(ctx, "wm.alert.ack."+tenantID, ids.NewV7(), payload); err != nil {
 		return nil, err
 	}
+	a.Metrics.AlertFeedback.WithLabelValues(action, via).Inc()
 	return updated, nil
 }
 
@@ -163,11 +164,28 @@ func (a *App) ResolveAlert(ctx context.Context, alertID string, note string) (po
 }
 
 func (a *App) resolveAlertRow(ctx context.Context, al ports.Row, userID, note string) (ports.Row, error) {
+	via := "web"
+	if p := PrincipalFrom(ctx); p != nil {
+		switch {
+		case p.APIKeyID != "":
+			via = "api"
+		case p.Method == domain.AuthSystem:
+			via = "system"
+		}
+	}
+	return a.resolveAlertRowVia(ctx, al, userID, note, via)
+}
+
+func (a *App) resolveAlertRowVia(ctx context.Context, al ports.Row, userID, note, via string) (ports.Row, error) {
 	tenantID := al.Str("tenant_id")
+	if userID == "" {
+		userID = SystemUserID
+	}
 	var out ports.Row
+	var publish func(context.Context) error
 	err := a.Store.Tx(ctx, func(ctx context.Context) error {
 		set := ports.Row{"status": "resolved", "resolved_at": a.Now(), "next_escalation_at": nil}
-		if userID != "" && userID != SystemUserID {
+		if userID != SystemUserID {
 			set["resolved_by"] = userID
 		}
 		if note != "" {
@@ -178,22 +196,46 @@ func (a *App) resolveAlertRow(ctx context.Context, al ports.Row, userID, note st
 			return a.StoreErr(err, "alert")
 		}
 		out = rows[0]
-		return a.Audit(ctx, AuditEntry{TenantID: tenantID, SiteID: al.Str("site_id"), Action: "alert.resolved", ResourceType: "alerts", ResourceID: al.Str("id"), Details: map[string]any{"note": note}})
+		if publish, err = a.recordResolve(ctx, tenantID, al.Str("id"), userID, via, note); err != nil {
+			return err
+		}
+		return a.Audit(ctx, AuditEntry{TenantID: tenantID, SiteID: al.Str("site_id"), Action: "alert.resolved", ResourceType: "alerts", ResourceID: al.Str("id"), Details: map[string]any{"note": note, "via": via}})
 	})
 	if err != nil {
 		return nil, err
 	}
-	uid := userID
-	if uid == "" {
-		uid = SystemUserID
+	if err := publish(ctx); err != nil {
+		a.Log.WarnContext(ctx, "alert.ack resolve publish failed", "alert_id", al.Str("id"), "err", err)
 	}
-	n := "resolved"
-	if note != "" {
-		n = "resolved: " + note
-	}
-	_ = a.Publish(ctx, "wm.alert.ack."+tenantID, ids.NewV7(), map[string]any{"schema_version": 1, "tenant_id": tenantID, "alert_id": al.Str("id"),
-		"user_id": uid, "action": "ack", "via": "api", "at": a.Now().Format(time.RFC3339Nano), "note": n})
 	return out, nil
+}
+
+// recordResolve appends an alert_acks row with action=resolve (contract v1.1
+// R3) and returns the wm.alert.ack publish to run after commit. Automated
+// resolves use via=system and the nil user id (user_id NULL in the DB).
+func (a *App) recordResolve(ctx context.Context, tenantID, alertID, userID, via, note string) (func(context.Context) error, error) {
+	now := a.Now()
+	ack := ports.Row{"alert_id": alertID, "tenant_id": tenantID, "action": "resolve", "via": via, "at": now}
+	if userID != "" && userID != SystemUserID {
+		ack["user_id"] = userID
+	} else {
+		userID = SystemUserID
+	}
+	if note != "" {
+		ack["note"] = note
+	}
+	if _, _, err := a.Store.Insert(ctx, tables.AlertAcks, ack, ports.InsertOpts{}); err != nil {
+		return nil, a.StoreErr(err, "alert ack")
+	}
+	a.Metrics.AlertFeedback.WithLabelValues("resolve", via).Inc()
+	payload := map[string]any{"schema_version": 1, "tenant_id": tenantID, "alert_id": alertID, "user_id": userID, "action": "resolve",
+		"via": via, "at": now.Format(time.RFC3339Nano), "trace_id": telemetry.TraceID(ctx)}
+	if note != "" {
+		payload["note"] = note
+	}
+	return func(ctx context.Context) error {
+		return a.Publish(ctx, "wm.alert.ack."+tenantID, "resolve-"+alertID, payload)
+	}, nil
 }
 
 // HandleDelivery persists wm.alert.delivery receipts (idempotent).
@@ -209,24 +251,16 @@ func (a *App) HandleDelivery(ctx context.Context, subjectTenant string, raw []by
 		return Permanent(fmt.Errorf("tenant mismatch"))
 	}
 	ctx = WithPrincipal(ctx, SystemPrincipal())
-	status := d.Status
-	switch status {
-	case "suppressed", "opted_out":
-		status = "failed" // DB enum has no suppressed/opted_out; keep reason in error
-		if d.Error == nil {
-			e := d.Status
-			d.Error = &e
-		}
-	}
+	status := d.Status // delivery_status enum includes suppressed / opted_out (R3/R6)
 	att := d.Attempt
 	if att <= 0 {
 		att = 1
 	}
-	n, err := a.Store.Count(ctx, tables.Alerts, ports.Query{TenantIDs: []string{d.TenantID}, Filters: []ports.Filter{{Col: "id", Op: ports.OpEq, Val: d.AlertID}}})
+	alerts, err := a.Store.Find(ctx, tables.Alerts, ports.Query{TenantIDs: []string{d.TenantID}, Filters: []ports.Filter{{Col: "id", Op: ports.OpEq, Val: d.AlertID}}, Limit: 1})
 	if err != nil {
 		return err
 	}
-	if n == 0 {
+	if len(alerts) == 0 {
 		return Permanent(fmt.Errorf("unknown alert %s", d.AlertID))
 	}
 	row := ports.Row{"alert_id": d.AlertID, "tenant_id": d.TenantID, "recipient_user_id": d.RecipientUserID, "channel": d.Channel, "status": status,
@@ -240,7 +274,7 @@ func (a *App) HandleDelivery(ctx context.Context, subjectTenant string, raw []by
 	if d.Error != nil {
 		row["error"] = *d.Error
 	}
-	_, _, err = a.Store.Insert(ctx, tables.AlertDeliveries, row, ports.InsertOpts{DoNothing: true})
+	_, inserted, err := a.Store.Insert(ctx, tables.AlertDeliveries, row, ports.InsertOpts{DoNothing: true})
 	if err != nil {
 		var ce *ports.ConstraintError
 		if asConstraint(err, &ce) {
@@ -248,8 +282,28 @@ func (a *App) HandleDelivery(ctx context.Context, subjectTenant string, raw []by
 		}
 		return err
 	}
+	if inserted && (d.Status == "delivered" || (d.Status == "sent" && (d.Channel == "voice" || d.Channel == "push"))) {
+		a.observeAlertLatency(alerts[0], d.Channel, d.At)
+	}
 	if d.Status == "opted_out" {
 		return a.markOptOut(ctx, d.RecipientUserID, "delivery receipt")
 	}
 	return nil
+}
+
+// observeAlertLatency records R8 wm_alert_delivery_latency_seconds: alert
+// creation to provider-confirmed delivery.
+func (a *App) observeAlertLatency(alert ports.Row, channel string, at time.Time) {
+	if created := alert.Time("created_at"); created != nil {
+		if lat := at.Sub(*created).Seconds(); lat >= 0 {
+			a.Metrics.AlertDeliveryLatency.WithLabelValues(alert.Str("severity"), channel).Observe(lat)
+		}
+	}
+}
+
+func (a *App) observeDeliveryLatency(ctx context.Context, tenantID, alertID, channel string, at time.Time) {
+	rows, err := a.Store.Find(ctx, tables.Alerts, ports.Query{TenantIDs: []string{tenantID}, Filters: []ports.Filter{{Col: "id", Op: ports.OpEq, Val: alertID}}, Limit: 1})
+	if err == nil && len(rows) == 1 {
+		a.observeAlertLatency(rows[0], channel, at)
+	}
 }

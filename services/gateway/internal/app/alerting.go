@@ -373,7 +373,7 @@ func (a *App) RaiseAlert(ctx context.Context, spec AlertSpec) (ports.Row, func(c
 	}
 	title, body := a.Text.Render(textKey, ruleName, vars)
 	if spec.Unverified {
-		title.En, title.Ta = "[Unverified] "+title.En, "[சரிபார்க்கப்படவில்லை] "+title.Ta
+		title.En, title.Ta = UnverifiedPrefixEn+title.En, UnverifiedPrefixTa+title.Ta
 	}
 	alertID := ids.NewV7At(a.Now())
 	now := a.Now()
@@ -534,3 +534,10 @@ func (a *App) openAlerts(ctx context.Context, tenantID, siteID, cameraID, ruleID
 	}
 	return a.Store.Find(ctx, tables.Alerts, ports.Query{TenantIDs: []string{tenantID}, Filters: f, Limit: 50})
 }
+
+// Title prefixes for alerts raised on unverified events (contract v1.1 R3:
+// all verifiers failed and severity >= high).
+const (
+	UnverifiedPrefixEn = "Unverified: "
+	UnverifiedPrefixTa = "சரிபார்க்கப்படவில்லை: "
+)

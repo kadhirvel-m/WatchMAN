@@ -36,6 +36,14 @@ type Config struct {
 	SupplierGSTIN        string
 	PublicBaseURL        string
 	MaxCSVRows           int
+	DetentionLimit       time.Duration // default detention threshold (R9)
+	VisitPairWindow      time.Duration // open visits older than this are unpaired
+	MediaFetchToken      string        // R4 internal media endpoint bearer
+	InternalAPIToken     string        // R5 internal bearer
+	AIBrainURL           string
+	WhatsAppAPIBase      string
+	WhatsAppToken        string
+	MediaMaxBytes        int64
 }
 
 // App is the composition of use cases.
@@ -50,9 +58,15 @@ type App struct {
 	Metrics *telemetry.Metrics
 	Cfg     Config
 	// Optional adapters (nil-safe).
-	IdP    ports.IdentityProvider
-	Bus    ports.BusHealth
-	Health *ServiceHealthCache
+	IdP       ports.IdentityProvider
+	Bus       ports.BusHealth
+	Health    *ServiceHealthCache
+	Assistant ports.AssistantClient
+	Media     ports.MediaFetcher
+	Prober    ports.RecorderProber
+	DLQ       ports.DLQReplayer
+	Uploader  ports.ObjectUploader
+	Snapshots ports.SnapshotSource
 }
 
 // New builds the App with defaults applied.
@@ -83,6 +97,15 @@ func New(store ports.Store, secrets ports.SecretStore, pub ports.Publisher, sign
 	}
 	if cfg.MaxCSVRows <= 0 {
 		cfg.MaxCSVRows = 50000
+	}
+	if cfg.DetentionLimit <= 0 {
+		cfg.DetentionLimit = 4 * time.Hour
+	}
+	if cfg.VisitPairWindow <= 0 {
+		cfg.VisitPairWindow = 72 * time.Hour
+	}
+	if cfg.MediaMaxBytes <= 0 {
+		cfg.MediaMaxBytes = 16 << 20
 	}
 	if m == nil {
 		m = telemetry.NewMetrics("wm_gateway")

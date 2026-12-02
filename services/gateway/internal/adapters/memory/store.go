@@ -621,3 +621,13 @@ func (s *Store) GetSecret(_ context.Context, id string) (string, error) {
 	}
 	return v, nil
 }
+
+// Find1 returns the row of table t with primary key id (tests), or nil.
+func (s *Store) Find1(t *ports.Table, id string) ports.Row {
+	for _, r := range s.Rows(t.Name) {
+		if r.Str(t.PK) == id {
+			return r
+		}
+	}
+	return nil
+}

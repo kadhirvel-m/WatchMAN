@@ -147,20 +147,34 @@ func (e *Engine) sendAlert(ctx context.Context, j ports.Job, pol ports.NotifyPol
 		if e.Push == nil {
 			return "", errNoChannel
 		}
-		tokens := pol.PushTokens
-		if j.PushToken != "" {
-			tokens = append([]string{j.PushToken}, tokens...)
-		}
-		if len(tokens) == 0 {
-			return "", &ports.ProviderError{Provider: "push", Code: "no_token", Message: "no push token registered", Permanent: true}
+		// R3: push targets come from push_subscriptions (never from alert.raise).
+		targets := pol.PushTargets
+		if len(targets) == 0 {
+			return "", &ports.ProviderError{Provider: "push", Code: "no_token", Message: "no push subscription registered", Permanent: true}
 		}
 		var lastErr error
-		for _, t := range tokens {
-			id, err := e.Push.Send(ctx, t, title, body, map[string]string{"alert_id": a.AlertID, "severity": a.Severity, "site_id": a.SiteID})
+		sent := ""
+		for _, t := range targets {
+			p := e.Push
+			if alt, ok := e.PushBy[t.Platform]; ok && alt != nil {
+				p = alt
+			}
+			id, err := p.Send(ctx, t.Token, title, body, map[string]string{"alert_id": a.AlertID, "severity": a.Severity, "site_id": a.SiteID})
 			if err == nil {
-				return id, nil
+				if sent == "" {
+					sent = id
+				}
+				continue // deliver to every registered device of the recipient
 			}
 			lastErr = err
+			if pe, ok := ports.AsProviderError(err); ok && pe.Invalid && t.ID != "" {
+				if rv, ok := e.Dir.(ports.PushRevoker); ok {
+					_ = rv.RevokePush(ctx, t.ID, pe.Code) // provider says the token is gone
+				}
+			}
+		}
+		if sent != "" {
+			return sent, nil
 		}
 		return "", lastErr
 	}
@@ -258,7 +272,14 @@ func (e *Engine) processChat(ctx context.Context, j ports.Job) error {
 			case "text":
 				_, sendErr = e.WA.SendText(ctx, m.PhoneE164, clip(p.Text, 4096))
 			case "image", "video", "audio":
-				bucket := map[string]string{"image": "snapshots", "video": "clips", "audio": "exports"}[p.Type]
+				bucket := map[string]string{"image": "snapshots", "video": "clips", "audio": "assistant"}[p.Type]
+				if p.StorageBucket != "" {
+					bucket = p.StorageBucket
+				}
+				if !strings.HasPrefix(p.StorageKey, m.TenantID+"/") {
+					sendErr = &ports.ProviderError{Provider: "notifier", Code: "foreign_media", Message: "media outside tenant prefix", Permanent: true}
+					break
+				}
 				var u string
 				u, sendErr = e.Media.SignedURL(ctx, bucket, p.StorageKey, 10*time.Minute)
 				if sendErr == nil {

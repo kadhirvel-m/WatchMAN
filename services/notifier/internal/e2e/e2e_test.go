@@ -49,7 +49,7 @@ func (g *graph) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (g *graph) count() int { g.mu.Lock(); defer g.mu.Unlock(); return len(g.reqs) }
 
 func TestAlertPipelineOverJetStream(t *testing.T) {
-	s, err := server.NewServer(&server.Options{Host: "127.0.0.1", Port: -1, JetStream: true, StoreDir: t.TempDir(), NoLog: true, NoSigs: true})
+	s, err := server.NewServer(&server.Options{Host: "127.0.0.1", Port: -1, JetStream: true, JetStreamMaxStore: 200 << 30, JetStreamMaxMemory: 1 << 30, StoreDir: t.TempDir(), NoLog: true, NoSigs: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,6 +64,7 @@ func TestAlertPipelineOverJetStream(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer bus.Close()
+	bus.AutoCreate = true // dev/test: identical config to infra/nats
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	if err := bus.EnsureStreams(ctx); err != nil {

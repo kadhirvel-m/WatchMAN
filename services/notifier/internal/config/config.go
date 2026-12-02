@@ -29,6 +29,14 @@ type Config struct {
 	OTLPEndpoint    string
 	TraceSample     float64
 	ShutdownTimeout time.Duration
+
+	// Contract v1.1: R1 dev stream creation, R5 internal auth, R8 ops alerts.
+	NATSAutoCreate   bool
+	InternalAPIToken string
+	OpsOnCallPhones  []string
+	OpsAlertTemplate string
+	OpsAlertLang     string
+	QualityPoll      time.Duration
 }
 
 // Load reads and validates configuration.
@@ -51,6 +59,9 @@ func Load(r *envcfg.Reader) (Config, error) {
 		TickInterval:          r.Duration("WM_TICK_INTERVAL", time.Second), LeaseTTL: r.Duration("WM_JOB_LEASE_TTL", time.Minute), Workers: r.Int("WM_WORKERS", 16),
 		OTLPEndpoint: r.String("WM_OTEL_EXPORTER_OTLP_ENDPOINT", ""), TraceSample: r.Float("WM_TRACE_SAMPLE_RATIO", 0.1),
 		ShutdownTimeout: r.Duration("WM_SHUTDOWN_TIMEOUT", 25*time.Second),
+		NATSAutoCreate:  r.Bool("WM_NATS_AUTO_CREATE", false), InternalAPIToken: r.String("WM_INTERNAL_API_TOKEN", ""),
+		OpsOnCallPhones: r.List("WM_OPS_ONCALL_PHONES", nil), OpsAlertTemplate: r.String("WM_OPS_ALERT_TEMPLATE", "wm_ops_alert"),
+		OpsAlertLang: r.String("WM_OPS_ALERT_LANGUAGE", "en"), QualityPoll: r.Duration("WM_WHATSAPP_QUALITY_POLL", 15*time.Minute),
 	}
 	if c.Env != "dev" && c.Env != "staging" && c.Env != "prod" {
 		r.Fail("WM_ENV must be dev, staging or prod")
@@ -58,7 +69,24 @@ func Load(r *envcfg.Reader) (Config, error) {
 	if c.NATSURL == "" {
 		r.Fail("WM_NATS_URL is required (durable timers live in JetStream KV)")
 	}
+	if c.NATSAutoCreate && c.Env == "prod" {
+		r.Fail("WM_NATS_AUTO_CREATE must not be set in prod (streams, durables and KV buckets come from infra/nats)")
+	}
+	if c.InternalAPIToken != "" && len(c.InternalAPIToken) < 32 {
+		r.Fail("WM_INTERNAL_API_TOKEN must be at least 32 characters")
+	}
+	for _, p := range c.OpsOnCallPhones {
+		if len(p) < 9 || len(p) > 16 || p[0] != '+' {
+			r.Fail("WM_OPS_ONCALL_PHONES must be E.164 numbers")
+		}
+	}
 	if c.Env != "dev" {
+		if c.InternalAPIToken == "" {
+			r.Fail("WM_INTERNAL_API_TOKEN is required (/internal/v1/ops-alerts, contract R5)")
+		}
+		if len(c.OpsOnCallPhones) == 0 {
+			r.Fail("WM_OPS_ONCALL_PHONES is required (Alertmanager -> WhatsApp ops on-call)")
+		}
 		if c.WhatsAppPhoneID == "" || c.WhatsAppToken == "" {
 			r.Fail("WM_WHATSAPP_PHONE_NUMBER_ID and WM_WHATSAPP_TOKEN are required")
 		}

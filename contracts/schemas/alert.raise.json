@@ -102,7 +102,8 @@
           "maxLength": 1024
         }
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "Rendered title {en,ta}. Alerts raised for unverified events (all verifiers failed, severity >= high) carry the prefix 'Unverified: ' / 'சரிபார்க்கப்படவில்லை: '."
     },
     "body": {
       "type": "object",
@@ -170,10 +171,6 @@
             "pattern": "^\\+[1-9][0-9]{7,14}$",
             "description": "E.164 phone number. Never log in full (mask to last 4)."
           },
-          "push_token": {
-            "type": "string",
-            "maxLength": 512
-          },
           "channel": {
             "type": "string",
             "enum": [
@@ -197,7 +194,8 @@
           }
         },
         "additionalProperties": true
-      }
+      },
+      "description": "Resolved recipients. Push tokens are NOT carried here: the notifier resolves them from push_subscriptions (user_id, revoked_at is null)."
     },
     "escalation_policy_id": {
       "oneOf": [
@@ -283,7 +281,8 @@
     "dedupe_key": {
       "type": "string",
       "minLength": 1,
-      "maxLength": 256
+      "maxLength": 256,
+      "description": "Unique per alert (alerts.dedupe_key unique per tenant); includes the cooldown bucket. Used as idempotency key."
     },
     "created_at": {
       "type": "string",

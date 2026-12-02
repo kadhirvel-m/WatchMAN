@@ -11,7 +11,7 @@ func base() map[string]string {
 	return map[string]string{"WM_ENV": "prod", "WM_DATABASE_URL": "postgres://x", "WM_SUPABASE_JWT_SECRET": strings.Repeat("s", 40),
 		"WM_API_KEY_PEPPER": strings.Repeat("p", 40), "WM_EVIDENCE_SIGNING_KEY": strings.Repeat("e", 40), "WM_NATS_URL": "nats://nats:4222",
 		"WM_WHATSAPP_APP_SECRET": "a", "WM_WHATSAPP_VERIFY_TOKEN": "v", "WM_PUBLIC_BASE_URL": "https://api.watchman.in",
-		"WM_SUPABASE_URL": "https://sb", "WM_SUPABASE_SERVICE_ROLE_KEY": "k"}
+		"WM_SUPABASE_URL": "https://sb", "WM_SUPABASE_SERVICE_ROLE_KEY": "k", "WM_INTERNAL_API_TOKEN": strings.Repeat("i", 40)}
 }
 
 func TestConfigValid(t *testing.T) {
@@ -26,16 +26,20 @@ func TestConfigValid(t *testing.T) {
 
 func TestConfigRejects(t *testing.T) {
 	cases := map[string]func(m map[string]string){
-		"missing db":       func(m map[string]string) { delete(m, "WM_DATABASE_URL") },
-		"memory in prod":   func(m map[string]string) { m["WM_STORE"] = "memory" },
-		"short pepper":     func(m map[string]string) { m["WM_API_KEY_PEPPER"] = "short" },
-		"no jwt":           func(m map[string]string) { delete(m, "WM_SUPABASE_JWT_SECRET") },
-		"wildcard cors":    func(m map[string]string) { m["WM_CORS_ORIGINS"] = "*" },
-		"bad duration":     func(m map[string]string) { m["WM_JWT_MAX_TTL"] = "forever" },
-		"ttl too long":     func(m map[string]string) { m["WM_JWT_MAX_TTL"] = "48h" },
-		"bad cidr":         func(m map[string]string) { m["WM_TRUSTED_PROXIES"] = "not-a-cidr" },
-		"missing whatsapp": func(m map[string]string) { delete(m, "WM_WHATSAPP_APP_SECRET") },
-		"bad env":          func(m map[string]string) { m["WM_ENV"] = "qa" },
+		"missing db":        func(m map[string]string) { delete(m, "WM_DATABASE_URL") },
+		"memory in prod":    func(m map[string]string) { m["WM_STORE"] = "memory" },
+		"short pepper":      func(m map[string]string) { m["WM_API_KEY_PEPPER"] = "short" },
+		"no jwt":            func(m map[string]string) { delete(m, "WM_SUPABASE_JWT_SECRET") },
+		"wildcard cors":     func(m map[string]string) { m["WM_CORS_ORIGINS"] = "*" },
+		"bad duration":      func(m map[string]string) { m["WM_JWT_MAX_TTL"] = "forever" },
+		"ttl too long":      func(m map[string]string) { m["WM_JWT_MAX_TTL"] = "48h" },
+		"bad cidr":          func(m map[string]string) { m["WM_TRUSTED_PROXIES"] = "not-a-cidr" },
+		"missing whatsapp":  func(m map[string]string) { delete(m, "WM_WHATSAPP_APP_SECRET") },
+		"bad env":           func(m map[string]string) { m["WM_ENV"] = "qa" },
+		"no internal token": func(m map[string]string) { delete(m, "WM_INTERNAL_API_TOKEN") },
+		"short internal":    func(m map[string]string) { m["WM_INTERNAL_API_TOKEN"] = "short" },
+		"auto create prod":  func(m map[string]string) { m["WM_NATS_AUTO_CREATE"] = "true" },
+		"short media token": func(m map[string]string) { m["WM_MEDIA_FETCH_TOKEN"] = "x" },
 	}
 	for name, mut := range cases {
 		m := base()

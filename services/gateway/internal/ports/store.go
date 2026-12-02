@@ -5,6 +5,7 @@ package ports
 import (
 	"context"
 	"errors"
+	"io"
 	"time"
 )
 
@@ -308,4 +309,83 @@ type BusHealth interface {
 // ObjectDeleter removes storage objects (retention / erasure purge queue).
 type ObjectDeleter interface {
 	DeleteObjects(ctx context.Context, bucket string, keys []string) error
+}
+
+// AssistantClient proxies POST /v1/assistant/query to ai-brain (R7).
+type AssistantClient interface {
+	AssistantQuery(ctx context.Context, req AssistantRequest) (AssistantResponse, error)
+}
+
+// AssistantRequest is the ai-brain query body (contracts §3).
+type AssistantRequest struct {
+	TenantID       string `json:"tenant_id"`
+	UserID         string `json:"user_id"`
+	Text           string `json:"text,omitempty"`
+	Locale         string `json:"locale"`
+	ConversationID string `json:"conversation_id,omitempty"`
+	SiteID         string `json:"site_id,omitempty"`
+	// Voice questions (R4/mobile): audio in the assistant bucket.
+	AudioStorageKey string  `json:"audio_storage_key,omitempty"`
+	AudioMime       string  `json:"audio_mime,omitempty"`
+	AudioDurationS  float64 `json:"audio_duration_s,omitempty"`
+}
+
+// AssistantResponse is the ai-brain answer.
+type AssistantResponse struct {
+	Answer         string           `json:"answer"`
+	Parts          []map[string]any `json:"parts"`
+	ConversationID string           `json:"conversation_id,omitempty"`
+}
+
+// MediaFetcher downloads WhatsApp media by id via the Graph API (R4).
+type MediaFetcher interface {
+	FetchMedia(ctx context.Context, mediaID string) (body io.ReadCloser, mime string, size int64, err error)
+}
+
+// ProbeResult is one recorder reachability probe (R7 /recorders/test|discover).
+type ProbeResult struct {
+	Host       string `json:"host"`
+	Port       int    `json:"port"`
+	Reachable  bool   `json:"reachable"`
+	LatencyMS  int64  `json:"latency_ms"`
+	RTSPStatus int    `json:"rtsp_status,omitempty"`
+	Server     string `json:"server,omitempty"`
+	AuthScheme string `json:"auth_scheme,omitempty"`
+	AuthOK     *bool  `json:"auth_ok,omitempty"`
+	VendorHint string `json:"vendor_hint,omitempty"`
+	Codec      string `json:"codec,omitempty"`
+	Error      string `json:"error,omitempty"`
+}
+
+// RecorderProber probes DVR/NVR endpoints (TCP + RTSP OPTIONS/DESCRIBE).
+type RecorderProber interface {
+	Probe(ctx context.Context, host string, port int, path, username, password string) ProbeResult
+}
+
+// DLQReplayResult summarises a dead-letter replay.
+type DLQReplayResult struct {
+	Scanned    int      `json:"scanned"`
+	Replayed   int      `json:"replayed"`
+	Skipped    int      `json:"skipped"`
+	DryRun     bool     `json:"dry_run"`
+	Subjects   []string `json:"subjects"`
+	LastSeq    uint64   `json:"last_seq"`
+	Errors     []string `json:"errors"`
+	FromSeq    uint64   `json:"from_seq"`
+	OriginLike string   `json:"origin_prefix,omitempty"`
+}
+
+// DLQReplayer re-publishes dead-lettered messages to their origin subject.
+type DLQReplayer interface {
+	ReplayDLQ(ctx context.Context, originPrefix string, fromSeq uint64, limit int, dryRun bool) (DLQReplayResult, error)
+}
+
+// ObjectUploader writes objects into Supabase Storage (service role).
+type ObjectUploader interface {
+	Upload(ctx context.Context, bucket, key, contentType string, data []byte) error
+}
+
+// SnapshotSource fetches a live JPEG from the owning stream-gateway shard.
+type SnapshotSource interface {
+	Snapshot(ctx context.Context, cameraID, quality string) (data []byte, capturedAt time.Time, err error)
 }

@@ -77,14 +77,16 @@
         "string",
         "null"
       ],
-      "maxLength": 256
+      "maxLength": 256,
+      "description": "WhatsApp media id; fetch bytes via gateway GET /internal/v1/whatsapp/media/{media_id} (Bearer WM_MEDIA_FETCH_TOKEN, X-WM-Tenant-Id)."
     },
     "image_media_id": {
       "type": [
         "string",
         "null"
       ],
-      "maxLength": 256
+      "maxLength": 256,
+      "description": "WhatsApp media id; fetch bytes via gateway GET /internal/v1/whatsapp/media/{media_id} (Bearer WM_MEDIA_FETCH_TOKEN, X-WM-Tenant-Id)."
     },
     "button_payload": {
       "type": [
@@ -117,6 +119,29 @@
     "received_at": {
       "type": "string",
       "format": "date-time"
+    },
+    "audio_duration_s": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 3600
+    },
+    "audio_mime": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 128
+    },
+    "interactive_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 256,
+      "description": "id of the selected list/button reply for type=interactive."
     }
   },
   "additionalProperties": true

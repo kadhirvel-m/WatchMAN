@@ -106,7 +106,8 @@
             "skipped",
             "pending",
             "unverified"
-          ]
+          ],
+          "description": "rejected: verifier said false positive (stored for training, NEVER alerts). unverified: all verifiers failed (alerts only when severity >= high, title prefixed 'Unverified')."
         },
         "provider": {
           "type": "string",
@@ -176,7 +177,7 @@
     },
     "attributes": {
       "type": "object",
-      "description": "Rule-specific attributes, e.g. duration_s, plate, count."
+      "description": "Rule-specific. logistics.gate.plate_seen: {plate (normalised, required), direction: entry|exit|unknown, plate_confidence, gate_id?}; the gateway pairs sightings into vehicles_seen visits and computes detention."
     },
     "snapshot_key": {
       "type": [

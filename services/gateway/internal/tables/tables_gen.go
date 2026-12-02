@@ -1020,6 +1020,27 @@ var Profiles = &ports.Table{
 	},
 }
 
+// PushSubscriptions is public.push_subscriptions.
+var PushSubscriptions = &ports.Table{
+	Name: "public.push_subscriptions", PK: "id", TenantCol: "tenant_id", SiteCol: "", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "user_id", Type: ports.TUUID},
+		{Name: "platform", Type: ports.TText},
+		{Name: "token", Type: ports.TText},
+		{Name: "keys", Type: ports.TJSON, Default: map[string]any{}},
+		{Name: "device_label", Type: ports.TText},
+		{Name: "app_version", Type: ports.TText},
+		{Name: "locale", Type: ports.TEnum, PGType: "public.locale", Default: "ta"},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+		{Name: "last_seen_at", Type: ports.TTime, Default: "now()"},
+		{Name: "revoked_at", Type: ports.TTime},
+	},
+}
+
 // Recorders is public.recorders.
 var Recorders = &ports.Table{
 	Name: "public.recorders", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: true,
@@ -1595,6 +1616,7 @@ var All = map[string]*ports.Table{
 	"public.permissions":             Permissions,
 	"public.plans":                   Plans,
 	"public.profiles":                Profiles,
+	"public.push_subscriptions":      PushSubscriptions,
 	"public.recorders":               Recorders,
 	"public.reports":                 Reports,
 	"public.retention_policies":      RetentionPolicies,

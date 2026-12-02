@@ -150,6 +150,9 @@ type HealthCamera struct {
 	LastFrameAt         *time.Time `json:"last_frame_at,omitempty"`
 	ConsecutiveFailures int        `json:"consecutive_failures"`
 	At                  time.Time  `json:"at"`
+	PtsDriftMs          *int64     `json:"pts_drift_ms,omitempty"`
+	DegradeLevel        *int       `json:"degrade_level,omitempty"`
+	RecorderID          *string    `json:"recorder_id,omitempty"`
 }
 
 // AlertDelivery is wm.alert.delivery.<tenant>.
@@ -197,6 +200,11 @@ type ClipReady struct {
 	SizeBytes     int64      `json:"size_bytes,omitempty"`
 	SHA256        *string    `json:"sha256,omitempty"`
 	Error         *string    `json:"error,omitempty"`
+	QualityServed string     `json:"quality_served,omitempty"`
+	CoverageRatio *float64   `json:"coverage_ratio,omitempty"`
+	RequestedFrom *time.Time `json:"requested_from,omitempty"`
+	RequestedTo   *time.Time `json:"requested_to,omitempty"`
+	CreatedAt     *time.Time `json:"created_at,omitempty"`
 }
 
 // ChatInbound is wm.chat.inbound.<tenant>.
@@ -211,6 +219,9 @@ type ChatInbound struct {
 	Text               *string   `json:"text,omitempty"`
 	AudioMediaID       *string   `json:"audio_media_id,omitempty"`
 	ImageMediaID       *string   `json:"image_media_id,omitempty"`
+	AudioDurationS     *float64  `json:"audio_duration_s,omitempty"`
+	AudioMime          *string   `json:"audio_mime,omitempty"`
+	InteractiveID      *string   `json:"interactive_id,omitempty"`
 	ButtonPayload      *string   `json:"button_payload,omitempty"`
 	LocaleHint         *string   `json:"locale_hint,omitempty"`
 	ContextWAMessageID *string   `json:"context_wa_message_id,omitempty"`

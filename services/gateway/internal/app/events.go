@@ -55,6 +55,15 @@ func (a *App) IngestEvent(ctx context.Context, subjectTenant string, raw []byte)
 	if len(cams) == 0 {
 		return out, Permanent(fmt.Errorf("camera %s not found in tenant/site", ev.CameraID))
 	}
+	// R9: raw gate sightings are persisted under the ANPR catalog rule and
+	// paired into vehicles_seen visits here (the ledger moved from vision-worker).
+	if ev.RuleID == RulePlateSeen || ev.RuleID == RuleVehicleMovement {
+		if ev.Attributes == nil {
+			ev.Attributes = map[string]any{}
+		}
+		ev.Attributes["source_rule_id"] = ev.RuleID
+		ev.RuleID, ev.Pack = RuleANPR, "logistics.gate"
+	}
 	def, err := a.ruleDefinition(ctx, ev.RuleID)
 	if err != nil {
 		return out, err
@@ -126,11 +135,26 @@ func (a *App) IngestEvent(ctx context.Context, subjectTenant string, raw []byte)
 		}
 		var pubs []func(context.Context) error
 		if ev.RuleID == RuleANPR {
-			expected, err := a.RecordVehicle(ctx, ev)
+			visit, err := a.RecordVehicle(ctx, ev)
 			if err != nil {
 				return err
 			}
-			if expected != nil && !*expected {
+			if visit.Exited {
+				limit, ddef, err := a.DetentionLimit(ctx, ev.TenantID, ev.SiteID, ev.CameraID)
+				if err != nil {
+					return err
+				}
+				if ddef != nil && limit > 0 && visit.Dwell > limit {
+					pub, err := a.detentionAlert(ctx, visit.Visit, ddef, visit.Dwell, limit, "visit:"+visit.Visit.Str("id")+":detention")
+					if err != nil {
+						return err
+					}
+					if pub != nil {
+						pubs = append(pubs, pub)
+					}
+				}
+			}
+			if expected := visit.Expected; expected != nil && !*expected {
 				udef, err := a.ruleDefinition(ctx, RuleUnknownVehicle)
 				if err != nil {
 					return err
@@ -189,8 +213,12 @@ func (a *App) IngestEvent(ctx context.Context, subjectTenant string, raw []byte)
 
 // Rule ids the gateway derives alerts for.
 const (
-	RuleANPR           = "logistics.gate.anpr_entry_exit"
-	RuleUnknownVehicle = "logistics.gate.unknown_vehicle"
+	RuleANPR      = "logistics.gate.anpr_entry_exit"
+	RulePlateSeen = "logistics.gate.plate_seen" // raw sighting from vision-worker (R9)
+	// RuleVehicleMovement is the alias vision-worker uses for directed gate movements.
+	RuleVehicleMovement = "logistics.gate.vehicle_movement"
+	RuleUnknownVehicle  = "logistics.gate.unknown_vehicle"
+	RuleDetention       = "logistics.gate.detention_exceeded"
 )
 
 // alertForEvent applies the alert policy to one event and raises/suppresses.

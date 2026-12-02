@@ -179,14 +179,20 @@ func (a *App) RequestClip(ctx context.Context, raw []byte) (ports.Row, error) {
 	return saved, nil
 }
 
-// PublishClipRequest sends wm.cmd.clip.request.
+// ClipRequestSubject is wm.cmd.clip.request.<tenant_id>.<camera_id> (contract v1.1 R1: the camera
+// id lets the owning stream-gateway shard filter its work-queue).
+func ClipRequestSubject(tenantID, cameraID string) string {
+	return "wm.cmd.clip.request." + tenantID + "." + cameraID
+}
+
+// PublishClipRequest sends wm.cmd.clip.request.<tenant>.<camera>.
 func (a *App) PublishClipRequest(ctx context.Context, reqID, tenantID, siteID, cameraID string, from, to time.Time, quality, reason, eventID, requestedBy string) error {
 	payload := map[string]any{"schema_version": 1, "request_id": reqID, "tenant_id": tenantID, "site_id": siteID, "camera_id": cameraID,
 		"from": from.UTC().Format(time.RFC3339Nano), "to": to.UTC().Format(time.RFC3339Nano), "quality": quality, "reason": reason, "requested_by": requestedBy}
 	if eventID != "" {
 		payload["event_id"] = eventID
 	}
-	return a.Publish(ctx, "wm.cmd.clip.request", reqID, payload)
+	return a.Publish(ctx, ClipRequestSubject(tenantID, cameraID), reqID, payload)
 }
 
 // HandleClipReady persists wm.cmd.clip.ready (sha256 recorded once, P08).
@@ -221,6 +227,12 @@ func (a *App) HandleClipReady(ctx context.Context, subjectTenant string, raw []b
 	if m.Error != nil {
 		set["error"] = *m.Error
 	}
+	if m.QualityServed == "main" || m.QualityServed == "sub" {
+		set["quality"] = m.QualityServed // stream-gateway may serve sub when main is unavailable
+	}
+	if m.StorageBucket == "clips" || m.StorageBucket == "evidence" {
+		set["storage_bucket"] = m.StorageBucket
+	}
 	q := ports.Query{TenantIDs: []string{m.TenantID}, Filters: []ports.Filter{{Col: "id", Op: ports.OpEq, Val: m.RequestID}}}
 	return a.Store.Tx(ctx, func(ctx context.Context) error {
 		existing, err := a.Store.Find(ctx, tables.Clips, q)
@@ -229,6 +241,9 @@ func (a *App) HandleClipReady(ctx context.Context, subjectTenant string, raw []b
 		}
 		if len(existing) == 0 {
 			// clip requested by another service (vision-worker): create it.
+			if m.StartedAt == nil && m.RequestedFrom != nil {
+				m.StartedAt, m.EndedAt = m.RequestedFrom, m.RequestedTo
+			}
 			if m.StartedAt == nil || m.EndedAt == nil || m.SiteID == "" {
 				return Permanent(fmt.Errorf("unknown clip %s without time window", m.RequestID))
 			}

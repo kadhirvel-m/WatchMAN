@@ -56,6 +56,11 @@ type Metrics struct {
 	Consumer    *prometheus.CounterVec   // consumer, outcome
 	PendingJobs prometheus.Gauge
 	AlertToSend prometheus.Histogram // created_at → first send (SLO p95 ≤ 30 s)
+	// Contract v1.1 R8.
+	QualityRating *prometheus.GaugeVec // phone_number_id: GREEN=2 YELLOW=1 RED=0
+	HTTPRequests  *prometheus.CounterVec
+	HTTPDuration  *prometheus.HistogramVec
+	OpsAlerts     *prometheus.CounterVec // status, outcome
 }
 
 // NewMetrics registers collectors on a fresh registry.
@@ -63,16 +68,20 @@ func NewMetrics(ns string) *Metrics {
 	r := prometheus.NewRegistry()
 	r.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
 	m := &Metrics{Registry: r,
-		Sends:       prometheus.NewCounterVec(prometheus.CounterOpts{Namespace: ns, Name: "sends_total", Help: "Delivery attempts by channel and outcome."}, []string{"channel", "outcome"}),
+		Sends:       prometheus.NewCounterVec(prometheus.CounterOpts{Name: "wm_notify_messages_total", Help: "Delivery attempts by channel and status (sent, failed, digest, chat)."}, []string{"channel", "status"}),
 		SendLatency: prometheus.NewHistogramVec(prometheus.HistogramOpts{Namespace: ns, Name: "send_seconds", Help: "Provider call latency.", Buckets: prometheus.DefBuckets}, []string{"channel"}),
-		Escalations: prometheus.NewCounterVec(prometheus.CounterOpts{Namespace: ns, Name: "escalations_total", Help: "Escalation level sends."}, []string{"level"}),
+		Escalations: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "wm_notify_escalations_total", Help: "Escalation level sends."}, []string{"level"}),
 		Suppressed:  prometheus.NewCounterVec(prometheus.CounterOpts{Namespace: ns, Name: "suppressed_total", Help: "Sends held for digest or skipped."}, []string{"reason"}),
-		DLQ:         prometheus.NewCounterVec(prometheus.CounterOpts{Namespace: ns, Name: "dlq_total", Help: "Deliveries dead-lettered (ops alert)."}, []string{"reason"}),
+		DLQ:         prometheus.NewCounterVec(prometheus.CounterOpts{Name: "wm_notify_dlq_total", Help: "Deliveries dead-lettered (ops alert)."}, []string{"reason"}),
 		Consumer:    prometheus.NewCounterVec(prometheus.CounterOpts{Namespace: ns, Name: "consumer_messages_total", Help: "NATS messages by consumer and outcome."}, []string{"consumer", "outcome"}),
 		PendingJobs: prometheus.NewGauge(prometheus.GaugeOpts{Namespace: ns, Name: "pending_jobs", Help: "Durable jobs waiting (timers, retries, digests)."}),
 		AlertToSend: prometheus.NewHistogram(prometheus.HistogramOpts{Namespace: ns, Name: "alert_to_first_send_seconds", Help: "Alert creation to first provider acceptance.", Buckets: []float64{1, 2, 5, 10, 15, 20, 30, 45, 60, 120}}),
 	}
-	r.MustRegister(m.Sends, m.SendLatency, m.Escalations, m.Suppressed, m.DLQ, m.Consumer, m.PendingJobs, m.AlertToSend)
+	m.QualityRating = prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "wm_whatsapp_quality_rating", Help: "WhatsApp number quality (GREEN=2, YELLOW=1, RED=0)."}, []string{"phone_number_id"})
+	m.HTTPRequests = prometheus.NewCounterVec(prometheus.CounterOpts{Namespace: ns, Name: "http_requests_total", Help: "HTTP requests by route, method and status."}, []string{"route", "method", "status"})
+	m.HTTPDuration = prometheus.NewHistogramVec(prometheus.HistogramOpts{Namespace: ns, Name: "http_request_duration_seconds", Help: "HTTP latency.", Buckets: prometheus.DefBuckets}, []string{"route", "method"})
+	m.OpsAlerts = prometheus.NewCounterVec(prometheus.CounterOpts{Namespace: ns, Name: "ops_alerts_total", Help: "Alertmanager notifications relayed to ops on-call."}, []string{"status", "outcome"})
+	r.MustRegister(m.Sends, m.SendLatency, m.Escalations, m.Suppressed, m.DLQ, m.Consumer, m.PendingJobs, m.AlertToSend, m.QualityRating, m.HTTPRequests, m.HTTPDuration, m.OpsAlerts)
 	return m
 }
 

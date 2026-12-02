@@ -44,6 +44,8 @@ type Message struct {
 	Text          string
 	AudioMediaID  string
 	ImageMediaID  string
+	AudioMime     string
+	InteractiveID string // list / button reply id for type=interactive
 	ButtonPayload string
 	ContextID     string
 	Timestamp     time.Time
@@ -80,10 +82,12 @@ type payload struct {
 						Body string `json:"body"`
 					} `json:"text"`
 					Audio *struct {
-						ID string `json:"id"`
+						ID       string `json:"id"`
+						MimeType string `json:"mime_type"`
 					} `json:"audio"`
 					Voice *struct {
-						ID string `json:"id"`
+						ID       string `json:"id"`
+						MimeType string `json:"mime_type"`
 					} `json:"voice"`
 					Image *struct {
 						ID      string `json:"id"`
@@ -182,9 +186,9 @@ func Parse(body []byte) ([]Message, []Status, error) {
 				case "audio", "voice":
 					out.Type = "audio"
 					if m.Audio != nil {
-						out.AudioMediaID = m.Audio.ID
+						out.AudioMediaID, out.AudioMime = m.Audio.ID, m.Audio.MimeType
 					} else if m.Voice != nil {
-						out.AudioMediaID = m.Voice.ID
+						out.AudioMediaID, out.AudioMime = m.Voice.ID, m.Voice.MimeType
 					}
 				case "image":
 					out.Type = "image"
@@ -203,7 +207,7 @@ func Parse(body []byte) ([]Message, []Status, error) {
 							out.Type = "button"
 							out.ButtonPayload, out.Text = m.Interactive.ButtonReply.ID, m.Interactive.ButtonReply.Title
 						} else if m.Interactive.ListReply != nil {
-							out.ButtonPayload, out.Text = m.Interactive.ListReply.ID, m.Interactive.ListReply.Title
+							out.InteractiveID, out.Text = m.Interactive.ListReply.ID, m.Interactive.ListReply.Title
 						}
 					}
 				default:

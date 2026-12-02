@@ -93,10 +93,57 @@ func (d *Postgres) Policy(ctx context.Context, tenantID, siteID, userID string) 
 	if maxPerHour != nil {
 		p.MaxAlertsPerHour = int(*maxPerHour)
 	}
+	if p.PushTargets, err = d.pushTargets(ctx, tenantID, userID); err != nil {
+		return p, fmt.Errorf("directory: %w", err)
+	}
 	d.mu.Lock()
 	d.c[k] = cached{p, time.Now().Add(d.TTL)}
 	d.mu.Unlock()
 	return p, nil
+}
+
+// pushSQL resolves a recipient's active devices (contract v1.1 R3/R6).
+const pushSQL = `
+select id::text, platform, token, keys from public.push_subscriptions
+ where tenant_id = $1 and user_id = $2 and revoked_at is null
+ order by last_seen_at desc
+ limit 10`
+
+func (d *Postgres) pushTargets(ctx context.Context, tenantID, userID string) ([]ports.PushTarget, error) {
+	rows, err := d.Pool.Query(ctx, pushSQL, tenantID, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []ports.PushTarget
+	for rows.Next() {
+		var t ports.PushTarget
+		var keys []byte
+		if err := rows.Scan(&t.ID, &t.Platform, &t.Token, &keys); err != nil {
+			return nil, err
+		}
+		if len(keys) > 2 {
+			_ = json.Unmarshal(keys, &t.Keys)
+		}
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
+// RevokePush implements ports.PushRevoker (provider reported the token unregistered).
+func (d *Postgres) RevokePush(ctx context.Context, id, reason string) error {
+	_, err := d.Pool.Exec(ctx, "update public.push_subscriptions set revoked_at = now() where id = $1 and revoked_at is null", id)
+	d.mu.Lock()
+	d.c = map[string]cached{} // drop cached targets
+	d.mu.Unlock()
+	return err
+}
+
+// Invalidate drops cached policies (config.changed kind=notify_policy).
+func (d *Postgres) Invalidate() {
+	d.mu.Lock()
+	d.c = map[string]cached{}
+	d.mu.Unlock()
 }
 
 // Ping checks the database.

@@ -1,10 +1,17 @@
-// Package natsbus implements the JetStream publisher and durable consumers
-// (explicit ack, max_deliver=8, backoff 1s,5s,15s,30s,60s…, DLQ) per
-// contracts/README.md §1.
+// Package natsbus implements the JetStream publisher, durable consumers
+// (explicit ack, ack_wait 30 s with in-progress heartbeats, max_deliver 8,
+// backoff 5s…600s, DLQ) and ephemeral ordered fan-out consumers per
+// contracts/README.md §1 (v1.1 R1).
+//
+// Streams and durable consumers are provisioned by infra/nats (bootstrap job),
+// the single source of truth. The bus only binds to them; it creates streams
+// and durables only when AutoCreate is set (WM_NATS_AUTO_CREATE=true, dev/test),
+// using the identical configuration.
 package natsbus
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,23 +24,72 @@ import (
 	"github.com/nats-io/nats.go/jetstream"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/propagation"
+
+	"github.com/watchman/gateway/internal/ports"
 )
 
-// Streams from the contract (name → subjects, retention, max age).
+// Streams mirror infra/nats/streams/*.json (the single source of truth); they
+// are only created here in dev with AutoCreate.
 var Streams = []jetstream.StreamConfig{
-	{Name: "WM_EVENTS", Subjects: []string{"wm.event.>"}, MaxAge: 7 * 24 * time.Hour, Retention: jetstream.LimitsPolicy, Duplicates: 10 * time.Minute},
-	{Name: "WM_ALERTS", Subjects: []string{"wm.alert.>"}, MaxAge: 7 * 24 * time.Hour, Retention: jetstream.LimitsPolicy, Duplicates: 10 * time.Minute},
-	{Name: "WM_HEALTH", Subjects: []string{"wm.health.>"}, MaxAge: 2 * 24 * time.Hour, Retention: jetstream.LimitsPolicy, Duplicates: 2 * time.Minute},
-	{Name: "WM_CMD", Subjects: []string{"wm.cmd.>"}, MaxAge: 7 * 24 * time.Hour, Retention: jetstream.InterestPolicy, Duplicates: 10 * time.Minute},
-	{Name: "WM_CHAT", Subjects: []string{"wm.chat.>"}, MaxAge: 3 * 24 * time.Hour, Retention: jetstream.LimitsPolicy, Duplicates: 10 * time.Minute},
-	{Name: "WM_DLQ", Subjects: []string{"wm.dlq.>"}, MaxAge: 30 * 24 * time.Hour, Retention: jetstream.LimitsPolicy},
+	stream("WM_EVENTS", []string{"wm.event.>"}, jetstream.LimitsPolicy, 20<<30, 7*24*time.Hour),
+	stream("WM_ALERTS", []string{"wm.alert.>"}, jetstream.LimitsPolicy, 5<<30, 7*24*time.Hour),
+	stream("WM_HEALTH", []string{"wm.health.>"}, jetstream.LimitsPolicy, 5<<30, 2*24*time.Hour),
+	stream("WM_CMD", []string{"wm.cmd.clip.request.>"}, jetstream.WorkQueuePolicy, 2<<30, 7*24*time.Hour),
+	stream("WM_CTRL", []string{"wm.cmd.config.changed.>", "wm.cmd.emergency.>", "wm.cmd.clip.ready.>"}, jetstream.LimitsPolicy, 1<<30, 24*time.Hour),
+	stream("WM_CHAT", []string{"wm.chat.>"}, jetstream.LimitsPolicy, 2<<30, 3*24*time.Hour),
+	stream("WM_DLQ", []string{"wm.dlq.>"}, jetstream.LimitsPolicy, 5<<30, 30*24*time.Hour),
 }
 
-// Backoff is the redelivery schedule (len must be <= MaxDeliver).
-var Backoff = []time.Duration{time.Second, 5 * time.Second, 15 * time.Second, 30 * time.Second, 60 * time.Second, 120 * time.Second, 300 * time.Second}
+func stream(name string, subjects []string, ret jetstream.RetentionPolicy, maxBytes int64, maxAge time.Duration) jetstream.StreamConfig {
+	return jetstream.StreamConfig{Name: name, Subjects: subjects, Retention: ret, MaxBytes: maxBytes, MaxAge: maxAge, MaxMsgSize: 1 << 20,
+		MaxMsgs: -1, MaxMsgsPerSubject: -1, MaxConsumers: -1, Storage: jetstream.FileStorage, Discard: jetstream.DiscardOld, Replicas: 1,
+		Duplicates: 2 * time.Minute, DenyDelete: true, AllowDirect: true}
+}
 
-// MaxDeliver is the contract's max deliveries before DLQ.
-const MaxDeliver = 8
+// streamFor applies the WM_CMD shard partitioning transform (infra/nats:
+// wm.cmd.clip.request.<tenant>.<camera> -> ...<tenant>.<camera>.<partition>).
+func streamFor(cfg jetstream.StreamConfig, shards int) jetstream.StreamConfig {
+	if cfg.Name == "WM_CMD" {
+		if shards < 1 {
+			shards = 1
+		}
+		cfg.SubjectTransform = &jetstream.SubjectTransformConfig{Source: "wm.cmd.clip.request.*.*",
+			Destination: fmt.Sprintf("wm.cmd.clip.request.{{wildcard(1)}}.{{wildcard(2)}}.{{partition(%d,2)}}", shards)}
+	}
+	return cfg
+}
+
+// Backoff is the redelivery schedule (len must be < MaxDeliver).
+var Backoff = []time.Duration{5 * time.Second, 15 * time.Second, 30 * time.Second, 60 * time.Second, 120 * time.Second, 300 * time.Second, 600 * time.Second}
+
+// Consumer tunables fixed by contract v1.1 R1.
+const (
+	MaxDeliver = 8
+	AckWait    = 30 * time.Second
+	// HandlerTimeout bounds one handler invocation (kept alive by in-progress acks).
+	HandlerTimeout = 2 * time.Minute
+)
+
+// inProgressEvery is how often a running handler extends its ack deadline.
+// NATS rewrites ack_wait to the first backoff step (5 s) when a backoff is
+// set, so slow handlers must heartbeat well inside that.
+var inProgressEvery = 2 * time.Second
+
+// SetInProgressEvery overrides the in-progress interval (tests); returns a restore func.
+func SetInProgressEvery(d time.Duration) func() {
+	old := inProgressEvery
+	inProgressEvery = d
+	return func() { inProgressEvery = old }
+}
+
+// ConsumerConfig is the durable consumer definition (identical to infra/nats/consumers).
+func ConsumerConfig(durable, filter string) jetstream.ConsumerConfig {
+	return jetstream.ConsumerConfig{
+		Durable: durable, FilterSubject: filter, AckPolicy: jetstream.AckExplicitPolicy, MaxDeliver: MaxDeliver,
+		BackOff: Backoff, AckWait: AckWait, MaxAckPending: 1000, MaxWaiting: 512, DeliverPolicy: jetstream.DeliverAllPolicy,
+		ReplayPolicy: jetstream.ReplayInstantPolicy, Description: durable + " on " + filter,
+	}
+}
 
 // Bus wraps a NATS connection and JetStream context.
 type Bus struct {
@@ -44,8 +100,12 @@ type Bus struct {
 	Permanent func(error) bool
 	// OnOutcome observes handler outcomes (metrics).
 	OnOutcome func(consumer, outcome string, d time.Duration)
-	mu        sync.Mutex
-	ctxs      []jetstream.ConsumeContext
+	// AutoCreate allows creating missing streams/durables (WM_NATS_AUTO_CREATE, dev only).
+	AutoCreate bool
+	// Shards is the stream-gateway replica count used for the WM_CMD partition transform (dev).
+	Shards int
+	mu     sync.Mutex
+	ctxs   []jetstream.ConsumeContext
 }
 
 // Connect dials NATS with reconnect forever and returns a Bus.
@@ -68,17 +128,26 @@ func Connect(url, name, creds string, log *slog.Logger) (*Bus, error) {
 	return &Bus{NC: nc, JS: js, Log: log}, nil
 }
 
-// EnsureStreams creates missing streams (existing ones are left untouched).
+// EnsureStreams verifies every contract stream exists. Missing streams are
+// created only with AutoCreate (dev); in prod they come from infra/nats.
 func (b *Bus) EnsureStreams(ctx context.Context) error {
+	var missing []string
 	for _, cfg := range Streams {
 		if _, err := b.JS.Stream(ctx, cfg.Name); err == nil {
 			continue
 		} else if !errors.Is(err, jetstream.ErrStreamNotFound) {
 			return err
 		}
-		if _, err := b.JS.CreateStream(ctx, cfg); err != nil && !errors.Is(err, jetstream.ErrStreamNameAlreadyInUse) {
+		if !b.AutoCreate {
+			missing = append(missing, cfg.Name)
+			continue
+		}
+		if _, err := b.JS.CreateStream(ctx, streamFor(cfg, b.Shards)); err != nil && !errors.Is(err, jetstream.ErrStreamNameAlreadyInUse) {
 			return fmt.Errorf("create stream %s: %w", cfg.Name, err)
 		}
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("jetstream streams missing (provisioned by infra/nats bootstrap; set WM_NATS_AUTO_CREATE=true only in dev): %s", strings.Join(missing, ", "))
 	}
 	return nil
 }
@@ -106,12 +175,19 @@ func (b *Bus) Publish(ctx context.Context, subject, msgID string, payload any) e
 // Handler processes one message payload; subjectTail is the last subject token.
 type Handler func(ctx context.Context, subject string, data []byte) error
 
-// Consume starts a durable pull consumer on stream with filter subject.
+// Consume binds to the durable pull consumer (created by infra/nats; created
+// here only with AutoCreate) and processes messages with explicit ack.
 func (b *Bus) Consume(ctx context.Context, stream, durable, filter string, h Handler) error {
-	cons, err := b.JS.CreateOrUpdateConsumer(ctx, stream, jetstream.ConsumerConfig{
-		Durable: durable, FilterSubject: filter, AckPolicy: jetstream.AckExplicitPolicy, MaxDeliver: MaxDeliver,
-		BackOff: Backoff, AckWait: 30 * time.Second, MaxAckPending: 256, DeliverPolicy: jetstream.DeliverAllPolicy,
-	})
+	var cons jetstream.Consumer
+	var err error
+	if b.AutoCreate {
+		cons, err = b.JS.CreateOrUpdateConsumer(ctx, stream, ConsumerConfig(durable, filter))
+	} else {
+		cons, err = b.JS.Consumer(ctx, stream, durable)
+		if errors.Is(err, jetstream.ErrConsumerNotFound) {
+			err = fmt.Errorf("durable %s/%s missing (provisioned by infra/nats bootstrap): %w", stream, durable, err)
+		}
+	}
 	if err != nil {
 		return fmt.Errorf("consumer %s: %w", durable, err)
 	}
@@ -125,17 +201,72 @@ func (b *Bus) Consume(ctx context.Context, stream, durable, filter string, h Han
 	return nil
 }
 
+// ConsumeOrdered starts a per-replica ephemeral ordered consumer (DeliverNew)
+// for fan-out subjects on WM_CTRL (config.changed, emergency). Every replica
+// sees every message; handler errors are logged (no redelivery: the handlers
+// must be idempotent refreshes).
+func (b *Bus) ConsumeOrdered(ctx context.Context, stream, name string, filters []string, h Handler) error {
+	cons, err := b.JS.OrderedConsumer(ctx, stream, jetstream.OrderedConsumerConfig{FilterSubjects: filters, DeliverPolicy: jetstream.DeliverNewPolicy})
+	if err != nil {
+		return fmt.Errorf("ordered consumer %s: %w", name, err)
+	}
+	cc, err := cons.Consume(func(m jetstream.Msg) {
+		start := time.Now()
+		hctx := otel.GetTextMapPropagator().Extract(ctx, propagation.HeaderCarrier(m.Headers()))
+		hctx, cancel := context.WithTimeout(hctx, HandlerTimeout)
+		defer cancel()
+		outcome := "ok"
+		if err := safeCall(func() error { return h(hctx, m.Subject(), m.Data()) }); err != nil {
+			outcome = "error"
+			b.Log.WarnContext(hctx, "fan-out message failed", "consumer", name, "subject", m.Subject(), "err", err)
+		}
+		if b.OnOutcome != nil {
+			b.OnOutcome(name, outcome, time.Since(start))
+		}
+	})
+	if err != nil {
+		return err
+	}
+	b.mu.Lock()
+	b.ctxs = append(b.ctxs, cc)
+	b.mu.Unlock()
+	return nil
+}
+
+// inProgress keeps the ack deadline alive while a handler runs longer than
+// the in-progress interval (contract: handlers that may exceed 10 s send in-progress acks).
+func inProgress(ctx context.Context, m jetstream.Msg, every time.Duration) func() {
+	done := make(chan struct{})
+	go func() {
+		t := time.NewTicker(every)
+		defer t.Stop()
+		for {
+			select {
+			case <-done:
+				return
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				_ = m.InProgress()
+			}
+		}
+	}()
+	return func() { close(done) }
+}
+
 func (b *Bus) handle(parent context.Context, consumer string, m jetstream.Msg, h Handler) {
 	start := time.Now()
 	ctx := otel.GetTextMapPropagator().Extract(parent, propagation.HeaderCarrier(m.Headers()))
-	ctx, cancel := context.WithTimeout(ctx, 25*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, HandlerTimeout)
 	defer cancel()
 	meta, _ := m.Metadata()
 	attempts := uint64(1)
 	if meta != nil {
 		attempts = meta.NumDelivered
 	}
+	stop := inProgress(ctx, m, inProgressEvery)
 	err := safeCall(func() error { return h(ctx, m.Subject(), m.Data()) })
+	stop()
 	outcome := "ok"
 	switch {
 	case err == nil:
@@ -236,4 +367,86 @@ func (b *Bus) Close() {
 	}
 	b.mu.Unlock()
 	_ = b.NC.Drain()
+}
+
+// ReplayDLQ re-publishes dead-lettered messages whose origin subject starts
+// with originPrefix (a trailing ">" or "*" is ignored) to that origin subject,
+// scanning WM_DLQ from fromSeq. The original Nats-Msg-Id is kept so a replay
+// repeated within the duplicate window is de-duplicated by JetStream.
+func (b *Bus) ReplayDLQ(ctx context.Context, originPrefix string, fromSeq uint64, limit int, dryRun bool) (ports.DLQReplayResult, error) {
+	res := ports.DLQReplayResult{DryRun: dryRun, FromSeq: fromSeq, OriginLike: originPrefix, Subjects: []string{}, Errors: []string{}}
+	prefix := strings.TrimRight(originPrefix, ">*")
+	if limit <= 0 || limit > 1000 {
+		limit = 100
+	}
+	stream, err := b.JS.Stream(ctx, "WM_DLQ")
+	if err != nil {
+		return res, err
+	}
+	info, err := stream.Info(ctx)
+	if err != nil {
+		return res, err
+	}
+	seq := fromSeq
+	if seq < info.State.FirstSeq {
+		seq = info.State.FirstSeq
+	}
+	seen := map[string]bool{}
+	const maxScan = 20000
+	for ; seq <= info.State.LastSeq && res.Scanned < maxScan && res.Replayed < limit; seq++ {
+		if err := ctx.Err(); err != nil {
+			return res, err
+		}
+		m, err := stream.GetMsg(ctx, seq)
+		if errors.Is(err, jetstream.ErrMsgNotFound) {
+			continue
+		}
+		if err != nil {
+			return res, err
+		}
+		res.Scanned++
+		res.LastSeq = seq
+		var d struct {
+			Origin  string          `json:"origin_subject"`
+			MsgID   string          `json:"msg_id"`
+			Payload json.RawMessage `json:"payload"`
+		}
+		if err := json.Unmarshal(m.Data, &d); err != nil || d.Origin == "" || len(d.Payload) == 0 || !strings.HasPrefix(d.Origin, prefix) || strings.HasPrefix(d.Origin, "wm.dlq.") {
+			res.Skipped++
+			continue
+		}
+		data := []byte(d.Payload)
+		var s string
+		if json.Unmarshal(d.Payload, &s) == nil {
+			// non-JSON originals are stored base64-encoded
+			if raw, err := base64.StdEncoding.DecodeString(s); err == nil {
+				data = raw
+			}
+		}
+		if !dryRun {
+			msg := nats.NewMsg(d.Origin)
+			msg.Data = data
+			msg.Header.Set("Content-Type", "application/json")
+			msg.Header.Set("Wm-Replayed-From-Seq", fmt.Sprint(seq))
+			opts := []jetstream.PublishOpt{}
+			if d.MsgID != "" {
+				opts = append(opts, jetstream.WithMsgID(d.MsgID))
+			}
+			pctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+			_, err := b.JS.PublishMsg(pctx, msg, opts...)
+			cancel()
+			if err != nil {
+				if len(res.Errors) < 20 {
+					res.Errors = append(res.Errors, d.Origin+": "+err.Error())
+				}
+				continue
+			}
+		}
+		res.Replayed++
+		if !seen[d.Origin] && len(res.Subjects) < 100 {
+			seen[d.Origin] = true
+			res.Subjects = append(res.Subjects, d.Origin)
+		}
+	}
+	return res, nil
 }

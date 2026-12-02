@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.watchman.in/v1/cmd.config.changed.json",
   "title": "CmdConfigChanged",
-  "description": "Subject wm.cmd.config.changed.<tenant_id>. Producer gateway; consumers stream-gateway, vision-worker, notifier, ai-brain (hot reload). Unknown additional properties MUST be ignored by consumers (forward compatibility).",
+  "description": "Subject wm.cmd.config.changed.<tenant_id> (stream WM_CTRL, fan-out; per-replica ephemeral ordered consumers). Producer gateway; consumers stream-gateway, vision-worker, notifier, ai-brain (hot reload). Unknown additional properties MUST be ignored by consumers (forward compatibility).",
   "type": "object",
   "required": [
     "schema_version",
@@ -62,8 +62,11 @@
         "schedule",
         "maintenance",
         "subscription",
-        "staff"
-      ]
+        "staff",
+        "staff_faces",
+        "consent"
+      ],
+      "description": "site/recorder edits are published as kind=camera. staff_faces/staff/consent trigger vision-worker face-template reload (P10)."
     },
     "entity_id": {
       "oneOf": [

@@ -1,6 +1,8 @@
-# WatchMAN Service Contracts (source of truth, v1)
+# WatchMAN Service Contracts (source of truth, v1.1)
 
 Every service MUST conform to these. Change requires updating this file + `contracts/schemas/*.json` + tests in all affected services.
+This file is the single source; `RESOLUTIONS-v1.1.md` is kept as the changelog of the v1.1 decisions (R1–R9) that are folded in below.
+Payload `schema_version` stays `1`: v1.1 only adds optional fields / enum values (consumers MUST ignore unknown fields).
 
 ## 0. Conventions
 - IDs: UUID (v7 for events/alerts; v4 elsewhere acceptable). Timestamps: RFC3339 UTC with ms (`2026-12-01T18:30:00.123Z`). Money: integer paise (`amount_paise`).
@@ -11,25 +13,40 @@ Every service MUST conform to these. Change requires updating this file + `contr
 - Logs: JSON lines with `ts, level, service, msg, tenant_id?, site_id?, camera_id?, trace_id?`. Never log secrets, DVR passwords, phone numbers in full (mask to last 4), face embeddings.
 
 ## 1. NATS JetStream
-Streams: `WM_EVENTS` (subjects `wm.event.>`, retention 7d), `WM_ALERTS` (`wm.alert.>`, 7d), `WM_HEALTH` (`wm.health.>`, 2d), `WM_CMD` (`wm.cmd.>`, work-queue), `WM_CHAT` (`wm.chat.>`, 3d), `WM_DLQ` (`wm.dlq.>`, 30d).
+Streams (defined only in `infra/nats/streams/*.json`, created by the bootstrap job; services never create streams, durables or KV buckets in prod — dev/test only behind `WM_NATS_AUTO_CREATE=true` with identical config):
+
+| Stream | Subjects | Retention | Max age |
+|---|---|---|---|
+| `WM_EVENTS` | `wm.event.>` | limits | 7d |
+| `WM_ALERTS` | `wm.alert.>` | limits | 7d |
+| `WM_HEALTH` | `wm.health.>` | limits | 2d |
+| `WM_CMD` | `wm.cmd.clip.request.>` (subject transform appends the stream-gateway partition) | **work-queue** (clip requests only) | 7d |
+| `WM_CTRL` | `wm.cmd.config.changed.>`, `wm.cmd.emergency.>`, `wm.cmd.clip.ready.>` | limits (fan-out) | 24h |
+| `WM_CHAT` | `wm.chat.>` | limits | 3d |
+| `WM_DLQ` | `wm.dlq.>` | limits | 30d |
 
 | Subject | Producer | Consumers | Payload schema |
 |---|---|---|---|
 | `wm.event.detected.<tenant_id>` | vision-worker | gateway (persist), ai-brain (caption/embed) | `event.detected.json` |
 | `wm.alert.raise.<tenant_id>` | gateway (after persist + policy: severity, cooldown, flags, maintenance) | notifier | `alert.raise.json` |
 | `wm.alert.delivery.<tenant_id>` | notifier | gateway (persist status) | `alert.delivery.json` |
-| `wm.alert.ack.<tenant_id>` | gateway (from WhatsApp button / web / mobile) | notifier (stop escalation) | `alert.ack.json` |
+| `wm.alert.ack.<tenant_id>` | gateway (WhatsApp button / web / mobile / auto-resolve), ai-brain (assistant acks) | notifier (stop escalation) | `alert.ack.json` |
 | `wm.health.camera.<tenant_id>` | stream-gateway | gateway (persist, raise offline/tamper alerts), web realtime | `health.camera.json` |
 | `wm.health.service.<service>` | all services | gateway/ops | `health.service.json` |
-| `wm.cmd.clip.request` | vision-worker / gateway / ai-brain | stream-gateway | `cmd.clip.request.json` |
+| `wm.cmd.clip.request.<tenant_id>.<camera_id>` | vision-worker / gateway / ai-brain | stream-gateway (owning shard) | `cmd.clip.request.json` |
 | `wm.cmd.clip.ready.<tenant_id>` | stream-gateway | requester(s), gateway | `cmd.clip.ready.json` |
-| `wm.cmd.config.changed.<tenant_id>` | gateway | stream-gateway, vision-worker, notifier, ai-brain (hot reload) | `{tenant_id, site_id?, camera_id?, kind:"camera"|"zone"|"rule"|"flags"|"ai_policy"|"notify_policy", version}` |
-| `wm.cmd.emergency.<tenant_id or "global">` | gateway | all | `{action:"mute"|"unmute"|"pause_analysis"|"resume_analysis"|"force_escalate"|"lockdown", scope, reason, actor_id, until?}` |
+| `wm.cmd.config.changed.<tenant_id>` | gateway | stream-gateway, vision-worker, notifier, ai-brain (hot reload) | `cmd.config.changed.json` (kinds below) |
+| `wm.cmd.emergency.<tenant_id or "global">` | gateway | all | `cmd.emergency.json` (§1 payloads) |
 | `wm.chat.inbound.<tenant_id>` | gateway (WhatsApp webhook, verified signature) | ai-brain | `chat.inbound.json` |
 | `wm.chat.outbound.<tenant_id>` | ai-brain | notifier (sends WhatsApp session msg) | `chat.outbound.json` |
 | `wm.dlq.<origin_subject>` | any consumer after max retries | ops | original msg + `{error, attempts}` |
 
-Consumers: durable, explicit ack, `max_deliver=8`, backoff 1s,5s,15s,30s,60s…, idempotent on message id (`Nats-Msg-Id` = `event_id`/`alert_id`).
+Consumers:
+- Durable consumers (bootstrap-defined in `infra/nats/consumers/`, services bind by name) exist only where one logical consumer must process each message once: `gateway-events`, `gateway-health-camera`, `gateway-health-service`, `gateway-alert-delivery`, `gateway-clip-ready` (on `WM_CTRL`), `notifier-alert-raise`, `notifier-alert-ack`, `notifier-chat-outbound`, `ai-brain-events`, `ai-brain-chat-inbound`, `ai-brain-clip-ready`, `stream-gateway-clip-request` (per partition), `ops-dlq`.
+- Settings: explicit ack, `ack_wait` 30 s, `max_deliver` 8, backoff `5s,15s,30s,60s,120s,300s,600s`, then DLQ (`wm.dlq.<origin_subject>`). NATS applies the first backoff step (5 s) as the effective ack deadline, so handlers send in-progress acks (gateway/notifier every 2 s) while working.
+- Per-replica fan-out (config.changed, emergency, chat.inbound session tracking in notifier) uses **ephemeral ordered consumers** with DeliverNew.
+- Idempotent on message id (`Nats-Msg-Id` = `event_id`/`alert_id`; duplicate window 2 min).
+- KV buckets used by the notifier (`WM_NOTIFIER_JOBS`, `WM_NOTIFIER_LEASES` TTL = lease, `WM_NOTIFIER_STATE` TTL 48 h) are also infra-provisioned.
 
 ### Payloads (abbreviated; full JSON Schema in `contracts/schemas/`)
 **event.detected**
@@ -44,21 +61,34 @@ Consumers: durable, explicit ack, `max_deliver=8`, backoff 1s,5s,15s,30s,60s…,
 ```
 bbox normalised 0..1 relative to frame.
 
-**alert.raise**: `{schema_version, alert_id, event_id, tenant_id, site_id, camera_id, rule_id, severity, title:{en,ta}, body:{en,ta}, snapshot_url?, clip_url?, recipients:[{user_id, phone_e164, channel:"whatsapp"|"sms"|"voice"|"push", locale:"en"|"ta", escalation_level:int}], escalation_policy_id, dedupe_key, created_at}`
+Verification semantics (event.detected.verification.status): `verified | skipped | pending` alert normally; **`rejected` never raises an alert** (event stored for training); **`unverified`** (all verifiers failed) raises only when severity ≥ high, with the title prefix `Unverified: ` / `சரிபார்க்கப்படவில்லை: ` and `flags.unverified=true`.
+Gate ANPR: vision-worker emits raw sightings `rule_id = logistics.gate.plate_seen` (alias `logistics.gate.vehicle_movement`) with `attributes {plate, direction: entry|exit|unknown, plate_confidence}`; the **gateway** pairs them into `vehicles_seen` visits (DB ledger, survives resharding; debounce 2 min; pairing window `pairing_window_h`, default 72 h) and raises `logistics.gate.detention_exceeded` when dwell > `max_hours` (default 4 h) on exit or from the on-site sweeper.
 
-**alert.delivery**: `{alert_id, recipient_user_id, channel, provider_message_id?, status:"queued"|"sent"|"delivered"|"read"|"failed", error?, at}`
+**alert.raise**: `{schema_version, alert_id, event_id|null, tenant_id, site_id, camera_id|null, rule_id, severity, title:{en,ta}, body:{en,ta}, site_name?, camera_name?, snapshot_url?, clip_url?, recipients:[{user_id, phone_e164?, channel:"whatsapp"|"sms"|"voice"|"push", locale:"en"|"ta", escalation_level:int}], escalation_policy_id|null, escalation_policy:{levels:[{level, after_s, channels[]}]}, flags:{unverified, storm_summary, collapsed_count, lockdown, panic, force_escalate, shadow_mode, resolved}, dedupe_key (unique per alert), created_at}`. Push tokens are **not** carried: the notifier resolves push targets from `push_subscriptions` (active rows of the recipient in the tenant) and revokes tokens the provider reports unregistered.
 
-**alert.ack**: `{alert_id, user_id, action:"ack"|"false_alarm"|"real_incident"|"escalate", via:"whatsapp"|"web"|"mobile", at, note?}`
+**alert.delivery**: `{alert_id, recipient_user_id, channel, provider_message_id?, status:"queued"|"sent"|"delivered"|"read"|"failed"|"suppressed"|"opted_out", error?, escalation_level?, attempt?, at}`
 
-**health.camera**: `{tenant_id, site_id, camera_id, status:"online"|"degraded"|"offline"|"tampered"|"auth_failed"|"unreachable", reason?, fps_in, bitrate_kbps, last_frame_at, consecutive_failures, at}`
+**alert.ack**: `{alert_id, user_id, action:"ack"|"false_alarm"|"real_incident"|"escalate"|"resolve", via:"whatsapp"|"web"|"mobile"|"api"|"system", at, note?}`. Auto-resolve (e.g. site back online) = `action:"resolve", via:"system"`, `user_id` = nil UUID (DB `alert_acks.user_id` NULL). ai-brain assistant acks use `via:"whatsapp"`.
 
-**cmd.clip.request**: `{request_id, tenant_id, site_id, camera_id, from:"ts", to:"ts", quality:"main"|"sub", reason:"event"|"manual"|"assistant", event_id?, requested_by}` (max 120 s per request).
-**cmd.clip.ready**: `{request_id, tenant_id, camera_id, status:"ok"|"partial"|"failed", storage_bucket:"clips", storage_key, duration_s, size_bytes, sha256, error?}` (sha256 = evidence integrity).
+**health.camera**: `{tenant_id, site_id, camera_id, status:"online"|"degraded"|"offline"|"tampered"|"auth_failed"|"unreachable", reason?, fps_in, bitrate_kbps, last_frame_at, consecutive_failures, pts_drift_ms?, degrade_level?, recorder_id?, at}`. The gateway persists `pts_drift_ms` into `recorders.clock_offset_ms` (V07; operational column, no config bump).
+**health.service**: `{service, instance, version?, status, checks?, worker_index?, cameras?, spool_bytes?, batch_size_limit?, at}`
 
-**chat.inbound**: `{message_id, tenant_id, user_id?, phone_e164, wa_message_id, type:"text"|"audio"|"button"|"image", text?, audio_media_id?, button_payload?, locale_hint?, received_at}`
-**chat.outbound**: `{reply_to, tenant_id, phone_e164, parts:[{type:"text",text}|{type:"video",storage_key,caption}|{type:"image",storage_key,caption}|{type:"audio",storage_key}], locale}`
+**cmd.clip.request**: `{request_id, tenant_id, site_id, camera_id, from:"ts", to:"ts", quality:"main"|"sub", reason:"event"|"manual"|"assistant"|"panic"|"evidence", event_id?, requested_by}` (max 120 s per request).
+**cmd.clip.ready**: `{request_id, tenant_id, site_id?, camera_id, event_id?, status:"ok"|"partial"|"failed", storage_bucket:"clips", storage_key, started_at?, ended_at?, duration_s, size_bytes, sha256, quality_served?, coverage_ratio?, requested_from?, requested_to?, created_at?, error?}` (sha256 = evidence integrity, immutable once recorded).
+
+**cmd.config.changed** kinds: `camera` (also site / recorder / connector edits), `zone`, `rule`, `flags`, `ai_policy`, `notify_policy`, `schedule`, `maintenance`, `subscription`, `staff`, `staff_faces`, `consent`.
+
+**cmd.emergency**: `{schema_version, emergency_id, tenant_id|null, scope:{type:"global"|"tenant"|"site"|"camera", tenant_id?, site_id?, camera_id?}, action, reason, actor_id, source:"web"|"mobile"|"whatsapp"|"api"|"system", until?, at}`; actions `mute, unmute, pause_analysis, resume_analysis, force_escalate, end_force_escalate, lockdown, lift_lockdown, panic, end_panic`. Consumers also tolerate the legacy `{type,id}` / `"type:id"` scope. The gateway owns the WhatsApp SOS/உதவி panic flow (ai-brain only adds safety text, "call 112").
+
+**chat.inbound**: `{message_id, tenant_id, user_id?, phone_e164, wa_message_id, type:"text"|"audio"|"button"|"image"|"interactive", text?, audio_media_id?, audio_mime?, audio_duration_s?, image_media_id?, interactive_id?, button_payload?, context_wa_message_id?, locale_hint?, received_at}`. Media bytes: `GET /internal/v1/whatsapp/media/{media_id}` on the gateway (§4.2).
+**chat.outbound**: `{reply_to, tenant_id, phone_e164, parts:[{type:"text",text}|{type:"video",storage_key,caption?}|{type:"image",storage_key,caption?}|{type:"audio",storage_key,mime?,duration_s?}], locale}`; parts may name `storage_bucket` (defaults video=clips, image=snapshots, audio=`assistant`); keys must start with `<tenant_id>/`.
+
+## 1.1 Internal service authentication (all internal HTTP)
+Every internal HTTP API (stream-gateway, ai-brain `/v1/*`, gateway `/internal/*`, notifier `/internal/*`) requires `Authorization: Bearer <WM_INTERNAL_API_TOKEN>` (≥ 32 chars, constant-time compared) in addition to NetworkPolicy. Callers MUST send it (vision-worker → ai-brain verify, gateway → ai-brain assistant, ai-brain → gateway media, gateway → stream-gateway snapshot, Alertmanager → notifier). End-user JWTs are rejected by ai-brain `/v1/*`.
+`WM_API_KEY_PEPPER` is shared by gateway and ai-brain. JWT claims: `tenant_id` (or `app_metadata.tenant_id`); support/MCP tokens carry the gateway-minted `wm_scope` claim.
 
 ## 2. stream-gateway internal HTTP (cluster-only, mTLS/NetworkPolicy)
+StatefulSet; camera ownership = `fnv1a32(lower(camera_id)) % N`; replica `n` is reached at `stream-gateway-<n>.stream-gateway-headless:8090` (vision-worker and gateway use the same function).
 - `GET /v1/cameras/{camera_id}/snapshot.jpg?quality=sub|main`
 - `GET /v1/cameras/{camera_id}/mjpeg?fps=1..15&width=` → `multipart/x-mixed-replace` frames, header `X-WM-Frame-Ts` per part
 - `POST /v1/clips` (body = cmd.clip.request) → 202 + async `wm.cmd.clip.ready`
@@ -67,12 +97,30 @@ bbox normalised 0..1 relative to frame.
 
 ## 3. ai-brain internal HTTP
 - `POST /v1/verify` `{event, frames:[base64 jpeg ≤8], policy}` → `{status, score, reason, provider, model, latency_ms, cost_paise}`
-- `POST /v1/assistant/query` `{tenant_id, user_id, text, locale}` → `{answer, parts[]}` (also used by web/mobile chat)
+- `POST /v1/assistant/query` `{tenant_id, user_id, text?, locale, conversation_id?, site_id?, audio_storage_key?, audio_mime?, audio_duration_s?}` → `{answer, parts[], conversation_id?}` (web/mobile chat via the gateway proxy; voice notes are stored by the gateway in the `assistant` bucket first)
 - `GET /v1/providers` health of each provider; `POST /v1/providers/test`
 - MCP server (streamable HTTP) at `/mcp`, tools: `search_events`, `summarize_period`, `get_clip`, `camera_status`, `site_overview`, `ack_alert`, `list_alerts` — every tool enforces tenant scope from the auth context.
 
 ## 4. Gateway public API
-OpenAPI 3.1 at `contracts/openapi.yaml` (owned by gateway, consumed by web/mobile with generated TS client). Base path `/api/v1`. Auth: `Authorization: Bearer <Supabase JWT>` or `X-API-Key` (tenant API keys, hashed). Errors: RFC 9457 problem+json. Pagination: cursor (`?cursor=&limit=`). Idempotency: `Idempotency-Key` header on POST.
+OpenAPI 3.1 at `contracts/openapi.yaml` (generated by `services/gateway/cmd/openapi-gen`; consumed by web/mobile with generated TS client). Base path `/api/v1`. Auth: `Authorization: Bearer <Supabase JWT>` or `X-API-Key` (tenant API keys, hashed). Errors: RFC 9457 problem+json. Pagination: cursor (`?cursor=&limit=`). Idempotency: `Idempotency-Key` header on POST. Every response body is fully typed in the spec (no bare objects).
+- **Active tenant**: `X-WM-Tenant-Id` header (query `tenant_id` accepted on GET; a conflicting value is 422). Single-tenant users may omit it.
+- **Support view-as**: `POST /admin/impersonations` (platform:impersonate, MFA) returns a token sent as `X-WM-View-As`; such sessions are read-only (GET only), confined to the tenant, audited; `DELETE /admin/impersonations/{id}` ends them.
+
+### 4.1 v1.1 additions (web/mobile)
+`GET /dashboard`, `GET /admin/overview`, `POST /recorders/test` (TCP + RTSP OPTIONS/DESCRIBE with Basic/Digest; credentials never stored), `POST /recorders/discover` (private subnet ≤ /24 or host list), `POST /assistant/query` (JSON text or multipart voice note ≤ 2 min / 5 MB; proxies ai-brain), `GET|PUT /notification-settings` (flat mobile prefs `{push_enabled, min_push_severity, quiet_hours{enabled,start,end,timezone}, locale}` + own/tenant policies, escalation policies, devices; `scope:"tenant"` needs alert_policy:write), `GET /reports/jewellery|logistics|claims` (`from`,`to` ≤ 93 days), `GET /reports/summary` (also `period=day|week|month`; includes mobile `{date, text, stats, highlights}`), `POST /admin/dlq/replay`, `POST|DELETE /admin/impersonations`, `POST /push/subscriptions` (`{platform: expo|fcm|apns|webpush, token, keys?, locale?, device_id?, os?, app_version?}`; one active row per platform+token), `DELETE /push/subscriptions` (`?token=` or JSON `{token|id}`), `GET /me` (tenants with names/verticals/roles/permissions, sites, roles, permissions, display_name, locale), `GET /emergency` / `POST /emergency` (panic includes `callees[{name, role?, phone_last4?, channel, status}]`, `status`, `clips_requested`).
+Mobile: `GET /cameras/{id}/snapshot` (live frame from the owning stream-gateway shard → `snapshots` bucket → 2-min signed URL; camera:live_view, audited), `GET /sites/{id}/health`, `GET /technician/jobs`, `GET /technician/jobs/{id}` (backed by `site_surveys` assigned via `technician_id`), `GET /technician/jobs/{id}/connector` (single-use WireGuard enrollment code, 30 min, hash-only storage, audited) + public `POST /connectors/enroll` (device redeems code with its public key), `POST /site-surveys/photos` (multipart `site_id`, `photo` ≤ 5 MB JPEG/PNG/WebP → `snapshots/<tenant>/<site>/survey/...`), `POST|GET /technician/speed-test` (≤ 10 MB).
+
+### 4.2 Gateway internal API (`/internal/*`, Bearer `WM_INTERNAL_API_TOKEN`)
+`GET /internal/v1/whatsapp/media/{media_id}` — header `X-WM-Tenant-Id` required; also accepts Bearer `WM_MEDIA_FETCH_TOKEN`. Streams the inbound WhatsApp media (Graph API, SSRF-guarded, size-capped) only if that media id arrived for that tenant (7-day binding); otherwise 404.
+
+### 4.3 Notifier internal API
+`POST /internal/v1/ops-alerts` — Alertmanager webhook (v4) → WhatsApp template (`WM_OPS_ALERT_TEMPLATE`) to every `WM_OPS_ONCALL_PHONES` number, SMS fallback, de-duplicated per (fingerprint, status, startsAt) for 24 h; 503 when no on-call could be reached (Alertmanager retries).
+
+## 4.4 Metrics (names fixed)
+Gateway: `wm_alert_delivery_latency_seconds{severity,channel}` (alert created → provider-confirmed delivery; buckets incl. 30, 60), `wm_alert_feedback_total{action,via}`. Notifier: `wm_notify_messages_total{channel,status}`, `wm_notify_dlq_total{reason}`, `wm_notify_escalations_total{level}`, `wm_whatsapp_quality_rating{phone_number_id}` (GREEN=2, YELLOW=1, RED=0). ai-brain: `wm_ai_cost_paise_total{tenant_id,provider,task}`. Every HTTP service: `wm_<svc>_http_requests_total{route,method,status}` and `wm_<svc>_http_request_duration_seconds`.
 
 ## 5. Core DB tables (owned by `supabase/migrations`; all tenant-scoped tables have `tenant_id` + RLS)
-`tenants, dealers, dealer_tenants, profiles (1:1 auth.users), roles, permissions, role_permissions, memberships (user, role, scope_type: global|dealer|tenant|site, scope_id), sites, cameras (credentials stored encrypted via pgsodium/vault ref), camera_health, zones (polygon jsonb), rule_definitions (catalog), rule_configs (per site/camera), schedules, events, event_embeddings (pgvector 768), alerts, alert_recipients, alert_deliveries, alert_acks, escalation_policies, notification_policies (quiet hours), clips, staff, staff_consents, staff_face_templates (encrypted), attendance, integrations, integration_runs, erp_records (bills/trips normalised), vehicles_seen (ANPR), plans, subscriptions, invoices, payments, commissions, api_keys, audit_logs (append-only), feature_flags, emergency_states, maintenance_windows, ai_provider_configs, ai_usage, conversations, chat_messages, incidents, incident_timeline, support_tickets, data_requests (DPDP export/delete), retention_policies, notifications_inbox.`
+`tenants, dealers, dealer_tenants, profiles (1:1 auth.users), roles, permissions, role_permissions, memberships (user, role, scope_type: global|dealer|tenant|site, scope_id), sites, cameras (credentials stored encrypted via pgsodium/vault ref), camera_health, zones (polygon jsonb), rule_definitions (catalog), rule_configs (per site/camera), schedules, events, event_embeddings (pgvector 768), alerts, alert_recipients, alert_deliveries, alert_acks, escalation_policies, notification_policies (quiet hours), clips, staff, staff_consents, staff_face_templates (encrypted), attendance, integrations, integration_runs, erp_records (bills/trips normalised), vehicles_seen (ANPR), plans, subscriptions, invoices, payments, commissions, api_keys, audit_logs (append-only), feature_flags, emergency_states, maintenance_windows, ai_provider_configs, ai_usage, conversations, chat_messages, incidents, incident_timeline, support_tickets, data_requests (DPDP export/delete), retention_policies, notifications_inbox, push_subscriptions (v1.1: id, tenant_id, user_id, platform expo|fcm|apns|webpush, token, keys, locale, last_seen_at, revoked_at; RLS own rows).`
+
+Storage buckets: `clips`, `snapshots` (`<tenant>/<site>/<camera>/<yyyy>/<mm>/<dd>/<event_id>.jpg`; live snapshots `.../live-<ms>.jpg`; survey photos `<tenant>/<site>/survey/...`), `evidence`, `exports`, `imports`, `avatars`, `assistant` (`<tenant>/assistant/<conversation_id|uploads>/<id>.<ext>`).
+Enums (v1.1): `delivery_status` + `suppressed`, `opted_out`; `ack_action` + `resolve`; `ack_via` + `system`; `verification_status` includes `unverified`. Rule ids added: `platform.health.site_back_online`, `platform.emergency.lockdown`, `platform.emergency.panic`, `platform.notify.digest`. Evidence pack signature = `hmac-sha256:<hex>` (Ed25519 roadmap).

@@ -30,7 +30,7 @@ quiet hours/hourly cap, then sends. Inside the 24 h window WhatsApp gets an inte
 otherwise the approved template (`wm_alert_v1` with uploaded snapshot header, or `wm_alert_text_v1`).
 Transient failures retry after 5 s / 30 s / 2 min (or `Retry-After`); then fallback SMS (high+) and voice
 (critical); when every channel fails the job is published to `wm.dlq.wm.alert.raise.<tenant>` and an ops
-alert is logged + counted (`wm_notifier_dlq_total`). Each attempt publishes `wm.alert.delivery.<tenant>`
+alert is logged + counted (`wm_notify_dlq_total`). Each attempt publishes `wm.alert.delivery.<tenant>`
 (`queued`, `sent`, `failed`, `suppressed`, `opted_out`). `wm.alert.ack.*` cancels pending escalations
 (`escalate` pulls the next level forward). Timers, retries and digests survive restarts (JetStream KV).
 
@@ -39,7 +39,11 @@ alert is logged + counted (`wm_notifier_dlq_total`). Each attempt publishes `wm.
 | Variable | Default | Notes |
 |---|---|---|
 | `WM_ENV`, `WM_HTTP_ADDR`, `WM_LOG_LEVEL` | `prod`, `:8081`, `info` | |
-| `WM_NATS_URL`, `WM_NATS_CREDS`, `WM_CONSUMER_PREFIX` | –, –, `notifier` | required |
+| `WM_NATS_URL`, `WM_NATS_CREDS`, `WM_CONSUMER_PREFIX` | –, –, `notifier` | required; binds durables `notifier-alert-raise`, `-alert-ack`, `-chat-outbound` and KV buckets from infra/nats |
+| `WM_NATS_AUTO_CREATE` | `false` | dev/test only: create streams/durables/KV buckets (refused in prod) |
+| `WM_INTERNAL_API_TOKEN` | – (required outside dev) | Bearer for `POST /internal/v1/ops-alerts` (R5) |
+| `WM_OPS_ONCALL_PHONES`, `WM_OPS_ALERT_TEMPLATE`, `WM_OPS_ALERT_LANGUAGE` | – (required outside dev), `wm_ops_alert`, `en` | Alertmanager → WhatsApp ops on-call (R8) |
+| `WM_WHATSAPP_QUALITY_POLL` | `15m` | refresh of `wm_whatsapp_quality_rating` |
 | `WM_DATABASE_URL` | – | opt-outs + notification policies (required outside dev) |
 | `WM_SUPABASE_URL`, `WM_SUPABASE_SERVICE_ROLE_KEY`, `WM_MEDIA_ALLOWED_HOSTS` | – | media fetch/sign; fetches limited to these hosts |
 | `WM_WHATSAPP_API_BASE`, `WM_WHATSAPP_PHONE_NUMBER_ID`, `WM_WHATSAPP_TOKEN` | `https://graph.facebook.com/v21.0`, –, – | |
@@ -72,7 +76,17 @@ make docker                      # distroless, non-root
 | N05 | opted-out / invalid numbers never get WhatsApp; `opted_out` receipts; critical goes by SMS | `TestN05_OptedOutRecipientNotMessagedOnWhatsApp` |
 | P03 | DB down → last known policy, alerts still sent | `TestP03_DirectoryDownStillDelivers` |
 
+## Contract v1.1
+
+* Push targets come from `push_subscriptions` (Directory), routed by platform (expo, fcm); every active device is notified; tokens the provider reports unregistered are revoked (`TestR3_PushFromSubscriptionsAndResolveStops`, `TestPushTargetsFromSubscriptions`).
+* `alert.ack` `resolve` (incl. `via: system`) stops escalation; chat.outbound audio parts come from the `assistant` bucket (tenant-prefixed keys only).
+* Fan-out via ephemeral ordered consumers: chat.inbound session window, config.changed (policy cache invalidation).
+* R8 metrics: `wm_notify_messages_total{channel,status}`, `wm_notify_dlq_total`, `wm_notify_escalations_total{level}`, `wm_whatsapp_quality_rating`, `wm_notifier_http_requests_total`, `wm_notifier_http_request_duration_seconds` (`TestR5_OpsAlertsRequireInternalTokenAndR8Metrics`).
+* `POST /internal/v1/ops-alerts` (`TestOpsAlert*`).
+
 ## Known limitations
+
+* APNs and Web Push targets are resolved but not yet delivered (no APNs/VAPID adapter); Expo and FCM are.
 
 * WhatsApp templates (`wm_alert_v1`, `wm_alert_text_v1`, `wm_notice_v1`, `wm_digest_v1`, en + ta) must be created and
   approved in Meta Business Manager with the body parameters listed in `templates/catalog.json`.

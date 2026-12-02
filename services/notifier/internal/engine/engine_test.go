@@ -441,3 +441,50 @@ func TestJobsSurviveRestart(t *testing.T) {
 		t.Fatalf("escalation timer must survive restart: %d", n)
 	}
 }
+
+// R3: push targets come from push_subscriptions (Directory), every device is
+// notified, unregistered tokens are revoked; resolve stops escalation.
+func TestR3_PushFromSubscriptionsAndResolveStops(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	r.dir.Set(owner, ports.NotifyPolicy{PushTargets: []ports.PushTarget{{ID: "s1", Platform: "expo", Token: "ExponentPushToken[good]"},
+		{ID: "s2", Platform: "expo", Token: "ExponentPushToken[gone]"}}})
+	r.prov.Fail = func(ch, to string) error {
+		if ch == "push" && to == "ExponentPushToken[gone]" {
+			return &ports.ProviderError{Provider: "expo", Code: "DeviceNotRegistered", Permanent: true, Invalid: true}
+		}
+		return nil
+	}
+	raise := alert(a1, "critical", func(m map[string]any) {
+		m["recipients"] = []any{map[string]any{"user_id": owner, "channel": "push", "locale": "en", "escalation_level": 0},
+			map[string]any{"user_id": mgr, "phone_e164": "+919800000012", "channel": "whatsapp", "locale": "en", "escalation_level": 1}}
+	})
+	if err := r.e.HandleRaise(ctx, raise); err != nil {
+		t.Fatal(err)
+	}
+	r.tick(t)
+	if p := r.prov.ByChannel("push"); len(p) != 1 || p[0].To != "ExponentPushToken[good]" {
+		t.Fatalf("push sends: %+v", p)
+	}
+	if len(r.dir.Revoked) != 1 || r.dir.Revoked[0] != "s2" {
+		t.Fatalf("unregistered token must be revoked: %v", r.dir.Revoked)
+	}
+	if err := r.e.HandleAck(ctx, ack(a1, "resolve", "system")); err != nil {
+		t.Fatal(err)
+	}
+	r.clk.Advance(time.Hour)
+	r.tick(t)
+	if n := len(r.prov.ByChannel("whatsapp")); n != 0 {
+		t.Fatalf("resolve must stop escalation, got %d whatsapp sends", n)
+	}
+	mfs, _ := r.e.Metrics.Registry.Gather()
+	names := map[string]bool{}
+	for _, mf := range mfs {
+		names[mf.GetName()] = true
+	}
+	for _, n := range []string{"wm_notify_messages_total"} {
+		if !names[n] {
+			t.Errorf("R8 metric %s missing", n)
+		}
+	}
+}

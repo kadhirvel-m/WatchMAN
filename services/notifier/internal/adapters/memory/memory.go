@@ -187,6 +187,7 @@ type Directory struct {
 	mu       sync.Mutex
 	Policies map[string]ports.NotifyPolicy // by user id ("" = default)
 	Err      error
+	Revoked  []string
 }
 
 // Policy implements ports.Directory.
@@ -364,4 +365,22 @@ func (b *Bus) Prefix(p string) []map[string]any {
 		}
 	}
 	return out
+}
+
+// RevokePush implements ports.PushRevoker for tests.
+func (d *Directory) RevokePush(_ context.Context, id, _ string) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.Revoked = append(d.Revoked, id)
+	for k, p := range d.Policies {
+		var keep []ports.PushTarget
+		for _, t := range p.PushTargets {
+			if t.ID != id {
+				keep = append(keep, t)
+			}
+		}
+		p.PushTargets = keep
+		d.Policies[k] = p
+	}
+	return nil
 }

@@ -31,6 +31,14 @@ type Route struct {
 	Upload   bool     // text/csv body
 	Resource string   // generic resource name (schema reference)
 	Perm     string   // documentation of required permission
+	// Resp is the typed JSON success body (required unless Resource, Binary or 204).
+	Resp schema.S
+	// Multipart documents a multipart/form-data request alternative.
+	Multipart schema.S
+	// Binary is the success content type of a non-JSON response.
+	Binary string
+	// Internal marks service-to-service routes under /internal (bearer token).
+	Internal bool
 	h        http.HandlerFunc
 }
 
@@ -176,11 +184,11 @@ func (s *Server) CustomRoutes() []Route {
 		routes = append(routes, rt)
 	}
 	// identity
-	add(Route{Method: "GET", Path: "/me", OpID: "get_me", Summary: "Current principal, profile and grants", Tag: "me"}, func(w http.ResponseWriter, r *http.Request) (any, error) { return A.Me(r.Context()) })
-	add(Route{Method: "GET", Path: "/me/flags", OpID: "get_my_flags", Summary: "Effective feature flags", Tag: "me", Query: []string{"tenant_id", "site_id"}}, func(w http.ResponseWriter, r *http.Request) (any, error) {
+	add(Route{Method: "GET", Path: "/me", OpID: "get_me", Resp: RespMe, Summary: "Current principal, profile and grants", Tag: "me"}, func(w http.ResponseWriter, r *http.Request) (any, error) { return A.Me(r.Context()) })
+	add(Route{Method: "GET", Path: "/me/flags", OpID: "get_my_flags", Resp: RespFlags, Summary: "Effective feature flags", Tag: "me", Query: []string{"tenant_id", "site_id"}}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		return A.EvaluateFlags(r.Context(), r.URL.Query().Get("tenant_id"), r.URL.Query().Get("site_id"))
 	})
-	add(Route{Method: "GET", Path: "/me/notifications", OpID: "list_my_notifications", Summary: "In-app notifications", Tag: "me", Query: []string{"unread"}}, func(w http.ResponseWriter, r *http.Request) (any, error) {
+	add(Route{Method: "GET", Path: "/me/notifications", OpID: "list_my_notifications", Resp: RespNotifications, Summary: "In-app notifications", Tag: "me", Query: []string{"unread"}}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		rows, err := A.MyNotifications(r.Context(), r.URL.Query().Get("unread") == "true")
 		return map[string]any{"items": rows}, err
 	})
@@ -195,38 +203,38 @@ func (s *Server) CustomRoutes() []Route {
 		return nil, A.RevokeToken(r.Context(), p.SessionID, time.Now().Add(7*24*time.Hour), "user_revoked")
 	})
 	// tenancy
-	add(Route{Method: "POST", Path: "/tenants", OpID: "create_tenant", Summary: "Onboard a tenant (platform)", Tag: "tenants", Request: app.TenantCreateSchema, Status: 201, Perm: "tenant:create"}, func(w http.ResponseWriter, r *http.Request) (any, error) {
+	add(Route{Method: "POST", Path: "/tenants", OpID: "create_tenant", Resource: "tenants", Summary: "Onboard a tenant (platform)", Tag: "tenants", Request: app.TenantCreateSchema, Status: 201, Perm: "tenant:create"}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		b, err := body(s, w, r)
 		if err != nil {
 			return nil, err
 		}
 		return A.CreateTenant(r.Context(), b)
 	})
-	add(Route{Method: "GET", Path: "/dealers", OpID: "list_dealers", Summary: "List dealers", Tag: "dealers"}, func(w http.ResponseWriter, r *http.Request) (any, error) {
+	add(Route{Method: "GET", Path: "/dealers", OpID: "list_dealers", Resp: RespDealers, Summary: "List dealers", Tag: "dealers"}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		rows, err := A.ListDealers(r.Context())
 		return map[string]any{"items": rows}, err
 	})
-	add(Route{Method: "POST", Path: "/dealers", OpID: "create_dealer", Summary: "Create dealer (platform)", Tag: "dealers", Request: app.DealerSchema, Status: 201}, func(w http.ResponseWriter, r *http.Request) (any, error) {
+	add(Route{Method: "POST", Path: "/dealers", OpID: "create_dealer", Resp: RespDealer, Summary: "Create dealer (platform)", Tag: "dealers", Request: app.DealerSchema, Status: 201}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		b, err := body(s, w, r)
 		if err != nil {
 			return nil, err
 		}
 		return A.CreateDealer(r.Context(), b)
 	})
-	add(Route{Method: "PATCH", Path: "/dealers/{id}", OpID: "update_dealer", Summary: "Update dealer", Tag: "dealers", Request: schema.Partial(app.DealerSchema)}, func(w http.ResponseWriter, r *http.Request) (any, error) {
+	add(Route{Method: "PATCH", Path: "/dealers/{id}", OpID: "update_dealer", Resp: RespDealer, Summary: "Update dealer", Tag: "dealers", Request: schema.Partial(app.DealerSchema)}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		b, err := body(s, w, r)
 		if err != nil {
 			return nil, err
 		}
 		return A.UpdateDealer(r.Context(), id(r), b)
 	})
-	add(Route{Method: "GET", Path: "/dealers/{id}/commissions", OpID: "list_dealer_commissions", Summary: "Dealer commissions", Tag: "dealers"}, func(w http.ResponseWriter, r *http.Request) (any, error) {
+	add(Route{Method: "GET", Path: "/dealers/{id}/commissions", OpID: "list_dealer_commissions", Resp: RespCommissions, Summary: "Dealer commissions", Tag: "dealers"}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		rows, err := A.ListCommissions(r.Context(), id(r))
 		return map[string]any{"items": rows}, err
 	})
 	linkSchema := schema.Obj(schema.S{"tenant_id": schema.UUID(), "commission_bps": schema.Int(0, 10000)}, "tenant_id")
 	linkV := schema.MustCompile(linkSchema)
-	add(Route{Method: "POST", Path: "/dealers/{id}/tenants", OpID: "link_dealer_tenant", Summary: "Link a tenant to a dealer", Tag: "dealers", Request: linkSchema, Status: 201}, func(w http.ResponseWriter, r *http.Request) (any, error) {
+	add(Route{Method: "POST", Path: "/dealers/{id}/tenants", OpID: "link_dealer_tenant", Resp: RespDealerTenant, Summary: "Link a tenant to a dealer", Tag: "dealers", Request: linkSchema, Status: 201}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		b, err := body(s, w, r)
 		if err != nil {
 			return nil, err
@@ -243,18 +251,18 @@ func (s *Server) CustomRoutes() []Route {
 		return A.LinkDealerTenant(r.Context(), strings.ToLower(id(r)), strings.ToLower(m["tenant_id"].(string)), bps)
 	})
 	// users & roles
-	add(Route{Method: "GET", Path: "/members", OpID: "list_members", Summary: "Tenant members (phones masked without pii:read)", Tag: "users", Query: []string{"tenant_id"}}, func(w http.ResponseWriter, r *http.Request) (any, error) {
+	add(Route{Method: "GET", Path: "/members", OpID: "list_members", Resp: RespMembers, Summary: "Tenant members (phones masked without pii:read)", Tag: "users", Query: []string{"tenant_id"}}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		rows, err := A.ListMembers(r.Context(), r.URL.Query().Get("tenant_id"))
 		return map[string]any{"items": rows}, err
 	})
-	add(Route{Method: "POST", Path: "/invitations", OpID: "invite_user", Summary: "Invite a user by email/phone and grant a role", Tag: "users", Request: app.InviteSchema, Status: 201}, func(w http.ResponseWriter, r *http.Request) (any, error) {
+	add(Route{Method: "POST", Path: "/invitations", OpID: "invite_user", Resp: RespMembership, Summary: "Invite a user by email/phone and grant a role", Tag: "users", Request: app.InviteSchema, Status: 201}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		b, err := body(s, w, r)
 		if err != nil {
 			return nil, err
 		}
 		return A.Invite(r.Context(), b)
 	})
-	add(Route{Method: "POST", Path: "/memberships", OpID: "create_membership", Summary: "Grant a role at a scope (no privilege escalation)", Tag: "users", Request: app.MembershipSchema, Status: 201}, func(w http.ResponseWriter, r *http.Request) (any, error) {
+	add(Route{Method: "POST", Path: "/memberships", OpID: "create_membership", Resp: RespMembership, Summary: "Grant a role at a scope (no privilege escalation)", Tag: "users", Request: app.MembershipSchema, Status: 201}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		b, err := body(s, w, r)
 		if err != nil {
 			return nil, err
@@ -264,18 +272,18 @@ func (s *Server) CustomRoutes() []Route {
 	add(Route{Method: "DELETE", Path: "/memberships/{id}", OpID: "revoke_membership", Summary: "Revoke a membership", Tag: "users", Status: 204}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, A.RevokeMembership(r.Context(), id(r))
 	})
-	add(Route{Method: "GET", Path: "/roles", OpID: "list_roles", Summary: "System and custom roles with permissions", Tag: "roles", Query: []string{"tenant_id"}}, func(w http.ResponseWriter, r *http.Request) (any, error) {
+	add(Route{Method: "GET", Path: "/roles", OpID: "list_roles", Resp: RespRoles, Summary: "System and custom roles with permissions", Tag: "roles", Query: []string{"tenant_id"}}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		rows, err := A.ListRoles(r.Context(), r.URL.Query().Get("tenant_id"))
 		return map[string]any{"items": rows}, err
 	})
-	add(Route{Method: "POST", Path: "/roles", OpID: "create_role", Summary: "Create custom role", Tag: "roles", Request: app.RoleSchema, Status: 201}, func(w http.ResponseWriter, r *http.Request) (any, error) {
+	add(Route{Method: "POST", Path: "/roles", OpID: "create_role", Resp: RespRole, Summary: "Create custom role", Tag: "roles", Request: app.RoleSchema, Status: 201}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		b, err := body(s, w, r)
 		if err != nil {
 			return nil, err
 		}
 		return A.CreateRole(r.Context(), b)
 	})
-	add(Route{Method: "PATCH", Path: "/roles/{id}", OpID: "update_role", Summary: "Update custom role", Tag: "roles", Request: app.RoleUpdateSchema}, func(w http.ResponseWriter, r *http.Request) (any, error) {
+	add(Route{Method: "PATCH", Path: "/roles/{id}", OpID: "update_role", Resp: RespRole, Summary: "Update custom role", Tag: "roles", Request: app.RoleUpdateSchema}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		b, err := body(s, w, r)
 		if err != nil {
 			return nil, err
@@ -285,10 +293,10 @@ func (s *Server) CustomRoutes() []Route {
 	add(Route{Method: "DELETE", Path: "/roles/{id}", OpID: "delete_role", Summary: "Delete custom role", Tag: "roles", Status: 204}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, A.DeleteRole(r.Context(), id(r))
 	})
-	add(Route{Method: "GET", Path: "/permissions", OpID: "list_permissions", Summary: "Permission catalog", Tag: "roles"}, func(w http.ResponseWriter, r *http.Request) (any, error) {
+	add(Route{Method: "GET", Path: "/permissions", OpID: "list_permissions", Resp: RespPermissions, Summary: "Permission catalog", Tag: "roles"}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		return map[string]any{"items": permissionsList()}, nil
 	})
-	add(Route{Method: "POST", Path: "/api-keys", OpID: "create_api_key", Summary: "Create API key (secret shown once)", Tag: "api_keys", Request: app.APIKeySchema, Status: 201}, func(w http.ResponseWriter, r *http.Request) (any, error) {
+	add(Route{Method: "POST", Path: "/api-keys", OpID: "create_api_key", Resp: RespAPIKey, Summary: "Create API key (secret shown once)", Tag: "api_keys", Request: app.APIKeySchema, Status: 201}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		b, err := body(s, w, r)
 		if err != nil {
 			return nil, err
@@ -301,7 +309,7 @@ func (s *Server) CustomRoutes() []Route {
 	// alerts
 	for verb, action := range app.AckActions {
 		verb, action := verb, action
-		add(Route{Method: "POST", Path: "/alerts/{id}/" + verb, OpID: "alert_" + action, Summary: "Alert action: " + action + " (publishes wm.alert.ack)", Tag: "alerts", Request: noteSchema}, func(w http.ResponseWriter, r *http.Request) (any, error) {
+		add(Route{Method: "POST", Path: "/alerts/{id}/" + verb, OpID: "alert_" + action, Resource: "alerts", Summary: "Alert action: " + action + " (publishes wm.alert.ack)", Tag: "alerts", Request: noteSchema}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 			_, b, err := note(w, r)
 			if err != nil {
 				return nil, err
@@ -317,7 +325,7 @@ func (s *Server) CustomRoutes() []Route {
 		})
 	}
 	resolveV := schema.MustCompile(noteSchema)
-	add(Route{Method: "POST", Path: "/alerts/{id}/resolve", OpID: "resolve_alert", Summary: "Resolve alert (alert:manage)", Tag: "alerts", Request: noteSchema}, func(w http.ResponseWriter, r *http.Request) (any, error) {
+	add(Route{Method: "POST", Path: "/alerts/{id}/resolve", OpID: "resolve_alert", Resource: "alerts", Summary: "Resolve alert (alert:manage)", Tag: "alerts", Request: noteSchema}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		b, err := body(s, w, r)
 		if err != nil {
 			return nil, err
@@ -333,40 +341,40 @@ func (s *Server) CustomRoutes() []Route {
 		return A.ResolveAlert(r.Context(), id(r), n)
 	})
 	// clips & evidence
-	add(Route{Method: "POST", Path: "/clips", OpID: "request_clip", Summary: "Request an on-demand clip (≤120 s; publishes wm.cmd.clip.request)", Tag: "clips", Request: app.ClipRequestSchema, Status: 202}, func(w http.ResponseWriter, r *http.Request) (any, error) {
+	add(Route{Method: "POST", Path: "/clips", OpID: "request_clip", Resource: "clips", Summary: "Request an on-demand clip (≤120 s; publishes wm.cmd.clip.request)", Tag: "clips", Request: app.ClipRequestSchema, Status: 202}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		b, err := body(s, w, r)
 		if err != nil {
 			return nil, err
 		}
 		return A.RequestClip(r.Context(), b)
 	})
-	add(Route{Method: "GET", Path: "/clips/{id}/url", OpID: "get_clip_url", Summary: "Short-lived signed clip URL (audited)", Tag: "clips"}, func(w http.ResponseWriter, r *http.Request) (any, error) {
+	add(Route{Method: "GET", Path: "/clips/{id}/url", OpID: "get_clip_url", Resp: RespClipURL, Summary: "Short-lived signed clip URL (audited)", Tag: "clips"}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		return A.ClipURL(r.Context(), s.Reg, id(r))
 	})
-	add(Route{Method: "POST", Path: "/evidence-packs", OpID: "create_evidence_pack", Summary: "Build and seal an evidence pack (sha256 manifest + HMAC signature)", Tag: "evidence_packs", Request: app.EvidenceSchema, Status: 201}, func(w http.ResponseWriter, r *http.Request) (any, error) {
+	add(Route{Method: "POST", Path: "/evidence-packs", OpID: "create_evidence_pack", Resource: "evidence-packs", Summary: "Build and seal an evidence pack (sha256 manifest + HMAC signature)", Tag: "evidence_packs", Request: app.EvidenceSchema, Status: 201}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		b, err := body(s, w, r)
 		if err != nil {
 			return nil, err
 		}
 		return A.CreateEvidencePack(r.Context(), b)
 	})
-	add(Route{Method: "GET", Path: "/evidence-packs/{id}/verify", OpID: "verify_evidence_pack", Summary: "Verify manifest signature and clip hashes", Tag: "evidence_packs"}, func(w http.ResponseWriter, r *http.Request) (any, error) {
+	add(Route{Method: "GET", Path: "/evidence-packs/{id}/verify", OpID: "verify_evidence_pack", Resp: RespVerifyPack, Summary: "Verify manifest signature and clip hashes", Tag: "evidence_packs"}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		return A.VerifyEvidencePack(r.Context(), s.Reg, id(r))
 	})
 	// staff / consent
-	add(Route{Method: "POST", Path: "/staff-consents/{id}/withdraw", OpID: "withdraw_consent", Summary: "Withdraw consent (P10: face templates deleted)", Tag: "staff_consents", Request: reasonSchema}, func(w http.ResponseWriter, r *http.Request) (any, error) {
+	add(Route{Method: "POST", Path: "/staff-consents/{id}/withdraw", OpID: "withdraw_consent", Resource: "staff-consents", Summary: "Withdraw consent (P10: face templates deleted)", Tag: "staff_consents", Request: reasonSchema}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		rs, err := reason(w, r)
 		if err != nil {
 			return nil, err
 		}
 		return A.WithdrawConsent(r.Context(), id(r), rs)
 	})
-	add(Route{Method: "DELETE", Path: "/staff/{id}/face-templates", OpID: "delete_face_templates", Summary: "Delete a staff member's face templates", Tag: "staff"}, func(w http.ResponseWriter, r *http.Request) (any, error) {
+	add(Route{Method: "DELETE", Path: "/staff/{id}/face-templates", OpID: "delete_face_templates", Resp: RespDeleted, Summary: "Delete a staff member's face templates", Tag: "staff"}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		n, err := A.DeleteFaceTemplates(r.Context(), id(r))
 		return map[string]any{"deleted": n}, err
 	})
 	// integrations
-	add(Route{Method: "POST", Path: "/integrations/{id}/upload", OpID: "upload_integration_csv", Summary: "Upload ERP CSV export (bills / trips / e-way bills)", Tag: "integrations", Upload: true}, func(w http.ResponseWriter, r *http.Request) (any, error) {
+	add(Route{Method: "POST", Path: "/integrations/{id}/upload", OpID: "upload_integration_csv", Resp: RespImport, Summary: "Upload ERP CSV export (bills / trips / e-way bills)", Tag: "integrations", Upload: true}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		r.Body = http.MaxBytesReader(w, r.Body, s.Opt.MaxUploadBytes)
 		ct := r.Header.Get("Content-Type")
 		if !strings.HasPrefix(ct, "text/csv") && !strings.HasPrefix(ct, "application/csv") {
@@ -374,7 +382,7 @@ func (s *Server) CustomRoutes() []Route {
 		}
 		return A.ImportCSV(r.Context(), id(r), r.Body)
 	})
-	add(Route{Method: "POST", Path: "/integrations/reconcile", OpID: "reconcile_vehicles", Summary: "Reconcile ANPR vehicles against ERP / e-way bills", Tag: "integrations", Query: []string{"tenant_id", "site_id", "from", "to"}}, func(w http.ResponseWriter, r *http.Request) (any, error) {
+	add(Route{Method: "POST", Path: "/integrations/reconcile", OpID: "reconcile_vehicles", Resp: RespReconcile, Summary: "Reconcile ANPR vehicles against ERP / e-way bills", Tag: "integrations", Query: []string{"tenant_id", "site_id", "from", "to"}}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		from, err := parseTimeParam(r, "from", time.Now().Add(-24*time.Hour))
 		if err != nil {
 			return nil, err
@@ -386,7 +394,7 @@ func (s *Server) CustomRoutes() []Route {
 		return A.Reconcile(r.Context(), strings.ToLower(r.URL.Query().Get("tenant_id")), strings.ToLower(r.URL.Query().Get("site_id")), from, to)
 	})
 	// reports
-	add(Route{Method: "GET", Path: "/reports/summary", OpID: "report_summary", Summary: "Daily/weekly/monthly aggregates (IST periods)", Tag: "reports", Query: []string{"tenant_id", "site_id", "period", "date"}}, func(w http.ResponseWriter, r *http.Request) (any, error) {
+	add(Route{Method: "GET", Path: "/reports/summary", OpID: "report_summary", Resp: RespSummary, Summary: "Daily/weekly/monthly aggregates (IST periods)", Tag: "reports", Query: []string{"tenant_id", "site_id", "period", "date"}}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		d, err := parseTimeParam(r, "date", time.Now())
 		if err != nil {
 			return nil, err
@@ -395,7 +403,7 @@ func (s *Server) CustomRoutes() []Route {
 	})
 	genSchema := schema.Obj(schema.S{"tenant_id": schema.UUID(), "site_id": schema.UUID(), "kind": schema.Enum("daily_summary", "weekly", "monthly"), "date": schema.Date(), "locale": schema.Enum("en", "ta")}, "tenant_id", "kind")
 	genV := schema.MustCompile(genSchema)
-	add(Route{Method: "POST", Path: "/reports/generate", OpID: "generate_report", Summary: "Generate and store a report", Tag: "reports", Request: genSchema, Status: 201}, func(w http.ResponseWriter, r *http.Request) (any, error) {
+	add(Route{Method: "POST", Path: "/reports/generate", OpID: "generate_report", Resource: "reports", Summary: "Generate and store a report", Tag: "reports", Request: genSchema, Status: 201}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		b, err := body(s, w, r)
 		if err != nil {
 			return nil, err
@@ -413,18 +421,18 @@ func (s *Server) CustomRoutes() []Route {
 		return A.GenerateReport(r.Context(), strings.ToLower(m["tenant_id"].(string)), strings.ToLower(site), m["kind"].(string), d, loc)
 	})
 	// billing
-	add(Route{Method: "POST", Path: "/invoices", OpID: "create_invoice", Summary: "Draft GST invoice (18%: CGST+SGST or IGST)", Tag: "invoices", Request: app.InvoiceSchema, Status: 201}, func(w http.ResponseWriter, r *http.Request) (any, error) {
+	add(Route{Method: "POST", Path: "/invoices", OpID: "create_invoice", Resource: "invoices", Summary: "Draft GST invoice (18%: CGST+SGST or IGST)", Tag: "invoices", Request: app.InvoiceSchema, Status: 201}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		b, err := body(s, w, r)
 		if err != nil {
 			return nil, err
 		}
 		return A.CreateInvoice(r.Context(), b)
 	})
-	add(Route{Method: "POST", Path: "/invoices/{id}/issue", OpID: "issue_invoice", Summary: "Issue invoice (assigns number)", Tag: "invoices"}, func(w http.ResponseWriter, r *http.Request) (any, error) {
+	add(Route{Method: "POST", Path: "/invoices/{id}/issue", OpID: "issue_invoice", Resource: "invoices", Summary: "Issue invoice (assigns number)", Tag: "invoices"}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		return A.IssueInvoice(r.Context(), id(r))
 	})
 	// emergency
-	add(Route{Method: "POST", Path: "/emergency", OpID: "trigger_emergency", Summary: "Mute / pause / force-escalate / lockdown / panic (audited, auto-expiring)", Tag: "emergency", Request: app.EmergencySchema, Status: 201}, func(w http.ResponseWriter, r *http.Request) (any, error) {
+	add(Route{Method: "POST", Path: "/emergency", OpID: "trigger_emergency", Resp: RespEmergency, Summary: "Mute / pause / force-escalate / lockdown / panic (audited, auto-expiring)", Tag: "emergency", Request: app.EmergencySchema, Status: 201}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		b, err := body(s, w, r)
 		if err != nil {
 			return nil, err
@@ -435,21 +443,32 @@ func (s *Server) CustomRoutes() []Route {
 		} else if app.PrincipalFrom(r.Context()).APIKeyID != "" {
 			src = "api"
 		}
-		return A.TriggerEmergencyJSON(r.Context(), b, src)
+		row, err := A.TriggerEmergencyJSON(r.Context(), b, src)
+		if err != nil {
+			return nil, err
+		}
+		return A.EmergencyView(r.Context(), row), nil
 	})
-	add(Route{Method: "GET", Path: "/emergency", OpID: "list_emergencies", Summary: "Active emergency states", Tag: "emergency", Query: []string{"include_ended"}}, func(w http.ResponseWriter, r *http.Request) (any, error) {
+	add(Route{Method: "GET", Path: "/emergency", OpID: "list_emergencies", Resp: RespEmergencyList, Summary: "Active emergency states", Tag: "emergency", Query: []string{"include_ended"}}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		rows, err := A.ListEmergencies(r.Context(), r.URL.Query().Get("include_ended") == "true")
-		return map[string]any{"items": rows}, err
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"items": s.emergencyItems(r, rows)}, nil
 	})
-	add(Route{Method: "DELETE", Path: "/emergency/{id}", OpID: "end_emergency", Summary: "Lift an emergency state", Tag: "emergency"}, func(w http.ResponseWriter, r *http.Request) (any, error) {
-		return A.EndEmergency(r.Context(), id(r))
+	add(Route{Method: "DELETE", Path: "/emergency/{id}", OpID: "end_emergency", Resp: RespEmergency, Summary: "Lift an emergency state", Tag: "emergency", Query: []string{"reason"}}, func(w http.ResponseWriter, r *http.Request) (any, error) {
+		row, err := A.EndEmergency(r.Context(), id(r))
+		if err != nil {
+			return nil, err
+		}
+		return A.EmergencyView(r.Context(), row), nil
 	})
 	// config versioning
-	add(Route{Method: "POST", Path: "/config-versions/{id}/rollback", OpID: "rollback_config", Summary: "Roll back an entity to a configuration version (P13)", Tag: "config_versions"}, func(w http.ResponseWriter, r *http.Request) (any, error) {
+	add(Route{Method: "POST", Path: "/config-versions/{id}/rollback", OpID: "rollback_config", Resp: RespRollback, Summary: "Roll back an entity to a configuration version (P13)", Tag: "config_versions"}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		return A.Rollback(r.Context(), s.Reg, id(r))
 	})
 	// DPDP
-	add(Route{Method: "POST", Path: "/data-requests", OpID: "create_data_request", Summary: "Log a DPDP data principal request", Tag: "data_requests", Request: app.DataRequestSchema, Status: 201}, func(w http.ResponseWriter, r *http.Request) (any, error) {
+	add(Route{Method: "POST", Path: "/data-requests", OpID: "create_data_request", Resource: "data-requests", Summary: "Log a DPDP data principal request", Tag: "data_requests", Request: app.DataRequestSchema, Status: 201}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		b, err := body(s, w, r)
 		if err != nil {
 			return nil, err
@@ -458,7 +477,7 @@ func (s *Server) CustomRoutes() []Route {
 	})
 	verSchema := schema.Obj(schema.S{"method": schema.StrMin(3, 200)}, "method")
 	verV := schema.MustCompile(verSchema)
-	add(Route{Method: "POST", Path: "/data-requests/{id}/verify", OpID: "verify_data_request", Summary: "Record identity verification", Tag: "data_requests", Request: verSchema}, func(w http.ResponseWriter, r *http.Request) (any, error) {
+	add(Route{Method: "POST", Path: "/data-requests/{id}/verify", OpID: "verify_data_request", Resource: "data-requests", Summary: "Record identity verification", Tag: "data_requests", Request: verSchema}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		b, err := body(s, w, r)
 		if err != nil {
 			return nil, err
@@ -469,10 +488,10 @@ func (s *Server) CustomRoutes() []Route {
 		}
 		return A.VerifyDataRequest(r.Context(), id(r), m["method"].(string))
 	})
-	add(Route{Method: "POST", Path: "/data-requests/{id}/execute", OpID: "execute_data_request", Summary: "Execute erasure/export (legal-hold aware, certificate)", Tag: "data_requests"}, func(w http.ResponseWriter, r *http.Request) (any, error) {
+	add(Route{Method: "POST", Path: "/data-requests/{id}/execute", OpID: "execute_data_request", Resource: "data-requests", Summary: "Execute erasure/export (legal-hold aware, certificate)", Tag: "data_requests"}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		return A.ExecuteDataRequest(r.Context(), id(r))
 	})
-	add(Route{Method: "POST", Path: "/data-requests/{id}/reject", OpID: "reject_data_request", Summary: "Reject a data request", Tag: "data_requests", Request: reasonSchema}, func(w http.ResponseWriter, r *http.Request) (any, error) {
+	add(Route{Method: "POST", Path: "/data-requests/{id}/reject", OpID: "reject_data_request", Resource: "data-requests", Summary: "Reject a data request", Tag: "data_requests", Request: reasonSchema}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		rs, err := reason(w, r)
 		if err != nil {
 			return nil, err
@@ -480,15 +499,16 @@ func (s *Server) CustomRoutes() []Route {
 		return A.RejectDataRequest(r.Context(), id(r), rs)
 	})
 	// admin
-	add(Route{Method: "GET", Path: "/admin/health", OpID: "system_health", Summary: "Platform health overview (platform:ops)", Tag: "admin"}, func(w http.ResponseWriter, r *http.Request) (any, error) {
+	add(Route{Method: "GET", Path: "/admin/health", OpID: "system_health", Resp: RespSystemHealth, Summary: "Platform health overview (platform:ops)", Tag: "admin"}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		return A.SystemOverview(r.Context())
 	})
-	add(Route{Method: "POST", Path: "/admin/sweeps/billing", OpID: "run_billing_sweep", Summary: "Run the P11 billing state sweep now", Tag: "admin"}, func(w http.ResponseWriter, r *http.Request) (any, error) {
+	add(Route{Method: "POST", Path: "/admin/sweeps/billing", OpID: "run_billing_sweep", Resp: RespSweep, Summary: "Run the P11 billing state sweep now", Tag: "admin"}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		if err := A.Require(r.Context(), "billing:manage", globalTarget()); err != nil {
 			return nil, err
 		}
 		return A.SweepBilling(r.Context())
 	})
+	routes = append(routes, s.V11Routes()...)
 	return routes
 }
 
@@ -504,10 +524,12 @@ func (s *Server) PublicRoutes() []Route {
 	var routes []Route
 	routes = append(routes, Route{Method: "GET", Path: "/webhooks/whatsapp", OpID: "whatsapp_verify", Summary: "WhatsApp webhook verification (hub.challenge)", Tag: "webhooks", Public: true,
 		Query: []string{"hub.mode", "hub.verify_token", "hub.challenge"}, h: s.whatsappVerify})
-	routes = append(routes, Route{Method: "POST", Path: "/webhooks/whatsapp", OpID: "whatsapp_inbound", Summary: "WhatsApp inbound messages and statuses (X-Hub-Signature-256)", Tag: "webhooks", Public: true, h: s.whatsappInbound})
-	routes = append(routes, Route{Method: "POST", Path: "/webhooks/razorpay", OpID: "razorpay_webhook", Summary: "Razorpay payment webhook (X-Razorpay-Signature)", Tag: "webhooks", Public: true, h: s.razorpayWebhook})
-	routes = append(routes, Route{Method: "POST", Path: "/webhooks/integrations/{id}", OpID: "integration_webhook", Summary: "ERP push webhook (X-WM-Signature: sha256=HMAC)", Tag: "webhooks", Public: true, h: s.integrationWebhook})
-	routes = append(routes, Route{Method: "GET", Path: "/c/{token}", OpID: "open_clip_link", Summary: "Expiring signed clip link from WhatsApp alerts", Tag: "webhooks", Public: true, h: s.clipLink})
+	routes = append(routes, Route{Method: "POST", Path: "/webhooks/whatsapp", OpID: "whatsapp_inbound", Resp: RespProcessed, Summary: "WhatsApp inbound messages and statuses (X-Hub-Signature-256)", Tag: "webhooks", Public: true, h: s.whatsappInbound})
+	routes = append(routes, Route{Method: "POST", Path: "/webhooks/razorpay", OpID: "razorpay_webhook", Resp: RespOK, Summary: "Razorpay payment webhook (X-Razorpay-Signature)", Tag: "webhooks", Public: true, h: s.razorpayWebhook})
+	routes = append(routes, Route{Method: "POST", Path: "/webhooks/integrations/{id}", OpID: "integration_webhook", Resp: RespImport, Summary: "ERP push webhook (X-WM-Signature: sha256=HMAC)", Tag: "webhooks", Public: true, h: s.integrationWebhook})
+	routes = append(routes, Route{Method: "POST", Path: "/connectors/enroll", OpID: "connector_enroll", Summary: "Connector device redeems a single-use enrollment code and registers its WireGuard key", Tag: "webhooks", Public: true,
+		Request: enrollSchema, Status: 201, Resp: RespConnectorEnrolled, h: s.connectorEnroll})
+	routes = append(routes, Route{Method: "GET", Path: "/c/{token}", OpID: "open_clip_link", Resp: RespClipPend, Summary: "Expiring signed clip link from WhatsApp alerts", Tag: "webhooks", Public: true, h: s.clipLink})
 	return routes
 }
 
@@ -609,7 +631,8 @@ func (s *Server) clipLink(w http.ResponseWriter, r *http.Request) {
 // AllRoutes returns every documented route.
 func (s *Server) AllRoutes() []Route {
 	out := append(s.CustomRoutes(), s.ResourceRoutes()...)
-	return append(out, s.PublicRoutes()...)
+	out = append(out, s.PublicRoutes()...)
+	return append(out, s.InternalRoutes()...)
 }
 
 func (s *Server) routes() chi.Router {
@@ -636,8 +659,14 @@ func (s *Server) routes() chi.Router {
 			pr.Method(rt.Method, rt.Path, rt.h)
 		}
 	})
+	r.Group(func(ir chi.Router) {
+		ir.Use(s.ipRateLimit(s.webLim, "internal"), s.timeout, s.internalAuth(s.Opt.InternalToken, s.Opt.MediaFetchToken))
+		for _, rt := range s.InternalRoutes() {
+			ir.Method(rt.Method, rt.Path, rt.h)
+		}
+	})
 	r.Route("/api/v1", func(api chi.Router) {
-		api.Use(s.ipRateLimit(s.ipLim, "ip"), s.timeout, s.authenticate, s.idempotency)
+		api.Use(s.ipRateLimit(s.ipLim, "ip"), s.timeout, s.activeTenant, s.authenticate, s.idempotency)
 		seen := map[string]bool{}
 		for _, rt := range append(s.CustomRoutes(), s.ResourceRoutes()...) {
 			k := rt.Method + " " + rt.Path

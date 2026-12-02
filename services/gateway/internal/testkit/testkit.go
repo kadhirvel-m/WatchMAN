@@ -212,6 +212,7 @@ func (w *World) seed() {
 	rule(RuleFoot, "info", false, map[string]any{"type": "object"}, map[string]any{}, nil)
 	rule("logistics.gate.anpr_entry_exit", "info", false, map[string]any{"type": "object"}, map[string]any{}, nil)
 	rule("logistics.gate.unknown_vehicle", "high", true, map[string]any{"type": "object"}, map[string]any{}, nil)
+	rule("logistics.gate.detention_exceeded", "medium", true, map[string]any{"type": "object"}, map[string]any{"max_hours": 4}, nil)
 	for _, r := range []string{domain.RuleSiteOffline, domain.RuleCameraOffline, domain.RuleAuthFailed, domain.RuleTamper, domain.RuleAlertStorm, domain.RulePanic, domain.RuleDegraded, domain.RuleFrozen} {
 		rule(r, "high", true, map[string]any{"type": "object"}, map[string]any{}, nil)
 	}
@@ -220,7 +221,7 @@ func (w *World) seed() {
 // validateMessages checks every published payload against its contract schema.
 func (w *World) validateMessages() {
 	prefixes := []struct{ prefix, schema string }{
-		{"wm.alert.raise.", "alert.raise"}, {"wm.alert.ack.", "alert.ack"}, {"wm.alert.delivery.", "alert.delivery"}, {"wm.cmd.clip.request", "cmd.clip.request"},
+		{"wm.alert.raise.", "alert.raise"}, {"wm.alert.ack.", "alert.ack"}, {"wm.alert.delivery.", "alert.delivery"}, {"wm.cmd.clip.request.", "cmd.clip.request"},
 		{"wm.cmd.config.changed.", "cmd.config.changed"}, {"wm.cmd.emergency.", "cmd.emergency"}, {"wm.chat.inbound.", "chat.inbound"},
 		{"wm.health.service.", "health.service"}, {"wm.dlq.", "dlq"},
 	}

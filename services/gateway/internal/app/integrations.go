@@ -351,47 +351,137 @@ func (a *App) matchExpected(ctx context.Context, tenantID, plate string, t time.
 	return rows[0], nil
 }
 
-// RecordVehicle maintains vehicles_seen from ANPR events (entry/exit pairing)
-// and flags unexpected vehicles against the ERP / e-way bill feed. It returns
-// whether the vehicle was expected (nil when no ERP feed exists).
-func (a *App) RecordVehicle(ctx context.Context, ev contracts.EventDetected) (*bool, error) {
+// VisitOutcome is the result of recording one plate sighting.
+type VisitOutcome struct {
+	Expected *bool     // nil when no ERP / e-way bill feed exists or not an entry
+	Visit    ports.Row // the vehicles_seen row created or closed (nil when ignored)
+	Exited   bool      // the sighting closed an open visit
+	Dwell    time.Duration
+	Ignored  string // why the sighting was ignored (duplicate, low_confidence, debounce, invalid_plate)
+}
+
+// SightingDebounce collapses repeated reads of the same plate at the gate.
+const SightingDebounce = 2 * time.Minute
+
+func thresholdFloat(cfg, def ports.Row, key string, fallback float64) float64 {
+	for _, src := range []map[string]any{cfg.Map("thresholds"), def.Map("default_thresholds")} {
+		if v, ok := src[key].(float64); ok && v > 0 {
+			return v
+		}
+	}
+	return fallback
+}
+
+// RecordVehicle is the gate ANPR visit ledger (contract v1.1 R9): it pairs raw
+// plate sightings (logistics.gate.plate_seen, or legacy anpr_entry_exit events)
+// into vehicles_seen visits. Direction comes from the sighting when known
+// (entry|exit); otherwise a sighting of a plate with an open visit inside the
+// pairing window closes it, and any other sighting opens a visit. Entries are
+// matched against the ERP / e-way bill feed (expected / unknown vehicle).
+// The ledger lives in the database, so it survives vision-worker resharding.
+func (a *App) RecordVehicle(ctx context.Context, ev contracts.EventDetected) (VisitOutcome, error) {
+	var out VisitOutcome
 	plate := NormalizePlate(fmt.Sprint(ev.Attributes["plate"]))
 	if len(plate) < 4 || len(plate) > 12 {
-		return nil, nil
+		out.Ignored = "invalid_plate"
+		return out, nil
 	}
-	dir := strings.ToLower(fmt.Sprint(ev.Attributes["direction"]))
 	tq := []string{ev.TenantID}
 	at := ev.StartedAt.UTC()
-	conf, _ := ev.Attributes["plate_confidence"].(float64)
-	if dir == "exit" || dir == "out" {
-		open, err := a.Store.Find(ctx, tables.VehiclesSeen, ports.Query{TenantIDs: tq, Filters: []ports.Filter{{Col: "site_id", Op: ports.OpEq, Val: ev.SiteID},
-			{Col: "plate", Op: ports.OpEq, Val: plate}, {Col: "status", Op: ports.OpEq, Val: "on_site"}}, OrderBy: []ports.Order{{Col: "entry_at", Desc: true}}, Limit: 1})
-		if err != nil {
-			return nil, err
-		}
-		if len(open) == 1 {
-			if open[0].Str("exit_event_id") == ev.EventID {
-				return nil, nil
-			}
-			_, err = a.Store.Update(ctx, tables.VehiclesSeen, ports.Query{TenantIDs: tq, Filters: []ports.Filter{{Col: "id", Op: ports.OpEq, Val: open[0].Str("id")}}},
-				ports.Row{"exit_at": at, "exit_camera_id": ev.CameraID, "exit_event_id": ev.EventID, "status": "exited"})
-			return nil, err
-		}
-		_, _, err = a.Store.Insert(ctx, tables.VehiclesSeen, ports.Row{"tenant_id": ev.TenantID, "site_id": ev.SiteID, "plate": plate, "plate_confidence": conf,
-			"exit_camera_id": ev.CameraID, "exit_at": at, "exit_event_id": ev.EventID, "status": "exit_only"}, ports.InsertOpts{})
-		return nil, err
+	def, err := a.ruleDefinition(ctx, RuleANPR)
+	if err != nil {
+		return out, err
 	}
+	cfg, err := a.effectiveRuleConfig(ctx, ev.TenantID, ev.SiteID, ev.CameraID, RuleANPR)
+	if err != nil {
+		return out, err
+	}
+	conf, hasConf := ev.Attributes["plate_confidence"].(float64)
+	if !hasConf {
+		conf = ev.Confidence
+	}
+	if minConf := thresholdFloat(cfg, def, "min_plate_confidence", 0); minConf > 0 && conf < minConf {
+		out.Ignored = "low_confidence"
+		return out, nil
+	}
+	window := time.Duration(thresholdFloat(cfg, def, "pairing_window_h", a.Cfg.VisitPairWindow.Hours()) * float64(time.Hour))
 	dup, err := a.Store.Count(ctx, tables.VehiclesSeen, ports.Query{TenantIDs: tq, Filters: []ports.Filter{{Col: "entry_event_id", Op: ports.OpEq, Val: ev.EventID}}})
-	if err != nil || dup > 0 {
-		return nil, err
+	if err != nil {
+		return out, err
+	}
+	if dup == 0 {
+		dup, err = a.Store.Count(ctx, tables.VehiclesSeen, ports.Query{TenantIDs: tq, Filters: []ports.Filter{{Col: "exit_event_id", Op: ports.OpEq, Val: ev.EventID}}})
+		if err != nil {
+			return out, err
+		}
+	}
+	if dup > 0 {
+		out.Ignored = "duplicate"
+		return out, nil
+	}
+	dir := strings.ToLower(strings.TrimSpace(fmt.Sprint(ev.Attributes["direction"])))
+	switch dir {
+	case "in", "entry", "enter":
+		dir = "entry"
+	case "out", "exit":
+		dir = "exit"
+	default:
+		dir = ""
+	}
+	open, err := a.Store.Find(ctx, tables.VehiclesSeen, ports.Query{TenantIDs: tq, Filters: []ports.Filter{{Col: "site_id", Op: ports.OpEq, Val: ev.SiteID},
+		{Col: "plate", Op: ports.OpEq, Val: plate}, {Col: "status", Op: ports.OpEq, Val: "on_site"}, {Col: "entry_at", Op: ports.OpGte, Val: at.Add(-window)},
+		{Col: "entry_at", Op: ports.OpLte, Val: at}}, OrderBy: []ports.Order{{Col: "entry_at", Desc: true}}, Limit: 1})
+	if err != nil {
+		return out, err
+	}
+	// Debounce: the same plate read again within SightingDebounce of its last
+	// sighting is the same pass through the gate.
+	last, err := a.Store.Find(ctx, tables.VehiclesSeen, ports.Query{TenantIDs: tq, Filters: []ports.Filter{{Col: "site_id", Op: ports.OpEq, Val: ev.SiteID},
+		{Col: "plate", Op: ports.OpEq, Val: plate}, {Col: "created_at", Op: ports.OpGte, Val: a.Now().Add(-window)}}, OrderBy: []ports.Order{{Col: "created_at", Desc: true}}, Limit: 1})
+	if err != nil {
+		return out, err
+	}
+	if len(last) == 1 {
+		lastAt := last[0].Time("exit_at")
+		if lastAt == nil {
+			lastAt = last[0].Time("entry_at")
+		}
+		if lastAt != nil && absDuration(at.Sub(*lastAt)) < SightingDebounce && (dir == "" || (dir == "exit") == (last[0]["exit_at"] != nil)) {
+			out.Ignored = "debounce"
+			return out, nil
+		}
+	}
+	if dir == "exit" || (dir == "" && len(open) == 1) {
+		if len(open) == 1 {
+			set := ports.Row{"exit_at": at, "exit_camera_id": ev.CameraID, "exit_event_id": ev.EventID, "status": "exited"}
+			if ev.SnapshotKey != nil && *ev.SnapshotKey != "" {
+				set["exit_snapshot_key"] = *ev.SnapshotKey
+			}
+			rows, err := a.Store.Update(ctx, tables.VehiclesSeen, ports.Query{TenantIDs: tq, Filters: []ports.Filter{{Col: "id", Op: ports.OpEq, Val: open[0].Str("id")}}}, set)
+			if err != nil {
+				return out, err
+			}
+			if len(rows) == 1 {
+				out.Visit, out.Exited = rows[0], true
+				out.Dwell = at.Sub(*open[0].Time("entry_at"))
+			}
+			return out, nil
+		}
+		row := ports.Row{"tenant_id": ev.TenantID, "site_id": ev.SiteID, "plate": plate, "plate_confidence": conf,
+			"exit_camera_id": ev.CameraID, "exit_at": at, "exit_event_id": ev.EventID, "status": "exit_only"}
+		if ev.SnapshotKey != nil && *ev.SnapshotKey != "" {
+			row["exit_snapshot_key"] = *ev.SnapshotKey
+		}
+		out.Visit, _, err = a.Store.Insert(ctx, tables.VehiclesSeen, row, ports.InsertOpts{})
+		return out, err
 	}
 	feeds, err := a.Store.Count(ctx, tables.Integrations, ports.Query{TenantIDs: tq, Filters: []ports.Filter{{Col: "kind", Op: ports.OpIn, Val: []string{"logistics_erp", "eway_bill"}}, {Col: "status", Op: ports.OpEq, Val: "active"}}})
 	if err != nil {
-		return nil, err
+		return out, err
 	}
 	row := ports.Row{"tenant_id": ev.TenantID, "site_id": ev.SiteID, "plate": plate, "plate_confidence": conf, "entry_camera_id": ev.CameraID, "entry_at": at,
 		"entry_event_id": ev.EventID, "status": "on_site"}
-	if ev.SnapshotKey != nil {
+	if ev.SnapshotKey != nil && *ev.SnapshotKey != "" {
 		row["entry_snapshot_key"] = *ev.SnapshotKey
 	}
 	for _, k := range []string{"vehicle_color", "vehicle_class"} {
@@ -399,21 +489,135 @@ func (a *App) RecordVehicle(ctx context.Context, ev contracts.EventDetected) (*b
 			row[k] = s
 		}
 	}
-	var expected *bool
 	if feeds > 0 {
 		m, err := a.matchExpected(ctx, ev.TenantID, plate, at)
 		if err != nil {
-			return nil, err
+			return out, err
 		}
 		e := m != nil
-		expected = &e
+		out.Expected = &e
 		row["expected"] = e
 		if m != nil {
 			row["erp_record_id"] = m.Str("id")
 		}
 	}
-	_, _, err = a.Store.Insert(ctx, tables.VehiclesSeen, row, ports.InsertOpts{})
-	return expected, err
+	out.Visit, _, err = a.Store.Insert(ctx, tables.VehiclesSeen, row, ports.InsertOpts{})
+	return out, err
+}
+
+func absDuration(d time.Duration) time.Duration {
+	if d < 0 {
+		return -d
+	}
+	return d
+}
+
+// DetentionLimit returns the detention threshold for a site (rule config
+// thresholds.max_hours > catalog default > WM_DETENTION_LIMIT).
+func (a *App) DetentionLimit(ctx context.Context, tenantID, siteID, cameraID string) (time.Duration, ports.Row, error) {
+	def, err := a.ruleDefinition(ctx, RuleDetention)
+	if err != nil || def == nil {
+		return 0, nil, err
+	}
+	cfg, err := a.effectiveRuleConfig(ctx, tenantID, siteID, cameraID, RuleDetention)
+	if err != nil {
+		return 0, nil, err
+	}
+	if cfg != nil && !cfg.Bool("enabled") {
+		return 0, nil, nil
+	}
+	limit := a.Cfg.DetentionLimit
+	if limit <= 0 {
+		limit = 4 * time.Hour
+	}
+	h := thresholdFloat(cfg, def, "max_hours", limit.Hours())
+	return time.Duration(h * float64(time.Hour)), def, nil
+}
+
+// SweepVehicleVisits raises detention alerts for vehicles still on site past
+// the limit (once per visit) and closes visits older than the pairing window
+// as unpaired (missed exit read). Runs periodically.
+func (a *App) SweepVehicleVisits(ctx context.Context) (int, error) {
+	ctx = WithPrincipal(ctx, SystemPrincipal())
+	now := a.Now()
+	rows, err := a.Store.Find(ctx, tables.VehiclesSeen, ports.Query{AllTenants: true, Filters: []ports.Filter{{Col: "status", Op: ports.OpEq, Val: "on_site"},
+		{Col: "entry_at", Op: ports.OpLte, Val: now.Add(-time.Hour)}}, OrderBy: []ports.Order{{Col: "entry_at"}}, Limit: 2000})
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, v := range rows {
+		entry := v.Time("entry_at")
+		if entry == nil {
+			continue
+		}
+		tq := []string{v.Str("tenant_id")}
+		if now.Sub(*entry) > a.Cfg.VisitPairWindow {
+			if _, err := a.Store.Update(ctx, tables.VehiclesSeen, ports.Query{TenantIDs: tq, Filters: []ports.Filter{{Col: "id", Op: ports.OpEq, Val: v.Str("id")}}}, ports.Row{"status": "unpaired"}); err != nil {
+				return n, err
+			}
+			n++
+			continue
+		}
+		limit, def, err := a.DetentionLimit(ctx, v.Str("tenant_id"), v.Str("site_id"), v.Str("entry_camera_id"))
+		if err != nil {
+			return n, err
+		}
+		if def == nil || limit <= 0 || now.Sub(*entry) <= limit {
+			continue
+		}
+		var pub func(context.Context) error
+		err = a.Store.Tx(ctx, func(ctx context.Context) error {
+			var err error
+			pub, err = a.detentionAlert(ctx, v, def, now.Sub(*entry), limit, "visit:"+v.Str("id")+":detention")
+			return err
+		})
+		if err != nil {
+			a.Log.WarnContext(ctx, "detention alert failed", "tenant_id", v.Str("tenant_id"), "visit_id", v.Str("id"), "err", err)
+			continue
+		}
+		if pub != nil {
+			if err := pub(ctx); err != nil {
+				a.Log.WarnContext(ctx, "detention alert publish failed", "visit_id", v.Str("id"), "err", err)
+			}
+			n++
+		}
+	}
+	return n, nil
+}
+
+// detentionAlert raises logistics.gate.detention_exceeded once per dedupe key.
+func (a *App) detentionAlert(ctx context.Context, visit, def ports.Row, dwell, limit time.Duration, dedupe string) (func(context.Context) error, error) {
+	tenantID := visit.Str("tenant_id")
+	if n, err := a.Store.Count(ctx, tables.Alerts, ports.Query{TenantIDs: []string{tenantID}, Filters: []ports.Filter{{Col: "dedupe_key", Op: ports.OpEq, Val: dedupe}}}); err != nil || n > 0 {
+		return nil, err
+	}
+	tenants, err := a.Store.Find(ctx, tables.Tenants, ports.Query{TenantIDs: []string{tenantID}, Filters: []ports.Filter{{Col: "id", Op: ports.OpEq, Val: tenantID}}, Limit: 1})
+	if err != nil || len(tenants) == 0 {
+		return nil, err
+	}
+	cam := visit.Str("entry_camera_id")
+	if cam == "" {
+		cam = visit.Str("exit_camera_id")
+	}
+	at := a.Now()
+	if e := visit.Time("entry_at"); e != nil {
+		at = *e
+	}
+	ev := contracts.EventDetected{SchemaVersion: 1, TenantID: tenantID, SiteID: visit.Str("site_id"), CameraID: cam, RuleID: RuleDetention,
+		Severity: orDefault(def.Str("default_severity"), "medium"), StartedAt: at, DetectedAt: a.Now(),
+		Attributes: map[string]any{"plate": visit.Str("plate"), "dwell_s": int64(dwell.Seconds()), "duration_s": int64(dwell.Seconds()),
+			"duration_h": fmt.Sprintf("%.1f", dwell.Hours()), "limit_hours": fmt.Sprintf("%.1f", limit.Hours()), "visit_id": visit.Str("id")}}
+	if k := visit.Str("entry_snapshot_key"); k != "" {
+		ev.SnapshotKey = &k
+	}
+	o, pub, err := a.alertForEvent(ctx, ev, tenants[0], def, "skipped", dedupe)
+	if err != nil {
+		return nil, err
+	}
+	a.Log.InfoContext(ctx, "detention exceeded", "tenant_id", tenantID, "site_id", visit.Str("site_id"), "visit_id", visit.Str("id"),
+		"dwell_s", int64(dwell.Seconds()), "decision", o.Decision.Reason)
+	return pub, nil
 }
 
 // Reconcile re-matches vehicles seen in a window against the ERP / e-way bill

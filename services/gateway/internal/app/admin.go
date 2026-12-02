@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"hash/fnv"
+	"sort"
 	"sync"
 	"time"
 
@@ -131,14 +132,132 @@ func (a *App) Me(ctx context.Context) (map[string]any, error) {
 			"expires_at": g.ExpiresAt, "permissions": perms})
 	}
 	out["grants"] = grants
+	// R7: tenant names + verticals + effective permissions per tenant.
+	type tacc struct {
+		roles, perms map[string]bool
+	}
+	byTenant := map[string]*tacc{}
+	allPerms := map[string]bool{}
+	tenantOf := func(g domain.Grant) []string {
+		switch {
+		case g.TenantID != "":
+			return []string{g.TenantID}
+		case g.Scope == domain.ScopeSite && p.SiteTenant[g.SiteID] != "":
+			return []string{p.SiteTenant[g.SiteID]}
+		case g.Scope == domain.ScopeDealer:
+			return p.DealerTenants[g.DealerID]
+		}
+		return nil
+	}
+	now := a.Now()
+	for _, g := range p.Grants {
+		if g.ExpiresAt != nil && !now.Before(*g.ExpiresAt) {
+			continue
+		}
+		for k := range g.Permissions {
+			allPerms[k] = true
+		}
+		for _, t := range tenantOf(g) {
+			acc := byTenant[t]
+			if acc == nil {
+				acc = &tacc{roles: map[string]bool{}, perms: map[string]bool{}}
+				byTenant[t] = acc
+			}
+			acc.roles[g.RoleKey] = true
+			for k := range g.Permissions {
+				acc.perms[k] = true
+			}
+		}
+	}
+	if p.Method == domain.AuthAPIKey && p.APIKeyTenant != "" && byTenant[p.APIKeyTenant] == nil {
+		byTenant[p.APIKeyTenant] = &tacc{roles: map[string]bool{}, perms: map[string]bool{}}
+	}
+	tenantIDs := make([]string, 0, len(byTenant))
+	for t := range byTenant {
+		tenantIDs = append(tenantIDs, t)
+	}
+	sort.Strings(tenantIDs)
+	tenants := make([]map[string]any, 0, len(tenantIDs))
+	if len(tenantIDs) > 0 {
+		rows, err := a.Store.Find(ctx, tables.Tenants, ports.Query{AllTenants: true, Filters: []ports.Filter{{Col: "id", Op: ports.OpIn, Val: tenantIDs}}, Limit: len(tenantIDs)})
+		if err != nil {
+			return nil, a.StoreErr(err, "tenants")
+		}
+		meta := map[string]ports.Row{}
+		for _, r := range rows {
+			meta[r.Str("id")] = r
+		}
+		for _, t := range tenantIDs {
+			r, ok := meta[t]
+			if !ok {
+				continue
+			}
+			tenants = append(tenants, map[string]any{"id": t, "tenant_id": t, "name": r.Str("name"), "slug": r["slug"], "vertical": r.Str("vertical"), "status": r.Str("status"),
+				"roles": sortedKeys(byTenant[t].roles), "permissions": sortedKeys(byTenant[t].perms)})
+		}
+	}
+	out["tenants"] = tenants
+	out["permissions"] = sortedKeys(allPerms)
+	verticals := map[string]bool{}
+	for _, t := range tenants {
+		switch v := t["vertical"].(string); v {
+		case "both":
+			verticals["jewellery"], verticals["logistics"] = true, true
+		case "":
+		default:
+			verticals[v] = true
+		}
+	}
+	out["verticals"] = sortedKeys(verticals)
+	if len(tenants) == 1 {
+		out["default_tenant_id"] = tenants[0]["id"]
+	} else {
+		out["default_tenant_id"] = nil
+	}
+	out["read_only"] = p.ReadOnly
+	out["impersonated_by"] = nilIfEmpty(p.ImpersonatedBy)
 	if p.UserID != "" {
 		rows, err := a.Store.Find(ctx, tables.Profiles, ports.Query{AllTenants: true, Filters: []ports.Filter{{Col: "id", Op: ports.OpEq, Val: p.UserID}}, Limit: 1})
 		if err == nil && len(rows) == 1 {
 			r := rows[0]
 			out["profile"] = map[string]any{"full_name": r["full_name"], "email": r["email"], "phone_e164": r["phone_e164"], "locale": r["locale"],
 				"timezone": r["timezone"], "mfa_required": r["mfa_required"], "whatsapp_opted_out": r["whatsapp_opted_out_at"] != nil}
+			out["display_name"] = orDefault(r.Str("full_name"), orDefault(r.Str("email"), "WatchMAN user"))
+			out["locale"] = orDefault(r.Str("locale"), "ta")
+			if ph := r.Str("phone_e164"); len(ph) >= 4 {
+				out["phone_last4"] = ph[len(ph)-4:]
+			}
 		}
 	}
+	if out["display_name"] == nil {
+		out["display_name"] = map[bool]string{true: "API key", false: "WatchMAN user"}[p.Method == domain.AuthAPIKey]
+		out["locale"] = "en"
+	}
+	roles := map[string]bool{}
+	for _, g := range p.Grants {
+		if g.ExpiresAt == nil || now.Before(*g.ExpiresAt) {
+			roles[g.RoleKey] = true
+		}
+	}
+	out["roles"] = sortedKeys(roles)
+	out["tenant_id"] = out["default_tenant_id"]
+	// sites the caller can see (mobile site picker), bounded.
+	sites := []map[string]any{}
+	for _, t := range tenants {
+		tid := t["id"].(string)
+		if !p.Can(domain.PermSitesRead, domain.Target{TenantID: tid}, now) && p.SiteRestriction(domain.PermSitesRead, tid, now) == nil {
+			continue
+		}
+		q := ports.Query{TenantIDs: []string{tid}, SiteIDs: p.SiteRestriction(domain.PermSitesRead, tid, now), OrderBy: []ports.Order{{Col: "name"}}, Limit: 500}
+		rows, err := a.Store.Find(ctx, tables.Sites, q)
+		if err != nil {
+			return nil, a.StoreErr(err, "sites")
+		}
+		for _, sr := range rows {
+			sites = append(sites, map[string]any{"site_id": sr.Str("id"), "tenant_id": tid, "name": sr.Str("name"), "timezone": orDefault(sr.Str("timezone"), "Asia/Kolkata")})
+		}
+	}
+	out["sites"] = sites
 	return out, nil
 }
 
@@ -233,4 +352,15 @@ func (a *App) MarkNotificationRead(ctx context.Context, id string) error {
 		return problem.NotFound("notification")
 	}
 	return nil
+}
+
+func sortedKeys(m map[string]bool) []string {
+	out := make([]string, 0, len(m))
+	for k, v := range m {
+		if v {
+			out = append(out, k)
+		}
+	}
+	sort.Strings(out)
+	return out
 }

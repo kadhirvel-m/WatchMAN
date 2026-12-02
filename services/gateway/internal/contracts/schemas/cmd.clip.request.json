@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.watchman.in/v1/cmd.clip.request.json",
   "title": "CmdClipRequest",
-  "description": "Subject wm.cmd.clip.request. Producers vision-worker/gateway/ai-brain; consumer stream-gateway. Max 120 s per request. Unknown additional properties MUST be ignored by consumers (forward compatibility).",
+  "description": "Subject wm.cmd.clip.request.<tenant_id>.<camera_id> (stream WM_CMD, work-queue; the camera id lets the owning stream-gateway shard filter). Producers vision-worker, gateway, ai-brain; consumer stream-gateway. Max 120 s per request. Unknown additional properties MUST be ignored by consumers (forward compatibility).",
   "type": "object",
   "required": [
     "schema_version",

@@ -93,7 +93,7 @@ func PlanAlert(a *contracts.AlertRaise, now time.Time) []ports.Job {
 		}
 		jobs = append(jobs, ports.Job{
 			ID: JobID(a.AlertID, r.UserID, r.Channel, r.EscalationLevel), Kind: ports.KindAlert, TenantID: a.TenantID, AlertID: a.AlertID,
-			UserID: r.UserID, Phone: r.PhoneE164, PushToken: r.PushToken, Channel: r.Channel, Locale: locale, Level: r.EscalationLevel,
+			UserID: r.UserID, Phone: r.PhoneE164, Channel: r.Channel, Locale: locale, Level: r.EscalationLevel,
 			Attempt: 1, DueAt: due, Fallback: FallbackChain(r.Channel, a.Severity), Alert: a,
 		})
 	}

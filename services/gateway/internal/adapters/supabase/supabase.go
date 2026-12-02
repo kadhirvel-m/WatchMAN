@@ -129,3 +129,33 @@ func (c *Client) DeleteObjects(ctx context.Context, bucket string, keys []string
 	_, err := c.do(ctx, http.MethodDelete, "/storage/v1/object/"+url.PathEscape(bucket), map[string]any{"prefixes": keys}, nil)
 	return err
 }
+
+// Upload implements ports.ObjectUploader (POST /storage/v1/object/{bucket}/{key}, no upsert).
+func (c *Client) Upload(ctx context.Context, bucket, key, contentType string, data []byte) error {
+	if strings.Contains(key, "..") || key == "" || strings.HasPrefix(key, "/") {
+		return errors.New("invalid object key")
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.BaseURL+"/storage/v1/object/"+url.PathEscape(bucket)+"/"+escapeKey(key), bytes.NewReader(data))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", "Bearer "+c.ServiceKey)
+	req.Header.Set("apikey", c.ServiceKey)
+	req.Header.Set("Content-Type", contentType)
+	req.Header.Set("x-upsert", "false")
+	req.Header.Set("Cache-Control", "max-age=0, private")
+	hc := *c.HTTP
+	if hc.Timeout < 60*time.Second {
+		hc.Timeout = 60 * time.Second
+	}
+	resp, err := hc.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
+	if resp.StatusCode >= 300 {
+		return fmt.Errorf("supabase upload %s: status %d", bucket, resp.StatusCode)
+	}
+	return nil
+}

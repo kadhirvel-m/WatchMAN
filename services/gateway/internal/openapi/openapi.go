@@ -39,7 +39,7 @@ func colSchema(c ports.Col) m {
 	case ports.TBool:
 		return m{"type": []any{"boolean", "null"}}
 	case ports.TJSON:
-		return m{}
+		return m{"type": []any{"object", "array", "string", "number", "boolean", "null"}, "description": "JSON value"}
 	case ports.TUUIDArr, ports.TTextArr, ports.TEnumArr:
 		return m{"type": []any{"array", "null"}, "items": m{"type": "string"}}
 	}
@@ -83,7 +83,6 @@ func Build() m {
 			"type": m{"type": "string", "format": "uri"}, "title": m{"type": "string"}, "status": m{"type": "integer"}, "detail": m{"type": "string"},
 			"instance": m{"type": "string"}, "code": m{"type": "string", "description": "Stable machine-readable error code"}, "trace_id": m{"type": "string"},
 			"errors": m{"type": "array", "items": m{"type": "object", "properties": m{"field": m{"type": "string"}, "message": m{"type": "string"}}}}}},
-		"Object": m{"type": "object", "additionalProperties": true},
 	}
 	for _, name := range reg.Names() {
 		r := reg.Get(name)
@@ -105,7 +104,7 @@ func Build() m {
 		}
 		seen[key] = true
 		p := rt.Path
-		if !rt.Public {
+		if !rt.Public && !rt.Internal {
 			p = "/api/v1" + p
 		}
 		op := m{"operationId": rt.OpID, "summary": rt.Summary, "tags": []any{rt.Tag}}
@@ -126,7 +125,19 @@ func Build() m {
 			}
 			params = append(params, m{"name": q, "in": "query", "required": false, "schema": sch})
 		}
-		if !rt.Public && rt.Method == "POST" {
+		if !rt.Public && !rt.Internal {
+			params = append(params, m{"name": "X-WM-Tenant-Id", "in": "header", "required": false, "schema": m{"type": "string", "format": "uuid"},
+				"description": "Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422."})
+			if rt.Method == "GET" {
+				params = append(params, m{"name": "X-WM-View-As", "in": "header", "required": false, "schema": m{"type": "string"},
+					"description": "Support view-as token from POST /admin/impersonations (read-only; staff with platform:impersonate)."})
+			}
+		}
+		if rt.Internal {
+			params = append(params, m{"name": "X-WM-Tenant-Id", "in": "header", "required": true, "schema": m{"type": "string", "format": "uuid"}})
+			op["security"] = []any{m{"internalBearer": []any{}}}
+		}
+		if !rt.Public && !rt.Internal && rt.Method == "POST" {
 			params = append(params, m{"name": "Idempotency-Key", "in": "header", "required": false, "schema": m{"type": "string", "minLength": 8, "maxLength": 255},
 				"description": "Replays the original response for 24 h; 422 if reused with a different body."})
 		}
@@ -153,18 +164,25 @@ func Build() m {
 		if rt.Upload {
 			op["requestBody"] = m{"required": true, "content": m{"text/csv": m{"schema": m{"type": "string"}}}}
 		}
+		if rt.Multipart != nil {
+			content := m{"multipart/form-data": m{"schema": rt.Multipart}}
+			if rt.Request != nil {
+				content["application/json"] = m{"schema": rt.Request}
+			}
+			op["requestBody"] = m{"required": true, "content": content}
+		}
 		status := rt.Status
 		if status == 0 {
 			status = 200
 		}
 		var okSchema m
 		switch {
+		case rt.Resp != nil:
+			okSchema = rt.Resp
 		case rt.Resource != "" && rt.RespList:
 			okSchema = m{"$ref": "#/components/schemas/" + schemaName(rt.Resource) + "Page"}
 		case rt.Resource != "":
 			okSchema = m{"$ref": "#/components/schemas/" + schemaName(rt.Resource)}
-		default:
-			okSchema = m{"$ref": "#/components/schemas/Object"}
 		}
 		resps := m{}
 		if status == 204 {
@@ -174,6 +192,8 @@ func Build() m {
 			resps["202"] = m{"description": "Clip still processing", "content": m{"application/json": m{"schema": okSchema}}}
 		} else if rt.Path == "/webhooks/whatsapp" && rt.Method == "GET" {
 			resps["200"] = m{"description": "Echoed hub.challenge", "content": m{"text/plain": m{"schema": m{"type": "string"}}}}
+		} else if rt.Binary != "" {
+			resps[itoa(status)] = m{"description": "Binary content", "content": m{rt.Binary: m{"schema": m{"type": "string", "format": "binary"}}}}
 		} else {
 			resps[itoa(status)] = m{"description": "Success", "content": m{"application/json": m{"schema": okSchema}}}
 		}
@@ -205,11 +225,12 @@ func Build() m {
 				"* Errors: RFC 9457 `application/problem+json`. Cross-tenant resources return 404.\n* Pagination: keyset cursor (`cursor`, `limit` ≤ 200).\n" +
 				"* Idempotency: `Idempotency-Key` on POST. Optimistic concurrency: `If-Match` with the resource version on PATCH.\n* Time: UTC RFC 3339; reports use Asia/Kolkata periods.",
 			"license": m{"name": "Proprietary"}},
-		"servers":    []any{m{"url": "https://api.watchman.in", "description": "Production"}, m{"url": "http://localhost:8080", "description": "Local"}},
-		"security":   []any{m{"bearerAuth": []any{}}, m{"apiKey": []any{}}},
-		"tags":       tagList(paths),
-		"paths":      paths,
-		"components": m{"schemas": schemas, "securitySchemes": m{"bearerAuth": m{"type": "http", "scheme": "bearer", "bearerFormat": "JWT"}, "apiKey": m{"type": "apiKey", "in": "header", "name": "X-API-Key"}}},
+		"servers":  []any{m{"url": "https://api.watchman.in", "description": "Production"}, m{"url": "http://localhost:8080", "description": "Local"}},
+		"security": []any{m{"bearerAuth": []any{}}, m{"apiKey": []any{}}},
+		"tags":     tagList(paths),
+		"paths":    paths,
+		"components": m{"schemas": schemas, "securitySchemes": m{"bearerAuth": m{"type": "http", "scheme": "bearer", "bearerFormat": "JWT"}, "apiKey": m{"type": "apiKey", "in": "header", "name": "X-API-Key"},
+			"internalBearer": m{"type": "http", "scheme": "bearer", "description": "Service-to-service token WM_INTERNAL_API_TOKEN (contract v1.1 R5); /internal/* only, cluster-internal."}}},
 	}
 }
 

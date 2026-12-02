@@ -98,6 +98,16 @@
               "caption": {
                 "type": "string",
                 "maxLength": 1024
+              },
+              "storage_bucket": {
+                "type": "string",
+                "enum": [
+                  "clips",
+                  "snapshots",
+                  "assistant",
+                  "evidence"
+                ],
+                "description": "Storage bucket; defaults: video=clips, image=snapshots, audio=assistant (<tenant_id>/assistant/...)."
               }
             }
           },
@@ -118,6 +128,16 @@
               "caption": {
                 "type": "string",
                 "maxLength": 1024
+              },
+              "storage_bucket": {
+                "type": "string",
+                "enum": [
+                  "clips",
+                  "snapshots",
+                  "assistant",
+                  "evidence"
+                ],
+                "description": "Storage bucket; defaults: video=clips, image=snapshots, audio=assistant (<tenant_id>/assistant/...)."
               }
             }
           },
@@ -134,6 +154,24 @@
               "storage_key": {
                 "type": "string",
                 "maxLength": 1024
+              },
+              "storage_bucket": {
+                "type": "string",
+                "enum": [
+                  "clips",
+                  "snapshots",
+                  "assistant",
+                  "evidence"
+                ],
+                "description": "Storage bucket; defaults: video=clips, image=snapshots, audio=assistant (<tenant_id>/assistant/...)."
+              },
+              "mime": {
+                "type": "string",
+                "maxLength": 64
+              },
+              "duration_s": {
+                "type": "number",
+                "minimum": 0
               }
             }
           }

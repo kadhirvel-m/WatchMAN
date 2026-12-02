@@ -14,11 +14,15 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/watchman/gateway/internal/adapters/aibrain"
 	"github.com/watchman/gateway/internal/adapters/httpapi"
 	"github.com/watchman/gateway/internal/adapters/memory"
 	"github.com/watchman/gateway/internal/adapters/natsbus"
+	"github.com/watchman/gateway/internal/adapters/netprobe"
 	"github.com/watchman/gateway/internal/adapters/postgres"
+	"github.com/watchman/gateway/internal/adapters/streamgw"
 	"github.com/watchman/gateway/internal/adapters/supabase"
+	"github.com/watchman/gateway/internal/adapters/whatsapp"
 	"github.com/watchman/gateway/internal/app"
 	"github.com/watchman/gateway/internal/config"
 	"github.com/watchman/gateway/internal/platform/clock"
@@ -77,6 +81,7 @@ func run() error {
 			return err
 		}
 		defer bus.Close()
+		bus.AutoCreate, bus.Shards = cfg.NATSAutoCreate, cfg.StreamGatewayN
 		ectx, cancel := context.WithTimeout(ctx, 15*time.Second)
 		if err := bus.EnsureStreams(ectx); err != nil {
 			cancel()
@@ -100,10 +105,28 @@ func run() error {
 		StormThreshold: cfg.StormThreshold, StormWindow: cfg.StormWindow, EvidenceKeyID: cfg.EvidenceKeyID, EvidenceKey: cfg.EvidenceKey,
 		APIKeyPepper: cfg.APIKeyPepper, SupportUserIDs: cfg.SupportUserIDs, SupplierStateCode: cfg.SupplierStateCode, SupplierGSTIN: cfg.SupplierGSTIN,
 		PublicBaseURL: cfg.PublicBaseURL, APIKeyEnv: map[bool]string{true: "live", false: "test"}[cfg.Env == "prod"],
+		DetentionLimit: cfg.DetentionLimit, VisitPairWindow: cfg.VisitPairWindow, MediaFetchToken: cfg.MediaFetchToken, InternalAPIToken: cfg.InternalAPIToken,
+		AIBrainURL: cfg.AIBrainURL, WhatsAppAPIBase: cfg.WhatsAppAPIBase, WhatsAppToken: cfg.WhatsAppToken, MediaMaxBytes: cfg.MediaMaxBytes,
 	})
 	a.IdP = idp
+	a.Prober = netprobe.New()
+	if up, ok := signer.(ports.ObjectUploader); ok {
+		a.Uploader = up
+	} else if cfg.Env == "dev" {
+		a.Uploader = &memory.Storage{}
+	}
+	if cfg.AIBrainURL != "" {
+		a.Assistant = aibrain.New(cfg.AIBrainURL, cfg.InternalAPIToken)
+	}
+	if cfg.WhatsAppToken != "" {
+		a.Media = &whatsapp.MediaClient{Base: cfg.WhatsAppAPIBase, Token: cfg.WhatsAppToken, MaxBytes: cfg.MediaMaxBytes}
+	}
+	if cfg.StreamGatewayURL != "" {
+		a.Snapshots = streamgw.New(cfg.StreamGatewayURL, cfg.StreamGatewayN, cfg.InternalAPIToken)
+	}
 	if bus != nil {
 		a.Bus = bus
+		a.DLQ = bus
 	}
 	reg := app.NewRegistry()
 	jwtv := &httpapi.JWTVerifier{Secret: cfg.JWTSecret, JWKSURL: cfg.JWKSURL, Issuer: cfg.JWTIssuer, Audience: cfg.JWTAudience, MaxTTL: cfg.JWTMaxTTL, Leeway: 30 * time.Second}
@@ -113,6 +136,7 @@ func run() error {
 		RatePrincipalBurst: cfg.RatePrincipalBurst, AuthFailLimit: cfg.AuthFailLimit, AuthFailWindow: cfg.AuthFailWindow, AuthLockout: cfg.AuthLockout,
 		RequestTimeout: cfg.RequestTimeout, RequireMFAPlatform: cfg.RequireMFAForPlatform, WhatsAppVerifyToken: cfg.WhatsAppVerifyToken,
 		WhatsAppAppSecret: cfg.WhatsAppAppSecret, RazorpaySecret: cfg.RazorpayWebhookSecret, Version: cfg.Version,
+		InternalToken: cfg.InternalAPIToken, MediaFetchToken: cfg.MediaFetchToken,
 	}, log)
 	srv.Ready = func(ctx context.Context) error {
 		if err := readyDB(ctx); err != nil {
@@ -140,15 +164,17 @@ func run() error {
 				_, err := a.IngestEvent(ctx, natsbus.LastToken(subj), b)
 				return err
 			}},
-			{"WM_HEALTH", p + "-camera-health", "wm.health.camera.>", func(ctx context.Context, subj string, b []byte) error {
+			{"WM_HEALTH", p + "-health-camera", "wm.health.camera.>", func(ctx context.Context, subj string, b []byte) error {
 				_, err := a.HandleCameraHealth(ctx, natsbus.LastToken(subj), b)
 				return err
 			}},
-			{"WM_HEALTH", p + "-service-health", "wm.health.service.>", func(ctx context.Context, subj string, b []byte) error { return a.Health.Handle(b) }},
-			{"WM_ALERTS", p + "-deliveries", "wm.alert.delivery.>", func(ctx context.Context, subj string, b []byte) error {
+			{"WM_HEALTH", p + "-health-service", "wm.health.service.>", func(ctx context.Context, subj string, b []byte) error { return a.Health.Handle(b) }},
+			{"WM_ALERTS", p + "-alert-delivery", "wm.alert.delivery.>", func(ctx context.Context, subj string, b []byte) error {
 				return a.HandleDelivery(ctx, natsbus.LastToken(subj), b)
 			}},
-			{"WM_CMD", p + "-clip-ready", "wm.cmd.clip.ready.>", func(ctx context.Context, subj string, b []byte) error {
+			// clip.ready lives on the WM_CTRL fan-out stream; the durable makes
+			// exactly one gateway replica persist each clip (contract v1.1 R1).
+			{"WM_CTRL", p + "-clip-ready", "wm.cmd.clip.ready.>", func(ctx context.Context, subj string, b []byte) error {
 				return a.HandleClipReady(ctx, natsbus.LastToken(subj), b)
 			}},
 		}
@@ -182,6 +208,7 @@ func run() error {
 	}
 	ticker("expire_emergencies", cfg.SweepInterval, func(ctx context.Context) error { _, err := a.ExpireEmergencies(ctx); return err })
 	ticker("offline_sweep", cfg.SweepInterval, func(ctx context.Context) error { _, err := a.SweepOfflineCameras(ctx); return err })
+	ticker("vehicle_visits", 5*time.Minute, func(ctx context.Context) error { _, err := a.SweepVehicleVisits(ctx); return err })
 	ticker("billing_sweep", time.Hour, func(ctx context.Context) error { _, err := a.SweepBilling(ctx); return err })
 	if cfg.Store == "postgres" && cfg.DBMaintenance {
 		var lastRetention time.Time

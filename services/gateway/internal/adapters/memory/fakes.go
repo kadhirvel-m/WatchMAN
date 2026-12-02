@@ -115,3 +115,54 @@ func (Signer) DeleteObjects(_ context.Context, _ string, keys []string) error {
 	}
 	return nil
 }
+
+// Storage is an in-memory object store (ports.ObjectUploader) for tests/dev.
+type Storage struct {
+	mu      sync.Mutex
+	Objects map[string][]byte // "bucket/key" -> data
+	Types   map[string]string
+}
+
+// Upload implements ports.ObjectUploader.
+func (s *Storage) Upload(_ context.Context, bucket, key, contentType string, data []byte) error {
+	if key == "" || strings.Contains(key, "..") || strings.HasPrefix(key, "/") {
+		return errors.New("invalid key")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.Objects == nil {
+		s.Objects, s.Types = map[string][]byte{}, map[string]string{}
+	}
+	s.Objects[bucket+"/"+key] = append([]byte(nil), data...)
+	s.Types[bucket+"/"+key] = contentType
+	return nil
+}
+
+// Get returns a stored object.
+func (s *Storage) Get(bucket, key string) ([]byte, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	b, ok := s.Objects[bucket+"/"+key]
+	return b, ok
+}
+
+// Snapshots is a fake ports.SnapshotSource returning a tiny JPEG.
+type Snapshots struct {
+	Err   error
+	Calls int
+	mu    sync.Mutex
+}
+
+// TinyJPEG is a minimal JPEG header used by fakes and tests.
+var TinyJPEG = []byte{0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 'J', 'F', 'I', 'F', 0x00, 0x01, 0xFF, 0xD9}
+
+// Snapshot implements ports.SnapshotSource.
+func (s *Snapshots) Snapshot(_ context.Context, _, _ string) ([]byte, time.Time, error) {
+	s.mu.Lock()
+	s.Calls++
+	s.mu.Unlock()
+	if s.Err != nil {
+		return nil, time.Time{}, s.Err
+	}
+	return TinyJPEG, time.Now().UTC(), nil
+}

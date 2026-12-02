@@ -42,18 +42,40 @@ func key(s string) string {
 
 // Open creates/binds the buckets and starts the job watcher.
 func Open(ctx context.Context, js jetstream.JetStream, leaseTTL time.Duration) (*Store, error) {
-	jobs, err := js.CreateOrUpdateKeyValue(ctx, jetstream.KeyValueConfig{Bucket: JobsBucket, History: 1, Description: "notifier durable jobs (timers, retries, digests)"})
-	if err != nil {
-		return nil, fmt.Errorf("kv %s: %w", JobsBucket, err)
+	return OpenWith(ctx, js, leaseTTL, true)
+}
+
+// BucketConfigs are the KV buckets the notifier needs (provisioned by
+// infra/nats in prod; created here only with autoCreate).
+func BucketConfigs(leaseTTL time.Duration) []jetstream.KeyValueConfig {
+	return []jetstream.KeyValueConfig{
+		{Bucket: JobsBucket, History: 1, Description: "notifier durable jobs (timers, retries, digests)"},
+		{Bucket: LeaseBucket, History: 1, TTL: leaseTTL, Description: "notifier job leases"},
+		{Bucket: StateBucket, History: 1, TTL: stateMaxAge, Description: "notifier dedupe/ack/session state"},
 	}
-	leases, err := js.CreateOrUpdateKeyValue(ctx, jetstream.KeyValueConfig{Bucket: LeaseBucket, History: 1, TTL: leaseTTL, Description: "notifier job leases"})
-	if err != nil {
-		return nil, fmt.Errorf("kv %s: %w", LeaseBucket, err)
+}
+
+// OpenWith binds the KV buckets; with autoCreate (dev, WM_NATS_AUTO_CREATE)
+// missing buckets are created (contract v1.1 R1: no stream creation in prod).
+func OpenWith(ctx context.Context, js jetstream.JetStream, leaseTTL time.Duration, autoCreate bool) (*Store, error) {
+	kvs := make([]jetstream.KeyValue, 0, 3)
+	for _, cfg := range BucketConfigs(leaseTTL) {
+		var kv jetstream.KeyValue
+		var err error
+		if autoCreate {
+			kv, err = js.CreateOrUpdateKeyValue(ctx, cfg)
+		} else {
+			kv, err = js.KeyValue(ctx, cfg.Bucket)
+			if errors.Is(err, jetstream.ErrBucketNotFound) {
+				err = fmt.Errorf("KV bucket missing (provisioned by infra/nats bootstrap; WM_NATS_AUTO_CREATE=true only in dev): %w", err)
+			}
+		}
+		if err != nil {
+			return nil, fmt.Errorf("kv %s: %w", cfg.Bucket, err)
+		}
+		kvs = append(kvs, kv)
 	}
-	state, err := js.CreateOrUpdateKeyValue(ctx, jetstream.KeyValueConfig{Bucket: StateBucket, History: 1, TTL: stateMaxAge, Description: "notifier dedupe/ack/session state"})
-	if err != nil {
-		return nil, fmt.Errorf("kv %s: %w", StateBucket, err)
-	}
+	jobs, leases, state := kvs[0], kvs[1], kvs[2]
 	s := &Store{jobs: jobs, leases: leases, state: state, cache: map[string]ports.Job{}, ready: make(chan struct{})}
 	w, err := jobs.WatchAll(ctx)
 	if err != nil {

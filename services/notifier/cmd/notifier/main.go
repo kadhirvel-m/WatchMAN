@@ -24,6 +24,8 @@ import (
 	"github.com/watchman/notifier/internal/adapters/whatsapp"
 	"github.com/watchman/notifier/internal/config"
 	"github.com/watchman/notifier/internal/engine"
+	"github.com/watchman/notifier/internal/httpapi"
+	"github.com/watchman/notifier/internal/opsalert"
 	"github.com/watchman/notifier/internal/platform/clock"
 	"github.com/watchman/notifier/internal/platform/envcfg"
 	"github.com/watchman/notifier/internal/platform/ids"
@@ -59,12 +61,13 @@ func run() error {
 		return err
 	}
 	defer bus.Close()
+	bus.AutoCreate = cfg.NATSAutoCreate
 	ectx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	if err := bus.EnsureStreams(ectx); err != nil {
 		cancel()
 		return err
 	}
-	store, err := kv.Open(ctx, bus.JS, cfg.LeaseTTL)
+	store, err := kv.OpenWith(ctx, bus.JS, cfg.LeaseTTL, cfg.NATSAutoCreate)
 	cancel()
 	if err != nil {
 		return err
@@ -72,21 +75,24 @@ func run() error {
 
 	var dir ports.Directory = directory.Static{}
 	var dbPing func(context.Context) error
+	var invalidate func()
 	if cfg.DatabaseURL != "" {
 		pg, err := directory.Open(ctx, cfg.DatabaseURL)
 		if err != nil {
 			return err
 		}
 		defer pg.Close()
-		dir, dbPing = pg, pg.Ping
+		dir, dbPing, invalidate = pg, pg.Ping, pg.Invalidate
 	}
 	media := storage.New(cfg.SupabaseURL, cfg.SupabaseServiceKey)
 	media.AllowedHosts = cfg.MediaAllowedHosts
 
 	e := engine.Engine{Jobs: store, State: store, Dir: dir, Media: media, Pub: bus, Clock: clock.Real{}, Log: log, Metrics: metrics,
 		Cfg: engine.Config{Owner: ids.NewV4(), LeaseTTL: cfg.LeaseTTL, Workers: cfg.Workers}}
+	var waClient *whatsapp.Client
 	if cfg.WhatsAppToken != "" {
-		e.WA = whatsapp.New(cfg.WhatsAppAPIBase, cfg.WhatsAppPhoneID, cfg.WhatsAppToken)
+		waClient = whatsapp.New(cfg.WhatsAppAPIBase, cfg.WhatsAppPhoneID, cfg.WhatsAppToken)
+		e.WA = waClient
 	} else {
 		log.Warn("WhatsApp not configured (dev): alerts will fall back to other channels")
 	}
@@ -110,33 +116,60 @@ func run() error {
 	case "log":
 		e.Voice = logp
 	}
-	switch cfg.PushProvider {
-	case "expo":
-		e.Push = &push.Expo{URL: cfg.ExpoURL, AccessToken: cfg.ExpoToken}
-	case "fcm":
+	// Push targets are resolved from push_subscriptions (R3) and routed by platform.
+	e.PushBy = map[string]ports.Push{}
+	expo := &push.Expo{URL: cfg.ExpoURL, AccessToken: cfg.ExpoToken}
+	if cfg.PushProvider != "none" {
+		e.PushBy["expo"] = expo
+	}
+	if cfg.FCMServiceAccountJSON != "" {
 		f, err := push.NewFCM([]byte(cfg.FCMServiceAccountJSON))
 		if err != nil {
 			return err
 		}
-		e.Push = f
+		e.PushBy["fcm"] = f
+	}
+	switch cfg.PushProvider {
+	case "expo":
+		e.Push = expo
+	case "fcm":
+		e.Push = e.PushBy["fcm"]
 	}
 	eng := engine.New(e)
 
 	bus.Permanent = func(err error) bool { return errors.Is(err, engine.ErrPermanent) }
 	bus.OnOutcome = func(c, o string, _ time.Duration) { metrics.Consumer.WithLabelValues(c, o).Inc() }
 	p := cfg.ConsumerPrefix
+	// Durables provisioned by infra/nats (contract v1.1 R1).
 	for _, c := range []struct {
 		stream, durable, filter string
 		h                       natsbus.Handler
 	}{
-		{"WM_ALERTS", p + "-raise", "wm.alert.raise.>", func(ctx context.Context, _ string, b []byte) error { return eng.HandleRaise(ctx, b) }},
-		{"WM_ALERTS", p + "-ack", "wm.alert.ack.>", func(ctx context.Context, _ string, b []byte) error { return eng.HandleAck(ctx, b) }},
+		{"WM_ALERTS", p + "-alert-raise", "wm.alert.raise.>", func(ctx context.Context, _ string, b []byte) error { return eng.HandleRaise(ctx, b) }},
+		{"WM_ALERTS", p + "-alert-ack", "wm.alert.ack.>", func(ctx context.Context, _ string, b []byte) error { return eng.HandleAck(ctx, b) }},
 		{"WM_CHAT", p + "-chat-outbound", "wm.chat.outbound.>", func(ctx context.Context, _ string, b []byte) error { return eng.HandleChatOutbound(ctx, b) }},
-		{"WM_CHAT", p + "-chat-inbound", "wm.chat.inbound.>", func(ctx context.Context, _ string, b []byte) error { return eng.HandleChatInbound(ctx, b) }},
 	} {
 		if err := bus.Consume(ctx, c.stream, c.durable, c.filter, c.h); err != nil {
 			return err
 		}
+	}
+	// Per-replica fan-out (ephemeral ordered consumers): inbound chat opens the
+	// 24 h session window (idempotent KV write); config changes drop caches.
+	if err := bus.ConsumeOrdered(ctx, "WM_CHAT", "chat-inbound-session", []string{"wm.chat.inbound.>"}, func(ctx context.Context, _ string, b []byte) error {
+		return eng.HandleChatInbound(ctx, b)
+	}); err != nil {
+		return err
+	}
+	if err := bus.ConsumeOrdered(ctx, "WM_CTRL", "config-changed", []string{"wm.cmd.config.changed.>"}, func(ctx context.Context, _ string, b []byte) error {
+		var m struct {
+			Kind string `json:"kind"`
+		}
+		if json.Unmarshal(b, &m) == nil && (m.Kind == "notify_policy" || m.Kind == "flags") && invalidate != nil {
+			invalidate()
+		}
+		return nil
+	}); err != nil {
+		return err
 	}
 	var wg sync.WaitGroup
 	wg.Add(1)
@@ -164,18 +197,19 @@ func run() error {
 		}
 	}()
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, 200, map[string]any{"status": "ok", "version": cfg.Version})
-	})
-	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
-		if err := bus.Ready(); err != nil {
-			writeJSON(w, 503, map[string]any{"status": "unavailable", "error": err.Error()})
-			return
-		}
-		writeJSON(w, 200, map[string]any{"status": "ready"})
-	})
-	mux.Handle("GET /metrics", metrics.Handler())
+	var smsPort ports.SMS = e.SMS
+	relay := &opsalert.Relay{SMS: smsPort, State: store, Phones: cfg.OpsOnCallPhones, Template: cfg.OpsAlertTemplate, Language: cfg.OpsAlertLang,
+		Metrics: metrics, Log: log}
+	if waClient != nil {
+		relay.WA = waClient
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			pollQuality(ctx, waClient, cfg.WhatsAppPhoneID, cfg.QualityPoll, metrics, log)
+		}()
+	}
+	api := &httpapi.Server{Version: cfg.Version, InternalToken: cfg.InternalAPIToken, Ops: relay, Metrics: metrics, Ready: func(context.Context) error { return bus.Ready() }}
+	mux := api.Handler()
 	hs := &http.Server{Addr: cfg.HTTPAddr, Handler: mux, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 30 * time.Second}
 	errCh := make(chan error, 1)
 	go func() {
@@ -199,8 +233,30 @@ func run() error {
 	return nil
 }
 
-func writeJSON(w http.ResponseWriter, status int, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(v)
+// pollQuality refreshes wm_whatsapp_quality_rating (R8) periodically.
+func pollQuality(ctx context.Context, c *whatsapp.Client, phoneID string, every time.Duration, m *telemetry.Metrics, log *slog.Logger) {
+	if every <= 0 {
+		every = 15 * time.Minute
+	}
+	poll := func() {
+		qctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+		defer cancel()
+		r, err := c.QualityRating(qctx)
+		if err != nil {
+			log.Warn("whatsapp quality poll failed", "err", err)
+			return
+		}
+		m.QualityRating.WithLabelValues(phoneID).Set(whatsapp.QualityValue(r))
+	}
+	poll()
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			poll()
+		}
+	}
 }

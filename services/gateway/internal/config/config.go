@@ -31,6 +31,19 @@ type Config struct {
 	NATSCreds      string
 	NATSName       string
 	ConsumerPrefix string
+	NATSAutoCreate bool
+
+	// Internal service auth (contract v1.1 R5) and service URLs.
+	InternalAPIToken string
+	MediaFetchToken  string
+	AIBrainURL       string
+	StreamGatewayURL string
+	StreamGatewayN   int
+	WhatsAppAPIBase  string
+	WhatsAppToken    string
+	MediaMaxBytes    int64
+	DetentionLimit   time.Duration
+	VisitPairWindow  time.Duration
 
 	SupabaseURL            string
 	SupabaseServiceRoleKey string
@@ -107,6 +120,17 @@ func Load(r *envcfg.Reader) (Config, error) {
 		NATSCreds:              r.String("WM_NATS_CREDS", ""),
 		NATSName:               r.String("WM_NATS_NAME", "watchman-gateway"),
 		ConsumerPrefix:         r.String("WM_CONSUMER_PREFIX", "gateway"),
+		NATSAutoCreate:         r.Bool("WM_NATS_AUTO_CREATE", false),
+		InternalAPIToken:       r.String("WM_INTERNAL_API_TOKEN", ""),
+		MediaFetchToken:        r.String("WM_MEDIA_FETCH_TOKEN", ""),
+		AIBrainURL:             strings.TrimSuffix(r.String("WM_AI_BRAIN_URL", ""), "/"),
+		StreamGatewayURL:       r.String("WM_STREAM_GATEWAY_URL", ""),
+		StreamGatewayN:         r.Int("WM_STREAM_GATEWAY_REPLICAS", 1),
+		WhatsAppAPIBase:        strings.TrimSuffix(r.String("WM_WHATSAPP_API_BASE", "https://graph.facebook.com/v21.0"), "/"),
+		WhatsAppToken:          r.String("WM_WHATSAPP_TOKEN", ""),
+		MediaMaxBytes:          int64(r.Int("WM_MEDIA_MAX_BYTES", 16<<20)),
+		DetentionLimit:         r.Duration("WM_DETENTION_LIMIT", 4*time.Hour),
+		VisitPairWindow:        r.Duration("WM_VISIT_PAIR_WINDOW", 72*time.Hour),
 		SupabaseURL:            strings.TrimSuffix(r.String("WM_SUPABASE_URL", ""), "/"),
 		SupabaseServiceRoleKey: r.String("WM_SUPABASE_SERVICE_ROLE_KEY", ""),
 		JWTSecret:              []byte(r.String("WM_SUPABASE_JWT_SECRET", "")),
@@ -185,7 +209,25 @@ func Load(r *envcfg.Reader) (Config, error) {
 	if len(c.EvidenceKey) < 32 {
 		r.Fail("WM_EVIDENCE_SIGNING_KEY must be at least 32 bytes")
 	}
+	if c.NATSAutoCreate && c.Env == "prod" {
+		r.Fail("WM_NATS_AUTO_CREATE must not be set in prod (streams/durables come from infra/nats)")
+	}
+	if c.InternalAPIToken != "" && len(c.InternalAPIToken) < 32 {
+		r.Fail("WM_INTERNAL_API_TOKEN must be at least 32 characters")
+	}
+	if c.MediaFetchToken != "" && len(c.MediaFetchToken) < 32 {
+		r.Fail("WM_MEDIA_FETCH_TOKEN must be at least 32 characters")
+	}
+	if c.StreamGatewayN < 1 || c.StreamGatewayN > 256 {
+		r.Fail("WM_STREAM_GATEWAY_REPLICAS must be within [1,256]")
+	}
+	if c.DetentionLimit <= 0 {
+		r.Fail("WM_DETENTION_LIMIT must be positive")
+	}
 	if c.Env != "dev" {
+		if c.InternalAPIToken == "" {
+			r.Fail("WM_INTERNAL_API_TOKEN is required (internal endpoints, contract R5)")
+		}
 		if c.NATSURL == "" {
 			r.Fail("WM_NATS_URL is required")
 		}

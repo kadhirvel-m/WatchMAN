@@ -98,3 +98,24 @@ func TestDurableTimersSurviveServerRestart(t *testing.T) {
 		t.Fatal("delete")
 	}
 }
+
+// R1: in prod the notifier binds to KV buckets provisioned by infra/nats and never creates them.
+func TestR1_KVBucketsNotCreatedWithoutAutoCreate(t *testing.T) {
+	ctx := context.Background()
+	j, stop := js(t, t.TempDir())
+	defer stop()
+	if _, err := kv.OpenWith(ctx, j, time.Minute, false); err == nil {
+		t.Fatal("missing buckets must fail without auto-create")
+	}
+	if _, err := j.KeyValue(ctx, kv.JobsBucket); err == nil {
+		t.Fatal("bucket must not have been created")
+	}
+	for _, c := range kv.BucketConfigs(time.Minute) {
+		if _, err := j.CreateKeyValue(ctx, c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := kv.OpenWith(ctx, j, time.Minute, false); err != nil {
+		t.Fatalf("bind to provisioned buckets: %v", err)
+	}
+}

@@ -82,6 +82,34 @@
     "at": {
       "type": "string",
       "format": "date-time"
+    },
+    "pts_drift_ms": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "Recorder clock drift vs NTP (ms, signed). Gateway persists to recorders.clock_offset_ms (V07)."
+    },
+    "degrade_level": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 5,
+      "description": "0 = full quality; higher = more aggressive degradation (fps/resolution shedding)."
+    },
+    "recorder_id": {
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "additionalProperties": true

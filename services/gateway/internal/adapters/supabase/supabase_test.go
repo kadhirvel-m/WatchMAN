@@ -53,3 +53,29 @@ func TestSignedURLAndInvite(t *testing.T) {
 		t.Fatal("auth errors must surface")
 	}
 }
+
+func TestUploadObject(t *testing.T) {
+	var got []byte
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("apikey") != "svc" || r.Method != http.MethodPost || r.URL.Path != "/storage/v1/object/snapshots/t1/s1/c1/2026/12/01/live-1.jpg" ||
+			r.Header.Get("Content-Type") != "image/jpeg" || r.Header.Get("x-upsert") != "false" {
+			w.WriteHeader(400)
+			return
+		}
+		buf := make([]byte, 10)
+		n, _ := r.Body.Read(buf)
+		got = buf[:n]
+		_, _ = w.Write([]byte(`{"Key":"snapshots/t1/s1/c1/2026/12/01/live-1.jpg"}`))
+	}))
+	defer ts.Close()
+	c := New(ts.URL, "svc")
+	if err := c.Upload(context.Background(), "snapshots", "t1/s1/c1/2026/12/01/live-1.jpg", "image/jpeg", []byte{0xFF, 0xD8}); err != nil || len(got) != 2 {
+		t.Fatalf("%v %v", err, got)
+	}
+	if err := c.Upload(context.Background(), "snapshots", "../x", "image/jpeg", nil); err == nil {
+		t.Fatal("traversal must be refused")
+	}
+	if err := c.Upload(context.Background(), "clips", "a/b", "video/mp4", nil); err == nil {
+		t.Fatal("non-2xx must error")
+	}
+}

@@ -123,7 +123,6 @@ func (t I18n) Get(locale string) string {
 type Recipient struct {
 	UserID          string `json:"user_id"`
 	PhoneE164       string `json:"phone_e164,omitempty"`
-	PushToken       string `json:"push_token,omitempty"`
 	Channel         string `json:"channel"`
 	Locale          string `json:"locale"`
 	EscalationLevel int    `json:"escalation_level"`
@@ -193,6 +192,8 @@ type Part struct {
 	Text       string `json:"text,omitempty"`
 	StorageKey string `json:"storage_key,omitempty"`
 	Caption    string `json:"caption,omitempty"`
+	// StorageBucket defaults per type: image=snapshots, video=clips, audio=assistant (R4).
+	StorageBucket string `json:"storage_bucket,omitempty"`
 }
 
 // ChatOutbound is wm.chat.outbound.<tenant>.

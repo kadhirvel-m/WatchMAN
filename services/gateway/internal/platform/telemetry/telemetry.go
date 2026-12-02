@@ -72,6 +72,9 @@ type Metrics struct {
 	Published        *prometheus.CounterVec
 	RateLimited      *prometheus.CounterVec
 	AuthFailures     *prometheus.CounterVec
+	// Contract v1.1 R8 (fixed names, no namespace).
+	AlertDeliveryLatency *prometheus.HistogramVec
+	AlertFeedback        *prometheus.CounterVec
 }
 
 // NewMetrics registers all collectors on a fresh registry.
@@ -90,6 +93,12 @@ func NewMetrics(namespace string) *Metrics {
 		RateLimited:      prometheus.NewCounterVec(prometheus.CounterOpts{Namespace: namespace, Name: "rate_limited_total", Help: "Requests rejected by rate limiter."}, []string{"scope"}),
 		AuthFailures:     prometheus.NewCounterVec(prometheus.CounterOpts{Namespace: namespace, Name: "auth_failures_total", Help: "Authentication failures by reason."}, []string{"reason"}),
 	}
+	m.AlertDeliveryLatency = prometheus.NewHistogramVec(prometheus.HistogramOpts{Name: "wm_alert_delivery_latency_seconds",
+		Help:    "Alert creation to provider-confirmed delivery, by severity and channel.",
+		Buckets: []float64{1, 2, 5, 10, 15, 20, 30, 45, 60, 90, 120, 300, 600}}, []string{"severity", "channel"})
+	m.AlertFeedback = prometheus.NewCounterVec(prometheus.CounterOpts{Name: "wm_alert_feedback_total",
+		Help: "Alert feedback actions (ack, false_alarm, real_incident, escalate, resolve) by channel."}, []string{"action", "via"})
+	r.MustRegister(m.AlertDeliveryLatency, m.AlertFeedback)
 	r.MustRegister(m.HTTPRequests, m.HTTPDuration, m.ConsumerMsgs, m.ConsumerLatency, m.AlertsRaised, m.AlertsSuppressed, m.Published, m.RateLimited, m.AuthFailures)
 	return m
 }

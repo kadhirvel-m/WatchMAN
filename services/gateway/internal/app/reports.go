@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"sort"
 	"time"
 
@@ -32,6 +33,16 @@ func ReportPeriod(kind string, date time.Time) (time.Time, time.Time, error) {
 
 // Summary computes alert/event/uptime/footfall/vehicle aggregates for a period.
 func (a *App) Summary(ctx context.Context, tenantID, siteID, period string, date time.Time) (map[string]any, error) {
+	if alias, ok := map[string]string{"day": "daily", "week": "weekly", "month": "monthly"}[period]; ok {
+		period = alias
+	}
+	if tenantID == "" {
+		t, err := a.ActiveTenant(ctx, "", domain.PermReportsRead)
+		if err != nil {
+			return nil, err
+		}
+		tenantID = t
+	}
 	if _, err := ids.Normalize(tenantID); err != nil {
 		return nil, problem.Validation("report.tenant", "tenant_id is required")
 	}
@@ -131,7 +142,37 @@ func (a *App) Summary(ctx context.Context, tenantID, siteID, period string, date
 	if total > 0 {
 		far = float64(falseAlarms) / float64(total)
 	}
+	// Mobile daily-summary view (stats + bilingual text + highlights).
+	critical, acked := bySev["critical"], byStatus["acknowledged"]+byStatus["resolved"]
+	var uptimePct any
+	if v, ok := uptime["average_percent"].(float64); ok {
+		uptimePct = v
+	}
+	sort.SliceStable(alerts, func(i, j int) bool {
+		ri, rj := domain.SeverityRank(alerts[i].Str("severity")), domain.SeverityRank(alerts[j].Str("severity"))
+		if ri != rj {
+			return ri > rj
+		}
+		return alerts[i].Time("created_at").After(*alerts[j].Time("created_at"))
+	})
+	highlights := []map[string]any{}
+	for _, al := range alerts {
+		if len(highlights) == 5 {
+			break
+		}
+		if al.Str("status") == "suppressed" || domain.SeverityRank(al.Str("severity")) < domain.SeverityRank("medium") {
+			continue
+		}
+		highlights = append(highlights, map[string]any{"alert_id": al.Str("id"), "title": al["title"], "severity": al.Str("severity"), "at": al["created_at"]})
+	}
+	dateStr := from.In(alerttext.IST).Format("2006-01-02")
+	text := map[string]any{
+		"en": fmt.Sprintf("%d alerts (%d critical), %d acknowledged, %d false alarms.", total, critical, acked, falseAlarms),
+		"ta": fmt.Sprintf("%d எச்சரிக்கைகள் (%d மிக முக்கியம்), %d ஒப்புக்கொள்ளப்பட்டன, %d தவறான எச்சரிக்கைகள்.", total, critical, acked, falseAlarms),
+	}
 	return map[string]any{"tenant_id": tenantID, "site_id": nilIfEmpty(siteID), "period": period, "from": from, "to": to, "timezone": "Asia/Kolkata",
+		"date": dateStr, "text": text, "highlights": highlights,
+		"stats":    map[string]any{"alerts_total": total, "critical": critical, "acknowledged": acked, "false_alarms": falseAlarms, "camera_uptime_pct": uptimePct},
 		"alerts":   map[string]any{"total": total, "by_severity": bySev, "by_status": byStatus, "by_rule": byRule, "false_alarm_rate": far, "median_ack_seconds": median},
 		"events":   map[string]any{"total": len(events), "by_rule": evByRule},
 		"footfall": map[string]any{"in": footfallIn, "out": footfallOut},

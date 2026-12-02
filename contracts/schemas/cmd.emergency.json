@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.watchman.in/v1/cmd.emergency.json",
   "title": "CmdEmergency",
-  "description": "Subject wm.cmd.emergency.<tenant_id or 'global'>. Producer gateway; consumers all services. Every action is audited and auto-expires at `until`. Unknown additional properties MUST be ignored by consumers (forward compatibility).",
+  "description": "Subject wm.cmd.emergency.<tenant_id|global> (stream WM_CTRL, fan-out). Producer gateway; consumers all services (ephemeral ordered consumers). Consumers also tolerate the legacy scope shapes {type,id} and \"type:id\". Unknown additional properties MUST be ignored by consumers (forward compatibility).",
   "type": "object",
   "required": [
     "schema_version",
@@ -68,7 +68,8 @@
           "enum": [
             "global",
             "tenant",
-            "site"
+            "site",
+            "camera"
           ]
         },
         "tenant_id": {
@@ -84,6 +85,18 @@
           ]
         },
         "site_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "camera_id": {
           "oneOf": [
             {
               "type": "string",

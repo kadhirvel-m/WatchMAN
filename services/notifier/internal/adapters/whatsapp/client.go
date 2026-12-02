@@ -11,6 +11,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/textproto"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -221,4 +222,42 @@ func (c *Client) UploadMedia(ctx context.Context, data []byte, mime string) (str
 		return "", fmt.Errorf("whatsapp media upload: no id")
 	}
 	return r.ID, nil
+}
+
+// QualityRating reads the phone number's quality rating (GREEN, YELLOW, RED,
+// UNKNOWN) from the Graph API for the wm_whatsapp_quality_rating gauge (R8).
+func (c *Client) QualityRating(ctx context.Context) (string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.BaseURL+"/"+url.PathEscape(c.PhoneNumberID)+"?fields=quality_rating", nil)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Authorization", "Bearer "+c.Token)
+	resp, err := c.HTTP.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("quality rating: status %d", resp.StatusCode)
+	}
+	var out struct {
+		QualityRating string `json:"quality_rating"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&out); err != nil {
+		return "", err
+	}
+	return strings.ToUpper(out.QualityRating), nil
+}
+
+// QualityValue maps a rating to the gauge value (GREEN=2, YELLOW=1, RED=0, unknown=-1).
+func QualityValue(r string) float64 {
+	switch strings.ToUpper(r) {
+	case "GREEN", "HIGH":
+		return 2
+	case "YELLOW", "MEDIUM":
+		return 1
+	case "RED", "LOW":
+		return 0
+	}
+	return -1
 }

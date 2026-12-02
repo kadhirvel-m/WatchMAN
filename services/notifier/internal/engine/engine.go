@@ -40,13 +40,15 @@ type Config struct {
 
 // Engine wires ports together.
 type Engine struct {
-	Jobs    ports.JobStore
-	State   ports.StateStore
-	Dir     ports.Directory
-	WA      ports.WhatsApp
-	SMS     ports.SMS
-	Voice   ports.Voice
-	Push    ports.Push
+	Jobs  ports.JobStore
+	State ports.StateStore
+	Dir   ports.Directory
+	WA    ports.WhatsApp
+	SMS   ports.SMS
+	Voice ports.Voice
+	Push  ports.Push
+	// PushBy routes push targets by platform (expo, fcm); falls back to Push.
+	PushBy  map[string]ports.Push
 	Media   ports.Media
 	Pub     ports.Publisher
 	Clock   clock.Clock

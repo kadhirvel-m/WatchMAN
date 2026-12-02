@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.watchman.in/v1/cmd.clip.ready.json",
   "title": "CmdClipReady",
-  "description": "Subject wm.cmd.clip.ready.<tenant_id>. Producer stream-gateway; consumers requester(s), gateway. sha256 = evidence integrity (P08). Unknown additional properties MUST be ignored by consumers (forward compatibility).",
+  "description": "Subject wm.cmd.clip.ready.<tenant_id> (stream WM_CTRL, limits retention 24h, fan-out). Producer stream-gateway; consumers gateway (durable gateway-clip-ready), ai-brain/vision-worker (ephemeral ordered). Unknown additional properties MUST be ignored by consumers (forward compatibility).",
   "type": "object",
   "required": [
     "schema_version",
@@ -109,6 +109,31 @@
         "null"
       ],
       "maxLength": 2000
+    },
+    "quality_served": {
+      "type": "string",
+      "enum": [
+        "main",
+        "sub"
+      ]
+    },
+    "coverage_ratio": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Fraction of the requested window present in the clip."
+    },
+    "requested_from": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "requested_to": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
     }
   },
   "additionalProperties": true,

@@ -76,6 +76,12 @@ func (a *App) HandleCameraHealth(ctx context.Context, subjectTenant string, raw 
 				return err
 			}
 		}
+		if h.PtsDriftMs != nil {
+			// R6/R9 (V07): persist the recorder clock drift reported by stream-gateway.
+			if err := a.persistClockOffset(ctx, h.TenantID, cams[0].Str("recorder_id"), *h.PtsDriftMs); err != nil {
+				return err
+			}
+		}
 		if h.Status == "auth_failed" && prev != "auth_failed" {
 			// V02: count on the recorder so stream-gateway stops after 3 (it reads auth_failures).
 			if rid := cams[0].Str("recorder_id"); rid != "" {
@@ -200,11 +206,11 @@ func (a *App) applyHealthAction(ctx context.Context, h contracts.HealthCamera, a
 			if _, err := a.Store.Update(ctx, tables.Alerts, ports.Query{TenantIDs: []string{h.TenantID}, Filters: []ports.Filter{{Col: "id", Op: ports.OpEq, Val: al.Str("id")}}}, set); err != nil {
 				return nil, err
 			}
-			id := al.Str("id")
-			pubs = append(pubs, func(ctx context.Context) error {
-				return a.Publish(ctx, "wm.alert.ack."+h.TenantID, "resolve-"+id, map[string]any{"schema_version": 1, "tenant_id": h.TenantID, "alert_id": id,
-					"user_id": SystemUserID, "action": "ack", "via": "api", "at": now.Format(time.RFC3339Nano), "note": "auto-resolved: " + act.Reason})
-			})
+			pub, err := a.recordResolve(ctx, h.TenantID, al.Str("id"), SystemUserID, "system", "auto-resolved: "+act.Reason)
+			if err != nil {
+				return nil, err
+			}
+			pubs = append(pubs, pub)
 		}
 		return pubs, nil
 	}
@@ -265,4 +271,25 @@ func (a *App) SweepOfflineCameras(ctx context.Context) (int, error) {
 		n += len(acts)
 	}
 	return n, nil
+}
+
+// ClockOffsetMinDelta avoids rewriting recorders for jitter-level drift changes.
+const ClockOffsetMinDelta = 100 // ms
+
+// persistClockOffset stores pts_drift_ms into recorders.clock_offset_ms (an
+// operational column: no config_version bump / audit, migration 0017).
+func (a *App) persistClockOffset(ctx context.Context, tenantID, recorderID string, drift int64) error {
+	if recorderID == "" {
+		return nil
+	}
+	q := ports.Query{TenantIDs: []string{tenantID}, Filters: []ports.Filter{{Col: "id", Op: ports.OpEq, Val: recorderID}}, Limit: 1}
+	recs, err := a.Store.Find(ctx, tables.Recorders, q)
+	if err != nil || len(recs) == 0 {
+		return err
+	}
+	if d := recs[0].Int("clock_offset_ms") - drift; d < ClockOffsetMinDelta && d > -ClockOffsetMinDelta {
+		return nil
+	}
+	_, err = a.Store.Update(ctx, tables.Recorders, ports.Query{TenantIDs: []string{tenantID}, Filters: q.Filters}, ports.Row{"clock_offset_ms": drift})
+	return err
 }

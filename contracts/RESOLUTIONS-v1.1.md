@@ -1,5 +1,7 @@
 # Contract v1.1: binding resolutions (supersede README.md where they conflict)
 
+> Changelog only: every resolution below is folded into `contracts/README.md` (the single source of truth, v1.1).
+
 Decided by the orchestrator after all builders reported (see docs/enterprise/PENDING_CONTRACT_CHANGES.md). Every service MUST conform.
 
 ## R1. NATS streams

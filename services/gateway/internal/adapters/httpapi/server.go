@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -54,6 +55,10 @@ type Options struct {
 	WhatsAppAppSecret   []byte
 	RazorpaySecret      []byte
 	Version             string
+	// InternalTokens are accepted as Bearer on /internal/* (WM_INTERNAL_API_TOKEN,
+	// and WM_MEDIA_FETCH_TOKEN for the media endpoint). Empty = /internal disabled.
+	InternalToken   string
+	MediaFetchToken string
 }
 
 // Server wires handlers to the application.
@@ -298,7 +303,7 @@ func (s *Server) cors(next http.Handler) http.Handler {
 			h.Set("Access-Control-Expose-Headers", "X-Request-Id, ETag, Location, Retry-After")
 			if r.Method == http.MethodOptions && r.Header.Get("Access-Control-Request-Method") != "" {
 				h.Set("Access-Control-Allow-Methods", "GET, POST, PATCH, PUT, DELETE, OPTIONS")
-				h.Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Idempotency-Key, If-Match, X-API-Key, X-Request-Id, traceparent")
+				h.Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Idempotency-Key, If-Match, X-API-Key, X-Request-Id, X-WM-Tenant-Id, X-WM-View-As, X-WM-Client, traceparent")
 				h.Set("Access-Control-Max-Age", "600")
 				w.WriteHeader(http.StatusNoContent)
 				return
@@ -407,6 +412,25 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 			p = pr
 		}
 		s.lockout.Success(ip)
+		if va := r.Header.Get("X-WM-View-As"); va != "" {
+			// R7: support read-only view-as (platform:impersonate, audited at start).
+			if p.Method == domain.AuthAPIKey {
+				s.fail(w, r, problem.Forbidden("X-WM-View-As requires a staff user session"))
+				return
+			}
+			target, v, err := s.App.ResolveViewAs(ctx, p, va)
+			if err != nil {
+				s.fail(w, r, err)
+				return
+			}
+			if r.Method != http.MethodGet && r.Method != http.MethodHead {
+				s.fail(w, r, &problem.Error{Kind: problem.KindForbidden, Code: "view_as_read_only", Detail: "view-as sessions are read-only"})
+				return
+			}
+			ctx = logx.With(ctx, logx.From(ctx).With("impersonation_id", v.ID, "impersonated_user_id", v.TargetID, "actor_user_id", p.UserID))
+			w.Header().Set("X-WM-View-As-User", v.TargetID)
+			p = target
+		}
 		key := "u:" + p.UserID
 		if p.Method == domain.AuthAPIKey {
 			key = "k:" + p.APIKeyID
@@ -418,6 +442,67 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r.WithContext(app.WithPrincipal(ctx, p)))
 	})
+}
+
+// activeTenant applies the X-WM-Tenant-Id header (R7): it becomes the
+// tenant_id query parameter when none is given; a conflicting tenant_id is 422.
+func (s *Server) activeTenant(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := strings.TrimSpace(r.Header.Get("X-WM-Tenant-Id"))
+		if h == "" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		n, err := ids.Normalize(h)
+		if err != nil {
+			s.fail(w, r, problem.Validation("tenant_id", "X-WM-Tenant-Id must be a UUID"))
+			return
+		}
+		q := r.URL.Query()
+		if cur := q.Get("tenant_id"); cur != "" && !strings.EqualFold(cur, n) {
+			s.fail(w, r, problem.Validation("tenant_id", "tenant_id query parameter conflicts with X-WM-Tenant-Id"))
+			return
+		}
+		q.Set("tenant_id", n)
+		r2 := r.Clone(r.Context())
+		r2.URL.RawQuery = q.Encode()
+		next.ServeHTTP(w, r2)
+	})
+}
+
+// internalAuth guards /internal/* with a shared bearer token (contract v1.1 R5),
+// compared in constant time. Without a configured token the endpoints are off.
+func (s *Server) internalAuth(tokens ...string) func(http.Handler) http.Handler {
+	var allowed [][]byte
+	for _, t := range tokens {
+		if t != "" {
+			allowed = append(allowed, []byte(t))
+		}
+	}
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if len(allowed) == 0 {
+				s.fail(w, r, problem.Unavailable("internal API disabled (WM_INTERNAL_API_TOKEN not set)", nil))
+				return
+			}
+			tok, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+			valid := false
+			if ok {
+				for _, a := range allowed {
+					if subtle.ConstantTimeCompare([]byte(strings.TrimSpace(tok)), a) == 1 {
+						valid = true
+					}
+				}
+			}
+			if !valid {
+				s.App.Metrics.AuthFailures.WithLabelValues("internal_token").Inc()
+				w.Header().Set("WWW-Authenticate", `Bearer realm="watchman-internal"`)
+				s.fail(w, r, problem.Unauthorized("invalid internal token"))
+				return
+			}
+			next.ServeHTTP(w, r.WithContext(app.WithPrincipal(r.Context(), app.SystemPrincipal())))
+		})
+	}
 }
 
 func firstNonEmpty(xs ...string) string {

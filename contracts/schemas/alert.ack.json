@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.watchman.in/v1/alert.ack.json",
   "title": "AlertAck",
-  "description": "Subject wm.alert.ack.<tenant_id>. Producer gateway (WhatsApp button / web / mobile); consumer notifier (stops escalation). Unknown additional properties MUST be ignored by consumers (forward compatibility).",
+  "description": "Subject wm.alert.ack.<tenant_id>. Producers gateway (WhatsApp button / web / mobile / auto-resolve) and ai-brain (assistant acks); consumer notifier (stop escalation). Unknown additional properties MUST be ignored by consumers (forward compatibility).",
   "type": "object",
   "required": [
     "schema_version",
@@ -45,8 +45,10 @@
         "ack",
         "false_alarm",
         "real_incident",
-        "escalate"
-      ]
+        "escalate",
+        "resolve"
+      ],
+      "description": "resolve closes the alert and stops escalation; auto-resolve (e.g. site back online) uses action=resolve with via=system and the nil user id."
     },
     "via": {
       "type": "string",
@@ -54,8 +56,10 @@
         "whatsapp",
         "web",
         "mobile",
-        "api"
-      ]
+        "api",
+        "system"
+      ],
+      "description": "ai-brain assistant acks use via=whatsapp (the channel the user replied on); system = automated (auto-resolve)."
     },
     "at": {
       "type": "string",

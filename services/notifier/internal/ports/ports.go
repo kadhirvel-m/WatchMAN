@@ -35,7 +35,6 @@ type Job struct {
 	AlertID    string                  `json:"alert_id,omitempty"`
 	UserID     string                  `json:"user_id,omitempty"`
 	Phone      string                  `json:"phone,omitempty"`
-	PushToken  string                  `json:"push_token,omitempty"`
 	Channel    string                  `json:"channel"`
 	Locale     string                  `json:"locale"`
 	Level      int                     `json:"level"`
@@ -90,7 +89,21 @@ type NotifyPolicy struct {
 	MaxAlertsPerHour int
 	OptedOut         bool
 	PhoneInvalid     bool
-	PushTokens       []string
+	PushTargets      []PushTarget
+}
+
+// PushTarget is one active row of public.push_subscriptions.
+type PushTarget struct {
+	ID       string            `json:"id"`
+	Platform string            `json:"platform"` // expo | fcm | apns | webpush
+	Token    string            `json:"token"`
+	Keys     map[string]string `json:"keys,omitempty"`
+}
+
+// PushRevoker marks push subscriptions revoked when a provider reports the
+// token unregistered (optional Directory capability).
+type PushRevoker interface {
+	RevokePush(ctx context.Context, subscriptionID, reason string) error
 }
 
 // Directory resolves policies and opt-outs (Postgres, cached).
