@@ -96,6 +96,20 @@ impl SecretUrl {
         self.full.expose()
     }
 
+    /// The same URL with its host replaced (destination pinning, see
+    /// `dest_guard`). Credentials and scrub fragments are preserved.
+    pub fn map_host(&self, host: &str) -> Option<Self> {
+        let swap = |u: &str| -> Option<String> {
+            let (s, e) = crate::dest_guard::host_range(u)?;
+            Some(format!("{}{}{}", &u[..s], host, &u[e..]))
+        };
+        Some(Self {
+            full: Secret::new(swap(self.full.expose())?),
+            redacted: swap(&self.redacted)?,
+            scrub: self.scrub.clone(),
+        })
+    }
+
     pub fn redacted(&self) -> &str {
         &self.redacted
     }

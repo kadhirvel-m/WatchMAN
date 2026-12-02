@@ -31,6 +31,7 @@ pub struct Metrics {
     pub spool_messages: IntGauge,
     pub spool_bytes: IntGauge,
     pub spool_dropped: prometheus::IntCounter,
+    pub dest_blocked: prometheus::IntCounter,
     pub bus_publish: IntCounterVec,
     pub mjpeg_clients: IntGaugeVec,
     pub http_requests: IntCounterVec,
@@ -240,6 +241,14 @@ impl Metrics {
                 prometheus::IntCounter::with_opts(opts!(
                     "spool_dropped_total",
                     "Spooled messages dropped because the spool was full"
+                ))
+                .expect("metric"),
+            ),
+            dest_blocked: reg(
+                &r,
+                prometheus::IntCounter::with_opts(opts!(
+                    "dest_blocked_total",
+                    "Camera connections refused by the destination (SSRF) policy"
                 ))
                 .expect("metric"),
             ),

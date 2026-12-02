@@ -267,12 +267,17 @@ func (b *Bus) handle(parent context.Context, consumer string, m jetstream.Msg, h
 	outcome := "ok"
 	switch {
 	case err == nil:
-		_ = m.Ack()
+		if aerr := m.Ack(); aerr != nil {
+			// SF-07: processed but not acked -> one idempotent redelivery; make it visible.
+			outcome = "ack_failed"
+			b.Log.WarnContext(ctx, "ack failed; message will be redelivered (handlers are idempotent)", "consumer", consumer, "subject", m.Subject(), "err", aerr)
+		}
 	case (b.Permanent != nil && b.Permanent(err)) || attempts >= MaxDeliver:
 		outcome = "dlq"
 		b.Log.ErrorContext(ctx, "message dead-lettered", "consumer", consumer, "subject", m.Subject(), "attempts", attempts, "err", err)
 		if derr := b.DeadLetter(ctx, consumer, m, err, int(attempts)); derr != nil {
-			b.Log.ErrorContext(ctx, "dlq publish failed; will redeliver", "err", derr)
+			// At max_deliver the server will not redeliver: the message is lost unless the DLQ recovers.
+			b.Log.ErrorContext(ctx, "dlq publish failed; redelivery only if attempts remain", "consumer", consumer, "subject", m.Subject(), "attempts", attempts, "err", derr)
 			_ = m.Nak()
 			outcome = "dlq_failed"
 			break

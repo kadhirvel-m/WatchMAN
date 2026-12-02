@@ -90,10 +90,9 @@ make docker                      # distroless, non-root
 
 ## Known limitations
 
-* APNs and Web Push targets are resolved but not yet delivered (no APNs/VAPID adapter); Expo and FCM are.
-
 * WhatsApp templates (`wm_alert_v1`, `wm_alert_text_v1`, `wm_notice_v1`, `wm_digest_v1`, en + ta) must be created and
   approved in Meta Business Manager with the body parameters listed in `templates/catalog.json`.
-* Push requires device tokens in `alert.raise.recipients[].push_token`; the database has no device-token table yet.
+* Push targets come from `public.push_subscriptions` (Expo, FCM, APNs, Web Push are all delivered). APNs needs the team's
+  `.p8` key and Web Push needs a VAPID key pair in production; delivery to real devices has only been tested against fakes.
 * The per-recipient hourly cap is tracked per replica.
-* Real provider credentials (Meta, Exotel/Twilio, FCM/Expo) are required for end-to-end delivery; tests use fakes.
+* Real provider credentials (Meta, Exotel/Twilio, FCM/Expo, APNs, VAPID) are required for end-to-end delivery; tests use fakes.

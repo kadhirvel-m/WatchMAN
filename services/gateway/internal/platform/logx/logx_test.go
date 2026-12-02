@@ -20,3 +20,24 @@ func TestJSONLogAndRedaction(t *testing.T) {
 		t.Fatal("secret or full phone leaked")
 	}
 }
+
+func TestSA04_PhoneNumbersMaskedInLogs(t *testing.T) {
+	var buf bytes.Buffer
+	l := New("svc", "info", &buf)
+	l.Info("send failed", "phone_e164", "+919876543210", "to", "+14155550123",
+		"error", "provider rejected recipient +919876543210 (wa 919812345678)", "camera_id", "c1", "count", 3)
+	out := buf.String()
+	for _, leak := range []string{"9876543210", "4155550123", "919812345678"} {
+		if strings.Contains(out, leak) {
+			t.Fatalf("phone leaked: %s", out)
+		}
+	}
+	for _, want := range []string{"3210", "0123", "5678", `"camera_id":"c1"`} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("missing %q in %s", want, out)
+		}
+	}
+	if ScrubPhones("no numbers 2026-12-02 12345") != "no numbers 2026-12-02 12345" {
+		t.Fatal("non-phone text changed")
+	}
+}

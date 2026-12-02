@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"github.com/watchman/gateway/internal/platform/netguard"
 	"strings"
 	"time"
 
@@ -457,6 +458,13 @@ func validateCredentials(ctx context.Context, a *App, op Op, tenantID string, bo
 	if op == OpDelete {
 		return nil
 	}
+	if h := body.Str("host"); h != "" {
+		// SSRF (security audit SA-02): the stream-gateway dials this host from inside the cluster.
+		if err := a.netGuard().CheckLiteral(ctx, h); err != nil {
+			return problem.Validation("recorder.host_not_allowed", "recorder host is not an allowed destination",
+				problem.FieldError{Field: "host", Message: err.Error()})
+		}
+	}
 	if _, ok := body["credentials"]; ok {
 		body["credentials_updated_at"] = a.Now()
 		body["auth_failures"] = int64(0) // V02: retries resume only after a credential change
@@ -488,6 +496,17 @@ func validateCamera(ctx context.Context, a *App, op Op, tenantID string, body, e
 		if s := body.Str(k); s != "" && (strings.Contains(strings.ToLower(s), "password=") || strings.Contains(s, "@")) {
 			return problem.Validation("camera.credentials_in_url", "RTSP urls must not contain credentials; use the write-only credentials field",
 				problem.FieldError{Field: k, Message: "contains credentials"})
+		}
+		if s := body.Str(k); s != "" {
+			// SSRF (security audit SA-02): the stream-gateway dials this URL from inside the cluster.
+			h, ok := netguard.HostOfURL(s)
+			if !ok {
+				return problem.Validation("camera.invalid_url", "RTSP url has no host", problem.FieldError{Field: k, Message: "no host"})
+			}
+			if err := a.netGuard().CheckLiteral(ctx, h); err != nil {
+				return problem.Validation("camera.host_not_allowed", "RTSP url host is not an allowed destination",
+					problem.FieldError{Field: k, Message: err.Error()})
+			}
 		}
 	}
 	if _, ok := body["credentials"]; ok {

@@ -5,6 +5,7 @@ package app
 import (
 	"context"
 	"errors"
+	"github.com/watchman/gateway/internal/platform/netguard"
 	"log/slog"
 	"strings"
 	"time"
@@ -67,6 +68,17 @@ type App struct {
 	DLQ       ports.DLQReplayer
 	Uploader  ports.ObjectUploader
 	Snapshots ports.SnapshotSource
+	// NetGuard is the outbound-destination (SSRF) policy for tenant-supplied
+	// hosts; nil means netguard.Default().
+	NetGuard *netguard.Guard
+}
+
+// netGuard returns the configured SSRF policy or the default one.
+func (a *App) netGuard() *netguard.Guard {
+	if a.NetGuard != nil {
+		return a.NetGuard
+	}
+	return netguard.Default()
 }
 
 // New builds the App with defaults applied.

@@ -53,3 +53,36 @@ func TestConfigRejects(t *testing.T) {
 		t.Fatalf("dev memory config: %v", err)
 	}
 }
+
+func TestStreamGatewayShardsEnv(t *testing.T) {
+	cases := []struct {
+		name    string
+		env     map[string]string
+		want    int
+		wantErr bool
+	}{
+		{"default", nil, 1, false},
+		{"canonical", map[string]string{"WM_STREAM_GATEWAY_SHARDS": "3"}, 3, false},
+		{"legacy alias", map[string]string{"WM_STREAM_GATEWAY_REPLICAS": "4"}, 4, false},
+		{"both agree", map[string]string{"WM_STREAM_GATEWAY_SHARDS": "2", "WM_STREAM_GATEWAY_REPLICAS": "2"}, 2, false},
+		{"both disagree", map[string]string{"WM_STREAM_GATEWAY_SHARDS": "2", "WM_STREAM_GATEWAY_REPLICAS": "3"}, 0, true},
+		{"zero rejected", map[string]string{"WM_STREAM_GATEWAY_SHARDS": "0"}, 0, true},
+		{"too many", map[string]string{"WM_STREAM_GATEWAY_SHARDS": "257"}, 0, true},
+	}
+	for _, tc := range cases {
+		m := base()
+		for k, v := range tc.env {
+			m[k] = v
+		}
+		c, err := Load(envcfg.FromMap(m))
+		if tc.wantErr {
+			if err == nil {
+				t.Errorf("%s: expected error", tc.name)
+			}
+			continue
+		}
+		if err != nil || c.StreamGatewayN != tc.want {
+			t.Errorf("%s: got %d, %v; want %d", tc.name, c.StreamGatewayN, err, tc.want)
+		}
+	}
+}

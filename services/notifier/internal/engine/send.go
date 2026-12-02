@@ -251,8 +251,18 @@ func (e *Engine) processDigest(ctx context.Context, j ports.Job) error {
 	if sendErr != nil {
 		pe, _ := ports.AsProviderError(sendErr)
 		if (pe == nil || !pe.Permanent) && j.Attempt < domain.MaxAttempts {
+			lost := 0
 			for _, it := range items {
-				_, _ = e.State.AddDigest(ctx, j.UserID, it)
+				if _, err := e.State.AddDigest(ctx, j.UserID, it); err != nil {
+					lost++
+				}
+			}
+			if lost > 0 {
+				// Silent-failure hunt 2026-12 (SF-01): items that cannot be re-queued would
+				// otherwise vanish without a trace; surface them to ops (DLQ metric -> alert).
+				e.Metrics.DLQ.WithLabelValues("digest_requeue_failed").Add(float64(lost))
+				e.Log.ErrorContext(ctx, "digest items could not be re-queued after a failed send; they will not be retried",
+					"user_id", j.UserID, "lost", lost, "items", len(items), "err", sendErr)
 			}
 			d, _ := domain.NextRetry(j.Attempt, 0)
 			j.Attempt++
@@ -333,8 +343,12 @@ func (e *Engine) processChat(ctx context.Context, j ports.Job) error {
 			return e.Jobs.Put(ctx, j)
 		}
 		e.Metrics.DLQ.WithLabelValues("chat_failed").Inc()
-		_ = e.Pub.Publish(ctx, "wm.dlq.wm.chat.outbound."+j.TenantID, "", map[string]any{"schema_version": 1, "tenant_id": nilIfEmpty(j.TenantID), "origin_subject": "wm.chat.outbound." + j.TenantID,
-			"consumer": "notifier-chat", "error": truncate(sendErr.Error(), 3900), "attempts": j.Attempt, "payload": m, "at": e.now().Format(time.RFC3339Nano)})
+		if err := e.Pub.Publish(ctx, "wm.dlq.wm.chat.outbound."+j.TenantID, "", map[string]any{"schema_version": 1, "tenant_id": nilIfEmpty(j.TenantID), "origin_subject": "wm.chat.outbound." + j.TenantID,
+			"consumer": "notifier-chat", "error": truncate(sendErr.Error(), 3900), "attempts": j.Attempt, "payload": m, "at": e.now().Format(time.RFC3339Nano)}); err != nil {
+			// SF-02: the reply is now lost; make that visible instead of dropping it silently.
+			e.Metrics.DLQ.WithLabelValues("dlq_publish_failed").Inc()
+			e.Log.ErrorContext(ctx, "assistant reply undeliverable and DLQ publish failed", "tenant_id", j.TenantID, "job_id", j.ID, "err", err, "send_err", sendErr)
+		}
 	} else {
 		e.Metrics.Sends.WithLabelValues("whatsapp", "chat").Inc()
 	}

@@ -300,7 +300,11 @@ func (a *App) republish(ctx context.Context, alert ports.Row) error {
 			levels = append(levels, EscalationLevel{Level: int(toF(m["level"])), AfterS: int(toF(m["after_s"])), Channels: toStrings(m["channels"])})
 		}
 	}
-	site, cam, _ := a.siteAndCamera(ctx, spec.TenantID, spec.SiteID, spec.CameraID)
+	site, cam, err := a.siteAndCamera(ctx, spec.TenantID, spec.SiteID, spec.CameraID)
+	if err != nil {
+		// SF-04: deliver the alert anyway (safety first) but without site/camera names; make it visible.
+		a.Log.WarnContext(ctx, "alert raised without site/camera names: lookup failed", "tenant_id", spec.TenantID, "alert_id", alert.Str("id"), "err", err)
+	}
 	return a.Publish(ctx, "wm.alert.raise."+spec.TenantID, alert.Str("id"), a.alertRaisePayload(ctx, alert, rs, levels, spec, site, cam))
 }
 

@@ -4,6 +4,7 @@ package config
 import (
 	"encoding/base64"
 	"encoding/hex"
+	"github.com/watchman/gateway/internal/platform/netguard"
 	"net"
 	"net/url"
 	"strings"
@@ -39,11 +40,14 @@ type Config struct {
 	AIBrainURL       string
 	StreamGatewayURL string
 	StreamGatewayN   int
-	WhatsAppAPIBase  string
-	WhatsAppToken    string
-	MediaMaxBytes    int64
-	DetentionLimit   time.Duration
-	VisitPairWindow  time.Duration
+	// DestDenyCIDRs / DestAllowCIDRs: SSRF policy for tenant-supplied hosts (netguard).
+	DestDenyCIDRs   string
+	DestAllowCIDRs  string
+	WhatsAppAPIBase string
+	WhatsAppToken   string
+	MediaMaxBytes   int64
+	DetentionLimit  time.Duration
+	VisitPairWindow time.Duration
 
 	SupabaseURL            string
 	SupabaseServiceRoleKey string
@@ -105,6 +109,28 @@ func decodeKey(s string) []byte {
 	return []byte(s)
 }
 
+// streamGatewayShards reads the stream-gateway shard count. WM_STREAM_GATEWAY_SHARDS
+// is the canonical name (shared with stream-gateway, vision-worker and the NATS
+// bootstrap via ConfigMap wm-common); WM_STREAM_GATEWAY_REPLICAS is accepted as a
+// legacy alias. When both are set they must agree, otherwise live snapshots would
+// be routed to a shard that does not own the camera.
+func streamGatewayShards(r *envcfg.Reader) int {
+	const unset = -1
+	shards := r.Int("WM_STREAM_GATEWAY_SHARDS", unset)
+	replicas := r.Int("WM_STREAM_GATEWAY_REPLICAS", unset)
+	switch {
+	case shards != unset && replicas != unset && shards != replicas:
+		r.Fail("WM_STREAM_GATEWAY_SHARDS (%d) and legacy WM_STREAM_GATEWAY_REPLICAS (%d) disagree", shards, replicas)
+		return shards
+	case shards != unset:
+		return shards
+	case replicas != unset:
+		return replicas
+	default:
+		return 1
+	}
+}
+
 // Load reads configuration from the environment via r.
 func Load(r *envcfg.Reader) (Config, error) {
 	c := Config{
@@ -128,7 +154,9 @@ func Load(r *envcfg.Reader) (Config, error) {
 		MediaFetchToken:        r.String("WM_MEDIA_FETCH_TOKEN", ""),
 		AIBrainURL:             strings.TrimSuffix(r.String("WM_AI_BRAIN_URL", ""), "/"),
 		StreamGatewayURL:       r.String("WM_STREAM_GATEWAY_URL", ""),
-		StreamGatewayN:         r.Int("WM_STREAM_GATEWAY_REPLICAS", 1),
+		StreamGatewayN:         streamGatewayShards(r),
+		DestDenyCIDRs:          r.String("WM_DEST_DENY_CIDRS", netguard.DefaultDeny),
+		DestAllowCIDRs:         r.String("WM_DEST_ALLOW_CIDRS", netguard.DefaultAllow),
 		WhatsAppAPIBase:        strings.TrimSuffix(r.String("WM_WHATSAPP_API_BASE", "https://graph.facebook.com/v21.0"), "/"),
 		WhatsAppToken:          r.String("WM_WHATSAPP_TOKEN", ""),
 		MediaMaxBytes:          int64(r.Int("WM_MEDIA_MAX_BYTES", 16<<20)),
@@ -232,8 +260,11 @@ func Load(r *envcfg.Reader) (Config, error) {
 	if c.MediaFetchToken != "" && len(c.MediaFetchToken) < 32 {
 		r.Fail("WM_MEDIA_FETCH_TOKEN must be at least 32 characters")
 	}
+	if _, err := netguard.New(c.DestDenyCIDRs, c.DestAllowCIDRs); err != nil {
+		r.Fail("WM_DEST_DENY_CIDRS / WM_DEST_ALLOW_CIDRS: %v", err)
+	}
 	if c.StreamGatewayN < 1 || c.StreamGatewayN > 256 {
-		r.Fail("WM_STREAM_GATEWAY_REPLICAS must be within [1,256]")
+		r.Fail("WM_STREAM_GATEWAY_SHARDS must be within [1,256]")
 	}
 	if c.DetentionLimit <= 0 {
 		r.Fail("WM_DETENTION_LIMIT must be positive")

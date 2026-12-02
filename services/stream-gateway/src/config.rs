@@ -46,7 +46,11 @@ struct Raw {
     nats_clip_consumer: String,
     nats_auto_create: bool,
     worker_index: Option<u32>,
-    worker_count: u32,
+    worker_count: Option<u32>,
+    /// Shared wm-common name for the shard count (R9). Alias of `WM_WORKER_COUNT`.
+    stream_gateway_shards: Option<u32>,
+    dest_deny_cidrs: Option<String>,
+    dest_allow_cidrs: Option<String>,
     supabase_url: Option<String>,
     supabase_service_role_key: Option<String>,
     storage_bucket: String,
@@ -102,7 +106,10 @@ impl Default for Raw {
             nats_clip_consumer: "stream-gateway-clip-request".into(),
             nats_auto_create: false,
             worker_index: None,
-            worker_count: 1,
+            worker_count: None,
+            stream_gateway_shards: None,
+            dest_deny_cidrs: None,
+            dest_allow_cidrs: None,
             supabase_url: None,
             supabase_service_role_key: None,
             storage_bucket: "clips".into(),
@@ -164,6 +171,8 @@ pub struct Config {
     pub nats_auto_create: bool,
     /// Camera ownership (R9): this replica owns `fnv1a(camera_id) % count == index`.
     pub shard: crate::shard::Shard,
+    /// SSRF policy for outbound RTSP (`WM_DEST_DENY_CIDRS` / `WM_DEST_ALLOW_CIDRS`).
+    pub dest_policy: crate::dest_guard::DestPolicy,
     pub supabase_url: Option<String>,
     pub supabase_service_role_key: Option<Secret>,
     pub storage_bucket: String,
@@ -266,13 +275,27 @@ impl Config {
                 "WM_INTERNAL_API_TOKEN / WM_INTERNAL_TOKEN must be at least 32 characters",
             ));
         }
-        if !(1..=64).contains(&raw.worker_count) {
+        // WM_WORKER_COUNT is the service-local name; WM_STREAM_GATEWAY_SHARDS is the
+        // wm-common name shared with the gateway, vision-worker and the NATS bootstrap.
+        // Either may be set; if both are set they must agree (a mismatch would make this
+        // replica claim cameras whose clip requests land on another shard's durable).
+        let worker_count = match (raw.worker_count, raw.stream_gateway_shards) {
+            (Some(a), Some(b)) if a != b => {
+                return Err(invalid(
+                    "WM_WORKER_COUNT and WM_STREAM_GATEWAY_SHARDS disagree",
+                ));
+            }
+            (Some(a), _) => a,
+            (None, Some(b)) => b,
+            (None, None) => 1,
+        };
+        if !(1..=64).contains(&worker_count) {
             return Err(invalid("WM_WORKER_COUNT must be 1..=64"));
         }
         let worker_index = match raw.worker_index {
-            Some(i) if i < raw.worker_count => i,
+            Some(i) if i < worker_count => i,
             Some(_) => return Err(invalid("WM_WORKER_INDEX must be < WM_WORKER_COUNT")),
-            None if raw.worker_count == 1 => 0,
+            None if worker_count == 1 => 0,
             None => {
                 return Err(invalid(
                     "WM_WORKER_INDEX is required when WM_WORKER_COUNT > 1",
@@ -287,6 +310,20 @@ impl Config {
         {
             return Err(invalid("WM_NATS_CLIP_CONSUMER has invalid characters"));
         }
+        let dest_policy = crate::dest_guard::DestPolicy {
+            deny: crate::dest_guard::parse_list(
+                raw.dest_deny_cidrs
+                    .as_deref()
+                    .unwrap_or(crate::dest_guard::DEFAULT_DENY),
+            )
+            .map_err(|_| invalid("WM_DEST_DENY_CIDRS must be a comma-separated CIDR list"))?,
+            allow: crate::dest_guard::parse_list(
+                raw.dest_allow_cidrs
+                    .as_deref()
+                    .unwrap_or(crate::dest_guard::DEFAULT_ALLOW),
+            )
+            .map_err(|_| invalid("WM_DEST_ALLOW_CIDRS must be a comma-separated CIDR list"))?,
+        };
         let database_url = non_empty(raw.database_url).map(Secret::new);
         match raw.camera_source {
             CameraSourceKind::Postgres if database_url.is_none() => {
@@ -400,8 +437,9 @@ impl Config {
             nats_auto_create: raw.nats_auto_create,
             shard: crate::shard::Shard {
                 index: worker_index,
-                count: raw.worker_count,
+                count: worker_count,
             },
+            dest_policy,
             supabase_url,
             supabase_service_role_key: supabase_key,
             storage_bucket: raw.storage_bucket,
@@ -458,6 +496,72 @@ mod tests {
         assert_eq!(c.segment_seconds, 2);
         assert_eq!(c.max_clip, Duration::from_secs(120));
         assert_eq!(c.camera_quota_bytes, 1024 * 1024 * 1024);
+    }
+
+    #[test]
+    fn test_SA02_dest_policy_config() {
+        let base = [
+            ("WM_INTERNAL_API_TOKEN", TOKEN),
+            ("WM_CAMERA_SOURCE", "file"),
+            ("WM_CAMERAS_FILE", "/etc/cams.json"),
+        ];
+        let c = Config::from_pairs(base).unwrap();
+        assert_eq!(c.dest_policy, crate::dest_guard::DestPolicy::default());
+        let c = Config::from_pairs(base.into_iter().chain([
+            ("WM_DEST_DENY_CIDRS", "10.0.0.0/8"),
+            ("WM_DEST_ALLOW_CIDRS", ""),
+        ]))
+        .unwrap();
+        assert!(
+            c.dest_policy
+                .check_ip("10.200.0.1".parse().unwrap())
+                .is_err()
+        );
+        assert!(
+            Config::from_pairs(
+                base.into_iter()
+                    .chain([("WM_DEST_DENY_CIDRS", "10.0.0.0/99")])
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn test_R9_stream_gateway_shards_alias() {
+        let base = [
+            ("WM_INTERNAL_API_TOKEN", TOKEN),
+            ("WM_CAMERA_SOURCE", "file"),
+            ("WM_CAMERAS_FILE", "/etc/cams.json"),
+        ];
+        // wm-common name alone
+        let c = Config::from_pairs(
+            base.into_iter()
+                .chain([("WM_STREAM_GATEWAY_SHARDS", "4"), ("WM_WORKER_INDEX", "1")]),
+        )
+        .unwrap();
+        assert_eq!((c.shard.index, c.shard.count), (1, 4));
+        // both, agreeing
+        let c = Config::from_pairs(base.into_iter().chain([
+            ("WM_STREAM_GATEWAY_SHARDS", "2"),
+            ("WM_WORKER_COUNT", "2"),
+            ("WM_WORKER_INDEX", "0"),
+        ]))
+        .unwrap();
+        assert_eq!(c.shard.count, 2);
+        // both, disagreeing
+        assert!(
+            Config::from_pairs(base.into_iter().chain([
+                ("WM_STREAM_GATEWAY_SHARDS", "2"),
+                ("WM_WORKER_COUNT", "3"),
+                ("WM_WORKER_INDEX", "0"),
+            ]))
+            .is_err()
+        );
+        // zero rejected
+        assert!(
+            Config::from_pairs(base.into_iter().chain([("WM_STREAM_GATEWAY_SHARDS", "0")]))
+                .is_err()
+        );
     }
 
     #[test]

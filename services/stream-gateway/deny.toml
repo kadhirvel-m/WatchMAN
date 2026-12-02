@@ -5,6 +5,8 @@ all-features = false
 [advisories]
 version = 2
 yanked = "deny"
+# Same reviewed exceptions as .cargo/audit.toml (see the reasons there).
+ignore = ["RUSTSEC-2023-0071", "RUSTSEC-2026-0459", "RUSTSEC-2026-0620", "RUSTSEC-2026-0543"]
 
 [licenses]
 version = 2

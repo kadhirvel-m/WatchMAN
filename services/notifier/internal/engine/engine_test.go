@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	promtestutil "github.com/prometheus/client_golang/prometheus/testutil"
+
 	"github.com/watchman/notifier/internal/adapters/memory"
 	"github.com/watchman/notifier/internal/contracts"
 	"github.com/watchman/notifier/internal/engine"
@@ -574,4 +576,54 @@ func TestMinPushSeverity(t *testing.T) {
 	if n := len(r.prov.ByChannel("push")); n != 1 {
 		t.Fatalf("high alert must be pushed (%d)", n)
 	}
+}
+
+// failingState fails AddDigest after the first n calls (KV outage mid-run).
+type failingState struct {
+	*memory.State
+	allow int
+}
+
+func (f *failingState) AddDigest(ctx context.Context, userID string, it ports.DigestItem) (int, error) {
+	if f.allow <= 0 {
+		return 0, errors.New("kv unavailable")
+	}
+	f.allow--
+	return f.State.AddDigest(ctx, userID, it)
+}
+
+// TestSF01_DigestRequeueFailureIsSurfaced: when a digest send fails and the
+// held items cannot be re-queued, the loss is counted and logged (not silent).
+func TestSF01_DigestRequeueFailureIsSurfaced(t *testing.T) {
+	clk := clock.NewFake(t0)
+	prov := &memory.Providers{}
+	st := &failingState{State: memory.NewState(clk.Now), allow: 2}
+	dir := &memory.Directory{}
+	m := telemetry.NewMetrics("wm_sf01")
+	var logs strings.Builder
+	e := engine.New(engine.Engine{Jobs: memory.NewJobs(clk.Now), State: st, Dir: dir, WA: prov, SMS: memory.SMSPort{P: prov}, Voice: memory.VoicePort{P: prov},
+		Push: memory.PushPort{P: prov}, Media: memory.Media{}, Pub: &memory.Bus{}, Clock: clk, Log: slog.New(slog.NewJSONHandler(&logs, nil)), Metrics: m})
+	ctx := context.Background()
+	dir.Set("", ports.NotifyPolicy{Timezone: "Asia/Kolkata", QuietHours: []ports.QuietWindow{{Start: "18:00", End: "08:00"}}, PassthroughSev: "critical", DigestEnabled: true})
+	_ = e.HandleRaise(ctx, alert(a1, "medium"))
+	_ = e.HandleRaise(ctx, alert("01938c4e-0000-7000-8000-000000000003", "high"))
+	if _, err := e.Tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	prov.Fail = func(ch, _ string) error { return errors.New("meta 500") }
+	clk.Set(time.Date(2026, 12, 2, 2, 31, 0, 0, time.UTC))
+	if _, err := e.Tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := testutilCount(t, m, "digest_requeue_failed"); got == 0 {
+		t.Fatalf("lost digest items must be counted; logs: %s", logs.String())
+	}
+	if !strings.Contains(logs.String(), "could not be re-queued") {
+		t.Fatalf("lost digest items must be logged: %s", logs.String())
+	}
+}
+
+func testutilCount(t *testing.T, m *telemetry.Metrics, reason string) float64 {
+	t.Helper()
+	return promtestutil.ToFloat64(m.DLQ.WithLabelValues(reason))
 }

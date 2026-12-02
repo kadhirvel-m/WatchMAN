@@ -260,7 +260,7 @@ func (a *App) AssistantQuery(ctx context.Context, tenantHint string, raw []byte)
 		}
 		return out, problem.Unavailable("assistant unavailable", err)
 	}
-	return a.signParts(ctx, res), nil
+	return a.signParts(ctx, tenantID, res), nil
 }
 
 // ---------------------------------------------------------------------------
@@ -317,24 +317,16 @@ var (
 	recorderDiscoverV = schema.MustCompile(RecorderDiscoverSchema)
 )
 
-// probeAllowed blocks loopback, link-local (cloud metadata), unspecified and
-// multicast targets (SSRF guard); DVRs live on private site networks reached
-// through site connectors.
-func probeAllowed(host string) error {
-	ips, err := net.DefaultResolver.LookupIPAddr(context.Background(), host)
-	if err != nil || len(ips) == 0 {
-		if ip := net.ParseIP(host); ip != nil {
-			ips = []net.IPAddr{{IP: ip}}
-		} else {
-			return problem.Validation("recorder.host", "host does not resolve")
-		}
+// probeTarget applies the outbound-destination (SSRF) policy (netguard:
+// loopback, link-local/metadata, cluster and office-internal ranges, unless in
+// the WireGuard site allow-list) and returns the IP to dial, so DNS rebinding
+// between the check and the probe cannot redirect it (security audit SA-02).
+func (a *App) probeTarget(ctx context.Context, host string) (string, error) {
+	ip, err := a.netGuard().Resolve(ctx, host)
+	if err != nil {
+		return "", problem.Validation("recorder.host", "host is not an allowed recorder address: "+err.Error())
 	}
-	for _, ip := range ips {
-		if ip.IP.IsLoopback() || ip.IP.IsLinkLocalUnicast() || ip.IP.IsLinkLocalMulticast() || ip.IP.IsUnspecified() || ip.IP.IsMulticast() {
-			return problem.Validation("recorder.host", "host is not an allowed recorder address")
-		}
-	}
-	return nil
+	return ip.String(), nil
 }
 
 // TestRecorder probes one DVR/NVR (stored recorder or ad-hoc host) for
@@ -401,7 +393,8 @@ func (a *App) TestRecorder(ctx context.Context, raw []byte) (map[string]any, err
 	if err := a.Require(ctx, domain.PermCamerasWrite, domain.Target{TenantID: tenantID, SiteID: siteID}); err != nil {
 		return nil, err
 	}
-	if err := probeAllowed(host); err != nil {
+	dialIP, err := a.probeTarget(ctx, host)
+	if err != nil {
 		return nil, err
 	}
 	if a.Prober == nil {
@@ -411,10 +404,10 @@ func (a *App) TestRecorder(ctx context.Context, raw []byte) (map[string]any, err
 	if path == "" {
 		path = rtspPath(vendor, channel, false)
 	}
-	res := a.Prober.Probe(ctx, host, port, path, user, pass)
+	res := a.Prober.Probe(ctx, dialIP, port, path, user, pass)
 	var subOK any
 	if res.AuthOK != nil && *res.AuthOK && str("path") == "" && rtspPath(vendor, channel, true) != path {
-		sub := a.Prober.Probe(ctx, host, port, rtspPath(vendor, channel, true), user, pass)
+		sub := a.Prober.Probe(ctx, dialIP, port, rtspPath(vendor, channel, true), user, pass)
 		subOK = sub.AuthOK != nil && *sub.AuthOK
 	}
 	ok := res.Reachable && res.RTSPStatus > 0 && (res.AuthOK == nil || *res.AuthOK)
@@ -514,10 +507,11 @@ func (a *App) DiscoverRecorders(ctx context.Context, raw []byte) (map[string]any
 		go func() {
 			defer wg.Done()
 			for j := range jobs {
-				if probeAllowed(j.host) != nil {
+				ip, err := a.probeTarget(ctx, j.host)
+				if err != nil {
 					continue
 				}
-				r := a.Prober.Probe(ctx, j.host, j.port, "/", "", "")
+				r := a.Prober.Probe(ctx, ip, j.port, "/", "", "")
 				if r.Reachable {
 					mu.Lock()
 					found = append(found, r)

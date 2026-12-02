@@ -55,7 +55,8 @@ Publishing failures surface to JetStream; redelivery republishes the persisted a
 | `WM_INTERNAL_API_TOKEN` | – (required outside dev) | Bearer for `/internal/*` (R5) and for calls to ai-brain / stream-gateway |
 | `WM_MEDIA_FETCH_TOKEN` | – | extra Bearer accepted by `GET /internal/v1/whatsapp/media/{id}` (R4) |
 | `WM_AI_BRAIN_URL` | – | ai-brain base URL for `POST /assistant/query` |
-| `WM_STREAM_GATEWAY_URL`, `WM_STREAM_GATEWAY_REPLICAS` | –, `1` | template e.g. `http://stream-gateway-{shard}.stream-gateway-headless:8090` (shard = fnv1a32(camera_id) % N) for live snapshots |
+| `WM_STREAM_GATEWAY_URL`, `WM_STREAM_GATEWAY_SHARDS` | –, `1` | template e.g. `http://stream-gateway-{shard}.stream-gateway-headless:8090` (shard = fnv1a32(camera_id) % N) for live snapshots. `WM_STREAM_GATEWAY_SHARDS` is the shared wm-common key (= stream-gateway replicas = NATS bootstrap partitions); legacy `WM_STREAM_GATEWAY_REPLICAS` is still accepted as an alias, and startup fails if both are set and disagree |
+| `WM_DEST_DENY_CIDRS`, `WM_DEST_ALLOW_CIDRS` | k3s pod/service + office server/staff/mgmt VLANs + WireGuard tunnel; `10.200.0.0/16` | SSRF policy (`internal/platform/netguard`) for tenant-supplied hosts: recorder probe/discover dial only checked IPs; camera RTSP URL hosts and recorder hosts are validated on create/update. Loopback, link-local/metadata, unspecified, multicast and bare/internal DNS names (`*.svc`, `*.internal`, `*.local`) are always refused. Same defaults as stream-gateway, which re-checks at connect time |
 | `WM_WHATSAPP_API_BASE`, `WM_WHATSAPP_TOKEN`, `WM_MEDIA_MAX_BYTES` | Graph v21.0, –, 16 MiB | inbound media download for ai-brain |
 | `WM_DETENTION_LIMIT`, `WM_VISIT_PAIR_WINDOW` | `4h`, `72h` | gate visit ledger defaults (rule thresholds `max_hours` / `pairing_window_h` override) |
 | `WM_SUPABASE_URL`, `WM_SUPABASE_SERVICE_ROLE_KEY` | – | storage signed URLs, auth invitations |
