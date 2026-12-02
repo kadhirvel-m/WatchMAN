@@ -68,6 +68,14 @@ type App struct {
 	DLQ       ports.DLQReplayer
 	Uploader  ports.ObjectUploader
 	Snapshots ports.SnapshotSource
+	// Cameras forces stream reconnects on the owning stream-gateway shard.
+	Cameras ports.CameraController
+	// AIProviders proxies ai-brain provider tests.
+	AIProviders ports.AIProviderTester
+	// Prom answers capacity queries (Prometheus HTTP API); nil = unavailable.
+	Prom ports.MetricsQuerier
+	// Downloader reads retained objects (integration sources for retries).
+	Downloader ports.ObjectDownloader
 	// NetGuard is the outbound-destination (SSRF) policy for tenant-supplied
 	// hosts; nil means netguard.Default().
 	NetGuard *netguard.Guard

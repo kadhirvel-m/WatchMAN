@@ -354,6 +354,9 @@ func (a *App) refreshTenantBillingState(ctx context.Context, tenantID string) (s
 	}
 	t := trows[0]
 	cur := domain.SubscriptionState(t.Str("status"))
+	if t.Bool("status_override") {
+		return string(cur), nil // manual super-admin status (PATCH /tenants/{id}/status) wins over P11
+	}
 	if cur == "onboarding" || cur == domain.SubShadow || cur == domain.SubCanceled {
 		return string(cur), nil
 	}

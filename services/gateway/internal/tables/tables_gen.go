@@ -445,6 +445,38 @@ var DataRequests = &ports.Table{
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
 		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
 		{Name: "subject_phone_masked", Type: ports.TText},
+		{Name: "certificate_pdf_key", Type: ports.TText},
+		{Name: "certificate_pdf_sha256", Type: ports.TText},
+	},
+}
+
+// DealerLeads is public.dealer_leads.
+var DealerLeads = &ports.Table{
+	Name: "public.dealer_leads", PK: "id", TenantCol: "", SiteCol: "", SoftDelete: true,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "dealer_id", Type: ports.TUUID},
+		{Name: "business_name", Type: ports.TText},
+		{Name: "contact_name", Type: ports.TText},
+		{Name: "phone_e164", Type: ports.TText},
+		{Name: "email", Type: ports.TText},
+		{Name: "city", Type: ports.TText},
+		{Name: "state_code", Type: ports.TText},
+		{Name: "vertical", Type: ports.TText, Default: "jewellery"},
+		{Name: "est_sites", Type: ports.TInt},
+		{Name: "est_cameras", Type: ports.TInt},
+		{Name: "status", Type: ports.TText, Default: "new"},
+		{Name: "source", Type: ports.TText, Default: "other"},
+		{Name: "notes", Type: ports.TText},
+		{Name: "lost_reason", Type: ports.TText},
+		{Name: "next_follow_up_at", Type: ports.TTime},
+		{Name: "converted_tenant_id", Type: ports.TUUID},
+		{Name: "assigned_to", Type: ports.TUUID},
+		{Name: "created_by", Type: ports.TUUID},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+		{Name: "deleted_at", Type: ports.TTime},
 	},
 }
 
@@ -629,6 +661,7 @@ var EvidencePacks = &ports.Table{
 		{Name: "sealed_at", Type: ports.TTime},
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
 		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+		{Name: "pdf_sha256", Type: ports.TText},
 	},
 }
 
@@ -737,6 +770,7 @@ var IntegrationRuns = &ports.Table{
 		{Name: "started_at", Type: ports.TTime},
 		{Name: "finished_at", Type: ports.TTime},
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "retry_of", Type: ports.TUUID},
 	},
 }
 
@@ -820,6 +854,7 @@ var Invoices = &ports.Table{
 		{Name: "notes", Type: ports.TText},
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
 		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+		{Name: "pdf_sha256", Type: ports.TText},
 	},
 }
 
@@ -1519,6 +1554,10 @@ var Tenants = &ports.Table{
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
 		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
 		{Name: "deleted_at", Type: ports.TTime},
+		{Name: "status_override", Type: ports.TBool, Default: false},
+		{Name: "status_reason", Type: ports.TText},
+		{Name: "status_changed_at", Type: ports.TTime},
+		{Name: "status_changed_by", Type: ports.TUUID},
 	},
 }
 
@@ -1611,6 +1650,7 @@ var All = map[string]*ports.Table{
 	"public.config_versions":         ConfigVersions,
 	"public.conversations":           Conversations,
 	"public.data_requests":           DataRequests,
+	"public.dealer_leads":            DealerLeads,
 	"public.dealer_tenants":          DealerTenants,
 	"public.dealers":                 Dealers,
 	"public.emergency_states":        EmergencyStates,

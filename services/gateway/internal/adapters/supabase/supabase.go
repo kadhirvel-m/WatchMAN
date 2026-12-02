@@ -13,6 +13,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/watchman/gateway/internal/ports"
 )
 
 // Client talks to Supabase REST endpoints.
@@ -153,9 +155,53 @@ func (c *Client) Upload(ctx context.Context, bucket, key, contentType string, da
 		return err
 	}
 	defer resp.Body.Close()
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
+	rb, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	if resp.StatusCode == http.StatusConflict || (resp.StatusCode == http.StatusBadRequest && (bytes.Contains(rb, []byte(`"409"`)) || bytes.Contains(rb, []byte("Duplicate")))) {
+		return ports.ErrObjectExists
+	}
 	if resp.StatusCode >= 300 {
 		return fmt.Errorf("supabase upload %s: status %d", bucket, resp.StatusCode)
 	}
 	return nil
+}
+
+// Download implements ports.ObjectDownloader
+// (GET /storage/v1/object/authenticated/{bucket}/{key}, service role).
+func (c *Client) Download(ctx context.Context, bucket, key string, maxBytes int64) ([]byte, error) {
+	if strings.Contains(key, "..") || key == "" || strings.HasPrefix(key, "/") {
+		return nil, errors.New("invalid object key")
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.BaseURL+"/storage/v1/object/authenticated/"+url.PathEscape(bucket)+"/"+escapeKey(key), nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+c.ServiceKey)
+	req.Header.Set("apikey", c.ServiceKey)
+	hc := *c.HTTP
+	if hc.Timeout < 60*time.Second {
+		hc.Timeout = 60 * time.Second
+	}
+	resp, err := hc.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusBadRequest {
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
+		return nil, ports.ErrNotFound
+	}
+	if resp.StatusCode >= 300 {
+		return nil, fmt.Errorf("supabase download %s: status %d", bucket, resp.StatusCode)
+	}
+	if maxBytes <= 0 {
+		maxBytes = 64 << 20
+	}
+	b, err := io.ReadAll(io.LimitReader(resp.Body, maxBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(b)) > maxBytes {
+		return nil, errors.New("object too large")
+	}
+	return b, nil
 }

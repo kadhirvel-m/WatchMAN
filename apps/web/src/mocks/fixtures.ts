@@ -54,7 +54,7 @@ export const MOCK_USERS: MockUser[] = [
 export const PERMISSION_CATALOG: T.PermissionInfo[] = [
   'ai_config:manage', 'ai_config:read', 'ai_usage:read', 'alert:ack', 'alert:manage', 'alert:read', 'alert_policy:read', 'alert_policy:write',
   'api_key:manage', 'api_key:read', 'assistant:use', 'attendance:read', 'attendance:write', 'audit:read', 'billing:manage', 'billing:read',
-  'camera:credentials_write', 'camera:live_view', 'camera:read', 'camera:write', 'clip:export', 'clip:read', 'clip:request', 'commission:manage',
+  'camera:credentials_write', 'camera:live_view', 'camera:manage', 'camera:read', 'camera:write', 'clip:export', 'clip:read', 'clip:request', 'commission:manage',
   'commission:read', 'config:read', 'config:rollback', 'connector:read', 'connector:write', 'conversation:read', 'data_request:create',
   'data_request:process', 'data_request:read', 'dealer:manage_tenants', 'dealer:read', 'dealer:write', 'emergency:read', 'emergency:trigger',
   'erp_record:read', 'event:export', 'event:read', 'evidence:create', 'evidence:read', 'face_template:delete', 'face_template:write',
@@ -77,6 +77,7 @@ export function gatewayPermissionsForRole(role: BuiltinRole): string[] {
   if (role === 'support_agent' || role === 'ops_engineer') ['tenant:read', 'support_ticket:read', 'incident:read', 'maintenance:read', 'ai_usage:read', 'feature_flag:read', 'audit:read'].forEach((g) => out.add(g));
   if (role === 'ops_engineer') ['maintenance:write', 'emergency:trigger', 'emergency:read'].forEach((g) => out.add(g));
   if (role === 'dealer_admin' || role === 'dealer_agent') ['dealer:read', 'tenant:read', 'tenant:create'].forEach((g) => out.add(g));
+  if (role === 'tenant_owner' || role === 'tenant_admin' || role === 'ops_engineer') out.add('camera:manage');
   return [...out].sort();
 }
 
@@ -258,6 +259,12 @@ export interface MockDb {
   maintenance: T.MaintenanceWindow[];
   surveys: T.SiteSurvey[];
   inbox: T.InboxItem[];
+  conversations: (T.Conversation & { user_id: string | null })[];
+  chatMessages: (T.ConversationMessage & { conversation_id: string; tenant_id: string })[];
+  dealerLeads: T.DealerLead[];
+  payments: T.Payment[];
+  /** camera id → epoch ms of the last reconnect (per-camera rate limit). */
+  reconnects: Record<string, number>;
   /** id → technician_id (site_surveys.technician_id). */
   dlq: { subject: string; count: number }[];
 }
@@ -594,7 +601,8 @@ export function createMockDb(now = Date.now()): MockDb {
       { id: id(18, 1), tenant_id: TENANT_LAKSHMI, kind: 'webhook', name: 'ERP alert webhook', provider: 'https', status: 'active', has_credentials: true, last_success_at: minutesAgo(now, 30), last_error: null, config: toJson({ url: 'https://erp.lakshmijewellers.in/hooks/watchman', events: ['alert.raised', 'alert.acknowledged'] }), field_mapping: toJson({}), schedule_cron: null, site_id: null, created_at: created, updated_at: created },
     ],
     integrationRuns: [
-      { id: id(38, 1), tenant_id: TENANT_LAKSHMI, integration_id: id(16, 1), status: 'succeeded', trigger: 'upload', rows_read: 212, rows_upserted: 212, rows_rejected: 0, errors: toJson([]), started_at: minutesAgo(now, 60 * 14), finished_at: minutesAgo(now, 60 * 14), created_at: minutesAgo(now, 60 * 14) },
+      { id: id(38, 1), tenant_id: TENANT_LAKSHMI, integration_id: id(16, 1), status: 'succeeded', trigger: 'upload', rows_read: 212, rows_upserted: 212, rows_rejected: 0, errors: toJson([]), started_at: minutesAgo(now, 60 * 14), finished_at: minutesAgo(now, 60 * 14), created_at: minutesAgo(now, 60 * 14), source_file_key: `${TENANT_LAKSHMI}/${id(16, 1)}/runs/${id(38, 1)}.csv`, retry_of: null },
+      { id: id(38, 2), tenant_id: TENANT_LAKSHMI, integration_id: id(16, 1), status: 'partial', trigger: 'webhook', rows_read: 40, rows_upserted: 37, rows_rejected: 3, errors: toJson([{ row: 12, error: 'invalid amount "12,0O0"' }, { row: 19, error: 'missing external id' }, { row: 33, error: 'missing external id' }]), started_at: minutesAgo(now, 60 * 2), finished_at: minutesAgo(now, 60 * 2), created_at: minutesAgo(now, 60 * 2), source_file_key: `${TENANT_LAKSHMI}/${id(16, 1)}/runs/${id(38, 2)}.json`, retry_of: null },
     ],
     apiKeys: [{ id: id(17, 1), tenant_id: TENANT_LAKSHMI, name: 'ERP sync', prefix: 'wm_live_8f2a', scopes: ['event:read', 'integration:write'], allowed_cidrs: [], site_ids: [], created_by: id(9, 4), created_at: minutesAgo(now, 60 * 24 * 30), expires_at: minutesAhead(now, 60 * 24 * 335), last_used_at: minutesAgo(now, 60 * 3), last_used_ip: '49.204.0.0', revoked_at: null, revoked_by: null, updated_at: created }],
     roles, escalationPolicies, notificationPolicies,
@@ -611,5 +619,21 @@ export function createMockDb(now = Date.now()): MockDb {
     surveys,
     inbox: [{ id: id(41, 1), tenant_id: TENANT_LAKSHMI, user_id: id(9, 4), kind: 'digest', title: L('Daily summary ready', 'தினசரி சுருக்கம் தயார்'), body: L('5 open alerts, 1 camera offline.', '5 திறந்த எச்சரிக்கைகள், 1 கேமரா இணைப்பில் இல்லை.'), link: '/dashboard', alert_id: null, read_at: null, created_at: minutesAgo(now, 60 * 3) }],
     dlq: [{ subject: 'wm.dlq.wm.alert.raise', count: 2 }],
+    conversations: [
+      { id: id(15, 1), tenant_id: TENANT_LAKSHMI, user_id: id(9, 4), channel: 'web', locale: 'en', status: 'open', summary: null, started_at: minutesAgo(now, 60 * 26), last_message_at: minutesAgo(now, 60 * 24), own: true },
+      { id: id(15, 2), tenant_id: TENANT_LAKSHMI, user_id: id(9, 5), channel: 'whatsapp', locale: 'ta', status: 'open', summary: null, started_at: minutesAgo(now, 60 * 5), last_message_at: minutesAgo(now, 60 * 4), own: false },
+    ],
+    chatMessages: [
+      { id: id(43, 1), tenant_id: TENANT_LAKSHMI, conversation_id: id(15, 1), role: 'user', type: 'text', content: 'How many visitors came to T. Nagar yesterday?', parts: [], locale: 'en', cited_event_ids: [], created_at: minutesAgo(now, 60 * 24 + 2), redacted: false },
+      { id: id(43, 2), tenant_id: TENANT_LAKSHMI, conversation_id: id(15, 1), role: 'assistant', type: 'text', content: 'T. Nagar had 612 visitors yesterday, 8% more than the previous Monday.', parts: [{ type: 'text', text: 'T. Nagar had 612 visitors yesterday, 8% more than the previous Monday.' }], locale: 'en', cited_event_ids: [], created_at: minutesAgo(now, 60 * 24), redacted: false },
+      { id: id(43, 3), tenant_id: TENANT_LAKSHMI, conversation_id: id(15, 2), role: 'user', type: 'text', content: 'இன்று கவுண்டர் 2 எச்சரிக்கைகள்?', parts: [], locale: 'ta', cited_event_ids: [], created_at: minutesAgo(now, 60 * 4 + 1), redacted: false },
+      { id: id(43, 4), tenant_id: TENANT_LAKSHMI, conversation_id: id(15, 2), role: 'assistant', type: 'text', content: 'இன்று கவுண்டர் 2-ல் 2 எச்சரிக்கைகள்.', parts: [{ type: 'text', text: 'இன்று கவுண்டர் 2-ல் 2 எச்சரிக்கைகள்.' }], locale: 'ta', cited_event_ids: [], created_at: minutesAgo(now, 60 * 4), redacted: false },
+    ],
+    dealerLeads: [
+      { id: id(44, 1), dealer_id: DEALER_SECURETECH, business_name: 'Thangamayil Jewellery (Trichy)', contact_name: 'S. Ramesh', phone_e164: '+919840012345', email: null, city: 'Tiruchirappalli', state_code: '33', vertical: 'jewellery', est_sites: 2, est_cameras: 24, status: 'qualified', source: 'referral', notes: 'Wants counter + safe room analytics first.', lost_reason: null, next_follow_up_at: minutesAhead(now, 60 * 24 * 2), converted_tenant_id: null, assigned_to: id(9, 9), created_by: id(9, 9), created_at: minutesAgo(now, 60 * 24 * 9), updated_at: minutesAgo(now, 60 * 24), deleted_at: null },
+      { id: id(44, 2), dealer_id: DEALER_SECURETECH, business_name: 'Salem Parcel Hub', contact_name: 'K. Prakash', phone_e164: null, email: 'ops@salemparcel.in', city: 'Salem', state_code: '33', vertical: 'logistics', est_sites: 1, est_cameras: 10, status: 'new', source: 'event', notes: null, lost_reason: null, next_follow_up_at: null, converted_tenant_id: null, assigned_to: null, created_by: id(9, 9), created_at: minutesAgo(now, 60 * 30), updated_at: minutesAgo(now, 60 * 30), deleted_at: null },
+    ],
+    payments: [],
+    reconnects: {},
   };
 }

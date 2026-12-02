@@ -95,6 +95,8 @@ export function seedAlerts(): Alert[] {
       title: { en: 'Camera view blocked', ta: 'கேமரா காட்சி மறைக்கப்பட்டது' },
       body: { en: 'Safe room camera looks covered.', ta: 'பாதுகாப்பு அறை கேமரா மூடப்பட்டதாகத் தெரிகிறது.' },
       snapshot_url: null,
+      // gateway rows carry only the storage key; the app asks for a signed URL (GET /alerts/{id}/snapshot-url)
+      snapshot_key: 'tenant-1/site-1/cam-7/2026/12/01/a3.jpg',
       clip_url: null,
       created_at: iso(180),
       acked_by_name: 'Ravi',

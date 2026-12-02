@@ -3,11 +3,14 @@ package supabase
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/watchman/gateway/internal/ports"
 )
 
 func TestSignedURLAndInvite(t *testing.T) {
@@ -77,5 +80,16 @@ func TestUploadObject(t *testing.T) {
 	}
 	if err := c.Upload(context.Background(), "clips", "a/b", "video/mp4", nil); err == nil {
 		t.Fatal("non-2xx must error")
+	}
+}
+
+func TestUploadConflictIsErrObjectExists(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(400)
+		_, _ = w.Write([]byte(`{"statusCode":"409","error":"Duplicate","message":"The resource already exists"}`))
+	}))
+	defer srv.Close()
+	if err := New(srv.URL, "k").Upload(context.Background(), "exports", "t/invoices/x.pdf", "application/pdf", []byte("%PDF")); !errors.Is(err, ports.ErrObjectExists) {
+		t.Fatalf("got %v", err)
 	}
 }

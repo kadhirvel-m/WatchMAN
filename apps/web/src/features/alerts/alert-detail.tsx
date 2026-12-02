@@ -21,6 +21,7 @@ import { Label } from '@/components/ui/label';
 import { useMe } from '@/components/common/me-context';
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { localized } from '@/lib/utils';
+import { DocumentButton } from '@/components/common/document-button';
 import { useAckAlert } from './use-ack';
 import { ClipPlayer } from './clip-player';
 
@@ -59,6 +60,14 @@ export function AlertDetail({ id }: { id: string }) {
     onError: (e) => toast.error(errMsg(e)),
   });
   const verify = useQuery({ queryKey: ['evidence-verify', pack?.id], queryFn: () => api.verifyEvidencePack(pack!.id!), enabled: Boolean(pack?.id) });
+  // Snapshot (signed, 5 min, audited) — shown when the clip is not available (V10).
+  const snapshot = useQuery({
+    queryKey: ['alert-snapshot', id],
+    queryFn: () => api.alertSnapshotUrl(id),
+    enabled: Boolean(q.data?.snapshot_key) && can('events:read'),
+    retry: false,
+    staleTime: 4 * 60_000,
+  });
 
   return (
     <>
@@ -86,7 +95,7 @@ export function AlertDetail({ id }: { id: string }) {
               <div className="grid gap-5">
                 <Card>
                   <CardContent className="p-2">
-                    <ClipPlayer clipId={a.clip_id} label={localized(a.title, locale)} />
+                    <ClipPlayer clipId={a.clip_id} label={localized(a.title, locale)} snapshotUrl={snapshot.data?.url} />
                   </CardContent>
                 </Card>
                 <Card>
@@ -166,6 +175,9 @@ export function AlertDetail({ id }: { id: string }) {
                   <Button variant="outline" onClick={() => evidence.mutate()} loading={evidence.isPending} data-testid="evidence-pack">
                     <FileLock2 aria-hidden /> {t('evidencePack')}
                   </Button>
+                ) : null}
+                {pack?.id ? (
+                  <DocumentButton label={t('evidencePdf')} load={() => api.evidencePackPdf(pack.id!)} data-testid="evidence-pdf" />
                 ) : null}
                 {pack && verify.data ? (
                   <p className={verify.data.valid ? 'flex items-center gap-2 text-sm text-success' : 'text-sm text-destructive'} role="status" data-testid="evidence-verified">

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -139,3 +140,48 @@ func TestStreamGatewayContract(t *testing.T) {
 		t.Fatal("stream-gateway TENANT_HEADER constant not found")
 	}
 }
+
+// Contract test (contracts §2): reconnect is POST /v1/cameras/{id}/reconnect on
+// the owning shard with the internal bearer and the tenant scope; 202 →
+// reconnecting, 404 → not loaded, 503 → busy (retryable).
+func TestReconnectContract(t *testing.T) {
+	const cam, tenant = "33333333-3333-4333-8333-333333333333", "11111111-1111-4111-8111-111111111111"
+	busy := false
+	var hits []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits = append(hits, r.Method+" "+r.URL.Path)
+		if r.Method != http.MethodPost || r.Header.Get("Authorization") != "Bearer itok" {
+			w.WriteHeader(401)
+			return
+		}
+		if r.URL.Path != "/shard-"+itoa(Shard(cam, 4))+"/v1/cameras/"+cam+"/reconnect" || r.Header.Get("X-WM-Tenant-Id") != tenant {
+			w.WriteHeader(404)
+			return
+		}
+		if busy {
+			w.WriteHeader(503)
+			return
+		}
+		w.WriteHeader(202)
+		_, _ = w.Write([]byte(`{"camera_id":"` + cam + `","status":"reconnecting"}`))
+	}))
+	defer srv.Close()
+	c := New(srv.URL+"/shard-{shard}", 4, "itok")
+	res, err := c.Reconnect(context.Background(), tenant, cam)
+	if err != nil || res.Status != "reconnecting" || res.Shard != Shard(cam, 4) {
+		t.Fatalf("%+v %v (%v)", res, err, hits)
+	}
+	if _, err := c.Reconnect(context.Background(), "22222222-2222-4222-8222-222222222222", cam); err != ErrCameraNotLoaded {
+		t.Fatalf("other tenant must be 404/not loaded: %v", err)
+	}
+	busy = true
+	if _, err := c.Reconnect(context.Background(), tenant, cam); err == nil || !strings.Contains(err.Error(), "busy") {
+		t.Fatalf("busy: %v", err)
+	}
+	src, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "stream-gateway", "src", "http.rs"))
+	if err == nil && !strings.Contains(string(src), `"/v1/cameras/{camera_id}/reconnect"`) {
+		t.Fatal("stream-gateway no longer serves POST /v1/cameras/{camera_id}/reconnect")
+	}
+}
+
+func itoa(n int) string { return strconv.Itoa(n) }

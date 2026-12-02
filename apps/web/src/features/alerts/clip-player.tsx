@@ -7,9 +7,10 @@ import { api } from '@/lib/api/client';
 
 /**
  * Plays the event clip from a short-lived signed URL (GET /clips/{id}/url, audited). If the clip is
- * missing, purged or not in the DVR buffer (V10), shows a notice instead.
+ * missing, purged or not in the DVR buffer (V10), falls back to the alert snapshot
+ * (GET /alerts/{id}/snapshot-url, signed, audited) with a notice.
  */
-export function ClipPlayer({ clipId, label }: { clipId: string | null | undefined; label: string }) {
+export function ClipPlayer({ clipId, label, snapshotUrl }: { clipId: string | null | undefined; label: string; snapshotUrl?: string | null | undefined }) {
   const t = useTranslations('alerts');
   const [failed, setFailed] = useState(false);
   const clip = useQuery({ queryKey: ['clip-url', clipId], queryFn: () => api.clipUrl(clipId!), enabled: Boolean(clipId), retry: false, staleTime: 60_000 });
@@ -27,14 +28,31 @@ export function ClipPlayer({ clipId, label }: { clipId: string | null | undefine
       </video>
     );
   }
+  const still = safeImageUrl(snapshotUrl);
   return (
     <figure className="grid gap-2">
-      <div className="grid aspect-video w-full place-items-center rounded-md bg-surface-2 text-muted-foreground">
-        <ImageOff className="size-8" aria-hidden />
-      </div>
+      {still ? (
+        // eslint-disable-next-line @next/next/no-img-element -- short-lived signed snapshot URL
+        <img src={still} alt={t('snapshotOf', { title: label })} className="aspect-video w-full rounded-md bg-black object-contain" data-testid="alert-snapshot" />
+      ) : (
+        <div className="grid aspect-video w-full place-items-center rounded-md bg-surface-2 text-muted-foreground">
+          <ImageOff className="size-8" aria-hidden />
+        </div>
+      )}
       <figcaption className="px-1 text-xs text-muted-foreground" role="status">
         {clipId && clip.isPending ? t('clipLoading') : t('clipUnavailable')}
       </figcaption>
     </figure>
   );
+}
+
+/** https signed URLs, or inline images (mock mode). */
+function safeImageUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  if (/^data:image\/(svg\+xml|jpeg|png|webp)[;,]/.test(url)) return url;
+  try {
+    return new URL(url).protocol === 'https:' ? url : null;
+  } catch {
+    return null;
+  }
 }

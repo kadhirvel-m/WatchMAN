@@ -18,7 +18,7 @@ perms = re.findall(r"\('([a-z_]+:[a-z_]+)','[^']*',(true|false),(true|false)\)",
 catalog = {k: (po == "true", se == "true") for k, po, se in perms}
 roles = {}
 for m in re.finditer(r"insert into _matrix select '([a-z_]+)', unnest\(array\[(.*?)\]\);", src, re.S):
-    roles[m.group(1)] = re.findall(r"'([a-z_]+:[a-z_]+)'", m.group(2))
+    roles.setdefault(m.group(1), []).extend(re.findall(r"'([a-z_]+:[a-z_]+)'", m.group(2)))
 res = lambda k: k.split(":")[0]
 roles["super_admin"] = sorted(catalog)
 roles["tenant_owner"] = sorted(k for k, (po, _) in catalog.items() if not po and res(k) not in ("dealer", "commission"))

@@ -20,6 +20,7 @@ import (
 	"github.com/watchman/gateway/internal/adapters/natsbus"
 	"github.com/watchman/gateway/internal/adapters/netprobe"
 	"github.com/watchman/gateway/internal/adapters/postgres"
+	"github.com/watchman/gateway/internal/adapters/prometheus"
 	"github.com/watchman/gateway/internal/adapters/streamgw"
 	"github.com/watchman/gateway/internal/adapters/supabase"
 	"github.com/watchman/gateway/internal/adapters/whatsapp"
@@ -121,14 +122,24 @@ func run() error {
 	} else if cfg.Env == "dev" {
 		a.Uploader = &memory.Storage{}
 	}
+	if dl, ok := signer.(ports.ObjectDownloader); ok {
+		a.Downloader = dl
+	} else if ms, ok := a.Uploader.(*memory.Storage); ok {
+		a.Downloader = ms
+	}
 	if cfg.AIBrainURL != "" {
-		a.Assistant = aibrain.New(cfg.AIBrainURL, cfg.InternalAPIToken)
+		ab := aibrain.New(cfg.AIBrainURL, cfg.InternalAPIToken)
+		a.Assistant, a.AIProviders = ab, ab
+	}
+	if cfg.PrometheusURL != "" {
+		a.Prom = prometheus.New(cfg.PrometheusURL)
 	}
 	if cfg.WhatsAppToken != "" {
 		a.Media = &whatsapp.MediaClient{Base: cfg.WhatsAppAPIBase, Token: cfg.WhatsAppToken, MaxBytes: cfg.MediaMaxBytes}
 	}
 	if cfg.StreamGatewayURL != "" {
-		a.Snapshots = streamgw.New(cfg.StreamGatewayURL, cfg.StreamGatewayN, cfg.InternalAPIToken)
+		sg := streamgw.New(cfg.StreamGatewayURL, cfg.StreamGatewayN, cfg.InternalAPIToken)
+		a.Snapshots, a.Cameras = sg, sg
 	}
 	if bus != nil {
 		a.Bus = bus

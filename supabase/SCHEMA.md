@@ -430,6 +430,37 @@ Immutable audit trail (P08). UPDATE/DELETE/TRUNCATE are blocked by trigger; old 
 | `created_at` | timestamp with time zone | no | now() |  |
 | `updated_at` | timestamp with time zone | no | now() |  |
 | `subject_phone_masked` | text | yes | generated |  |
+| `certificate_pdf_key` | text | yes |  | **hidden** |
+| `certificate_pdf_sha256` | text | yes |  | **hidden** |
+
+### `dealer_leads`
+
+Dealer (channel partner) sales leads. Visible to the owning dealer (dealer:read) and platform staff; contact data is business contact information.
+
+| column | type | null | default | notes |
+|---|---|---|---|---|
+| `id` | uuid | no | gen_random_uuid() | PK |
+| `dealer_id` | uuid | no |  | FK→dealers |
+| `business_name` | text | no |  |  |
+| `contact_name` | text | yes |  |  |
+| `phone_e164` | text | yes |  |  |
+| `email` | text | yes |  |  |
+| `city` | text | yes |  |  |
+| `state_code` | text | yes |  |  |
+| `vertical` | text | no | 'jewellery'::text |  |
+| `est_sites` | integer | yes |  |  |
+| `est_cameras` | integer | yes |  |  |
+| `status` | text | no | 'new'::text |  |
+| `source` | text | no | 'other'::text |  |
+| `notes` | text | yes |  |  |
+| `lost_reason` | text | yes |  |  |
+| `next_follow_up_at` | timestamp with time zone | yes |  |  |
+| `converted_tenant_id` | uuid | yes |  |  |
+| `assigned_to` | uuid | yes |  | FK→profiles |
+| `created_by` | uuid | yes |  | FK→profiles |
+| `created_at` | timestamp with time zone | no | now() |  |
+| `updated_at` | timestamp with time zone | no | now() |  |
+| `deleted_at` | timestamp with time zone | yes |  |  |
 
 ### `dealer_tenants`
 
@@ -595,6 +626,7 @@ Detected events, monthly range partitions on started_at. Idempotent upsert key: 
 | `sealed_at` | timestamp with time zone | yes |  |  |
 | `created_at` | timestamp with time zone | no | now() |  |
 | `updated_at` | timestamp with time zone | no | now() |  |
+| `pdf_sha256` | text | yes |  |  |
 
 ### `feature_flags`
 
@@ -688,6 +720,7 @@ Detected events, monthly range partitions on started_at. Idempotent upsert key: 
 | `started_at` | timestamp with time zone | yes |  |  |
 | `finished_at` | timestamp with time zone | yes |  |  |
 | `created_at` | timestamp with time zone | no | now() |  |
+| `retry_of` | uuid | yes |  |  |
 
 ### `integrations`
 
@@ -762,6 +795,7 @@ Detected events, monthly range partitions on started_at. Idempotent upsert key: 
 | `notes` | text | yes |  |  |
 | `created_at` | timestamp with time zone | no | now() |  |
 | `updated_at` | timestamp with time zone | no | now() |  |
+| `pdf_sha256` | text | yes |  |  |
 
 ### `legal_holds`
 
@@ -1375,6 +1409,10 @@ Customer organisations. status drives P11 (grace -> read_only -> paused); data i
 | `created_at` | timestamp with time zone | no | now() |  |
 | `updated_at` | timestamp with time zone | no | now() |  |
 | `deleted_at` | timestamp with time zone | yes |  |  |
+| `status_override` | boolean | no | false |  |
+| `status_reason` | text | yes |  |  |
+| `status_changed_at` | timestamp with time zone | yes |  |  |
+| `status_changed_by` | uuid | yes |  | FK→profiles |
 
 ### `token_revocations`
 

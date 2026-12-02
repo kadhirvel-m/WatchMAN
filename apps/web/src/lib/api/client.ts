@@ -256,6 +256,8 @@ export const api = {
   updateCamera: (cid: string, body: BodyOf<'/cameras/{id}', 'patch'>) => patch('/cameras/{id}', { params: id(cid), body }),
   cameraSnapshot: (cid: string, quality: 'sub' | 'main' = 'sub') => get('/cameras/{id}/snapshot', { params: id(cid), query: { quality } }),
   cameraHealth: (q: QueryOf<'/camera-health', 'get'> = {}) => get('/camera-health', { query: q }),
+  /** Force the owning stream-gateway shard to re-open the stream (camera:manage, 1 per 30 s, audited). */
+  reconnectCamera: (cid: string) => post('/cameras/{id}/reconnect', { params: id(cid), timeoutMs: 30_000 }),
 
   // ---------- zones (each zone versioned in config_versions, P13) ----------
   zones: (cameraId: string) => get('/zones', { query: { camera_id: cameraId, limit: LIST } }),
@@ -280,6 +282,11 @@ export const api = {
   clipUrl: (clipId: string) => get('/clips/{id}/url', { params: id(clipId) }),
   createEvidencePack: (body: BodyOf<'/evidence-packs', 'post'>) => post('/evidence-packs', { body }),
   verifyEvidencePack: (pid: string) => get('/evidence-packs/{id}/verify', { params: id(pid) }),
+  /** Evidence pack PDF report (manifest, sha256 list, signature, chain of custody) — signed URL. */
+  evidencePackPdf: (pid: string) => get('/evidence-packs/{id}/download', { params: id(pid), timeoutMs: 60_000 }),
+  alertSnapshotUrl: (aid: string) => get('/alerts/{id}/snapshot-url', { params: id(aid) }),
+  /** Signed URL for any stored object the caller may read (bucket policy + tenant prefix enforced by the gateway). */
+  storageUrl: (bucket: string, key: string) => get('/storage/signed-url', { query: { bucket, key } }),
 
   // ---------- events ----------
   events: (q: QueryOf<'/events', 'get'> = {}) => get('/events', { query: q }),
@@ -289,6 +296,8 @@ export const api = {
   // ---------- assistant (same agent as WhatsApp via ai-brain /v1/assistant/query) ----------
   assistantAsk: (body: BodyOf<'/assistant/query', 'post'>) => post('/assistant/query', { body, timeoutMs: 45_000 }),
   assistantAskVoice: (form: FormData) => post('/assistant/query', { body: form, timeoutMs: 90_000 }),
+  conversations: (q: QueryOf<'/assistant/conversations', 'get'> = {}) => get('/assistant/conversations', { query: q }),
+  conversationMessages: (cid: string) => get('/assistant/conversations/{id}/messages', { params: id(cid), query: { limit: 200 } }),
 
   // ---------- reports ----------
   jewelleryReport: (q: QueryOf<'/reports/jewellery', 'get'>) => get('/reports/jewellery', { query: q }),
@@ -311,6 +320,7 @@ export const api = {
   uploadIntegrationCsv: (iid: string, csv: string) =>
     post('/integrations/{id}/upload', { params: id(iid), body: new Blob([csv], { type: 'text/csv' }), timeoutMs: 120_000 }),
   integrationRuns: (q: QueryOf<'/integration-runs', 'get'> = {}) => get('/integration-runs', { query: q }),
+  retryIntegrationRun: (rid: string) => post('/integration-runs/{id}/retry', { params: id(rid), timeoutMs: 120_000 }),
   apiKeys: () => get('/api-keys', { query: { limit: LIST } }),
   createApiKey: (body: BodyOf<'/api-keys', 'post'>) => post('/api-keys', { body }),
   revokeApiKey: (kid: string) => post('/api-keys/{id}/revoke', { params: id(kid) }),
@@ -341,6 +351,10 @@ export const api = {
   plans: (q: QueryOf<'/plans', 'get'> = {}) => get('/plans', { query: { limit: LIST, ...q } }),
   invoices: (q: QueryOf<'/invoices', 'get'> = {}) => get('/invoices', { query: { limit: 100, ...q } }),
   payments: (q: QueryOf<'/payments', 'get'> = {}) => get('/payments', { query: q }),
+  /** GST tax invoice PDF (signed URL, sha256 recorded). */
+  invoicePdf: (iid: string) => get('/invoices/{id}/pdf', { params: id(iid), timeoutMs: 60_000 }),
+  retention: (tid: string) => get('/tenants/{id}/retention', { params: id(tid) }),
+  setRetention: (tid: string, body: T.RetentionTierRequest) => put('/tenants/{id}/retention', { params: id(tid), body }),
 
   // ---------- privacy ----------
   dataRequests: (q: QueryOf<'/data-requests', 'get'> = {}) => get('/data-requests', { query: { limit: 100, ...q } }),
@@ -349,6 +363,7 @@ export const api = {
   createRetentionPolicy: (body: BodyOf<'/retention-policies', 'post'>) => post('/retention-policies', { body }),
   updateRetentionPolicy: (rid: string, body: BodyOf<'/retention-policies/{id}', 'patch'>) => patch('/retention-policies/{id}', { params: id(rid), body }),
   legalHolds: () => get('/legal-holds', { query: { limit: 100 } }),
+  dataRequestCertificate: (did: string) => get('/data-requests/{id}/certificate', { params: id(did), timeoutMs: 60_000 }),
 
   // ---------- emergency ----------
   emergencies: (includeEnded = false) => get('/emergency', { query: includeEnded ? { include_ended: 'true' } : {} }),
@@ -376,6 +391,11 @@ export const api = {
     updatePlan: (pid: string, body: BodyOf<'/plans/{id}', 'patch'>) => patch('/plans/{id}', { params: id(pid), body }),
     invoices: (q: QueryOf<'/invoices', 'get'> = {}) => get('/invoices', { query: { limit: 100, ...q } }),
     issueInvoice: (iid: string) => post('/invoices/{id}/issue', { params: id(iid) }),
+    recordPayment: (iid: string, body: T.ManualPaymentRequest) => post('/invoices/{id}/payments', { params: id(iid), body }),
+    setTenantStatus: (tid: string, body: T.TenantStatusRequest) => patch('/tenants/{id}/status', { params: id(tid), body }),
+    testAiProvider: (provider: string, body: BodyOf<'/admin/ai-providers/{provider}/test', 'post'> = {}) =>
+      post('/admin/ai-providers/{provider}/test', { params: { provider }, body, timeoutMs: 45_000 }),
+    capacity: () => get('/admin/system/capacity'),
     flags: () => get('/feature-flags', { query: { limit: LIST } }),
     createFlag: (body: BodyOf<'/feature-flags', 'post'>) => post('/feature-flags', { body }),
     updateFlag: (fid: string, body: BodyOf<'/feature-flags/{id}', 'patch'>) => patch('/feature-flags/{id}', { params: id(fid), body }),
@@ -405,6 +425,10 @@ export const api = {
     onboard: (body: BodyOf<'/tenants', 'post'>) => post('/tenants', { body }),
     linkTenant: (dealerId: string, body: BodyOf<'/dealers/{id}/tenants', 'post'>) => post('/dealers/{id}/tenants', { params: id(dealerId), body }),
     commissions: (dealerId: string) => get('/dealers/{id}/commissions', { params: id(dealerId) }),
+    leads: (q: QueryOf<'/dealer-leads', 'get'> = {}) => get('/dealer-leads', { query: q }),
+    createLead: (body: T.DealerLeadCreate) => post('/dealer-leads', { body }),
+    updateLead: (lid: string, body: T.DealerLeadUpdate) => patch('/dealer-leads/{id}', { params: id(lid), body }),
+    deleteLead: (lid: string) => del('/dealer-leads/{id}', { params: id(lid) }),
   },
 
   // ---------- technician ----------

@@ -1,11 +1,13 @@
 'use client';
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocale, useTranslations } from 'next-intl';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { CheckCircle2 } from 'lucide-react';
+import { CheckCircle2, Plus, Trash2 } from 'lucide-react';
+import { DEALER_LEAD_SOURCES, DEALER_LEAD_STATUSES, type DealerLead, type DealerLeadStatus, type DealerLeadUpdate } from '@/lib/api/types';
 import { api } from '@/lib/api/client';
 import { asRecord, asString, bodyObject } from '@/lib/api/json';
 import { emailSchema, normaliseIndianPhone } from '@/lib/validation/auth';
@@ -16,7 +18,9 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
-import { Input, Select } from '@/components/ui/input';
+import { Input, Select, Textarea } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { Stat } from '@/components/common/stat';
 import { Time } from '@/components/common/time';
 import { formatPaise } from '@/lib/utils';
@@ -182,3 +186,173 @@ export function DealerCommissions() {
   );
 }
 
+
+// ---------------------------------------------------------------- leads (GET/POST /dealer-leads, PATCH/DELETE /dealer-leads/{id})
+export const leadSchema = z
+  .object({
+    business_name: z.string().trim().min(2, 'min').max(200, 'max'),
+    contact_name: z.string().trim().max(200, 'max'),
+    phone: z.string().trim().refine((v) => v === '' || normaliseIndianPhone(v) !== null, 'phone'),
+    email: z.union([z.literal(''), emailSchema]),
+    city: z.string().trim().max(100, 'max'),
+    vertical: z.enum(['jewellery', 'logistics', 'other']),
+    est_cameras: z.union([z.literal(''), z.coerce.number().int().min(0, 'number').max(100000, 'number')]),
+    source: z.enum(DEALER_LEAD_SOURCES),
+    notes: z.string().trim().max(4000, 'max'),
+  })
+  .refine((v) => v.phone !== '' || v.email !== '', { path: ['phone'], message: 'contactRequired' });
+
+const LEAD_TONE: Record<DealerLeadStatus, 'neutral' | 'info' | 'warning' | 'success' | 'danger'> = { new: 'info', contacted: 'neutral', qualified: 'warning', proposal: 'warning', won: 'success', lost: 'danger' };
+
+function NewLead({ onDone }: { onDone: () => void }) {
+  const t = useTranslations('dealer');
+  const tv = useTranslations('validation');
+  const errMsg = useErrorMessage();
+  const qc = useQueryClient();
+  type V = z.infer<typeof leadSchema>;
+  const form = useForm<V>({ resolver: zodResolver(leadSchema) as never, defaultValues: { business_name: '', contact_name: '', phone: '', email: '', city: '', vertical: 'jewellery', est_cameras: '', source: 'referral', notes: '' } });
+  const e = form.formState.errors;
+  const m = useMutation({
+    mutationFn: (v: V) =>
+      api.dealer.createLead({
+        business_name: v.business_name,
+        vertical: v.vertical,
+        source: v.source,
+        ...(v.contact_name ? { contact_name: v.contact_name } : {}),
+        ...(v.phone ? { phone_e164: normaliseIndianPhone(v.phone)! } : {}),
+        ...(v.email ? { email: v.email } : {}),
+        ...(v.city ? { city: v.city } : {}),
+        ...(v.est_cameras !== '' ? { est_cameras: Number(v.est_cameras) } : {}),
+        ...(v.notes ? { notes: v.notes } : {}),
+      }),
+    onSuccess: (l) => {
+      void qc.invalidateQueries({ queryKey: ['dealer', 'leads'] });
+      toast.success(t('leadCreated', { name: l.business_name ?? '' }));
+      form.reset();
+      onDone();
+    },
+    onError: (err) => toast.error(errMsg(err)),
+  });
+  const err = (k: keyof V, n?: number) => (e[k] ? tv(String(e[k]?.message ?? 'required'), { n: n ?? 0, max: 4000 }) : undefined);
+  return (
+    <form noValidate className="grid gap-4 sm:grid-cols-2" onSubmit={form.handleSubmit((v) => m.mutate(v))}>
+      <Field label={t('business')} required error={err('business_name', 2)}><Input {...form.register('business_name')} /></Field>
+      <Field label={t('contactName')} error={err('contact_name')}><Input {...form.register('contact_name')} /></Field>
+      <Field label={t('ownerPhone')} error={err('phone')} description={t('leadContactHint')}><Input type="tel" {...form.register('phone')} /></Field>
+      <Field label={t('ownerEmail')} error={err('email')}><Input type="email" {...form.register('email')} /></Field>
+      <Field label={t('city')} error={err('city')}><Input {...form.register('city')} /></Field>
+      <Field label={t('vertical')}>
+        <Select {...form.register('vertical')}>
+          {(['jewellery', 'logistics', 'other'] as const).map((v) => <option key={v} value={v}>{t(`leadVerticals.${v}`)}</option>)}
+        </Select>
+      </Field>
+      <Field label={t('estCameras')} error={err('est_cameras')}><Input type="number" min={0} {...form.register('est_cameras')} /></Field>
+      <Field label={t('leadSource')}>
+        <Select {...form.register('source')}>
+          {DEALER_LEAD_SOURCES.map((s) => <option key={s} value={s}>{t(`leadSources.${s}`)}</option>)}
+        </Select>
+      </Field>
+      <Field label={t('notes')} error={err('notes')} className="sm:col-span-2"><Textarea rows={2} {...form.register('notes')} /></Field>
+      <div className="sm:col-span-2 sm:text-end"><Button type="submit" loading={m.isPending} data-testid="lead-save">{t('addLead')}</Button></div>
+    </form>
+  );
+}
+
+function LeadRow({ lead }: { lead: DealerLead }) {
+  const t = useTranslations('dealer');
+  const tc = useTranslations('common');
+  const errMsg = useErrorMessage();
+  const qc = useQueryClient();
+  const status = (lead.status ?? 'new') as DealerLeadStatus;
+  const done = () => void qc.invalidateQueries({ queryKey: ['dealer', 'leads'] });
+  const update = useMutation({
+    mutationFn: (body: DealerLeadUpdate) => api.dealer.updateLead(lead.id ?? '', body),
+    onSuccess: () => {
+      done();
+      toast.success(t('leadUpdated'));
+    },
+    onError: (err) => toast.error(errMsg(err)),
+  });
+  const remove = useMutation({ mutationFn: () => api.dealer.deleteLead(lead.id ?? ''), onSuccess: done, onError: (err) => toast.error(errMsg(err)) });
+  const contact = [lead.contact_name, lead.phone_e164 ? `••••${lead.phone_e164.slice(-4)}` : null, lead.email].filter(Boolean).join(' · ');
+  return (
+    <TR data-testid="lead-row">
+      <TD><span className="font-medium">{lead.business_name}</span><span className="block text-xs text-muted-foreground">{contact || '—'}</span></TD>
+      <TD>{lead.city ?? '—'}</TD>
+      <TD className="tabular text-end">{lead.est_cameras ?? '—'}</TD>
+      <TD>
+        {status === 'lost' || status === 'won' ? (
+          <Badge tone={LEAD_TONE[status]}>{t(`leadStatuses.${status}`)}</Badge>
+        ) : (
+          <Select aria-label={t('leadStatusFor', { name: lead.business_name ?? '' })} value={status} className="h-9 w-36" disabled={update.isPending} onChange={(e) => update.mutate({ status: e.target.value as DealerLeadStatus })}>
+            {DEALER_LEAD_STATUSES.filter((s) => s !== 'lost').map((s) => <option key={s} value={s}>{t(`leadStatuses.${s}`)}</option>)}
+          </Select>
+        )}
+        {lead.lost_reason ? <span className="block text-xs text-muted-foreground">{lead.lost_reason}</span> : null}
+      </TD>
+      <TD><Time value={lead.created_at ?? null} mode="date" /></TD>
+      <TD>
+        <div className="flex justify-end gap-1">
+          {status !== 'lost' && status !== 'won' ? (
+            <ConfirmDialog
+              trigger={<Button size="sm" variant="ghost">{t('markLost')}</Button>}
+              title={t('markLostTitle', { name: lead.business_name ?? '' })}
+              description={t('markLostHint')}
+              confirmLabel={t('markLost')}
+              requireReason
+              onConfirm={({ reason }) => update.mutateAsync({ status: 'lost', lost_reason: reason })}
+            />
+          ) : null}
+          <ConfirmDialog
+            trigger={<Button size="sm" variant="ghost" aria-label={t('deleteLead', { name: lead.business_name ?? '' })}><Trash2 aria-hidden /></Button>}
+            title={t('deleteLead', { name: lead.business_name ?? '' })}
+            confirmLabel={tc('delete')}
+            destructive
+            onConfirm={() => remove.mutateAsync()}
+          />
+        </div>
+      </TD>
+    </TR>
+  );
+}
+
+export function DealerLeads() {
+  const t = useTranslations('dealer');
+  const [status, setStatus] = useState('');
+  const [adding, setAdding] = useState(false);
+  const q = useQuery({ queryKey: ['dealer', 'leads', status], queryFn: () => api.dealer.leads(status ? { status } : {}), select: (p) => p.items });
+  return (
+    <>
+      <PageHeader
+        title={t('leadsTitle')}
+        description={t('leadsSubtitle')}
+        actions={<Button onClick={() => setAdding((a) => !a)} aria-expanded={adding} data-testid="lead-add"><Plus aria-hidden /> {t('addLead')}</Button>}
+      />
+      {adding ? (
+        <Card className="mb-4 max-w-3xl"><CardContent className="pt-4"><NewLead onDone={() => setAdding(false)} /></CardContent></Card>
+      ) : null}
+      <div className="mb-4 grid max-w-xs gap-1">
+        <Label htmlFor="lead-status">{t('status')}</Label>
+        <Select id="lead-status" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="">{t('allStatuses')}</option>
+          {DEALER_LEAD_STATUSES.map((s) => <option key={s} value={s}>{t(`leadStatuses.${s}`)}</option>)}
+        </Select>
+      </div>
+      <QueryView query={q} rows={4} empty={<EmptyState title={t('noLeads')} description={t('noLeadsHint')} />}>
+        {(xs) => (
+          <>
+            <div className="mb-4 grid gap-3 sm:grid-cols-3">
+              <Stat label={t('openLeads')} value={xs.filter((l) => l.status !== 'won' && l.status !== 'lost').length} />
+              <Stat label={t('wonLeads')} value={xs.filter((l) => l.status === 'won').length} />
+              <Stat label={t('pipelineCameras')} value={xs.filter((l) => l.status !== 'lost').reduce((s, l) => s + (l.est_cameras ?? 0), 0)} />
+            </div>
+            <Table label={t('leadsTitle')}>
+              <THead><TR><TH>{t('business')}</TH><TH>{t('city')}</TH><TH className="text-end">{t('estCameras')}</TH><TH>{t('status')}</TH><TH>{t('since')}</TH><TH><span className="sr-only">{t('actions')}</span></TH></TR></THead>
+              <TBody>{xs.map((l) => <LeadRow key={l.id} lead={l} />)}</TBody>
+            </Table>
+          </>
+        )}
+      </QueryView>
+    </>
+  );
+}

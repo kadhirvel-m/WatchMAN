@@ -51,6 +51,11 @@ function sampleParams(path: string): Record<string, string> | null {
     '/events/{id}': () => first(db.events), '/tenants/{id}': () => first(db.tenants), '/dealers/{id}/commissions': () => first(db.dealers),
     '/technician/jobs/{id}': () => first(db.surveys), '/site-surveys/{id}': () => first(db.surveys),
     '/clips/{id}/url': () => first(db.clips), '/evidence-packs/{id}/verify': () => first(db.evidencePacks),
+    '/evidence-packs/{id}/download': () => first(db.evidencePacks), '/alerts/{id}/snapshot-url': () => first(db.alerts.filter((a) => a.snapshot_key)),
+    '/invoices/{id}/pdf': () => first(db.invoices.filter((i) => i.status !== 'draft' && i.status !== 'void')),
+    '/data-requests/{id}/certificate': () => first(db.dataRequests.filter((d) => d.status === 'completed' && d.certificate_sha256)),
+    '/assistant/conversations/{id}/messages': () => first(db.conversations), '/dealer-leads/{id}': () => first(db.dealerLeads),
+    '/tenants/{id}/retention': () => first(db.tenants),
   };
   if (!path.includes('{')) return {};
   const f = table[path];
@@ -60,6 +65,7 @@ function sampleParams(path: string): Record<string, string> | null {
 const USERS_FOR: [RegExp, string][] = [
   [/^\/(admin|feature-flags|ai-provider-configs|ai-usage|incidents|incident-timeline|support-tickets|maintenance-windows|plans|dealers$|tenants)/, ADMIN],
   [/^\/dealers\/\{id\}\/commissions/, DEALER],
+  [/^\/dealer-leads/, DEALER],
   [/^\/(technician|site-surveys)/, TECH],
   [/^\/vehicles-seen/, KAVERI_OWNER],
 ];
@@ -78,7 +84,12 @@ describe('mock fixture responses validate against the response schemas', () => {
         continue;
       }
       actAs(USERS_FOR.find(([re]) => re.test(r.path))?.[1] ?? OWNER);
-      const url = `/api/v1${r.path.replace(/\{([^}]+)\}/g, (_, k: string) => encodeURIComponent(params[k] ?? ''))}${r.path.startsWith('/reports/') ? '?from=2026-11-01T00:00:00Z&to=2026-12-31T00:00:00Z' : ''}`;
+      const extra = r.path.startsWith('/reports/')
+        ? '?from=2026-11-01T00:00:00Z&to=2026-12-31T00:00:00Z'
+        : r.path === '/storage/signed-url'
+          ? `?bucket=clips&key=${encodeURIComponent(`${getTestDb().tenants[0]!.id}/${getTestDb().sites[0]!.id}/cam/clip.mp4`)}`
+          : '';
+      const url = `/api/v1${r.path.replace(/\{([^}]+)\}/g, (_, k: string) => encodeURIComponent(params[k] ?? ''))}${extra}`;
       const res = await fetch(url, { headers: { [MOCK_HEADERS.tenant]: '' } });
       // The mock has no object storage: clip URLs answer 404 clip_not_in_buffer (V10), which the contract declares.
       if (res.status >= 300 && !(r.path === '/clips/{id}/url' && res.status === 404)) {
@@ -199,10 +210,19 @@ describe('mock mutation responses validate against the response schemas', () => 
     await api.deleteRole(role.id!);
     await api.updateSubscription(db.subscriptions[0]!.id!, { retention_days: 90 });
     await api.createDataRequest({ request_type: 'access', subject_type: 'visitor', subject_name: 'R. Kannan' });
-    await api.updateRetentionPolicy(db.retentionPolicies[0]!.id!, { retention_days: 30 });
+    await api.reconnectCamera(db.cameras[0]!.id!);
+    await api.setRetention(db.tenants[0]!.id!, { retention_days: 30, confirm_data_loss: true });
+    await api.retryIntegrationRun(db.integrationRuns.find((r) => r.status === 'partial')!.id!);
+    await api.invoicePdf(db.invoices[0]!.id!);
+    await api.storageUrl('snapshots', `${db.tenants[0]!.id}/${site}/cam/2026/12/01/e.jpg`);
     const em = await api.triggerEmergency({ action: 'lockdown', scope: 'tenant', reason: 'Night lockdown', duration_minutes: 60 });
     await api.endEmergency(em.id, 'Morning opening');
     actAs(ADMIN);
+    await api.updateRetentionPolicy(db.retentionPolicies[0]!.id!, { retention_days: 30 });
+    await api.admin.recordPayment(db.invoices[0]!.id!, { method: 'neft', reference: 'HDFC N123', amount_paise: 100_000, paid_at: new Date().toISOString() });
+    await api.admin.setTenantStatus(db.tenants[2]!.id!, { status: 'suspended', reason: 'Chargeback dispute' });
+    await api.admin.testAiProvider('anthropic', { capability: 'chat' });
+    await api.admin.updatePlan(db.plans[1]!.id!, { retention_days: 90 });
     await api.admin.createTenant({ name: 'Velan Transports', slug: 'velan-transports', vertical: 'logistics', owner: { full_name: 'Velan' } });
     await api.admin.createDealer({ name: 'Delta CCTV' });
     await api.admin.updatePlan(db.plans[0]!.id!, { price_paise: 109_900 });
@@ -217,6 +237,9 @@ describe('mock mutation responses validate against the response schemas', () => 
     await api.admin.updateMaintenance(mw.id!, { reason: 'Firmware update v2' });
     actAs(DEALER);
     await api.dealer.onboard({ name: 'Thangam Jewels', slug: 'thangam-jewels', vertical: 'jewellery' });
+    const lead = await api.dealer.createLead({ business_name: 'Kovai Gold', phone_e164: '+919876511111', vertical: 'jewellery', source: 'walk_in' });
+    await api.dealer.updateLead(lead.id!, { status: 'lost', lost_reason: 'Chose a competitor' });
+    await api.dealer.deleteLead(lead.id!);
     actAs(TECH);
     await api.tech.updateSurvey(db.surveys[0]!.id!, { upload_mbps: 8.5, notes: 'ok' });
     await api.tech.speedTestUpload('x'.repeat(1024));

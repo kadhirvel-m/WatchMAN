@@ -264,8 +264,9 @@ func NewRegistry() *Registry {
 			"name": I18n(200), "description": Str(2000), "price_paise": Int(0, 1e12), "billing_period": Enum("month", "one_time", "usage"),
 			"unit": Enum("site", "store", "hq", "camera", "lane", "export", "unit"), "max_cameras": Int(1, 10000), "included_packs": Arr(Str(64), 32),
 			"retention_days": Enum2Int(30, 90, 365), "min_term_months": Int(0, 60), "features": OpenObj(), "active": Bool()}, "code", "vertical", "kind", "name", "price_paise", "billing_period"),
-		UpdateSchema: Partial(Obj(S{"name": I18n(200), "description": Str(2000), "price_paise": Int(0, 1e12), "active": Bool(), "features": OpenObj()})),
-		Filters:      map[string]FilterParam{"vertical": enumFilter("vertical", "jewellery", "logistics", "any"), "active": boolFilter("active")}})
+		UpdateSchema: Partial(Obj(S{"name": I18n(200), "description": Str(2000), "price_paise": Int(0, 1e12), "active": Bool(), "features": OpenObj(),
+			"retention_days": Nullable(Enum2Int(30, 90, 365)), "max_cameras": Nullable(Int(1, 10000))})),
+		Filters: map[string]FilterParam{"vertical": enumFilter("vertical", "jewellery", "logistics", "any"), "active": boolFilter("active")}})
 	reg.add(&Resource{Name: "subscriptions", Table: tables.Subscriptions, ReadPerm: domain.PermBillingRead, WritePerm: domain.PermBillingWrite,
 		CreateSchema: Obj(S{"tenant_id": UUID(), "plan_id": UUID(), "quantity": Int(1, 10000), "billing_interval": Enum("month", "year"), "retention_days": Enum2Int(30, 90, 365),
 			"current_period_start": Time(), "current_period_end": Time(), "trial_end": Nullable(Time()), "dealer_id": Nullable(UUID()), "status": Enum("trialing", "active")}, "tenant_id", "plan_id", "current_period_end"),

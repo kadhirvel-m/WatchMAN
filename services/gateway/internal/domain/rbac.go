@@ -244,3 +244,27 @@ func (p *Principal) HasPlatformRole() bool {
 	}
 	return false
 }
+
+// DealerIDs returns the dealers the principal holds perm for (all=true for a
+// global grant).
+func (p *Principal) DealerIDs(perm string, now time.Time) (ids []string, all bool) {
+	if p == nil || p.Method == AuthAPIKey {
+		return nil, false
+	}
+	seen := map[string]bool{}
+	for _, g := range p.Grants {
+		if g.ExpiresAt != nil && !now.Before(*g.ExpiresAt) || !permMatch(g.Permissions, perm) {
+			continue
+		}
+		switch g.Scope {
+		case ScopeGlobal:
+			return nil, true
+		case ScopeDealer:
+			if g.DealerID != "" && !seen[g.DealerID] {
+				seen[g.DealerID] = true
+				ids = append(ids, g.DealerID)
+			}
+		}
+	}
+	return ids, false
+}

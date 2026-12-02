@@ -7,9 +7,9 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { Eye, Pencil, Plus } from 'lucide-react';
+import { Eye, IndianRupee, Pencil, Plus, ShieldAlert } from 'lucide-react';
 import { api } from '@/lib/api/client';
-import type { Dealer, Plan } from '@/lib/api/types';
+import { MANUAL_PAYMENT_METHODS, TENANT_STATUS_CHOICES, type Dealer, type Invoice, type Plan, type Tenant } from '@/lib/api/types';
 import { asRecord, asString, pickLocale } from '@/lib/api/json';
 import { InvoiceStatus } from '@/features/billing/billing-view';
 import { PageHeader } from '@/components/common/page-header';
@@ -18,7 +18,7 @@ import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Field } from '@/components/ui/field';
-import { Input, Select } from '@/components/ui/input';
+import { Input, Select, Textarea } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog';
@@ -27,11 +27,61 @@ import { normaliseIndianPhone } from '@/lib/validation/auth';
 import { Time } from '@/components/common/time';
 import { useMe } from '@/components/common/me-context';
 import { formatPaise } from '@/lib/utils';
+import { DocumentButton } from '@/components/common/document-button';
 
-const TENANT_STATUSES = ['active', 'shadow', 'grace', 'read_only', 'paused'] as const;
-const STATUS_TONE: Record<string, 'success' | 'info' | 'warning' | 'danger' | 'neutral'> = { active: 'success', shadow: 'info', grace: 'warning', read_only: 'warning', paused: 'danger' };
+const TENANT_STATUSES = ['active', 'shadow', 'grace', 'read_only', 'paused', 'cancelled'] as const;
+const STATUS_TONE: Record<string, 'success' | 'info' | 'warning' | 'danger' | 'neutral'> = { active: 'success', shadow: 'info', grace: 'warning', read_only: 'warning', paused: 'danger', cancelled: 'neutral' };
 
-/** Tenants list. Status is driven by billing (grace → read-only → paused) and shown read-only here. */
+export const tenantStatusSchema = z.object({ status: z.enum(TENANT_STATUS_CHOICES), reason: z.string().trim().min(3, 'min').max(1000, 'max') });
+
+/** Super admin: set a tenant active / suspended / read-only / closed with a reason (PATCH /tenants/{id}/status, audited). */
+function TenantStatusDialog({ tenant }: { tenant: Tenant }) {
+  const t = useTranslations('admin.tenants');
+  const tc = useTranslations('common');
+  const tv = useTranslations('validation');
+  const qc = useQueryClient();
+  const errMsg = useErrorMessage();
+  const [open, setOpen] = useState(false);
+  type V = z.infer<typeof tenantStatusSchema>;
+  const current = tenant.status === 'paused' ? 'suspended' : tenant.status === 'cancelled' ? 'closed' : tenant.status === 'read_only' ? 'read_only' : 'active';
+  const form = useForm<V>({ resolver: zodResolver(tenantStatusSchema) as never, defaultValues: { status: current === 'active' ? 'suspended' : 'active', reason: '' } });
+  const m = useMutation({
+    mutationFn: (v: V) => api.admin.setTenantStatus(tenant.id ?? '', v),
+    onSuccess: (x) => {
+      void qc.invalidateQueries({ queryKey: ['admin', 'tenants'] });
+      toast.success(t('statusChanged', { name: x.name ?? '', status: t.has(`statuses.${x.status}`) ? t(`statuses.${x.status}`) : (x.status ?? '') }));
+      setOpen(false);
+      form.reset();
+    },
+    onError: (e) => toast.error(errMsg(e)),
+  });
+  const e = form.formState.errors;
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <Button size="sm" variant="ghost" onClick={() => setOpen(true)} aria-label={t('changeStatusFor', { name: tenant.name ?? '' })} data-testid="tenant-status">
+        <ShieldAlert aria-hidden />
+      </Button>
+      <DialogContent title={t('changeStatusFor', { name: tenant.name ?? '' })} description={t('changeStatusHint')} closeLabel={tc('close')}>
+        <form noValidate className="grid gap-3" onSubmit={form.handleSubmit((v) => m.mutate(v))}>
+          <Field label={tc('status')} required>
+            <Select {...form.register('status')}>
+              {TENANT_STATUS_CHOICES.map((s) => <option key={s} value={s}>{t(`statusChoices.${s}`)}</option>)}
+            </Select>
+          </Field>
+          <Field label={t('statusReason')} required error={e.reason ? tv(e.reason.message ?? 'min', { n: 3, max: 1000 }) : undefined} description={t('statusReasonHint')}>
+            <Textarea rows={3} {...form.register('reason')} />
+          </Field>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setOpen(false)}>{tc('cancel')}</Button>
+            <Button type="submit" variant="destructive" loading={m.isPending} data-testid="tenant-status-save">{t('applyStatus')}</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Tenants list. Status follows billing (grace → read-only → paused); a super admin may override it with a reason. */
 export function TenantsAdmin() {
   const t = useTranslations('admin.tenants');
   const tc = useTranslations('common');
@@ -79,9 +129,11 @@ export function TenantsAdmin() {
                     <TD>
                       <Badge tone={STATUS_TONE[st] ?? 'neutral'}>{t.has(`statuses.${st}`) ? t(`statuses.${st}`) : st}</Badge>
                       {x.grace_until ? <span className="block text-xs text-muted-foreground"><Time value={x.grace_until} mode="date" /></span> : null}
+                      {x.status_override && x.status_reason ? <span className="block max-w-56 truncate text-xs text-muted-foreground" title={x.status_reason}>{t('manualStatus', { reason: x.status_reason })}</span> : null}
                     </TD>
                     <TD>
                       <div className="flex justify-end gap-1">
+                        {can('admin:tenant_status') ? <TenantStatusDialog tenant={x} /> : null}
                         {can('admin:impersonate') ? (
                           <Button size="sm" variant="ghost" asChild>
                             <Link href={`/admin/view-as?tenant=${x.id}`} aria-label={t('viewAsTenant', { name: x.name ?? '' })}><Eye aria-hidden /></Link>
@@ -196,11 +248,13 @@ function PlanRow({ plan }: { plan: Plan }) {
   const initialPrice = String((plan.price_paise ?? 0) / 100);
   const [price, setPrice] = useState(initialPrice);
   const [active, setActive] = useState(Boolean(plan.active));
+  const [retention, setRetention] = useState(String(plan.retention_days ?? ''));
   const valid = Number(price) > 0 && Number(price) < 100_000;
-  const dirty = price !== initialPrice || active !== Boolean(plan.active);
+  const dirty = price !== initialPrice || active !== Boolean(plan.active) || retention !== String(plan.retention_days ?? '');
   const features = Object.entries(asRecord(plan.features)).filter(([, v]) => v === true).map(([k]) => k);
   const m = useMutation({
-    mutationFn: () => api.admin.updatePlan(plan.id ?? '', { price_paise: Math.round(Number(price) * 100), active }),
+    mutationFn: () =>
+      api.admin.updatePlan(plan.id ?? '', { price_paise: Math.round(Number(price) * 100), active, retention_days: retention ? (Number(retention) as 30 | 90 | 365) : null }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['admin', 'plans'] });
       toast.success(t('saved', { name }));
@@ -211,7 +265,12 @@ function PlanRow({ plan }: { plan: Plan }) {
     <TR>
       <TD className="font-medium">{name}<span className="block text-xs text-muted-foreground">{features.join(', ')}</span></TD>
       <TD><Input aria-label={t('priceFor', { name })} type="number" min={1} step="1" value={price} onChange={(e) => setPrice(e.target.value)} className="h-9 w-28" aria-invalid={!valid || undefined} /></TD>
-      <TD className="tabular">{t('days', { n: plan.retention_days ?? 0 })}</TD>
+      <TD>
+        <Select aria-label={t('retentionFor', { name })} value={retention} onChange={(e) => setRetention(e.target.value)} className="h-9 w-32">
+          <option value="">{t('noRetentionTier')}</option>
+          {([30, 90, 365] as const).map((d) => <option key={d} value={d}>{t('days', { n: d })}</option>)}
+        </Select>
+      </TD>
       <TD><Switch checked={active} onCheckedChange={setActive} aria-label={t('activeFor', { name })} /></TD>
       <TD className="text-end">
         <ConfirmDialog trigger={<Button size="sm" disabled={!dirty || !valid}>{tc('save')}</Button>} title={t('confirmTitle', { name })} description={t('confirmDescription')} confirmLabel={tc('save')} requireReason onConfirm={() => m.mutateAsync()} />
@@ -238,11 +297,79 @@ export function PlansAdmin() {
   );
 }
 
+export const paymentSchema = z.object({
+  method: z.enum(MANUAL_PAYMENT_METHODS),
+  reference: z.string().trim().min(1, 'required').max(100, 'max').regex(/^[A-Za-z0-9 ./_#-]+$/, 'invalidFormat'),
+  amount: z.coerce.number().positive('number'),
+  paid_at: z.string().min(1, 'required').refine((v) => !Number.isNaN(Date.parse(v)) && Date.parse(v) <= Date.now() + 5 * 60_000, 'range'),
+  note: z.string().trim().max(500, 'max'),
+});
+
+/** Current local time as a datetime-local value (yyyy-MM-ddTHH:mm). */
+function localDateTimeNow(): string {
+  const d = new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
+/** Record an offline payment (cash / UPI / NEFT / RTGS / cheque) — POST /invoices/{id}/payments (billing:manage, audited). */
+function RecordPaymentDialog({ invoice }: { invoice: Invoice }) {
+  const t = useTranslations('admin.invoices');
+  const tc = useTranslations('common');
+  const tv = useTranslations('validation');
+  const locale = useLocale();
+  const qc = useQueryClient();
+  const errMsg = useErrorMessage();
+  const [open, setOpen] = useState(false);
+  const outstanding = Math.max(0, (invoice.total_paise ?? 0) - (invoice.amount_paid_paise ?? 0));
+  type V = z.infer<typeof paymentSchema>;
+  const form = useForm<V>({ resolver: zodResolver(paymentSchema) as never, defaultValues: { method: 'upi', reference: '', amount: outstanding / 100, paid_at: '', note: '' } });
+  const openDialog = () => {
+    form.setValue('paid_at', localDateTimeNow());
+    setOpen(true);
+  };
+  const m = useMutation({
+    mutationFn: (v: V) =>
+      api.admin.recordPayment(invoice.id ?? '', { method: v.method, reference: v.reference, amount_paise: Math.round(v.amount * 100), paid_at: new Date(v.paid_at).toISOString(), ...(v.note ? { note: v.note } : {}) }),
+    onSuccess: (r) => {
+      void qc.invalidateQueries({ queryKey: ['admin', 'invoices'] });
+      toast.success(t('paymentRecorded', { n: r.invoice.number ?? '' }));
+      setOpen(false);
+      form.reset();
+    },
+    onError: (e) => toast.error(errMsg(e)),
+  });
+  const e = form.formState.errors;
+  const err = (k: keyof V) => (e[k] ? tv(String(e[k]?.message ?? 'required'), { n: 1, max: k === 'note' ? 500 : 100 }) : undefined);
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <Button size="sm" variant="outline" onClick={openDialog} data-testid="record-payment"><IndianRupee aria-hidden /> {t('recordPayment')}</Button>
+      <DialogContent title={t('recordPaymentFor', { n: invoice.number ?? '' })} description={t('outstanding', { amount: formatPaise(outstanding, locale) })} closeLabel={tc('close')}>
+        <form noValidate className="grid gap-3 sm:grid-cols-2" onSubmit={form.handleSubmit((v) => m.mutate(v))}>
+          <Field label={t('paymentMethod')} required>
+            <Select {...form.register('method')}>
+              {MANUAL_PAYMENT_METHODS.map((x) => <option key={x} value={x}>{t(`paymentMethods.${x}`)}</option>)}
+            </Select>
+          </Field>
+          <Field label={t('paymentReference')} required error={err('reference')} description={t('paymentReferenceHint')}><Input {...form.register('reference')} autoComplete="off" /></Field>
+          <Field label={t('paymentAmount')} required error={err('amount')}><Input type="number" step="0.01" min={0.01} {...form.register('amount')} /></Field>
+          <Field label={t('paidAt')} required error={err('paid_at')}><Input type="datetime-local" {...form.register('paid_at')} /></Field>
+          <Field label={t('paymentNote')} error={err('note')} className="sm:col-span-2"><Textarea rows={2} {...form.register('note')} /></Field>
+          <DialogFooter className="sm:col-span-2">
+            <Button variant="outline" onClick={() => setOpen(false)}>{tc('cancel')}</Button>
+            <Button type="submit" loading={m.isPending} data-testid="record-payment-save">{t('recordPayment')}</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export function InvoicesAdmin() {
   const t = useTranslations('admin.invoices');
   const tb = useTranslations('billing');
   const tc = useTranslations('common');
   const locale = useLocale();
+  const { can } = useMe();
   const qc = useQueryClient();
   const errMsg = useErrorMessage();
   const [status, setStatus] = useState('');
@@ -263,7 +390,7 @@ export function InvoicesAdmin() {
         <Label htmlFor="inv-s">{tc('status')}</Label>
         <Select id="inv-s" value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">{tc('all')}</option>
-          {(['draft', 'issued', 'overdue', 'paid', 'void'] as const).map((s) => <option key={s} value={s}>{tb(`invoiceStatus.${s}`)}</option>)}
+          {(['draft', 'issued', 'partially_paid', 'overdue', 'paid', 'void'] as const).map((s) => <option key={s} value={s}>{tb(`invoiceStatus.${s}`)}</option>)}
         </Select>
       </div>
       <QueryView query={list} rows={4} empty={<EmptyState title={t('empty')} />}>
@@ -279,9 +406,13 @@ export function InvoicesAdmin() {
                   <TD className="tabular text-end">{formatPaise(i.total_paise ?? 0, locale)}</TD>
                   <TD><InvoiceStatus status={i.status} /></TD>
                   <TD className="text-end">
-                    {i.status === 'draft' ? (
-                      <ConfirmDialog trigger={<Button size="sm" variant="outline">{t('issue')}</Button>} title={t('issueTitle', { n: i.number ?? '' })} description={t('issueHint')} confirmLabel={t('issue')} onConfirm={() => issue.mutateAsync(i.id ?? '')} />
-                    ) : null}
+                    <div className="flex flex-wrap justify-end gap-1">
+                      {i.status === 'draft' ? (
+                        <ConfirmDialog trigger={<Button size="sm" variant="outline">{t('issue')}</Button>} title={t('issueTitle', { n: i.number ?? '' })} description={t('issueHint')} confirmLabel={t('issue')} onConfirm={() => issue.mutateAsync(i.id ?? '')} />
+                      ) : null}
+                      {i.status && i.status !== 'draft' && i.status !== 'void' ? <DocumentButton label={tb('pdf')} load={() => api.invoicePdf(i.id ?? '')} aria-label={tb('pdfFor', { n: i.number ?? '' })} /> : null}
+                      {can('admin:payments') && (i.status === 'issued' || i.status === 'partially_paid' || i.status === 'overdue') ? <RecordPaymentDialog invoice={i} /> : null}
+                    </div>
                   </TD>
                 </TR>
               ))}

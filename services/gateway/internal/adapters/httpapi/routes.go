@@ -509,6 +509,7 @@ func (s *Server) CustomRoutes() []Route {
 		return A.SweepBilling(r.Context())
 	})
 	routes = append(routes, s.V11Routes()...)
+	routes = append(routes, s.PanelRoutes()...)
 	return routes
 }
 

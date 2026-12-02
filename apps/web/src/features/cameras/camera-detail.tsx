@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
-import { ArrowLeft, Pause, Play, Shapes } from 'lucide-react';
+import { ArrowLeft, Pause, Play, RefreshCw, Shapes } from 'lucide-react';
 import { api } from '@/lib/api/client';
 import { useNames } from '@/lib/api/hooks';
 import type { Camera } from '@/lib/api/types';
@@ -40,6 +40,16 @@ export function CameraDetail({ id }: { id: string }) {
     },
     onSettled: () => void qc.invalidateQueries({ queryKey: ['cameras'] }),
   });
+  const reconnect = useMutation({
+    mutationFn: () => api.reconnectCamera(id),
+    onSuccess: (r) => {
+      toast.success(t('reconnectRequested'));
+      // the stream supervisor re-opens RTSP within seconds; refresh status shortly after
+      setTimeout(() => void qc.invalidateQueries({ queryKey: ['cameras', id] }), 5_000);
+      return r;
+    },
+    onError: (e) => toast.error(errMsg(e)),
+  });
   const names = useNames();
   const health = useQuery({
     queryKey: ['camera-health', 'camera', id],
@@ -62,6 +72,11 @@ export function CameraDetail({ id }: { id: string }) {
               actions={
                 <>
                   <CameraStatusBadge status={c.status} />
+                  {can('cameras:manage') ? (
+                    <Button variant="outline" onClick={() => reconnect.mutate()} loading={reconnect.isPending} data-testid="camera-reconnect">
+                      <RefreshCw aria-hidden /> {t('reconnect')}
+                    </Button>
+                  ) : null}
                   {can('zones:read') ? (
                     <Button variant="outline" asChild>
                       <Link href={`/cameras/${c.id}/zones`}>

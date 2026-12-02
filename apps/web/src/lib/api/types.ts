@@ -132,6 +132,33 @@ export type DlqReplayResult = ResponseOf<'/admin/dlq/replay', 'post'>;
 export type PushSubscriptionRequest = BodyOf<'/push/subscriptions', 'post'>;
 export type PushDevice = ResponseOf<'/push/subscriptions', 'post'>;
 export type TechJob = ResponseOf<'/technician/jobs', 'get'>['items'][number];
+/** Signed URL for a stored object (5 min). */
+export type SignedObject = ResponseOf<'/storage/signed-url', 'get'>;
+/** Generated PDF (invoice / evidence pack / DPDP certificate) with its sha256. */
+export type DocumentLink = ResponseOf<'/invoices/{id}/pdf', 'get'>;
+export type ReconnectResult = ResponseOf<'/cameras/{id}/reconnect', 'post'>;
+export type Conversation = ResponseOf<'/assistant/conversations', 'get'>['items'][number];
+export type ConversationMessages = ResponseOf<'/assistant/conversations/{id}/messages', 'get'>;
+export type ConversationMessage = ConversationMessages['items'][number];
+export type DealerLead = ResponseOf<'/dealer-leads/{id}', 'get'>;
+export type DealerLeadCreate = BodyOf<'/dealer-leads', 'post'>;
+export type DealerLeadUpdate = BodyOf<'/dealer-leads/{id}', 'patch'>;
+export type DealerLeadStatus = Req<DealerLeadUpdate['status']>;
+export const DEALER_LEAD_STATUSES = ['new', 'contacted', 'qualified', 'proposal', 'won', 'lost'] as const satisfies readonly DealerLeadStatus[];
+export type DealerLeadSource = Req<DealerLeadUpdate['source']>;
+export const DEALER_LEAD_SOURCES = ['referral', 'walk_in', 'website', 'event', 'cold_call', 'other'] as const satisfies readonly DealerLeadSource[];
+export type ProviderTestResult = ResponseOf<'/admin/ai-providers/{provider}/test', 'post'>;
+export type ManualPaymentRequest = BodyOf<'/invoices/{id}/payments', 'post'>;
+export type ManualPaymentMethod = ManualPaymentRequest['method'];
+export const MANUAL_PAYMENT_METHODS = ['cash', 'upi', 'neft', 'rtgs', 'cheque'] as const satisfies readonly ManualPaymentMethod[];
+export type ManualPaymentResult = ResponseOf<'/invoices/{id}/payments', 'post'>;
+export type TenantStatusRequest = BodyOf<'/tenants/{id}/status', 'patch'>;
+export type TenantStatusChoice = TenantStatusRequest['status'];
+export const TENANT_STATUS_CHOICES = ['active', 'suspended', 'read_only', 'closed'] as const satisfies readonly TenantStatusChoice[];
+export type RetentionTier = ResponseOf<'/tenants/{id}/retention', 'get'>;
+export type RetentionTierRequest = BodyOf<'/tenants/{id}/retention', 'put'>;
+export type RetryRunResult = ResponseOf<'/integration-runs/{id}/retry', 'post'>;
+export type SystemCapacity = ResponseOf<'/admin/system/capacity', 'get'>;
 
 // ---------------------------------------------------------------------------
 // Enumerations (value lists taken from the contract's request-body enums)

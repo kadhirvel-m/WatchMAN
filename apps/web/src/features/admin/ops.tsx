@@ -204,6 +204,47 @@ function PolicyEditor({ policy, tenantName, spentPaise }: { policy: AiProviderCo
   );
 }
 
+const TEST_CAPABILITIES = ['chat', 'vision', 'embed', 'tts', 'translate'] as const;
+
+/** Live provider check through the gateway → ai-brain POST /v1/providers/test (WatchMAN staff, audited). */
+function ProviderTest() {
+  const t = useTranslations('admin.ai');
+  const errMsg = useErrorMessage();
+  const [provider, setProvider] = useState<AiProviderId>('vertex_gemini');
+  const [capability, setCapability] = useState<(typeof TEST_CAPABILITIES)[number]>('chat');
+  const m = useMutation({ mutationFn: () => api.admin.testAiProvider(provider, { capability }), onError: (e) => toast.error(errMsg(e)) });
+  const name = (p: AiProviderId) => (t.has(`providerNames.${p}`) ? t(`providerNames.${p}`) : p);
+  return (
+    <Card>
+      <CardHeader><div><CardTitle>{t('testTitle')}</CardTitle><CardDescription>{t('testHint')}</CardDescription></div></CardHeader>
+      <CardContent className="grid gap-3">
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="grid gap-1">
+            <Label htmlFor="test-provider">{t('provider')}</Label>
+            <Select id="test-provider" value={provider} onChange={(e) => setProvider(e.target.value as AiProviderId)}>
+              {AI_PROVIDERS.map((p) => <option key={p} value={p}>{name(p)}</option>)}
+            </Select>
+          </div>
+          <div className="grid gap-1">
+            <Label htmlFor="test-capability">{t('capability')}</Label>
+            <Select id="test-capability" value={capability} onChange={(e) => setCapability(e.target.value as (typeof TEST_CAPABILITIES)[number])}>
+              {TEST_CAPABILITIES.map((c) => <option key={c} value={c}>{t(`capabilities.${c}`)}</option>)}
+            </Select>
+          </div>
+          <Button onClick={() => m.mutate()} loading={m.isPending} data-testid="provider-test">{t('runTest')}</Button>
+        </div>
+        {m.data ? (
+          <p role="status" data-testid="provider-test-result" className={cn('rounded-md p-3 text-sm', m.data.ok ? 'bg-success/10 text-success' : 'bg-destructive/10 text-destructive')}>
+            {m.data.ok
+              ? t('testOk', { provider: name(m.data.provider as AiProviderId), ms: m.data.latency_ms ?? m.data.round_trip_ms ?? 0 })
+              : t('testFailed', { provider: name(m.data.provider as AiProviderId), error: m.data.error ?? '' })}
+          </p>
+        ) : null}
+      </CardContent>
+    </Card>
+  );
+}
+
 export function AiAdmin() {
   const t = useTranslations('admin.ai');
   const locale = useLocale();
@@ -231,6 +272,7 @@ export function AiAdmin() {
     <>
       <PageHeader title={t('title')} description={t('subtitle')} />
       <div className="grid gap-5">
+        <ProviderTest />
         <QueryView query={usage} rows={4} isEmpty={() => stats.length === 0} empty={<EmptyState title={t('noUsage')} />}>
           {() => (
             <Table label={t('providers')}>
@@ -446,6 +488,71 @@ export function SupportAdmin() {
 // ---------------- system health ----------------
 export const dlqReplaySchema = z.object({ origin_prefix: z.string().trim().regex(/^wm\.[a-z.]+$/, 'subject') });
 
+/** GPU utilisation / memory (DCGM) and NATS consumer backlog from Prometheus (GET /admin/system/capacity). */
+function CapacityPanels() {
+  const t = useTranslations('admin.health');
+  const q = useQuery({ queryKey: ['admin', 'capacity'], queryFn: api.admin.capacity, refetchInterval: 30_000 });
+  const unavailable = (status: string) => (status === 'unavailable' ? t('capacityUnavailable') : t('capacityNoData'));
+  return (
+    <QueryView query={q} rows={3}>
+      {(c) => (
+        <div className="grid gap-5 lg:grid-cols-2" data-testid="capacity">
+          {c.status === 'unavailable' ? <p role="status" className="rounded-md border border-warning/40 bg-warning-bg p-3 text-sm text-warning lg:col-span-2">{t('capacityDown', { reason: c.reason ?? '' })}</p> : null}
+          <Card>
+            <CardHeader><CardTitle>{t('gpus')}</CardTitle></CardHeader>
+            <CardContent>
+              {c.gpus.status !== 'ok' ? (
+                <p className="text-sm text-muted-foreground">{unavailable(c.gpus.status)}</p>
+              ) : (
+                <Table label={t('gpus')}>
+                  <THead><TR><TH>{t('gpu')}</TH><TH className="text-end">{t('gpuUtil')}</TH><TH className="text-end">{t('gpuMem')}</TH><TH className="text-end">{t('gpuTemp')}</TH></TR></THead>
+                  <TBody>
+                    {c.gpus.items.map((g) => {
+                      const util = g.util_percent ?? null;
+                      return (
+                        <TR key={`${g.host}/${g.gpu}`}>
+                          <TD><span className="font-mono text-xs">{g.host} #{g.gpu}</span>{g.model ? <span className="block text-xs text-muted-foreground">{g.model}</span> : null}</TD>
+                          <TD className="tabular text-end"><Badge tone={util === null ? 'neutral' : util >= 90 ? 'danger' : util >= 70 ? 'warning' : 'success'}>{util === null ? '—' : `${util}%`}</Badge></TD>
+                          <TD className="tabular text-end">{g.mem_used_mib != null && g.mem_total_mib ? `${(g.mem_used_mib / 1024).toFixed(1)} / ${(g.mem_total_mib / 1024).toFixed(1)} GiB` : '—'}</TD>
+                          <TD className="tabular text-end">{g.temp_c != null ? `${g.temp_c} °C` : '—'}</TD>
+                        </TR>
+                      );
+                    })}
+                  </TBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader><CardTitle>{t('backlog')}</CardTitle></CardHeader>
+            <CardContent className="grid gap-3">
+              <p className="text-sm">
+                {c.dlq.status === 'ok' ? t('dlqDepth', { n: c.dlq.messages ?? 0 }) : unavailable(c.dlq.status)}
+              </p>
+              {c.queues.status !== 'ok' ? (
+                <p className="text-sm text-muted-foreground">{unavailable(c.queues.status)}</p>
+              ) : (
+                <Table label={t('backlog')}>
+                  <THead><TR><TH>{t('consumer')}</TH><TH className="text-end">{t('pending')}</TH><TH className="text-end">{t('ackPending')}</TH></TR></THead>
+                  <TBody>
+                    {c.queues.items.slice(0, 12).map((x) => (
+                      <TR key={`${x.stream}/${x.consumer}`}>
+                        <TD><span className="font-mono text-xs">{x.consumer}</span><span className="block text-xs text-muted-foreground">{x.stream}</span></TD>
+                        <TD className="tabular text-end"><Badge tone={x.pending > 5000 ? 'danger' : x.pending > 500 ? 'warning' : 'neutral'}>{x.pending}</Badge></TD>
+                        <TD className="tabular text-end">{x.ack_pending ?? '—'}</TD>
+                      </TR>
+                    ))}
+                  </TBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      )}
+    </QueryView>
+  );
+}
+
 export function HealthAdmin() {
   const t = useTranslations('admin.health');
   const tv = useTranslations('validation');
@@ -519,6 +626,7 @@ export function HealthAdmin() {
                   </CardContent>
                 </Card>
               </div>
+              <CapacityPanels />
             </div>
           );
         }}

@@ -6,7 +6,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { z } from 'zod';
 import { toast } from 'sonner';
-import { Copy, KeyRound, Plus, Trash2, Upload, Webhook as WebhookIcon } from 'lucide-react';
+import { Copy, KeyRound, Plus, RotateCcw, Trash2, Upload, Webhook as WebhookIcon } from 'lucide-react';
 import { api } from '@/lib/api/client';
 import type { CsvUploadResult, Integration } from '@/lib/api/types';
 import { asArray, asRecord, asString, bodyObject } from '@/lib/api/json';
@@ -352,6 +352,73 @@ function EwayBill() {
   );
 }
 
+const RUN_TONE: Record<string, 'success' | 'warning' | 'danger' | 'neutral' | 'info'> = { succeeded: 'success', partial: 'warning', failed: 'danger', cancelled: 'neutral', queued: 'info', running: 'info' };
+
+/** Delivery history of ERP imports (CSV uploads, signed webhook pushes) with retry of failed runs. */
+function DeliveryHistory({ canRetry }: { canRetry: boolean }) {
+  const t = useTranslations('integrations');
+  const qc = useQueryClient();
+  const errMsg = useErrorMessage();
+  const [status, setStatus] = useState('');
+  const runs = useQuery({ queryKey: ['integration-runs', status], queryFn: () => api.integrationRuns({ limit: 100, ...(status ? { status } : {}) }), select: (p) => p.items, refetchInterval: 30_000 });
+  const integrations = useQuery({ queryKey: ['integrations'], queryFn: () => api.integrations(), select: (p) => new Map(p.items.map((i) => [i.id ?? '', i.name ?? ''])) });
+  const retry = useMutation({
+    mutationFn: (id: string) => api.retryIntegrationRun(id),
+    onSuccess: (r) => {
+      void qc.invalidateQueries({ queryKey: ['integration-runs'] });
+      toast.success(t('retried', { ok: r.rows_upserted ?? 0, bad: r.rows_rejected ?? 0 }));
+    },
+    onError: (e) => toast.error(errMsg(e)),
+  });
+  return (
+    <Card>
+      <CardHeader>
+        <div><CardTitle>{t('deliveries')}</CardTitle><CardDescription>{t('deliveriesHint')}</CardDescription></div>
+        <div className="grid gap-1">
+          <Label htmlFor="run-status">{t('runStatus')}</Label>
+          <Select id="run-status" value={status} onChange={(e) => setStatus(e.target.value)} className="h-9">
+            <option value="">{t('allRuns')}</option>
+            {(['succeeded', 'partial', 'failed'] as const).map((x) => <option key={x} value={x}>{t(`runStatuses.${x}`)}</option>)}
+          </Select>
+        </div>
+      </CardHeader>
+      <CardContent>
+        <QueryView query={runs} rows={3} empty={<EmptyState title={t('noRuns')} />}>
+          {(xs) => (
+            <Table label={t('deliveries')}>
+              <THead><TR><TH>{t('when')}</TH><TH>{t('integration')}</TH><TH>{t('trigger')}</TH><TH>{t('runStatus')}</TH><TH className="text-end">{t('rowsOk')}</TH><TH className="text-end">{t('rowsRejected')}</TH><TH><span className="sr-only">{t('retry')}</span></TH></TR></THead>
+              <TBody>
+                {xs.map((r) => {
+                  const st = r.status ?? 'queued';
+                  const firstError = asString(asRecord(asArray(r.errors)[0]).error);
+                  const retryable = (st === 'failed' || st === 'partial') && Boolean(r.source_file_key);
+                  return (
+                    <TR key={r.id} data-testid="run-row">
+                      <TD><Time value={r.started_at ?? r.created_at ?? null} /></TD>
+                      <TD>{integrations.data?.get(r.integration_id ?? '') || '—'}</TD>
+                      <TD>{t.has(`triggers.${r.trigger}`) ? t(`triggers.${r.trigger}`) : r.trigger}{r.retry_of ? <span className="block text-xs text-muted-foreground">{t('isRetry')}</span> : null}</TD>
+                      <TD><Badge tone={RUN_TONE[st] ?? 'neutral'}>{t.has(`runStatuses.${st}`) ? t(`runStatuses.${st}`) : st}</Badge>{firstError ? <span className="block max-w-64 truncate text-xs text-muted-foreground" title={firstError}>{firstError}</span> : null}</TD>
+                      <TD className="tabular text-end">{r.rows_upserted ?? 0}/{r.rows_read ?? 0}</TD>
+                      <TD className="tabular text-end">{r.rows_rejected ?? 0}</TD>
+                      <TD className="text-end">
+                        {canRetry && retryable ? (
+                          <Button size="sm" variant="outline" loading={retry.isPending && retry.variables === r.id} onClick={() => retry.mutate(r.id ?? '')} data-testid="run-retry">
+                            <RotateCcw aria-hidden /> {t('retry')}
+                          </Button>
+                        ) : null}
+                      </TD>
+                    </TR>
+                  );
+                })}
+              </TBody>
+            </Table>
+          )}
+        </QueryView>
+      </CardContent>
+    </Card>
+  );
+}
+
 export function IntegrationsView() {
   const t = useTranslations('integrations');
   const { can } = useMe();
@@ -381,11 +448,13 @@ export function IntegrationsView() {
           {can('api_keys:manage') ? <TabsTrigger value="keys">{t('tabs.keys')}</TabsTrigger> : null}
           {can('webhooks:manage') ? <TabsTrigger value="webhooks">{t('tabs.webhooks')}</TabsTrigger> : null}
           <TabsTrigger value="eway">{t('tabs.eway')}</TabsTrigger>
+          <TabsTrigger value="runs">{t('tabs.runs')}</TabsTrigger>
         </TabsList>
         <TabsContent value="erp">{canWrite ? <CsvUpload /> : <EmptyState title={t('readOnly')} />}</TabsContent>
         {can('api_keys:manage') ? <TabsContent value="keys"><ApiKeys /></TabsContent> : null}
         {can('webhooks:manage') ? <TabsContent value="webhooks"><Webhooks /></TabsContent> : null}
         <TabsContent value="eway">{canWrite ? <EwayBill /> : <EmptyState title={t('readOnly')} />}</TabsContent>
+        <TabsContent value="runs"><DeliveryHistory canRetry={canWrite} /></TabsContent>
       </Tabs>
     </>
   );

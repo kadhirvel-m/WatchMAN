@@ -30,7 +30,8 @@
       "mobile": "Mobile app",
       "api": "API",
       "system": "Automatic",
-      "email": "Email"
+      "email": "Email",
+      "mcp": "API (MCP)"
     }
   },
   "errors": {
@@ -100,7 +101,8 @@
     "channelCount": "Enter a number of channels from 1 to 64.",
     "reportRange": "Choose a range of at most 93 days, with the end after the start.",
     "subject": "Use a wm.* subject prefix, e.g. wm.alert.raise.",
-    "maxWindow": "Maintenance windows are limited to 72 hours."
+    "maxWindow": "Maintenance windows are limited to 72 hours.",
+    "contactRequired": "Enter a mobile number or an email."
   },
   "confirm": {
     "defaultDescription": "Please confirm you want to continue.",
@@ -194,7 +196,8 @@
       "customers": "Customers",
       "onboard": "Onboard customer",
       "commissions": "Commissions",
-      "surveys": "Site surveys"
+      "surveys": "Site surveys",
+      "leads": "Leads"
     }
   },
   "shell": {
@@ -402,7 +405,8 @@
     "someone": "A team member",
     "system": "WatchMAN",
     "evidenceValid": "Evidence pack sealed and verified ({algo}).",
-    "evidenceInvalid": "Evidence pack verification failed. Contact WatchMAN support."
+    "evidenceInvalid": "Evidence pack verification failed. Contact WatchMAN support.",
+    "evidencePdf": "Download evidence PDF"
   },
   "cameras": {
     "title": "Cameras",
@@ -432,7 +436,9 @@
     "streams": {
       "sub": "Sub-stream (low bandwidth)",
       "main": "Main stream (high detail)"
-    }
+    },
+    "reconnect": "Reconnect stream",
+    "reconnectRequested": "Reconnect requested. The video should be back within a few seconds."
   },
   "dvr": {
     "title": "Add a DVR / NVR",
@@ -673,7 +679,17 @@
     "inputLabel": "Your question",
     "placeholder": "Ask a question…",
     "hint": "Enter to send · Shift+Enter for a new line. Answers cite real events only.",
-    "send": "Send"
+    "send": "Send",
+    "history": "Conversation",
+    "newConversation": "New conversation",
+    "scope": "Show",
+    "scopeMine": "My conversations",
+    "scopeTenant": "Whole business (access is audited)",
+    "conversationOption": "{channel} · {when}",
+    "otherUser": "another user",
+    "historyLoading": "Loading earlier messages…",
+    "readOnlyHistory": "You are viewing another user’s conversation. It is read-only and this access is recorded in the audit log.",
+    "redacted": "(message removed under the retention policy)"
   },
   "sites": {
     "title": "Sites",
@@ -897,7 +913,35 @@
       "erp": "ERP import",
       "keys": "API keys",
       "webhooks": "Webhooks",
-      "eway": "E-way bill"
+      "eway": "E-way bill",
+      "runs": "Delivery history"
+    },
+    "deliveries": "Import and webhook deliveries",
+    "deliveriesHint": "Every CSV upload and signed ERP push, with rows imported and rejected. Failed runs can be retried from the stored file; rows already imported are not duplicated.",
+    "runStatus": "Result",
+    "allRuns": "All results",
+    "noRuns": "No imports yet",
+    "when": "When",
+    "integration": "Integration",
+    "trigger": "Source",
+    "rowsOk": "Imported",
+    "rowsRejected": "Rejected",
+    "retry": "Retry",
+    "isRetry": "Retry of an earlier run",
+    "retried": "Retried: {ok} rows imported, {bad} rejected.",
+    "runStatuses": {
+      "succeeded": "Succeeded",
+      "partial": "Partly imported",
+      "failed": "Failed",
+      "cancelled": "Cancelled",
+      "queued": "Queued",
+      "running": "Running"
+    },
+    "triggers": {
+      "upload": "CSV upload",
+      "webhook": "ERP webhook",
+      "manual": "Manual retry",
+      "schedule": "Scheduled"
     }
   },
   "notifications": {
@@ -1125,7 +1169,11 @@
       "issued": "Due",
       "draft": "Draft",
       "partially_paid": "Partly paid"
-    }
+    },
+    "pdf": "PDF",
+    "pdfFor": "Download tax invoice {n} (PDF)",
+    "aboveplan": "Not included in your plan. Ask WatchMAN to upgrade.",
+    "planMax": "Your plan allows up to {n} days."
   },
   "privacy": {
     "title": "Privacy & data",
@@ -1179,7 +1227,9 @@
       "user": "Panel user",
       "contact": "Other contact"
     },
-    "alertsDays": "Keep alerts (days)"
+    "alertsDays": "Keep alerts (days)",
+    "downloadCertificate": "Certificate (PDF)",
+    "retentionPlatformOnly": "Choose how long video is kept on the Billing page (within your plan). Other retention periods are set by WatchMAN for legal compliance."
   },
   "emergency": {
     "title": "Emergency controls",
@@ -1306,7 +1356,21 @@
         "shadow": "Shadow mode",
         "grace": "Grace period",
         "read_only": "Read-only",
-        "paused": "Paused"
+        "paused": "Paused",
+        "cancelled": "Closed"
+      },
+      "changeStatusFor": "Change status of {name}",
+      "changeStatusHint": "Suspending pauses video analysis (data is kept); read-only freezes settings; closing ends the service. Owners are notified and the change is audited. “Active” hands the account back to automatic billing rules.",
+      "statusReason": "Reason",
+      "statusReasonHint": "Shown to WatchMAN staff and recorded in the audit log.",
+      "applyStatus": "Apply status",
+      "statusChanged": "{name} is now {status}.",
+      "manualStatus": "Manual: {reason}",
+      "statusChoices": {
+        "active": "Active",
+        "suspended": "Suspended (analysis paused)",
+        "read_only": "Read-only",
+        "closed": "Closed"
       }
     },
     "dealers": {
@@ -1339,7 +1403,9 @@
       "priceFor": "Price for {name}",
       "activeFor": "{name} available for new customers",
       "confirmTitle": "Update the {name} plan?",
-      "confirmDescription": "New prices apply to new invoices only. Existing invoices are not changed."
+      "confirmDescription": "New prices apply to new invoices only. Existing invoices are not changed.",
+      "retentionFor": "Retention tier of {name}",
+      "noRetentionTier": "Not included"
     },
     "invoices": {
       "title": "Invoices & payments",
@@ -1349,7 +1415,24 @@
       "issue": "Issue",
       "issueTitle": "Issue invoice {n}?",
       "issueHint": "The invoice is numbered, locked and sent to the customer.",
-      "issued": "Invoice issued."
+      "issued": "Invoice issued.",
+      "recordPayment": "Record payment",
+      "recordPaymentFor": "Record payment for {n}",
+      "outstanding": "Outstanding: {amount}",
+      "paymentMethod": "Method",
+      "paymentReference": "Reference",
+      "paymentReferenceHint": "UTR, cheque number or receipt number. Each reference can be recorded only once.",
+      "paymentAmount": "Amount (₹)",
+      "paidAt": "Received on",
+      "paymentNote": "Note (optional)",
+      "paymentRecorded": "Payment recorded for {n}.",
+      "paymentMethods": {
+        "cash": "Cash",
+        "upi": "UPI",
+        "neft": "NEFT",
+        "rtgs": "RTGS",
+        "cheque": "Cheque"
+      }
     },
     "flags": {
       "title": "Feature flags",
@@ -1415,6 +1498,19 @@
         "vllm": "Self-hosted (vLLM)",
         "ollama": "Self-hosted (Ollama)",
         "sarvam": "Sarvam (Tamil speech)"
+      },
+      "testTitle": "Test a provider",
+      "testHint": "Sends a tiny live request through ai-brain (uses a few paise of credit). The result and who ran it are audited.",
+      "capability": "Capability",
+      "runTest": "Run test",
+      "testOk": "{provider} answered in {ms} ms.",
+      "testFailed": "{provider} failed: {error}",
+      "capabilities": {
+        "chat": "Chat",
+        "vision": "Vision",
+        "embed": "Embeddings",
+        "tts": "Text to speech",
+        "translate": "Translation"
       }
     },
     "incidents": {
@@ -1489,7 +1585,20 @@
       "lastSeen": "Last heartbeat",
       "messages": "Messages",
       "dlqWaiting": "messages waiting in the dead-letter stream.",
-      "originPrefix": "Original subject prefix"
+      "originPrefix": "Original subject prefix",
+      "gpus": "GPUs",
+      "gpu": "GPU",
+      "gpuUtil": "Utilisation",
+      "gpuMem": "Memory",
+      "gpuTemp": "Temperature",
+      "backlog": "Queue backlog",
+      "consumer": "Consumer",
+      "pending": "Pending",
+      "ackPending": "In flight",
+      "dlqDepth": "Dead-letter queue: {n} messages.",
+      "capacityUnavailable": "Metrics unavailable (Prometheus did not answer in time).",
+      "capacityNoData": "No data reported yet.",
+      "capacityDown": "Capacity metrics are unavailable: {reason}"
     },
     "maintenance": {
       "title": "Maintenance windows",
@@ -1572,7 +1681,50 @@
     "activeCustomers": "Active",
     "inShadow": "In shadow mode",
     "gstin": "GSTIN (optional)",
-    "rate": "Rate"
+    "rate": "Rate",
+    "leadsTitle": "Sales leads",
+    "leadsSubtitle": "Businesses you are talking to, from first contact to a signed customer.",
+    "addLead": "Add lead",
+    "contactName": "Contact person",
+    "leadContactHint": "A mobile number or an email is required.",
+    "estCameras": "Cameras (est.)",
+    "leadSource": "Source",
+    "notes": "Notes",
+    "leadCreated": "Lead {name} added.",
+    "leadUpdated": "Lead updated.",
+    "leadStatusFor": "Status of {name}",
+    "markLost": "Mark lost",
+    "markLostTitle": "Mark {name} as lost?",
+    "markLostHint": "Say why the lead was lost (price, competitor, no budget…). It helps WatchMAN improve offers.",
+    "deleteLead": "Delete lead {name}",
+    "allStatuses": "All statuses",
+    "noLeads": "No leads yet",
+    "noLeadsHint": "Add the shops and warehouses you visit to track them until they sign up.",
+    "openLeads": "Open leads",
+    "wonLeads": "Won",
+    "pipelineCameras": "Cameras in pipeline",
+    "actions": "Actions",
+    "leadStatuses": {
+      "new": "New",
+      "contacted": "Contacted",
+      "qualified": "Qualified",
+      "proposal": "Proposal sent",
+      "won": "Won",
+      "lost": "Lost"
+    },
+    "leadSources": {
+      "referral": "Referral",
+      "walk_in": "Walk-in",
+      "website": "Website",
+      "event": "Event / expo",
+      "cold_call": "Cold call",
+      "other": "Other"
+    },
+    "leadVerticals": {
+      "jewellery": "Jewellery",
+      "logistics": "Logistics",
+      "other": "Other"
+    }
   },
   "tech": {
     "title": "Site surveys",
@@ -1621,5 +1773,10 @@
       "online": "Online",
       "offline": "Offline"
     }
+  },
+  "documents": {
+    "ready": "Download started.",
+    "readySha": "Download started (SHA-256 {sha}…).",
+    "unsafeUrl": "The download link was rejected."
   }
 }

@@ -103,6 +103,11 @@ export function createMockFetch(opts: MockFetchOptions = {}): FetchLike {
         .sort((a, b) => b.created_at.localeCompare(a.created_at));
       return json(200, { items: items.map(toRow) });
     }
+    if (method === 'GET' && (m = /^\/alerts\/([^/]+)\/snapshot-url$/.exec(path))) {
+      const a = mockState.alerts.find((x) => x.alert_id === decodeURIComponent(m![1]!));
+      if (!a?.snapshot_key) return problem(404, 'Not Found');
+      return json(200, { url: `${MEDIA}/snapshots/${a.alert_id}.jpg?sig=mock`, expires_at: new Date(Date.now() + 300_000).toISOString() });
+    }
     if (method === 'GET' && (m = /^\/alerts\/([^/]+)$/.exec(path))) {
       const a = mockState.alerts.find((x) => x.alert_id === decodeURIComponent(m![1]!));
       return a ? json(200, toRow(a)) : problem(404, 'Not found');

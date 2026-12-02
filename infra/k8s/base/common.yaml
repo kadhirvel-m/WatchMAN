@@ -19,6 +19,7 @@ data:
   WM_STREAM_GATEWAY_SHARDS: "2"
   WM_STREAM_GATEWAY_REPLICAS: "2"   # same value; the gateway's name for the shard count
   WM_AI_BRAIN_URL: http://ai-brain.watchman.svc.cluster.local:8070
+  WM_PROMETHEUS_URL: http://kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090
   WM_GATEWAY_URL: http://gateway.watchman.svc.cluster.local:8080
   TZ: UTC
 ---

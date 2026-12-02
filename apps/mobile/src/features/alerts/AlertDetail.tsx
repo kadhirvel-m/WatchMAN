@@ -29,6 +29,15 @@ export function AlertDetail({ alertId }: { alertId: string }) {
   const ack = useAckAlert(alertId);
   const clipId = q.data?.clip_url ? null : (q.data?.clip_id ?? null);
   const clip = useQuery({ queryKey: ['clipUrl', clipId], queryFn: () => getApi().clipUrl(clipId!), enabled: !!clipId, staleTime: 60_000, gcTime: 120_000 });
+  const needSnapshot = !q.data?.snapshot_url && !!q.data?.snapshot_key;
+  const snapshot = useQuery({
+    queryKey: ['alertSnapshot', alertId],
+    queryFn: () => getApi().alertSnapshotUrl(alertId),
+    enabled: needSnapshot && online,
+    staleTime: 4 * 60_000,
+    gcTime: 5 * 60_000,
+    retry: false,
+  });
 
   if (q.isPending) return <Loading />;
   if (!q.data) return <ErrorView error={q.error} onRetry={() => void q.refetch()} />;
@@ -55,7 +64,7 @@ export function AlertDetail({ alertId }: { alertId: string }) {
       {a.clip_sha256 ? <T variant="caption" muted selectable>{t('alerts.evidenceHash', { hash: a.clip_sha256.slice(0, 16) })}</T> : null}
 
       <T variant="heading">{t('alerts.snapshot')}</T>
-      <Snapshot url={a.snapshot_url} label={t('alerts.snapshotA11y', { title })} />
+      <Snapshot url={a.snapshot_url ?? snapshot.data?.url} label={t('alerts.snapshotA11y', { title })} />
 
       <Card>
         <T variant="heading">{t('alerts.status')}</T>

@@ -42,13 +42,19 @@ supabase/
                               emergency_action decision (no end_* values: end = ended_at), rule_aliases + canonicalising
                               triggers on events/rule_configs, rule_definitions.internal, storage bucket 'surveys' + RLS
     …20261202000500_reference_v1_1_gate logistics.gate.plate_seen (info, internal, no alert) + alias logistics.gate.vehicle_movement
+    …20261203000100_panel_completion permission camera:manage, dealer_leads (+ RLS, audit, soft delete), PDF bookkeeping
+                              (invoices.pdf_sha256 + tenant-prefix check, evidence_packs.pdf_sha256,
+                              data_requests.certificate_pdf_key/_sha256), exports/<tenant>/invoices RLS (billing:read),
+                              integration_runs.retry_of, tenants.status_override/status_reason/status_changed_* (manual
+                              super-admin status the P11 sweep leaves alone)
   seed.sql                    dev-only demo tenants (jewellery + logistics, shadow mode)
   scripts/schema_md.sql       generator for SCHEMA.md
   scripts/rbac_matrix.sql     generator for the rbac.md matrix
   tests/
     shim.sql                  TEST ONLY: emulates Supabase roles, auth.*, storage.*, default grants
     helpers.sql, fixtures.sql two-tenant fixture touching every tenant table
-    NN_*.test.sql             pgTAP suites (12_contract_v1_1_R6 covers every R6 item, 13_v1_1_integration the 0019/0020 gaps)
+    NN_*.test.sql             pgTAP suites (12_contract_v1_1_R6 covers every R6 item, 13_v1_1_integration the 0019/0020 gaps,
+                              14_panel_completion the 0021 additions)
     run.sh                    throw-away PG16 cluster → shim → migrations → seed → tests
 ```
 

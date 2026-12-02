@@ -186,6 +186,31 @@ ${dark ? '<text x="320" y="190" font-family="sans-serif" font-size="22" fill="#e
 </svg>`;
 }
 
+/** Minimal valid PDF (Helvetica, one page) for mock-mode downloads. */
+export function mockPdf(lines: string[]): Uint8Array<ArrayBuffer> {
+  const esc = (x: string) => x.replace(/[^\x20-\x7e]/g, '?').replace(/([()\\])/g, '\\$1');
+  const content = `BT /F1 12 Tf 50 790 Td 16 TL ${lines.map((l) => `(${esc(l)}) Tj T*`).join(' ')} ET`;
+  const objs = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
+  ];
+  let out = '%PDF-1.4\n';
+  const offsets: number[] = [];
+  objs.forEach((o, i) => {
+    offsets.push(out.length);
+    out += `${i + 1} 0 obj\n${o}\nendobj\n`;
+  });
+  const xref = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  const bytes = new TextEncoder().encode(out);
+  const copy = new Uint8Array(new ArrayBuffer(bytes.length));
+  copy.set(bytes);
+  return copy;
+}
+
 const ASSISTANT_ANSWERS: { match: RegExp; en: string; ta: string }[] = [
   { match: /offline|இணைப்பில்|camera|கேமரா/i, en: 'Two cameras need attention: Mylapore "Back office" has been offline for 9 minutes and "Locker" reports a blocked view (tamper). All 6 cameras at T. Nagar are online.', ta: 'இரண்டு கேமராக்களுக்கு கவனம் தேவை: மயிலாப்பூர் "Back office" 9 நிமிடங்களாக இணைப்பில் இல்லை, "Locker" காட்சி மறைக்கப்பட்டுள்ளது. தி. நகரில் உள்ள 6 கேமராக்களும் இயங்குகின்றன.' },
   { match: /tray|தட்டு/i, en: 'Tray-out-too-long fired 4 times in the last 24 hours, all at Counter 2 (T. Nagar). Longest: 14 minutes.', ta: 'கடந்த 24 மணி நேரத்தில் "தட்டு நீண்ட நேரம் வெளியே" 4 முறை, அனைத்தும் கவுண்டர் 2-ல் (தி. நகர்). அதிகபட்சம்: 14 நிமிடங்கள்.' },
@@ -669,10 +694,11 @@ export function createHandlers(getDb: () => MockDb) {
   });
 
   // ---------------- assistant ----------------
-  route('post', '/assistant/query', 'assistant:use', async ({ request, reply }) => {
+  route('post', '/assistant/query', 'assistant:use', async ({ ctx, db, request, reply }) => {
     const ct = request.headers.get('content-type') ?? '';
     let text = '';
     let locale: T.Locale = 'en';
+    let conversationId = '';
     if (ct.includes('multipart/form-data')) {
       const form = await request.formData();
       const audio = form.get('audio');
@@ -684,12 +710,23 @@ export function createHandlers(getDb: () => MockDb) {
       const b = asRecord(await request.json().catch(() => ({})));
       text = asString(b.text);
       locale = b.locale === 'ta' ? 'ta' : 'en';
+      conversationId = asString(b.conversation_id);
       if (!text.trim() || text.length > 2000) return invalid('text must be 1–2000 characters');
     }
     await delay(400);
     const hit = ASSISTANT_ANSWERS.find((a) => a.match.test(text));
     const answer = hit ? hit[locale] : locale === 'ta' ? 'தேடிய காலத்தில் பொருந்தும் நிகழ்வுகள் எதுவும் இல்லை. வேறு நேரம் அல்லது கேமராவைக் குறிப்பிடவும்.' : 'I found no matching events for that period. Try naming a time range or camera.';
-    return reply({ answer, conversation_id: mkId(15, 1), parts: [{ type: 'text', text: answer }] });
+    // Persist the turn like ai-brain does (conversations / chat_messages) so history can be restored.
+    let conv = db.conversations.find((c) => c.id === conversationId && c.tenant_id === ctx.tenantId && c.user_id === ctx.user.id);
+    if (!conv) {
+      conv = { id: nextId(db, 15), tenant_id: ctx.tenantId ?? '', user_id: ctx.user.id, channel: 'web', locale, status: 'open', summary: null, started_at: nowIso(), last_message_at: nowIso(), own: true };
+      db.conversations.push(conv);
+    }
+    conv.last_message_at = nowIso();
+    const base = { tenant_id: conv.tenant_id, conversation_id: conv.id, type: 'text', locale, cited_event_ids: [], redacted: false };
+    db.chatMessages.push({ ...base, id: nextId(db, 43), role: 'user', content: text, parts: [], created_at: nowIso() });
+    db.chatMessages.push({ ...base, id: nextId(db, 43), role: 'assistant', content: answer, parts: [{ type: 'text', text: answer }], created_at: new Date(Date.now() + 1).toISOString() });
+    return reply({ answer, conversation_id: conv.id, parts: [{ type: 'text', text: answer }] });
   });
 
   // ---------------- reports ----------------
@@ -1052,6 +1089,10 @@ export function createHandlers(getDb: () => MockDb) {
     if (b.active !== undefined) p.active = b.active;
     if (b.name !== undefined) p.name = toJson(b.name);
     if (b.features !== undefined) p.features = toJson(b.features);
+    if (b.retention_days !== undefined) {
+      if (b.retention_days !== null && ![30, 90, 365].includes(b.retention_days)) return invalid('retention_days must be 30, 90 or 365');
+      p.retention_days = b.retention_days;
+    }
     p.updated_at = nowIso();
     audit(db, ctx, 'plan.update', 'plans', p.id ?? null);
     return reply(p);
@@ -1459,6 +1500,238 @@ export function createHandlers(getDb: () => MockDb) {
     const bytes = asString(b.payload).length;
     return reply({ received_bytes: bytes, server_duration_ms: 120, server_mbps: Math.round(((bytes * 8) / 0.12 / 1e6) * 100) / 100 });
   });
+
+  // ---------------- panel completion (signed URLs, PDFs, reconnect, history, leads, payments, status, retention, retries, capacity) ----------------
+  const signedTtl = 300;
+  const signed = (bucket: string, key: string, url: string) => ({ url, bucket, storage_key: key, expires_at: new Date(Date.now() + signedTtl * 1000).toISOString(), ttl_seconds: signedTtl });
+  /** Storage RLS mirror (gateway storagePolicy): tenant prefix + per-bucket permission. */
+  const bucketPerm: Record<string, (seg: string[]) => string | null> = {
+    clips: () => 'clip:read', snapshots: () => 'event:read', surveys: () => 'survey:read', imports: () => 'integration:read',
+    evidence: (seg) => (seg[1] === 'consents' ? 'staff_consent:read' : 'evidence:read'),
+    exports: (seg) => ({ reports: 'report:read', data_requests: 'data_request:read', invoices: 'billing:read' } as Record<string, string>)[seg[1] ?? ''] ?? null,
+  };
+  async function documentLink(db: MockDb, ctx: Ctx, bucket: string, prefix: string, filename: string, lines: string[], action: string, resourceType: string, resourceId: string) {
+    const bytes = mockPdf(lines);
+    const digest = await crypto.subtle.digest('SHA-256', bytes);
+    const sha = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+    const key = `${prefix}/${sha.slice(0, 16)}.pdf`;
+    audit(db, ctx, action, resourceType, resourceId, { bucket, storage_key: key, sha256: sha });
+    return { ...signed(bucket, key, `data:application/pdf;base64,${btoa(String.fromCharCode(...bytes))}`), sha256: sha, filename, content_type: 'application/pdf' as const, cached: false };
+  }
+  route('get', '/storage/signed-url', null, ({ ctx, db, query, reply }) => {
+    const bucket = query.get('bucket') ?? '';
+    const key = query.get('key') ?? '';
+    if (!bucket || !key || key.includes('..') || key.startsWith('/') || key.includes('//')) return invalid('bucket and a valid key are required');
+    const seg = key.split('/');
+    const rule = bucketPerm[bucket];
+    if (!rule) return invalid('unknown bucket');
+    if (!isUuid(seg[0])) return invalid('storage key must start with the owning tenant id');
+    const perm = rule(seg);
+    const own = bucket === 'exports' && seg[1] === ctx.user.id;
+    if (!own && (!perm || !ctx.perms.has(perm) || (!ctx.platform && seg[0] !== ctx.tenantId))) return problem(403, 'forbidden', 'no access to this object');
+    audit(db, ctx, 'storage.signed_url', 'storage_objects', null, { bucket, storage_key: key });
+    return reply(signed(bucket, key, `data:image/svg+xml;charset=utf-8,${encodeURIComponent(snapshotSvg(undefined, key.split('/').pop()))}`));
+  });
+  route('get', '/alerts/{id}/snapshot-url', 'alert:read', ({ ctx, db, params, reply }) => {
+    const a = findScoped(db.alerts, ctx, params.id!);
+    if (!a) return notFound();
+    if (!ctx.perms.has('event:read')) return problem(403, 'forbidden', 'Missing permission event:read');
+    if (!a.snapshot_key || !a.snapshot_key.startsWith(`${a.tenant_id}/`)) return notFound();
+    audit(db, ctx, 'alert.snapshot_viewed', 'alerts', a.id ?? null);
+    return reply(signed('snapshots', a.snapshot_key, `data:image/svg+xml;charset=utf-8,${encodeURIComponent(snapshotSvg(db.cameras.find((c) => c.id === a.camera_id)))}`));
+  });
+  route('get', '/invoices/{id}/pdf', ['billing:read', 'billing:manage'], async ({ ctx, db, params, reply }) => {
+    const inv = findScoped(db.invoices, ctx, params.id!);
+    if (!inv) return notFound();
+    if (inv.status === 'draft' || inv.status === 'void') return problem(409, 'conflict', 'only issued invoices have a tax invoice PDF', 'invoice.not_issued');
+    const tenant = db.tenants.find((t) => t.id === inv.tenant_id);
+    const r = await documentLink(db, ctx, 'exports', `${inv.tenant_id}/invoices/${inv.id}`, `invoice-${(inv.number ?? inv.id ?? '').replace(/\//g, '-')}.pdf`,
+      ['TAX INVOICE', `Invoice ${inv.number ?? ''}`, `Bill to ${inv.customer_legal_name ?? tenant?.name ?? ''} GSTIN ${tenant?.gstin ?? 'Unregistered'}`, `SAC 998314  Taxable ${(inv.taxable_paise ?? 0) / 100}`, `CGST ${(inv.cgst_paise ?? 0) / 100}  SGST ${(inv.sgst_paise ?? 0) / 100}  IGST ${(inv.igst_paise ?? 0) / 100}`, `Total ${(inv.total_paise ?? 0) / 100}`],
+      'invoice.pdf_downloaded', 'invoices', inv.id ?? '');
+    return reply(r);
+  });
+  route('get', '/evidence-packs/{id}/download', 'evidence:read', async ({ ctx, db, params, reply }) => {
+    const p = findScoped(db.evidencePacks, ctx, params.id!);
+    if (!p) return notFound();
+    const r = await documentLink(db, ctx, 'evidence', `${p.tenant_id}/${p.site_id ? `${p.site_id}/` : ''}evidence_packs/${p.id}`, `evidence-pack-${p.id}.pdf`,
+      ['EVIDENCE PACK - SEALED', p.title ?? '', `Manifest SHA-256 ${p.manifest_sha256 ?? ''}`, `Signature ${p.signature ?? ''}`, 'Chain of custody: evidence.seal'], 'evidence.downloaded', 'evidence_packs', p.id ?? '');
+    return reply(r);
+  });
+  route('get', '/data-requests/{id}/certificate', 'data_request:read', async ({ ctx, db, params, reply }) => {
+    const d = findScoped(db.dataRequests, ctx, params.id!);
+    if (!d) return notFound();
+    if (d.status !== 'completed' || !d.certificate_sha256) return problem(409, 'conflict', 'the request has no certificate yet', 'data_request.no_certificate');
+    const r = await documentLink(db, ctx, 'exports', `${d.tenant_id}/data_requests/${d.id}`, `dpdp-certificate-${d.id}.pdf`,
+      ['DPDP CERTIFICATE', `Request ${d.id}`, `Type ${d.request_type}`, `Certificate SHA-256 ${d.certificate_sha256}`], 'data_request.certificate_downloaded', 'data_requests', d.id ?? '');
+    return reply(r);
+  });
+  route('post', '/cameras/{id}/reconnect', 'camera:manage', ({ ctx, db, params, reply }) => {
+    const cam = findScoped(db.cameras, ctx, params.id!);
+    if (!cam) return notFound();
+    const last = db.reconnects[cam.id ?? ''] ?? 0;
+    if (Date.now() - last < 30_000) return problem(429, 'rate_limited', 'this camera was reconnected moments ago; wait 30 seconds', 'reconnect_rate_limited');
+    db.reconnects[cam.id ?? ''] = Date.now();
+    audit(db, ctx, 'camera.reconnect', 'cameras', cam.id ?? null);
+    return reply({ camera_id: cam.id ?? '', status: 'reconnecting', shard: (cam.channel ?? 0) % 2, requested_at: nowIso() }, 202);
+  });
+  route('get', '/assistant/conversations', ['assistant:use', 'conversation:read'], ({ ctx, db, query, reply }) => {
+    const all = query.get('scope') === 'tenant';
+    if (all && !ctx.perms.has('conversation:read')) return problem(403, 'forbidden', 'Missing permission conversation:read');
+    if (!all && !ctx.perms.has('assistant:use')) return problem(403, 'forbidden', 'Missing permission assistant:use');
+    const channel = query.get('channel');
+    const items = newest(db.conversations.filter((c) => c.tenant_id === ctx.tenantId && (all || c.user_id === ctx.user.id) && (!channel || c.channel === channel)), 'last_message_at')
+      .map(({ user_id, ...c }) => ({ ...c, user_id, own: user_id === ctx.user.id }));
+    if (all) audit(db, ctx, 'conversation.list_viewed', 'conversations', null, { count: items.length });
+    return reply({ items, tenant_id: ctx.tenantId ?? '' });
+  });
+  route('get', '/assistant/conversations/{id}/messages', ['assistant:use', 'conversation:read'], ({ ctx, db, params, reply }) => {
+    const c = db.conversations.find((x) => x.id === params.id && x.tenant_id === ctx.tenantId);
+    if (!c) return notFound();
+    const own = c.user_id === ctx.user.id;
+    if (!own && !ctx.perms.has('conversation:read')) return notFound();
+    if (!own) audit(db, ctx, 'conversation.viewed', 'conversations', c.id);
+    const items = db.chatMessages.filter((m) => m.conversation_id === c.id).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))).map(({ conversation_id: _c, tenant_id: _t, ...m }) => m);
+    return reply({ conversation: { id: c.id, tenant_id: c.tenant_id, user_id: c.user_id, channel: c.channel, status: c.status, started_at: c.started_at, last_message_at: c.last_message_at, own }, items });
+  });
+  const myDealer = (ctx: Ctx) => ctx.user.dealer_id;
+  const leadsFor = (db: MockDb, ctx: Ctx) => db.dealerLeads.filter((l) => !l.deleted_at && (ctx.platform || l.dealer_id === myDealer(ctx)));
+  route('get', '/dealer-leads', 'dealer:read', ({ ctx, db, query, reply }) => reply({ items: newest(byQuery(leadsFor(db, ctx), query, ['status', 'dealer_id']), 'created_at') }));
+  route('get', '/dealer-leads/{id}', 'dealer:read', ({ ctx, db, params, reply }) => {
+    const l = leadsFor(db, ctx).find((x) => x.id === params.id);
+    return l ? reply(l) : notFound();
+  });
+  route('post', '/dealer-leads', ['dealer:write', 'dealer:manage_tenants'], async ({ ctx, db, body, reply }) => {
+    const b = await body();
+    const dealerId = (b.dealer_id as string | undefined) ?? myDealer(ctx);
+    if (!dealerId) return invalid('dealer_id is required');
+    if (!ctx.platform && dealerId !== myDealer(ctx)) return problem(403, 'forbidden', 'missing permission dealer:write for dealer');
+    if (typeof b.business_name !== 'string' || b.business_name.trim().length < 2) return invalid('business_name is required');
+    if (!b.phone_e164 && !b.email) return invalid('a lead needs a phone number or an email');
+    const lead: T.DealerLead = {
+      id: nextId(db, 44), dealer_id: dealerId, business_name: b.business_name.trim(), contact_name: b.contact_name ?? null, phone_e164: b.phone_e164 ?? null, email: b.email ?? null, city: b.city ?? null,
+      state_code: b.state_code ?? null, vertical: b.vertical ?? 'jewellery', est_sites: b.est_sites ?? null, est_cameras: b.est_cameras ?? null, status: b.status ?? 'new', source: b.source ?? 'other',
+      notes: b.notes ?? null, lost_reason: b.lost_reason ?? null, next_follow_up_at: b.next_follow_up_at ?? null, converted_tenant_id: null, assigned_to: null, created_by: ctx.user.id,
+      created_at: nowIso(), updated_at: nowIso(), deleted_at: null,
+    };
+    db.dealerLeads.push(lead);
+    audit(db, ctx, 'dealer_lead.create', 'dealer_leads', lead.id ?? null);
+    return reply(lead, 201);
+  });
+  route('patch', '/dealer-leads/{id}', ['dealer:write', 'dealer:manage_tenants'], async ({ ctx, db, params, body, reply }) => {
+    const l = leadsFor(db, ctx).find((x) => x.id === params.id);
+    if (!l) return notFound();
+    const b = await body();
+    const next = { ...l, ...b } as T.DealerLead;
+    if (next.status === 'lost' && !next.lost_reason) return invalid('give a reason when marking a lead lost');
+    if (!next.phone_e164 && !next.email) return invalid('a lead needs a phone number or an email');
+    Object.assign(l, b, { updated_at: nowIso() });
+    audit(db, ctx, 'dealer_lead.update', 'dealer_leads', l.id ?? null, { changed: Object.keys(b) });
+    return reply(l);
+  });
+  route('delete', '/dealer-leads/{id}', ['dealer:write', 'dealer:manage_tenants'], ({ ctx, db, params, reply }) => {
+    const l = leadsFor(db, ctx).find((x) => x.id === params.id);
+    if (!l) return notFound();
+    l.deleted_at = nowIso();
+    audit(db, ctx, 'dealer_lead.delete', 'dealer_leads', l.id ?? null);
+    return reply(undefined, 204);
+  });
+  route('post', '/admin/ai-providers/{provider}/test', 'ai_config:manage', async ({ ctx, db, params, body, reply }) => {
+    if (!ctx.platform) return problem(403, 'forbidden', 'provider tests are restricted to WatchMAN staff');
+    const provider = params.provider ?? '';
+    if (!/^[a-z0-9][a-z0-9_-]{0,39}$/.test(provider)) return invalid('invalid provider name');
+    const b = await body();
+    await delay(150);
+    const down = provider === 'bedrock';
+    audit(db, ctx, 'ai_provider.test', 'ai_providers', null, { provider, ok: !down });
+    return reply({ provider, ok: !down, tested_at: nowIso(), round_trip_ms: 180, ...(b.capability ? { capability: b.capability as string } : {}), ...(down ? { error: 'auth failed: invalid credentials' } : { latency_ms: 142, model: 'default' }) });
+  });
+  route('post', '/invoices/{id}/payments', 'billing:manage', async ({ ctx, db, params, body, reply }) => {
+    const inv = findScoped(db.invoices, ctx, params.id!);
+    if (!inv) return notFound();
+    if (!['issued', 'partially_paid', 'overdue'].includes(inv.status ?? '')) return problem(409, 'conflict', `payments can only be recorded against issued invoices (status ${inv.status})`, 'invoice.not_payable');
+    const b = await body();
+    const amount = asNumber(b.amount_paise) ?? 0;
+    const ref = asString(b.reference).trim();
+    if (!['cash', 'upi', 'neft', 'rtgs', 'cheque'].includes(asString(b.method)) || !ref || !/^[A-Za-z0-9 ./_#-]{1,100}$/.test(ref) || amount < 1 || !asString(b.paid_at)) return invalid('method, reference, amount_paise and paid_at are required');
+    if (Date.parse(asString(b.paid_at)) > Date.now() + 5 * 60_000) return invalid('paid_at is in the future');
+    const outstanding = (inv.total_paise ?? 0) - (inv.amount_paid_paise ?? 0);
+    if (amount > outstanding) return invalid('amount exceeds the outstanding balance');
+    const providerRef = `manual:${asString(b.method)}:${ref.toUpperCase()}`;
+    if (db.payments.some((p) => p.provider_payment_id === providerRef)) return problem(409, 'conflict', 'a payment with this reference is already recorded', 'payment.duplicate_reference');
+    const pay: T.Payment = { id: nextId(db, 45), tenant_id: inv.tenant_id, invoice_id: inv.id, subscription_id: inv.subscription_id ?? null, provider: 'manual', provider_payment_id: providerRef, method: asString(b.method), amount_paise: amount, refunded_paise: 0, status: 'captured', failure_reason: null, captured_at: asString(b.paid_at), created_at: nowIso(), updated_at: nowIso() };
+    db.payments.push(pay);
+    inv.amount_paid_paise = (inv.amount_paid_paise ?? 0) + amount;
+    inv.status = inv.amount_paid_paise >= (inv.total_paise ?? 0) ? 'paid' : 'partially_paid';
+    inv.updated_at = nowIso();
+    audit(db, ctx, 'payment.manual_recorded', 'payments', pay.id ?? null, { invoice_id: inv.id, method: b.method, reference: ref, amount_paise: amount });
+    return reply({ payment: pay, invoice: inv }, 201);
+  });
+  const STATUS_MAP: Record<string, string> = { active: 'active', suspended: 'paused', read_only: 'read_only', closed: 'cancelled' };
+  route('patch', '/tenants/{id}/status', 'tenant:suspend', async ({ ctx, db, params, body, reply }) => {
+    if (!ctx.platform) return problem(403, 'forbidden', 'tenant status changes are restricted to WatchMAN super admins');
+    const t = db.tenants.find((x) => x.id === params.id);
+    if (!t) return notFound();
+    const b = await body();
+    const next = STATUS_MAP[asString(b.status)];
+    const reason = asString(b.reason).trim();
+    if (!next || reason.length < 3 || reason.length > 1000) return invalid('status and a reason (3–1000 characters) are required');
+    if (t.status === 'cancelled' && next !== 'active' && next !== 'cancelled') return problem(409, 'conflict', 'a closed tenant can only be reactivated', 'tenant.closed');
+    const from = t.status;
+    Object.assign(t, { status: next, status_override: next !== 'active', status_reason: reason, status_changed_at: nowIso(), status_changed_by: ctx.user.id, updated_at: nowIso() });
+    if (next === 'paused') t.paused_since = nowIso();
+    if (next === 'read_only') t.read_only_since = nowIso();
+    if (next === 'active') Object.assign(t, { grace_until: null, read_only_since: null, paused_since: null });
+    audit(db, ctx, 'tenant.status_changed', 'tenants', t.id ?? null, { from, to: next, reason });
+    return reply(t);
+  });
+  const retentionView = (db: MockDb, ctx: Ctx, tenantId: string) => {
+    const subs = db.subscriptions.filter((x) => x.tenant_id === tenantId && x.status !== 'cancelled' && x.status !== 'expired');
+    const current = Math.max(30, ...subs.map((x) => x.retention_days ?? 30));
+    const max = Math.max(0, ...subs.map((x) => Math.max(30, db.plans.find((p) => p.id === x.plan_id)?.retention_days ?? 30)));
+    return { tenant_id: tenantId, retention_days: current, max_retention_days: max, options: [30, 90, 365].filter((d) => d <= max), subscriptions: subs.length, can_change: ctx.perms.has('tenant:write') && subs.length > 0 };
+  };
+  route('get', '/tenants/{id}/retention', ['retention:read', 'billing:read'], ({ ctx, db, params, reply }) => {
+    if (!ctx.platform && params.id !== ctx.tenantId) return problem(403, 'forbidden', 'Missing permission retention:read');
+    return reply(retentionView(db, ctx, params.id!));
+  });
+  route('put', '/tenants/{id}/retention', 'tenant:write', async ({ ctx, db, params, body, reply }) => {
+    if (!ctx.platform && params.id !== ctx.tenantId) return problem(403, 'forbidden', 'Missing permission tenant:write');
+    const b = await body();
+    const want = asNumber(b.retention_days);
+    const v = retentionView(db, ctx, params.id!);
+    if (want !== 30 && want !== 90 && want !== 365) return invalid('retention_days must be 30, 90 or 365');
+    if (!v.subscriptions) return problem(409, 'conflict', 'the tenant has no live subscription', 'retention.no_subscription');
+    if (want > v.max_retention_days) return invalid(`the plan allows at most ${v.max_retention_days} days`);
+    if (want < v.retention_days && b.confirm_data_loss !== true) return invalid('lowering retention deletes older footage; resend with confirm_data_loss=true');
+    for (const x of db.subscriptions) if (x.tenant_id === params.id && x.status !== 'cancelled') x.retention_days = want;
+    audit(db, ctx, 'tenant.retention_tier', 'tenants', params.id ?? null, { from: v.retention_days, to: want });
+    return reply(retentionView(db, ctx, params.id!));
+  });
+  route('post', '/integration-runs/{id}/retry', 'integration:run', ({ ctx, db, params, reply }) => {
+    const run = findScoped(db.integrationRuns, ctx, params.id!);
+    if (!run) return notFound();
+    if (!['failed', 'partial', 'cancelled'].includes(run.status ?? '')) return problem(409, 'conflict', `only failed or partial runs can be retried (status ${run.status})`, 'integration_run.not_retryable');
+    if (!run.source_file_key) return problem(409, 'conflict', 'the source of this run was not retained; upload the file again', 'integration_run.no_source');
+    const read = run.rows_read ?? 0;
+    const rejected = Math.max(0, (run.rows_rejected ?? 0) - 1);
+    const id = nextId(db, 38);
+    db.integrationRuns.unshift({ id, tenant_id: run.tenant_id, integration_id: run.integration_id, status: rejected ? 'partial' : 'succeeded', trigger: 'manual', rows_read: read, rows_upserted: read - rejected, rows_rejected: rejected, errors: toJson([]), started_at: nowIso(), finished_at: nowIso(), created_at: nowIso(), source_file_key: run.source_file_key, retry_of: run.id });
+    audit(db, ctx, 'integration.import', 'integrations', run.integration_id ?? null, { trigger: 'manual', retry_of: run.id });
+    return reply({ run_id: id, rows_read: read, rows_upserted: read - rejected, rows_rejected: rejected, errors: [] }, 201);
+  });
+  route('get', '/admin/system/capacity', 'platform:ops', ({ reply }) =>
+    reply({
+      at: nowIso(), source: 'prometheus', status: 'ok',
+      gpus: { status: 'ok', items: [
+        { host: 'gpu-node-1', gpu: '0', model: 'NVIDIA L4', util_percent: 63.4, mem_used_mib: 14_336, mem_total_mib: 23_034, temp_c: 61 },
+        { host: 'gpu-node-1', gpu: '1', model: 'NVIDIA L4', util_percent: 91.2, mem_used_mib: 20_480, mem_total_mib: 23_034, temp_c: 74 },
+      ] },
+      queues: { status: 'ok', items: [
+        { stream: 'WM_EVENTS', consumer: 'gateway-events', pending: 12, ack_pending: 3 },
+        { stream: 'WM_ALERTS', consumer: 'notifier-alerts', pending: 0, ack_pending: 1 },
+      ] },
+      dlq: { status: 'ok', messages: 2 },
+    }));
 
   // Literal segments before `{param}` ones (e.g. /recorders/test before /recorders/{id}).
   registered.sort((a, b) => a.specificity - b.specificity);

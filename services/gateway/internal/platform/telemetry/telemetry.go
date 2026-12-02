@@ -76,6 +76,10 @@ type Metrics struct {
 	// Contract v1.1 R8 (fixed names, no namespace).
 	AlertDeliveryLatency *prometheus.HistogramVec
 	AlertFeedback        *prometheus.CounterVec
+	// Documents counts generated PDFs by kind and outcome (generated|cached|error).
+	Documents *prometheus.CounterVec
+	// Upstream counts proxied calls to internal services by target and outcome.
+	Upstream *prometheus.CounterVec
 }
 
 // NewMetrics registers all collectors on a fresh registry.
@@ -100,7 +104,9 @@ func NewMetrics(namespace string) *Metrics {
 		Buckets: []float64{1, 2, 5, 10, 15, 20, 30, 45, 60, 90, 120, 300, 600}}, []string{"severity", "channel"})
 	m.AlertFeedback = prometheus.NewCounterVec(prometheus.CounterOpts{Name: "wm_alert_feedback_total",
 		Help: "Alert feedback actions (ack, false_alarm, real_incident, escalate, resolve) by channel."}, []string{"action", "via"})
-	r.MustRegister(m.AlertDeliveryLatency, m.AlertFeedback)
+	m.Documents = prometheus.NewCounterVec(prometheus.CounterOpts{Namespace: namespace, Name: "documents_total", Help: "Generated PDF documents by kind and outcome."}, []string{"kind", "outcome"})
+	m.Upstream = prometheus.NewCounterVec(prometheus.CounterOpts{Namespace: namespace, Name: "upstream_calls_total", Help: "Proxied internal calls (stream-gateway, ai-brain, prometheus) by target and outcome."}, []string{"target", "outcome"})
+	r.MustRegister(m.AlertDeliveryLatency, m.AlertFeedback, m.Documents, m.Upstream)
 	r.MustRegister(m.HTTPRequests, m.HTTPDuration, m.ConsumerMsgs, m.ConsumerLatency, m.AlertsRaised, m.AlertsSuppressed, m.Published, m.RateLimited, m.RateFallbacks, m.AuthFailures)
 	return m
 }

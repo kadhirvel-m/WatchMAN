@@ -94,6 +94,8 @@ export const Alert = z.preprocess(renameKeys({ id: 'alert_id', acknowledged_at: 
   title: Localized,
   body: Localized,
   snapshot_url: z.string().url().nullable().optional(),
+  /** Storage key of the snapshot (gateway rows); signed on demand via GET /alerts/{id}/snapshot-url. */
+  snapshot_key: z.string().nullable().optional(),
   clip_url: z.string().url().nullable().optional(),
   clip_id: Uuid.nullable().optional(),
   clip_status: z.enum(['pending', 'ok', 'partial', 'failed']).nullable().optional(),

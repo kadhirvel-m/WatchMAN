@@ -5,7 +5,7 @@
  * Endpoint status vs contract (see README "Contract alignment"):
  *  - In openapi.yaml: /me, /alerts, /alerts/{id}, /alerts/{id}/ack|false-alarm|real-incident|escalate,
  *    /cameras, /clips/{id}/url, /emergency (GET/POST), /emergency/{id} (DELETE), /reports/summary,
- *    /site-surveys (POST), /recorders (POST).
+ *    /site-surveys (POST), /recorders (POST), /alerts/{id}/snapshot-url (v1.2 signed snapshot, 5 min).
  *  - Added by R7 (not yet in the generated spec): /assistant/query, /push/subscriptions,
  *    /notification-settings, /recorders/test.
  *  - Requested contract additions (mobile-only needs): /cameras/{id}/snapshot, /sites/{id}/health,
@@ -118,6 +118,8 @@ export function createApi(client: ApiClient) {
       return { alert_id: id, status: ACK_STATUS[req.action], acked_at: new Date().toISOString() };
     },
     clipUrl: (clipId: string) => client.request(`/clips/${enc(clipId)}/url`, { schema: SignedUrl, retries: 1 }),
+    /** GET /alerts/{id}/snapshot-url — signed (5 min), tenant-prefix checked and audited by the gateway. */
+    alertSnapshotUrl: (alertId: string) => client.request(`/alerts/${enc(alertId)}/snapshot-url`, { schema: SignedUrl, retries: 1 }),
 
     /* Cameras & sites */
     listCameras: (siteId?: string) => client.request('/cameras', { schema: CameraList, query: { site_id: siteId, limit: 200 } }),

@@ -1,11 +1,13 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocale, useTranslations } from 'next-intl';
-import { Bot, Send, User } from 'lucide-react';
+import { Bot, MessageSquarePlus, Send, User } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api/client';
-import type { AssistantPart, Locale } from '@/lib/api/types';
+import type { AssistantPart, Conversation, ConversationMessage, Locale } from '@/lib/api/types';
+import { Select } from '@/components/ui/input';
+import { useMe } from '@/components/common/me-context';
 import { PageHeader } from '@/components/common/page-header';
 import { useErrorMessage } from '@/components/common/states';
 import { Textarea } from '@/components/ui/input';
@@ -16,7 +18,7 @@ import { cn } from '@/lib/utils';
 
 const MAX_LEN = 2000;
 
-/** One turn of this browser session's conversation (the contract has no history endpoint; ai-brain keeps context by conversation_id). */
+/** One chat turn: loaded from history (GET /assistant/conversations/{id}/messages) or sent in this session. */
 interface ChatTurn {
   id: string;
   role: 'user' | 'assistant';
@@ -33,14 +35,59 @@ function safeMediaUrl(url: string | undefined): string | null {
   }
 }
 
+function historyTurn(m: ConversationMessage, redactedLabel: string): ChatTurn {
+  const parts: AssistantPart[] = m.parts.length ? m.parts : [{ type: 'text', text: m.redacted ? redactedLabel : (m.content ?? '') }];
+  return { id: `h-${m.id}`, role: m.role, at: m.created_at ?? new Date(0).toISOString(), parts };
+}
+
 export function AssistantView() {
   const t = useTranslations('assistant');
+  const tc = useTranslations('common');
   const locale = useLocale() as Locale;
   const errMsg = useErrorMessage();
+  const { can } = useMe();
+  const qc = useQueryClient();
   const [text, setText] = useState('');
   const [turns, setTurns] = useState<ChatTurn[]>([]);
-  const [conversationId, setConversationId] = useState<string | undefined>();
+  /** Conversation created by this session's first reply (when no stored conversation is selected). */
+  const [newConversationId, setNewConversationId] = useState<string | undefined>();
+  const [scope, setScope] = useState<'mine' | 'tenant'>('mine');
+  /** Conversation chosen by the user ('' = a new conversation; undefined = default to the latest own web thread). */
+  const [picked, setPicked] = useState<string | undefined>();
   const endRef = useRef<HTMLDivElement>(null);
+  const conversations = useQuery({
+    queryKey: ['assistant', 'conversations', scope],
+    queryFn: () => api.conversations(scope === 'tenant' ? { scope: 'tenant' } : {}),
+    select: (p) => p.items,
+  });
+  const latestOwn = useMemo(() => {
+    const xs = conversations.data ?? [];
+    return xs.find((c) => c.own && c.channel === 'web') ?? xs.find((c) => c.own);
+  }, [conversations.data]);
+  const selected = picked ?? (conversations.data ? (latestOwn?.id ?? '') : undefined);
+  const selectedConv = conversations.data?.find((c) => c.id === selected);
+  const conversationId = selected ? (selectedConv?.own ? selected : undefined) : newConversationId;
+  const history = useQuery({
+    queryKey: ['assistant', 'messages', selected],
+    queryFn: () => api.conversationMessages(selected!),
+    enabled: Boolean(selected),
+  });
+  const readOnly = Boolean(selected) && history.data?.conversation.own === false;
+  const shown = useMemo(() => [...(history.data?.items ?? []).map((m) => historyTurn(m, t('redacted'))), ...turns], [history.data, turns, t]);
+  const startNew = () => {
+    setTurns([]);
+    setPicked('');
+    setNewConversationId(undefined);
+  };
+  const choose = (cid: string) => {
+    setTurns([]);
+    setPicked(cid);
+  };
+  const label = (c: Conversation) =>
+    t('conversationOption', {
+      channel: tc.has(`channels.${c.channel}`) ? tc(`channels.${c.channel}`) : c.channel,
+      when: c.last_message_at ? new Intl.DateTimeFormat(locale === 'ta' ? 'ta-IN' : 'en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }).format(new Date(c.last_message_at)) : '—',
+    }) + (c.own ? '' : ` · ${t('otherUser')}`);
   const ask = useMutation({
     mutationFn: (q: string) => api.assistantAsk({ text: q, locale, ...(conversationId ? { conversation_id: conversationId } : {}) }),
     onMutate: (q) => {
@@ -54,19 +101,22 @@ export function AssistantView() {
       toast.error(errMsg(e));
     },
     onSuccess: (r) => {
-      if (r.conversation_id) setConversationId(r.conversation_id);
+      if (r.conversation_id && !conversationId) {
+        setNewConversationId(r.conversation_id);
+        void qc.invalidateQueries({ queryKey: ['assistant', 'conversations'] });
+      }
       const parts = r.parts.length ? r.parts : [{ type: 'text' as const, text: r.answer }];
       setTurns((xs) => [...xs, { id: `a-${Date.now()}`, role: 'assistant', at: new Date().toISOString(), parts }]);
     },
   });
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: 'end' });
-  }, [turns.length, ask.isPending]);
+    endRef.current?.scrollIntoView?.({ block: 'end' });
+  }, [shown.length, ask.isPending]);
 
   const submit = () => {
     const q = text.trim();
-    if (!q || q.length > MAX_LEN || ask.isPending) return;
+    if (!q || q.length > MAX_LEN || ask.isPending || readOnly) return;
     setText('');
     ask.mutate(q);
   };
@@ -74,12 +124,35 @@ export function AssistantView() {
   return (
     <>
       <PageHeader title={t('title')} description={t('subtitle')} />
-      <div className="flex h-[calc(100dvh-14rem)] min-h-[28rem] flex-col overflow-hidden rounded-lg border bg-surface">
+      <div className="mb-3 flex flex-wrap items-end gap-2">
+        <div className="grid min-w-0 flex-1 gap-1 sm:max-w-md">
+          <Label htmlFor="assistant-history">{t('history')}</Label>
+          <Select id="assistant-history" value={selected ?? ''} onChange={(e) => (e.target.value ? choose(e.target.value) : startNew())} disabled={conversations.isPending}>
+            <option value="">{t('newConversation')}</option>
+            {(conversations.data ?? []).map((c) => <option key={c.id} value={c.id}>{label(c)}</option>)}
+          </Select>
+        </div>
+        {can('assistant:audit') ? (
+          <div className="grid gap-1">
+            <Label htmlFor="assistant-scope">{t('scope')}</Label>
+            <Select id="assistant-scope" value={scope} onChange={(e) => { setScope(e.target.value === 'tenant' ? 'tenant' : 'mine'); setPicked(undefined); setTurns([]); }}>
+              <option value="mine">{t('scopeMine')}</option>
+              <option value="tenant">{t('scopeTenant')}</option>
+            </Select>
+          </div>
+        ) : null}
+        <Button variant="outline" onClick={startNew} data-testid="assistant-new">
+          <MessageSquarePlus aria-hidden /> {t('newConversation')}
+        </Button>
+      </div>
+      {readOnly ? <p role="status" className="mb-3 rounded-md border border-warning/40 bg-warning-bg p-3 text-sm text-warning">{t('readOnlyHistory')}</p> : null}
+      <div className="flex h-[calc(100dvh-18rem)] min-h-[28rem] flex-col overflow-hidden rounded-lg border bg-surface">
         <div className="flex-1 overflow-y-auto p-4" role="log" aria-live="polite" aria-label={t('conversation')}>
           {(
               <ul className="grid gap-4">
-                {turns.length === 0 ? <li className="text-sm text-muted-foreground">{t('empty')}</li> : null}
-                {turns.map((m) => (
+                {history.isFetching && selected ? <li className="text-sm text-muted-foreground" role="status">{t('historyLoading')}</li> : null}
+                {shown.length === 0 && !history.isFetching ? <li className="text-sm text-muted-foreground">{t('empty')}</li> : null}
+                {shown.map((m) => (
                   <li key={m.id} className={cn('flex gap-3', m.role === 'user' && 'flex-row-reverse')}>
                     <span aria-hidden className={cn('grid size-8 shrink-0 place-items-center rounded-full', m.role === 'user' ? 'bg-accent text-primary' : 'bg-surface-2')}>
                       {m.role === 'user' ? <User className="size-4" /> : <Bot className="size-4" />}
@@ -124,6 +197,7 @@ export function AssistantView() {
               id="ask"
               rows={2}
               value={text}
+              disabled={readOnly}
               maxLength={MAX_LEN}
               placeholder={t('placeholder')}
               onChange={(e) => setText(e.target.value)}
@@ -136,7 +210,7 @@ export function AssistantView() {
             />
             <span className="text-[11px] text-muted-foreground">{t('hint')}</span>
           </div>
-          <Button type="submit" size="icon" aria-label={t('send')} disabled={!text.trim() || ask.isPending}>
+          <Button type="submit" size="icon" aria-label={t('send')} disabled={!text.trim() || ask.isPending || readOnly}>
             <Send aria-hidden />
           </Button>
         </form>

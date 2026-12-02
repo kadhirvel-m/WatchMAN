@@ -94,6 +94,7 @@ Founder's simplified "Owner, Manager, Viewer, WatchMAN-Support" (docs/07) maps t
 | `billing:read` | ✓ | ✓ |  | ✓ |  | ✓ | ✓ |  |  | ✓ |  | View subscription, invoices, payments |
 | `camera:credentials_write` (S) | ✓ |  | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ | Set DVR/camera credentials (write-only) |
 | `camera:live_view` (S) | ✓ |  |  |  |  | ✓ | ✓ | ✓ | ✓ |  | ✓ | Open live view / snapshots |
+| `camera:manage` | ✓ |  | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ | Operate camera streams (force a stream reconnect) |
 | `camera:read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | View recorders, cameras and health |
 | `camera:write` | ✓ |  | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ | Add / edit / remove recorders and cameras |
 | `clip:export` (S) | ✓ |  |  |  |  | ✓ | ✓ | ✓ |  |  |  | Download / share clips |

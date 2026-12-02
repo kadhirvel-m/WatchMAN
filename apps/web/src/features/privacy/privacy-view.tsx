@@ -21,6 +21,7 @@ import { Input, Select } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogFooter, DialogTrigger } from '@/components/ui/dialog';
 import { Time } from '@/components/common/time';
 import { useMe } from '@/components/common/me-context';
+import { DocumentButton } from '@/components/common/document-button';
 
 export const dataRequestSchema = z
   .object({
@@ -171,7 +172,14 @@ export function PrivacyView() {
                         <TD><Badge tone={r.status === 'completed' ? 'success' : r.status === 'rejected' ? 'danger' : r.status === 'legal_hold' ? 'warning' : 'neutral'}>{t.has(`statuses.${r.status}`) ? t(`statuses.${r.status}`) : r.status}</Badge></TD>
                         <TD><Time value={r.created_at ?? null} mode="date" /></TD>
                         <TD><Time value={r.due_at ?? null} mode="date" /></TD>
-                        <TD className="font-mono text-xs">{r.certificate_sha256 ? `${r.certificate_sha256.slice(0, 12)}…` : '—'}</TD>
+                        <TD className="font-mono text-xs">
+                          {r.certificate_sha256 ? (
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span>{`${r.certificate_sha256.slice(0, 12)}…`}</span>
+                              {r.status === 'completed' ? <DocumentButton label={t('downloadCertificate')} load={() => api.dataRequestCertificate(r.id ?? '')} data-testid="certificate-pdf" /> : null}
+                            </div>
+                          ) : '—'}
+                        </TD>
                       </TR>
                     ))}
                   </TBody>
@@ -183,7 +191,8 @@ export function PrivacyView() {
         <Card>
           <CardHeader><div><CardTitle>{t('retention')}</CardTitle><CardDescription>{t('retentionHint')}</CardDescription></div></CardHeader>
           <CardContent>
-            <QueryView query={ret} rows={2}>{(r) => <RetentionForm policies={r.policies} maxClips={r.maxClips} canWrite={can('privacy:manage')} />}</QueryView>
+            {can('admin:retention') ? null : <p className="mb-3 text-sm text-muted-foreground" role="note">{t('retentionPlatformOnly')}</p>}
+            <QueryView query={ret} rows={2}>{(r) => <RetentionForm policies={r.policies} maxClips={r.maxClips} canWrite={can('admin:retention')} />}</QueryView>
           </CardContent>
         </Card>
       </div>

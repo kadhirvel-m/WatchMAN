@@ -89,6 +89,29 @@ describe('Alerts inbox', () => {
   });
 });
 
+describe('Alert detail snapshot (v1.2 signed snapshot URL)', () => {
+  it('asks the gateway to sign the stored snapshot when the alert row only has its key', async () => {
+    const calls: string[] = [];
+    await renderWithProviders(<AlertDetail alertId="0193a001-0000-7000-8000-000000000003" />, {
+      api: {
+        alertSnapshotUrl: async (id: string) => {
+          calls.push(id);
+          return { url: 'https://media.watchman.test/snapshots/a3.jpg?sig=1', expires_at: new Date(Date.now() + 300_000).toISOString() };
+        },
+      },
+    });
+    expect(await screen.findByLabelText('Snapshot for Camera view blocked')).toBeOnTheScreen();
+    expect(calls).toEqual(['0193a001-0000-7000-8000-000000000003']);
+  });
+
+  it('does not call the endpoint when the alert already carries a URL', async () => {
+    const spy = jest.fn();
+    await renderWithProviders(<AlertDetail alertId={CRITICAL_ID} />, { api: { alertSnapshotUrl: spy } });
+    await screen.findByTestId('alert-status');
+    expect(spy).not.toHaveBeenCalled();
+  });
+});
+
 describe('Alert detail ack actions', () => {
   it('acknowledges an alert optimistically and confirms with the server', async () => {
     const user = userEvent.setup();

@@ -309,3 +309,53 @@ func cloneObj(s S) S {
 	out["properties"] = props
 	return out
 }
+
+// Web panel completion (signed URLs, documents, reconnect, assistant history,
+// dealer leads, provider tests, manual payments, tenant status, retention,
+// integration-run retries, capacity).
+var (
+	signedProps = S{"url": S{"type": "string", "description": "Short-lived signed URL (5 min)"}, "bucket": tStr, "storage_key": tStr, "expires_at": tTime, "ttl_seconds": tInt}
+	// RespSignedObject is GET /storage/signed-url and /alerts/{id}/snapshot-url.
+	RespSignedObject = obj(signedProps, "url", "bucket", "storage_key", "expires_at", "ttl_seconds")
+	// RespDocument is a generated PDF download (invoice, evidence pack, DPDP certificate).
+	RespDocument = func() S {
+		p := S{"sha256": S{"type": "string", "pattern": "^[0-9a-f]{64}$"}, "filename": tStr, "content_type": S{"type": "string", "enum": []any{"application/pdf"}},
+			"cached": S{"type": "boolean", "description": "true when the stored PDF was reused"}}
+		for k, v := range signedProps {
+			p[k] = v
+		}
+		return obj(p, "url", "bucket", "storage_key", "expires_at", "sha256", "filename", "content_type")
+	}()
+	// RespReconnect is POST /cameras/{id}/reconnect.
+	RespReconnect    = obj(S{"camera_id": tUUID, "status": tStr, "shard": tInt, "requested_at": tTime}, "camera_id", "status", "shard", "requested_at")
+	respConversation = obj(S{"id": tUUID, "tenant_id": tUUID, "user_id": tUUIDN, "channel": S{"type": "string", "enum": []any{"whatsapp", "web", "mobile", "mcp"}},
+		"locale": tStr, "status": tStr, "summary": tStrN, "started_at": tTimeN, "last_message_at": tTimeN, "own": tBool}, "id", "tenant_id", "channel", "own")
+	// RespConversations is GET /assistant/conversations.
+	RespConversations = obj(S{"items": arr(respConversation), "tenant_id": tUUID}, "items", "tenant_id")
+	respChatMessage   = obj(S{"id": tStr, "role": S{"type": "string", "enum": []any{"user", "assistant"}}, "type": tStr, "content": tStrN, "parts": arr(respPart),
+		"locale": tStrN, "cited_event_ids": tStrArr, "created_at": tTimeN, "redacted": tBool}, "id", "role", "parts", "created_at")
+	// RespConversationMessages is GET /assistant/conversations/{id}/messages.
+	RespConversationMessages = obj(S{"conversation": obj(S{"id": tUUID, "tenant_id": tUUID, "user_id": tUUIDN, "channel": tStr, "status": tStr,
+		"started_at": tTimeN, "last_message_at": tTimeN, "own": tBool}, "id", "tenant_id", "channel", "own"), "items": arr(respChatMessage)}, "conversation", "items")
+	// RespDealerLead is one dealer lead.
+	RespDealerLead = TableSchema(tables.DealerLeads, nil)
+	// RespDealerLeads is GET /dealer-leads.
+	RespDealerLeads = items(RespDealerLead)
+	// RespProviderTest is POST /admin/ai-providers/{provider}/test.
+	RespProviderTest = obj(S{"provider": tStr, "ok": tBool, "capability": tStr, "model": tStr, "latency_ms": tInt, "round_trip_ms": tInt, "error": tStr, "tested_at": tTime},
+		"provider", "ok", "tested_at")
+	// RespManualPayment is POST /invoices/{id}/payments.
+	RespManualPayment = obj(S{"payment": TableSchema(tables.Payments, nil, "raw"), "invoice": TableSchema(tables.Invoices, nil)}, "payment", "invoice")
+	// RespTenant is a tenant row.
+	RespTenant = TableSchema(tables.Tenants, nil)
+	// RespRetention is GET/PUT /tenants/{id}/retention.
+	RespRetention = obj(S{"tenant_id": tUUID, "retention_days": tInt, "max_retention_days": tInt, "options": arr(tInt), "subscriptions": tInt, "can_change": tBool},
+		"tenant_id", "retention_days", "max_retention_days", "options", "can_change")
+	capStatus = S{"type": "string", "enum": []any{"ok", "no_data", "unavailable"}}
+	// RespCapacity is GET /admin/system/capacity.
+	RespCapacity = obj(S{"at": tTime, "source": tStr, "status": S{"type": "string", "enum": []any{"ok", "degraded", "unavailable"}}, "reason": tStr,
+		"gpus": obj(S{"status": capStatus, "items": arr(obj(S{"host": tStr, "gpu": tStr, "model": tStrN, "util_percent": tNumN, "mem_used_mib": tIntN,
+			"mem_total_mib": tIntN, "temp_c": tNumN}, "host", "gpu"))}, "status", "items"),
+		"queues": obj(S{"status": capStatus, "items": arr(obj(S{"stream": tStr, "consumer": tStr, "pending": tInt, "ack_pending": tIntN}, "stream", "consumer", "pending"))}, "status", "items"),
+		"dlq":    obj(S{"status": capStatus, "messages": tIntN}, "status", "messages")}, "at", "status", "gpus", "queues", "dlq")
+)

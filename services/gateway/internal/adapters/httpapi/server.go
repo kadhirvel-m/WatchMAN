@@ -74,8 +74,10 @@ type Server struct {
 	ipLim   keyedLimiter
 	prinLim keyedLimiter
 	webLim  keyedLimiter
-	lockout *Lockout
-	router  chi.Router
+	// reconLim throttles camera reconnects per camera (1 per 30 s, burst 1).
+	reconLim keyedLimiter
+	lockout  *Lockout
+	router   chi.Router
 }
 
 // New builds the server and its router.
@@ -108,6 +110,7 @@ func New(a *app.App, reg *app.Registry, v *JWTVerifier, opt Options, log *slog.L
 	s.ipLim = s.limiter("ip", opt.RateIPPerSec, opt.RateIPBurst)
 	s.prinLim = s.limiter("principal", opt.RatePrincipalPerSec, opt.RatePrincipalBurst)
 	s.webLim = s.limiter("webhook", 50, 200)
+	s.reconLim = s.limiter("camera_reconnect", 1.0/30, 1)
 	s.router = s.routes()
 	return s
 }
@@ -143,6 +146,7 @@ func (s *Server) Janitor(ctx context.Context) {
 			s.ipLim.Evict()
 			s.prinLim.Evict()
 			s.webLim.Evict()
+			s.reconLim.Evict()
 		}
 	}
 }

@@ -40,6 +40,9 @@ type Config struct {
 	AIBrainURL       string
 	StreamGatewayURL string
 	StreamGatewayN   int
+	// PrometheusURL is the Prometheus HTTP API base for the ops capacity panel
+	// (optional; the panel reports "unavailable" without it).
+	PrometheusURL string
 	// DestDenyCIDRs / DestAllowCIDRs: SSRF policy for tenant-supplied hosts (netguard).
 	DestDenyCIDRs   string
 	DestAllowCIDRs  string
@@ -155,6 +158,7 @@ func Load(r *envcfg.Reader) (Config, error) {
 		AIBrainURL:             strings.TrimSuffix(r.String("WM_AI_BRAIN_URL", ""), "/"),
 		StreamGatewayURL:       r.String("WM_STREAM_GATEWAY_URL", ""),
 		StreamGatewayN:         streamGatewayShards(r),
+		PrometheusURL:          strings.TrimSuffix(r.String("WM_PROMETHEUS_URL", ""), "/"),
 		DestDenyCIDRs:          r.String("WM_DEST_DENY_CIDRS", netguard.DefaultDeny),
 		DestAllowCIDRs:         r.String("WM_DEST_ALLOW_CIDRS", netguard.DefaultAllow),
 		WhatsAppAPIBase:        strings.TrimSuffix(r.String("WM_WHATSAPP_API_BASE", "https://graph.facebook.com/v21.0"), "/"),
@@ -262,6 +266,11 @@ func Load(r *envcfg.Reader) (Config, error) {
 	}
 	if _, err := netguard.New(c.DestDenyCIDRs, c.DestAllowCIDRs); err != nil {
 		r.Fail("WM_DEST_DENY_CIDRS / WM_DEST_ALLOW_CIDRS: %v", err)
+	}
+	if c.PrometheusURL != "" {
+		if u, err := url.Parse(c.PrometheusURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			r.Fail("WM_PROMETHEUS_URL must be an http(s) URL")
+		}
 	}
 	if c.StreamGatewayN < 1 || c.StreamGatewayN > 256 {
 		r.Fail("WM_STREAM_GATEWAY_SHARDS must be within [1,256]")

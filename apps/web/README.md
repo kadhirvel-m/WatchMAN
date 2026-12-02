@@ -60,9 +60,9 @@ Browser ──(same-origin, cookies)──► Next.js (App Router, Node runtime)
 
 | Portal | Pages |
 |---|---|
-| Super-admin / staff | Global overview (tenants, sites, cameras online %, alerts/hour, SLOs, AI cost) · Tenants (status: shadow/grace/read-only/paused with reason) · Dealers · Plans & pricing · Invoices & payments · Feature flags (rollout %) · AI providers (health, circuit, test, per-task/tenant fallback chain + budget) · Global emergency · Incidents · Support tickets · Audit explorer · System health (services, NATS queues, DLQ replay, GPUs) · Maintenance windows · View as tenant |
+| Super-admin / staff | Global overview (tenants, sites, cameras online %, alerts/hour, SLOs, AI cost) · Tenants (status: shadow/grace/read-only/paused with reason) · Dealers · Plans & pricing · Invoices & payments · Feature flags (rollout %) · AI providers (health, circuit, test, per-task/tenant fallback chain + budget) · Global emergency · Incidents · Support tickets · Audit explorer · System health (services, NATS queues, DLQ replay, GPU utilisation/memory, consumer backlog) · Maintenance windows · View as tenant |
 | Tenant | Live dashboard · Alerts inbox (filters, ack / false alarm / real incident / escalate, signed clip player with V10 notice, sealed evidence pack + verification) · Event timeline + search (site, camera, severity, time, plate → gate visits) · Cameras (live snapshot refresh, health) · **Add DVR wizard** (vendor → address/subnet scan → credentials → RTSP test → channels → names) · **Zone editor** (SVG polygons on the snapshot, drag/keyboard editing, undo/redo, validation, versions + restore) · Rule packs (schema-driven thresholds, schedules, severity, cooldown, verification, version restore) · AI assistant chat · Reports (daily/weekly/monthly summary; jewellery & logistics alert/detection reports; gate log + dwell; claims evidence packs; CSV export) · Staff & face consent (capture, withdraw → delete within 24 h) · Integrations (ERP CSV upload, API keys shown once, webhook integrations with HMAC secret, e-way bill) · Notification settings (my + business channels/language/quiet hours/push/digest, escalation chain, push devices) · Users & roles (invite, custom roles via permission matrix) · Billing (plan, retention tier, UPI AutoPay, invoices) · Privacy (DPDP export/delete requests, retention) · Emergency (mute / pause / force-escalate / lockdown / panic with reason, expiry, confirmation) · Audit log |
-| Dealer | Customers · Onboard customer · Commissions |
+| Dealer | Customers · Onboard customer · Sales leads (pipeline, mark lost with reason) · Commissions |
 | Technician | Assigned site surveys · camera health checklist · connector install steps · upload test results (bandwidth check 0.6 Mbps/camera) |
 
 ## Configuration
@@ -103,8 +103,8 @@ Mock accounts (password `WatchMAN@demo1`; TOTP / SMS OTP `123456`):
 npm run lint            # eslint (next core-web-vitals + typescript), zero warnings
 npm run typecheck       # tsc --noEmit (strict, noUncheckedIndexedAccess)
 npm run i18n:check      # en/ta parity + key usage
-npm test                # vitest + Testing Library + MSW + contract checks (128 tests)
-npm run e2e             # Playwright against a mock-mode production build (42 tests, desktop + 360 px)
+npm test                # vitest + Testing Library + MSW + contract checks (147 tests)
+npm run e2e             # Playwright against a mock-mode production build (47 tests, desktop + 360 px)
 npm run gen:api         # openapi-typescript → src/lib/api/generated.ts from contracts/openapi.yaml
 ```
 
@@ -117,9 +117,12 @@ geometry (area, self-intersection, bounds, duplicate names) and undo/redo histor
 emergency confirmation, maintenance, staff/consent, dealer, technician), i18n parity, API client (problem+json,
 idempotency, timeouts), mock-gateway contract (tenant isolation, RBAC, read-only view-as, versioning/rollback),
 CSP/headers, CSRF/path guards, login limiter, log redaction, CSV formula-injection, ConfirmDialog, alerts
-inbox (optimistic ack + rollback, Tamil), DVR wizard, zone editor (draw, undo/redo, keyboard vertex move).
+inbox (optimistic ack + rollback, Tamil), DVR wizard, zone editor (draw, undo/redo, keyboard vertex move), v1.2 panel
+features (`src/features/panel-completion.test.tsx`: snapshot/PDF downloads, reconnect rate limit, assistant history
+scopes, dealer leads, provider test, manual payment, tenant status, plan + tenant retention tier, run retry, capacity).
 
-E2E: login + MFA (cannot be skipped), wrong password, phone OTP, server-side guard, sign-out, portal routing,
+E2E: invoice PDF download, assistant history restore, camera reconnect + rate limit, dealer leads, provider test,
+GPU/queue panels, manual payment, tenant suspension (`e2e/panel.spec.ts`), login + MFA (cannot be skipped), wrong password, phone OTP, server-side guard, sign-out, portal routing,
 add-DVR wizard, draw zone + restore version, ack alert + evidence pack, false alarm, switch AI provider chain,
 read-only view-as (BFF rejects forced writes), emergency mute (reason, expiry, banner, audit, clear), panic
 phrase, Tamil toggle + persistence, dark theme, no horizontal scroll at 360 px (English and Tamil), mobile drawer,
@@ -165,16 +168,20 @@ Multi-stage build → `gcr.io/distroless/nodejs22-debian12:nonroot` running the 
 
 ## Contract alignment & known limitations
 
-* **Contract conformance** (`src/mocks/contract.test.ts`): all 146 gateway call sites (136 distinct operations) in
-  the app exist in `contracts/openapi.yaml`; all 134 MSW routes exist in the spec; every GET route and a sweep of
+* **Contract conformance** (`src/mocks/contract.test.ts`): all 165 gateway call sites (155 distinct operations) in
+  the app exist in `contracts/openapi.yaml`; all 154 MSW routes exist in the spec; every GET route and a sweep of
   ~50 representative writes return bodies that validate against the response schemas; no code calls `/api/v1`
   outside the typed helpers.
-* Features with **no gateway endpoint** were removed from the UI rather than faked: camera "reconnect"
-  (stream-gateway internal only), assistant conversation history (session-local now), dealer leads, AI provider
-  "test" (health is derived from `/ai-usage`), manual "mark invoice paid" (payments come from Razorpay; drafts can be
-  issued), changing a tenant's status (billing-driven, shown read-only), downloading invoice / DSR-certificate /
-  evidence PDFs (only storage keys / SHA-256 are exposed), alert snapshot images (only `snapshot_key`), outbound
-  webhook delivery status, GPU/queue-depth panels (`/admin/health` has services, DB and NATS streams only).
+* **Contract v1.2 panel features** (every one backed by a typed gateway endpoint with RBAC, tenant scope and audit;
+  see `contracts/README.md` §4.5): alert snapshot images and generic signed downloads (`/alerts/{id}/snapshot-url`,
+  `/storage/signed-url`), GST tax invoice / evidence-pack / DPDP-certificate PDFs (`/invoices/{id}/pdf`,
+  `/evidence-packs/{id}/download`, `/data-requests/{id}/certificate`; the button shows the stored SHA-256), camera
+  "reconnect stream" (`camera:manage`, 1 per camera per 30 s), assistant conversation history (own, or the whole
+  business with `conversation:read`, read-only and audited), dealer leads (`/dealer/leads`), live AI provider test,
+  manual "record payment" on issued invoices (super admin / finance), super-admin tenant status override with a
+  reason, plan retention tier and the owner's retention-tier choice within the plan (raw retention policies stay
+  WatchMAN-only), import / webhook delivery history with retry, GPU and queue-depth panels (Prometheus; each
+  panel degrades to "unavailable" on its own). Signed URLs are opened only when `https:` (or inline in mock mode).
 * Live view is periodic snapshots from `GET /cameras/{id}/snapshot` (2-minute signed URLs), not continuous video; clips play from `GET /clips/{id}/url` signed URLs.
 * The in-process login limiter is per instance; the gateway / Supabase / Cloudflare WAF are authoritative.
 * Tamil copy was written by the build agent and should be reviewed by a native speaker (legal/consent text first).

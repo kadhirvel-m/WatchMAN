@@ -65,3 +65,50 @@ func (c *Client) AssistantQuery(ctx context.Context, r ports.AssistantRequest) (
 	}
 	return out, nil
 }
+
+// TestProvider implements ports.AIProviderTester: POST /v1/providers/test with
+// the internal bearer. ai-brain answers {provider, ok, latency_ms?, error?}; a
+// provider failure is a 200 with ok=false, not an error.
+func (c *Client) TestProvider(ctx context.Context, provider, capability, model string) (map[string]any, error) {
+	in := map[string]any{"provider": provider}
+	if capability != "" {
+		in["capability"] = capability
+	}
+	if model != "" {
+		in["model"] = model
+	}
+	b, err := json.Marshal(in)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 25*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.BaseURL+"/v1/providers/test", bytes.NewReader(b))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+c.Token)
+	resp, err := c.HTTP.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("ai-brain: %w", err)
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 256<<10))
+	if err != nil {
+		return nil, fmt.Errorf("ai-brain: %w", err)
+	}
+	switch {
+	case resp.StatusCode == http.StatusUnprocessableEntity || resp.StatusCode == http.StatusBadRequest:
+		return nil, problem.Validation("provider_test_rejected", "ai-brain rejected the test request (unknown capability or model)")
+	case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:
+		return nil, fmt.Errorf("ai-brain provider test: unauthorized (check WM_INTERNAL_API_TOKEN)")
+	case resp.StatusCode >= 300:
+		return nil, fmt.Errorf("ai-brain provider test: status %d", resp.StatusCode)
+	}
+	var out map[string]any
+	if err := json.Unmarshal(body, &out); err != nil {
+		return nil, fmt.Errorf("ai-brain: invalid response: %w", err)
+	}
+	return out, nil
+}

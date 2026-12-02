@@ -391,3 +391,44 @@ type SnapshotSource interface {
 	// camera of another tenant (defence in depth on top of the gateway's RBAC).
 	Snapshot(ctx context.Context, tenantID, cameraID, quality string) (data []byte, capturedAt time.Time, err error)
 }
+
+// ErrObjectExists is returned by ObjectUploader.Upload when the key already
+// exists (uploads never overwrite). Generated documents are stored under
+// content-addressed keys, so callers may treat it as success.
+var ErrObjectExists = errors.New("object already exists")
+
+// CameraController operates camera streams on the owning stream-gateway shard.
+type CameraController interface {
+	// Reconnect asks the shard to drop and re-open the camera's RTSP session.
+	// tenantID is sent as X-WM-Tenant-Id (stream-gateway answers 404 for a
+	// camera of another tenant).
+	Reconnect(ctx context.Context, tenantID, cameraID string) (ReconnectResult, error)
+}
+
+// ReconnectResult is the stream-gateway answer to a reconnect request.
+type ReconnectResult struct {
+	CameraID string `json:"camera_id"`
+	Status   string `json:"status"`
+	Shard    int    `json:"shard"`
+}
+
+// AIProviderTester proxies ai-brain POST /v1/providers/test.
+type AIProviderTester interface {
+	TestProvider(ctx context.Context, provider, capability, model string) (map[string]any, error)
+}
+
+// MetricSample is one instant-vector element of a PromQL query.
+type MetricSample struct {
+	Labels map[string]string
+	Value  float64
+}
+
+// MetricsQuerier runs instant PromQL queries (Prometheus HTTP API).
+type MetricsQuerier interface {
+	Query(ctx context.Context, promql string) ([]MetricSample, error)
+}
+
+// ObjectDownloader reads objects from Supabase Storage (service role).
+type ObjectDownloader interface {
+	Download(ctx context.Context, bucket, key string, maxBytes int64) ([]byte, error)
+}

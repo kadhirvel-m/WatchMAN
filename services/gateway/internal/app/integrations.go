@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -11,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"net/http"
 	"regexp"
 	"strconv"
 	"strings"
@@ -174,12 +176,29 @@ func (a *App) ImportCSV(ctx context.Context, integrationID string, r io.Reader) 
 	if err != nil {
 		return ImportResult{}, err
 	}
-	cr := csv.NewReader(r)
+	raw, err := io.ReadAll(r)
+	if err != nil {
+		var mbe *http.MaxBytesError
+		if errors.As(err, &mbe) {
+			return ImportResult{}, &problem.Error{Kind: problem.KindTooLarge, Code: "body_too_large", Detail: "CSV upload too large"}
+		}
+		return ImportResult{}, problem.Validation("import.read", "could not read the CSV upload")
+	}
+	recs, err := a.parseCSV(raw)
+	if err != nil {
+		return ImportResult{}, err
+	}
+	return a.importRecords(ctx, integ, recs, importOpts{trigger: "upload", source: raw, sourceExt: "csv", sourceType: "text/csv"})
+}
+
+// parseCSV reads an ERP CSV export (header row + records, bounded rows).
+func (a *App) parseCSV(raw []byte) ([]map[string]string, error) {
+	cr := csv.NewReader(bytes.NewReader(raw))
 	cr.FieldsPerRecord = -1
 	cr.ReuseRecord = false
 	header, err := cr.Read()
 	if err != nil {
-		return ImportResult{}, problem.Validation("import.header", "CSV header row is missing")
+		return nil, problem.Validation("import.header", "CSV header row is missing")
 	}
 	for i := range header {
 		header[i] = strings.ToLower(strings.TrimSpace(strings.TrimPrefix(header[i], "\ufeff")))
@@ -191,10 +210,10 @@ func (a *App) ImportCSV(ctx context.Context, integrationID string, r io.Reader) 
 			break
 		}
 		if err != nil {
-			return ImportResult{}, problem.Validation("import.csv", "malformed CSV: "+err.Error())
+			return nil, problem.Validation("import.csv", "malformed CSV: "+err.Error())
 		}
 		if len(recs) >= a.Cfg.MaxCSVRows {
-			return ImportResult{}, problem.Validation("import.too_large", fmt.Sprintf("CSV exceeds %d rows", a.Cfg.MaxCSVRows))
+			return nil, problem.Validation("import.too_large", fmt.Sprintf("CSV exceeds %d rows", a.Cfg.MaxCSVRows))
 		}
 		m := map[string]string{}
 		for i, v := range line {
@@ -204,14 +223,37 @@ func (a *App) ImportCSV(ctx context.Context, integrationID string, r io.Reader) 
 		}
 		recs = append(recs, m)
 	}
-	return a.importRecords(ctx, integ, recs, "upload")
+	return recs, nil
 }
 
-func (a *App) importRecords(ctx context.Context, integ ports.Row, recs []map[string]string, trigger string) (ImportResult, error) {
+// importOpts describes where an import came from. The raw source is retained
+// in imports/<tenant>/<integration>/runs/<run_id>.<ext> so a failed run can
+// be retried (POST /integration-runs/{id}/retry).
+type importOpts struct {
+	trigger    string
+	source     []byte
+	sourceExt  string
+	sourceType string
+	sourceKey  string // reuse an already retained source (retries)
+	retryOf    string
+}
+
+func (a *App) importRecords(ctx context.Context, integ ports.Row, recs []map[string]string, o importOpts) (ImportResult, error) {
 	tenantID := integ.Str("tenant_id")
 	mapping := mappingFor(integ)
 	res := ImportResult{RunID: ids.NewV4(), Errors: []map[string]any{}}
 	started := a.Now()
+	trigger := o.trigger
+	sourceKey := o.sourceKey
+	if sourceKey == "" && len(o.source) > 0 && a.Uploader != nil {
+		key := tenantID + "/" + integ.Str("id") + "/runs/" + res.RunID + "." + o.sourceExt
+		if err := a.Uploader.Upload(ctx, "imports", key, o.sourceType, o.source); err != nil && !errors.Is(err, ports.ErrObjectExists) {
+			// the import itself still runs; only a later retry is impossible
+			a.Log.WarnContext(ctx, "import source not retained", "tenant_id", tenantID, "integration_id", integ.Str("id"), "err", err)
+		} else {
+			sourceKey = key
+		}
+	}
 	err := a.Store.Tx(ctx, func(ctx context.Context) error {
 		for i, rec := range recs {
 			res.Read++
@@ -253,8 +295,15 @@ func (a *App) importRecords(ctx context.Context, integ ports.Row, recs []map[str
 		for i, e := range res.Errors {
 			errs[i] = e
 		}
-		if _, _, err := a.Store.Insert(ctx, tables.IntegrationRuns, ports.Row{"id": res.RunID, "tenant_id": tenantID, "integration_id": integ.Str("id"), "status": status, "trigger": trigger,
-			"rows_read": int64(res.Read), "rows_upserted": int64(res.Upserted), "rows_rejected": int64(res.Rejected), "errors": errs, "started_at": started, "finished_at": a.Now()}, ports.InsertOpts{}); err != nil {
+		run := ports.Row{"id": res.RunID, "tenant_id": tenantID, "integration_id": integ.Str("id"), "status": status, "trigger": trigger,
+			"rows_read": int64(res.Read), "rows_upserted": int64(res.Upserted), "rows_rejected": int64(res.Rejected), "errors": errs, "started_at": started, "finished_at": a.Now()}
+		if sourceKey != "" {
+			run["source_file_key"] = sourceKey
+		}
+		if o.retryOf != "" {
+			run["retry_of"] = o.retryOf
+		}
+		if _, _, err := a.Store.Insert(ctx, tables.IntegrationRuns, run, ports.InsertOpts{}); err != nil {
 			return err
 		}
 		set := ports.Row{"last_success_at": a.Now(), "last_error": nil}
@@ -265,7 +314,7 @@ func (a *App) importRecords(ctx context.Context, integ ports.Row, recs []map[str
 			return err
 		}
 		return a.Audit(ctx, AuditEntry{TenantID: tenantID, Action: "integration.import", ResourceType: "integrations", ResourceID: integ.Str("id"),
-			Details: map[string]any{"trigger": trigger, "read": res.Read, "upserted": res.Upserted, "rejected": res.Rejected}})
+			Details: map[string]any{"trigger": trigger, "read": res.Read, "upserted": res.Upserted, "rejected": res.Rejected, "run_id": res.RunID, "retry_of": o.retryOf}})
 	})
 	if err != nil {
 		return res, a.StoreErr(err, "import")
@@ -316,8 +365,13 @@ func (a *App) HandleIntegrationWebhook(ctx context.Context, integrationID, signa
 	if len(payload.Records) > 5000 {
 		return ImportResult{}, problem.Validation("webhook.too_large", "max 5000 records per call")
 	}
-	recs := make([]map[string]string, 0, len(payload.Records))
-	for _, r := range payload.Records {
+	return a.importRecords(sys, integ, webhookRecords(payload.Records), importOpts{trigger: "webhook", source: body, sourceExt: "json", sourceType: "application/json"})
+}
+
+// webhookRecords flattens JSON records to the string maps the importer uses.
+func webhookRecords(in []map[string]any) []map[string]string {
+	recs := make([]map[string]string, 0, len(in))
+	for _, r := range in {
 		m := map[string]string{}
 		for k, v := range r {
 			switch x := v.(type) {
@@ -331,7 +385,7 @@ func (a *App) HandleIntegrationWebhook(ctx context.Context, integrationID, signa
 		}
 		recs = append(recs, m)
 	}
-	return a.importRecords(sys, integ, recs, "webhook")
+	return recs
 }
 
 // ---------------------------------------------------------------------------

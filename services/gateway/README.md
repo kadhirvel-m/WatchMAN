@@ -17,11 +17,16 @@ internal/app           use cases; generic tenant-scoped resource CRUD (registry.
                        whatsapp.go, clips.go, evidence.go, rules.go (validation + versioning/rollback P13),
                        users.go (tenants, dealers, invitations, memberships, custom roles), auth.go (principals,
                        API keys), billing.go (invoices, Razorpay, P11 sweep), privacy.go (DPDP P09, consent P10),
-                       integrations.go (ERP CSV/webhook, ANPR gate ledger, e-way bill reconciliation), reports.go
+                       integrations.go (ERP CSV/webhook, ANPR gate ledger, e-way bill reconciliation), reports.go,
+                       storage_access.go (signed URLs mirroring storage RLS), documents.go (GST invoice / evidence /
+                       DPDP certificate PDFs), panel.go (reconnect, assistant history, dealer leads, provider test,
+                       manual payments, tenant status, retention tier, run retry, Prometheus capacity)
+internal/platform/pdf  dependency-free deterministic PDF 1.4 writer (standard fonts, WinAnsi + Unicode metadata) + Inspect
 internal/ports         Store (generic, tenant-scoped), SecretStore, Publisher, ObjectSigner, IdentityProvider, RPC …
 internal/adapters      postgres (pgx v5, identifier-whitelisted SQL builder), memory (tests/dev), natsbus
                        (JetStream publisher + durable consumers + DLQ), httpapi (chi), supabase (storage/auth admin),
-                       whatsapp (signature + payload parsing)
+                       whatsapp (signature + payload parsing), streamgw (snapshot + reconnect on the owning shard),
+                       aibrain (assistant + provider test), prometheus (instant queries for the capacity panel)
 internal/tables        generated from supabase/migrations (`make gen-tables`): real table/column names, types, defaults
 internal/contracts     embedded copy of contracts/schemas; every consumed message is schema-validated
 internal/alerttext     en/ta alert text catalog (copy of services/notifier/templates/catalog.json)
@@ -54,7 +59,8 @@ Publishing failures surface to JetStream; redelivery republishes the persisted a
 | `WM_NATS_AUTO_CREATE` | `false` | dev/test only (refused in prod): create streams/durables with the infra/nats config |
 | `WM_INTERNAL_API_TOKEN` | – (required outside dev) | Bearer for `/internal/*` (R5) and for calls to ai-brain / stream-gateway |
 | `WM_MEDIA_FETCH_TOKEN` | – | extra Bearer accepted by `GET /internal/v1/whatsapp/media/{id}` (R4) |
-| `WM_AI_BRAIN_URL` | – | ai-brain base URL for `POST /assistant/query` |
+| `WM_AI_BRAIN_URL` | – | ai-brain base URL for `POST /assistant/query` and `POST /admin/ai-providers/{provider}/test` (internal bearer) |
+| `WM_PROMETHEUS_URL` | – | Prometheus HTTP API base (e.g. `http://kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090`) for `GET /admin/system/capacity`; unset → the panel reports `unavailable` |
 | `WM_STREAM_GATEWAY_URL`, `WM_STREAM_GATEWAY_SHARDS` | –, `1` | template e.g. `http://stream-gateway-{shard}.stream-gateway-headless:8090` (shard = fnv1a32(camera_id) % N) for live snapshots. `WM_STREAM_GATEWAY_SHARDS` is the shared wm-common key (= stream-gateway replicas = NATS bootstrap partitions); legacy `WM_STREAM_GATEWAY_REPLICAS` is still accepted as an alias, and startup fails if both are set and disagree |
 | `WM_DEST_DENY_CIDRS`, `WM_DEST_ALLOW_CIDRS` | k3s pod/service + office server/staff/mgmt VLANs + WireGuard tunnel; `10.200.0.0/16` | SSRF policy (`internal/platform/netguard`) for tenant-supplied hosts: recorder probe/discover dial only checked IPs; camera RTSP URL hosts and recorder hosts are validated on create/update. Loopback, link-local/metadata, unspecified, multicast and bare/internal DNS names (`*.svc`, `*.internal`, `*.local`) are always refused. Same defaults as stream-gateway, which re-checks at connect time |
 | `WM_WHATSAPP_API_BASE`, `WM_WHATSAPP_TOKEN`, `WM_MEDIA_MAX_BYTES` | Graph v21.0, –, 16 MiB | inbound media download for ai-brain |
@@ -128,12 +134,15 @@ make docker       # distroless, non-root image
 | R5 internal bearer on `/internal/*` | `adapters/httpapi/server.go` | `TestR5_*` |
 | R7 dashboard, admin overview, recorder test/discover, assistant proxy (text + voice), notification settings, vertical reports, DLQ replay, impersonation, push subscriptions, enriched /me, X-WM-Tenant-Id, typed OpenAPI | `app/v11.go`, `app/mobile.go`, `adapters/httpapi/routes_v11.go`, `respschemas.go` | `TestR7_*`, `TestMobile_*`, `TestR7_ResponsesFullyTyped` |
 | R8 `wm_alert_delivery_latency_seconds`, `wm_alert_feedback_total` | `platform/telemetry` | `TestR3_R8_DeliveryStatusesAndLatency` |
+| v1.2 panel completion (§4.5): signed URLs (storage RLS mirror, tenant prefix), GST invoice / evidence / DPDP PDFs (content-addressed, sha256 recorded, idempotent), camera reconnect (shard proxy, per-camera rate limit), assistant history, dealer leads, provider test, manual payments, tenant status override vs P11 sweep, plan/tenant retention tier, integration-run retry, Prometheus capacity | `app/storage_access.go`, `app/documents.go`, `app/panel.go`, `adapters/httpapi/routes_panel.go`, `platform/pdf` | `TestPanel_*`, `TestPostgresPanelCompletion`, `TestPDF*`, `TestReconnectContract`, `TestProviderTestProxiesWithInternalBearer`, `TestQueryVectorScalarAndErrors`, `TestStoragePolicyMirrorsBucketRLS`, `TestAmountInWordsIndianSystem` |
 | R9 plate_seen / vehicle_movement pairing, detention (exit + sweeper), unpaired, pts_drift → recorders.clock_offset_ms | `app/integrations.go`, `app/health.go` | `TestR9_*`, `TestV07_PtsDriftPersistedToRecorder`, `TestPostgresV11` |
 
 ## Known limitations
 
 * Rate limits and brute-force counters are per replica (in memory); use Cloudflare WAF rate rules for global limits.
-* Evidence packs are sealed manifests (JSON) — PDF rendering of the pack is not implemented here.
+* Generated PDFs use the standard Helvetica/Courier fonts (no embedded font): Tamil text in names renders as `?` in the page body; the full Unicode text is kept in the PDF metadata. Embedding a Tamil font (e.g. Noto Sans Tamil, OFL) would need a TrueType subsetter.
+* PDFs are signed URLs to stored files; e-invoicing (IRN/QR from the GST IRP) is not integrated — `irn` is printed when present.
+* Capacity panel metric names assume dcgm-exporter (`DCGM_FI_DEV_*`) and prometheus-nats-exporter (`jetstream_*`).
 * `min_push_severity` (mobile notification prefs) is persisted only once `notification_policies.min_push_severity` exists (requested from supabase/); until then GET returns `info`.
 * `POST /recorders/test` does not detect channel count / resolution (needs ONVIF media profile calls); `channels_detected`/`resolution` are null.
 * DLQ replay publishes to the origin subject with the gateway's NATS user: infra must allow those subjects (or ops runs replay with an ops credential).

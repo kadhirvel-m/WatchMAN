@@ -334,7 +334,12 @@ def install_routes(app: FastAPI) -> None:
     async def provider_test(
         request: Request, body: ProviderTest, authorization: str | None = Header(default=None)
     ) -> Any:
-        svc = _admin(request, authorization)
+        # The gateway proxies POST /admin/ai-providers/{provider}/test for WatchMAN staff (RBAC,
+        # audit) with the internal bearer; the separate admin token keeps working for ops tooling.
+        # A test is read-only (it changes no policy), so the internal token is sufficient here.
+        svc = _svc(request)
+        if not (svc.auth.is_internal(authorization) or svc.auth.is_admin(authorization)):
+            raise HTTPException(401, "Unauthorized")
         return await svc.router.test_provider(body.provider, body.capability, body.model)
 
     @app.post("/v1/providers/default")

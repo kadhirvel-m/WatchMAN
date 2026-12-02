@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/watchman/gateway/internal/platform/ids"
+	"github.com/watchman/gateway/internal/ports"
 )
 
 // Published is one recorded message.
@@ -165,4 +166,16 @@ func (s *Snapshots) Snapshot(_ context.Context, _, _, _ string) ([]byte, time.Ti
 		return nil, time.Time{}, s.Err
 	}
 	return TinyJPEG, time.Now().UTC(), nil
+}
+
+// Download implements ports.ObjectDownloader.
+func (s *Storage) Download(_ context.Context, bucket, key string, maxBytes int64) ([]byte, error) {
+	b, ok := s.Get(bucket, key)
+	if !ok {
+		return nil, ports.ErrNotFound
+	}
+	if maxBytes > 0 && int64(len(b)) > maxBytes {
+		return nil, errors.New("object too large")
+	}
+	return b, nil
 }

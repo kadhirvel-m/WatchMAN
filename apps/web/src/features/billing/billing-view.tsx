@@ -16,8 +16,9 @@ import { Time } from '@/components/common/time';
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { useMe } from '@/components/common/me-context';
 import { formatPaise } from '@/lib/utils';
+import { DocumentButton } from '@/components/common/document-button';
 
-/** retention_days tiers allowed by PATCH /subscriptions/{id}. */
+/** Retention tiers (GET/PUT /tenants/{id}/retention; options are capped by the plan). */
 const TIERS = [30, 90, 365] as const;
 
 interface BillingData {
@@ -36,9 +37,11 @@ export function InvoiceStatus({ status }: { status: string | null | undefined })
 export function BillingView() {
   const t = useTranslations('billing');
   const locale = useLocale();
-  const { can } = useMe();
+  const { can, me } = useMe();
   const qc = useQueryClient();
   const errMsg = useErrorMessage();
+  const tenantId = me.active_tenant_id ?? '';
+  const retention = useQuery({ queryKey: ['retention-tier', tenantId], queryFn: () => api.retention(tenantId), enabled: Boolean(tenantId) && can('billing:read') });
   const sub = useQuery({
     queryKey: ['subscription'],
     queryFn: async (): Promise<BillingData | undefined> => {
@@ -48,9 +51,10 @@ export function BillingView() {
     },
   });
   const change = useMutation({
-    mutationFn: (days: (typeof TIERS)[number]) => api.updateSubscription(sub.data?.sub.id ?? '', { retention_days: days }),
+    mutationFn: (days: (typeof TIERS)[number]) => api.setRetention(tenantId, { retention_days: days, confirm_data_loss: days < (retention.data?.retention_days ?? 0) }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['subscription'] });
+      void qc.invalidateQueries({ queryKey: ['retention-tier'] });
       toast.success(t('retentionChanged'));
     },
     onError: (e) => toast.error(errMsg(e)),
@@ -74,7 +78,7 @@ export function BillingView() {
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               <Stat label={t('plan')} value={pickLocale(plan?.name, locale) || '—'} hint={t('perCamera', { price: formatPaise(price, locale) })} />
               <Stat label={t('cameras')} value={qty} hint={t('monthly', { amount: formatPaise(price * qty, locale) })} />
-              <Stat label={t('retention')} value={t('days', { n: s.retention_days ?? 0 })} />
+              <Stat label={t('retention')} value={t('days', { n: retention.data?.retention_days ?? s.retention_days ?? 0 })} />
               <Stat label={t('autopay')} value={t(`autopayStatus.${autopay}`)} tone={autopay === 'active' ? 'good' : autopay === 'failed' ? 'bad' : 'warn'} hint={s.mandate_ref ?? undefined} />
             </div>
             <div className="grid gap-5 lg:grid-cols-2">
@@ -98,29 +102,32 @@ export function BillingView() {
                 <CardContent className="grid gap-3">
                   <p className="text-sm text-muted-foreground">{t('retentionHint')}</p>
                   <div className="flex flex-wrap gap-2" role="group" aria-label={t('retentionTier')}>
-                    {TIERS.map((d) =>
-                      d === s.retention_days ? (
-                        <Button key={d} aria-pressed="true">{t('days', { n: d })}</Button>
-                      ) : can('billing:manage') ? (
+                    {TIERS.map((d) => {
+                      const cur = retention.data?.retention_days ?? s.retention_days ?? 0;
+                      const allowed = retention.data ? retention.data.options.includes(d) : false;
+                      if (d === cur) return <Button key={d} aria-pressed="true">{t('days', { n: d })}</Button>;
+                      if (!can('billing:retention') || !retention.data?.can_change || !allowed) {
+                        return <Button key={d} variant="outline" disabled aria-pressed="false" title={allowed ? undefined : t('aboveplan')}>{t('days', { n: d })}</Button>;
+                      }
+                      return (
                         <ConfirmDialog
                           key={d}
-                          trigger={<Button variant="outline" aria-pressed="false">{t('days', { n: d })}</Button>}
+                          trigger={<Button variant="outline" aria-pressed="false" data-testid={`retention-${d}`}>{t('days', { n: d })}</Button>}
                           title={t('changeRetentionTitle', { n: d })}
-                          description={d < (s.retention_days ?? 0) ? t('reduceWarning') : t('increaseNote')}
+                          description={d < cur ? t('reduceWarning') : t('increaseNote')}
                           confirmLabel={t('confirmChange')}
-                          destructive={d < (s.retention_days ?? 0)}
+                          destructive={d < cur}
                           onConfirm={() => change.mutateAsync(d)}
                         />
-                      ) : (
-                        <Button key={d} variant="outline" disabled>{t('days', { n: d })}</Button>
-                      ),
-                    )}
+                      );
+                    })}
                   </div>
+                  {retention.data ? <p className="text-xs text-muted-foreground">{t('planMax', { n: retention.data.max_retention_days })}</p> : null}
                 </CardContent>
               </Card>
             </div>
             <Table label={t('invoices')}>
-              <THead><TR><TH>{t('number')}</TH><TH>{t('period')}</TH><TH className="text-end">{t('amount')}</TH><TH className="text-end">{t('gst')}</TH><TH>{t('status')}</TH></TR></THead>
+              <THead><TR><TH>{t('number')}</TH><TH>{t('period')}</TH><TH className="text-end">{t('amount')}</TH><TH className="text-end">{t('gst')}</TH><TH>{t('status')}</TH><TH><span className="sr-only">{t('pdf')}</span></TH></TR></THead>
               <TBody>
                 {invoices.map((i) => (
                   <TR key={i.id}>
@@ -129,6 +136,9 @@ export function BillingView() {
                     <TD className="tabular text-end">{formatPaise(i.total_paise ?? 0, locale)}</TD>
                     <TD className="tabular text-end">{formatPaise((i.cgst_paise ?? 0) + (i.sgst_paise ?? 0) + (i.igst_paise ?? 0), locale)}</TD>
                     <TD><InvoiceStatus status={i.status} /></TD>
+                    <TD className="text-end">
+                      {i.status && i.status !== 'draft' && i.status !== 'void' ? <DocumentButton label={t('pdf')} load={() => api.invoicePdf(i.id ?? '')} aria-label={t('pdfFor', { n: i.number ?? '' })} data-testid="invoice-pdf" /> : null}
+                    </TD>
                   </TR>
                 ))}
               </TBody>

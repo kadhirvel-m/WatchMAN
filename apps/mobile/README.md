@@ -140,7 +140,8 @@ Aligned with `contracts/openapi.yaml` + `RESOLUTIONS-v1.1.md` (R6/R7): `/me`, `/
 `/alerts/{id}/ack|false-alarm|real-incident|escalate`, `/clips/{id}/url`, `/cameras`, `/emergency`
 (GET/POST, DELETE `/{id}`), `/reports/summary`, `/recorders` (POST, write-only credentials),
 `/site-surveys` (POST, spec fields only), `/assistant/query`, `/push/subscriptions` (POST/DELETE),
-`/notification-settings`, `/recorders/test`, header `X-WM-Tenant-Id`. Schemas accept the gateway's
+`/notification-settings`, `/recorders/test`, `/alerts/{id}/snapshot-url` (v1.2: the alert detail signs the
+stored `snapshot_key` on demand, 5-minute URL, audited), header `X-WM-Tenant-Id`. Schemas accept the gateway's
 DB-row shapes (`id`, `acknowledged_at`, jsonb strings). Endpoints the app still needs that are not in
 the spec are listed in `src/api/endpoints.ts` (snapshot, site health, technician jobs, survey photo
 upload, speed test, connector enrollment, voice multipart on `/assistant/query`).

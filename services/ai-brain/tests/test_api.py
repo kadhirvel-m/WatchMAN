@@ -177,6 +177,20 @@ def test_provider_admin_endpoints(env: tuple[TestClient, Services, InMemoryStore
     assert r.json()["ok"] is True
     r = client.post("/v1/providers/test", headers=h, json={"provider": "nope", "capability": "chat"})
     assert r.json()["ok"] is False
+    # the gateway proxies provider tests with the internal bearer (read-only operation) ...
+    hi = {"authorization": f"Bearer {INTERNAL}"}
+    r = client.post("/v1/providers/test", headers=hi, json={"provider": "fake", "capability": "chat"})
+    assert r.status_code == 200 and r.json()["ok"] is True
+    # ... but policy changes and listings still need the admin token
+    assert client.get("/v1/providers", headers=hi).status_code == 401
+    r = client.post(
+        "/v1/providers/default", headers=hi, json={"task": "chat", "provider": "rules", "model": "r"}
+    )
+    assert r.status_code == 401
+    r = client.post(
+        "/v1/providers/test", headers={"authorization": "Bearer wrong"}, json={"provider": "fake"}
+    )
+    assert r.status_code == 401
     r = client.post(
         "/v1/providers/default",
         headers=h,

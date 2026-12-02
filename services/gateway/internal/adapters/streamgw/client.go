@@ -5,6 +5,8 @@ package streamgw
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"hash/fnv"
 	"io"
@@ -13,6 +15,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/watchman/gateway/internal/platform/problem"
+	"github.com/watchman/gateway/internal/ports"
 )
 
 // Client fetches snapshots.
@@ -50,9 +55,10 @@ func (c *Client) BaseURL(cameraID string) string {
 // frame-timestamp header. Pinned by TestStreamGatewayContract against
 // services/stream-gateway/src/http.rs.
 const (
-	SnapshotPathFmt = "/v1/cameras/%s/snapshot.jpg"
-	FrameTsHeader   = "X-WM-Frame-Ts"
-	TenantHeader    = "X-WM-Tenant-Id"
+	SnapshotPathFmt  = "/v1/cameras/%s/snapshot.jpg"
+	ReconnectPathFmt = "/v1/cameras/%s/reconnect"
+	FrameTsHeader    = "X-WM-Frame-Ts"
+	TenantHeader     = "X-WM-Tenant-Id"
 )
 
 // Snapshot implements ports.SnapshotSource:
@@ -97,4 +103,48 @@ func (c *Client) Snapshot(ctx context.Context, tenantID, cameraID, quality strin
 		}
 	}
 	return b, at, nil
+}
+
+// ErrCameraNotLoaded is returned when the owning shard does not run the camera
+// (deleted, disabled, other tenant, or not yet picked up after a config change).
+var ErrCameraNotLoaded = errors.New("stream-gateway: camera not loaded on its shard")
+
+// Reconnect implements ports.CameraController:
+// POST /v1/cameras/{camera_id}/reconnect on the owning shard (202 reconnecting).
+func (c *Client) Reconnect(ctx context.Context, tenantID, cameraID string) (ports.ReconnectResult, error) {
+	out := ports.ReconnectResult{CameraID: cameraID, Shard: Shard(cameraID, c.Shards)}
+	u := c.BaseURL(cameraID) + fmt.Sprintf(ReconnectPathFmt, url.PathEscape(cameraID))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u, nil)
+	if err != nil {
+		return out, err
+	}
+	req.Header.Set("Authorization", "Bearer "+c.Token)
+	req.Header.Set("Accept", "application/json")
+	if tenantID != "" {
+		req.Header.Set(TenantHeader, tenantID)
+	}
+	resp, err := c.HTTP.Do(req)
+	if err != nil {
+		return out, fmt.Errorf("stream-gateway: %w", err)
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	switch {
+	case resp.StatusCode == http.StatusNotFound:
+		return out, ErrCameraNotLoaded
+	case resp.StatusCode == http.StatusServiceUnavailable || resp.StatusCode == http.StatusTooManyRequests:
+		return out, &problem.Error{Kind: problem.KindRateLimited, Code: "reconnect_busy", Detail: "the stream supervisor is busy; try again in a few seconds"}
+	case resp.StatusCode != http.StatusAccepted && resp.StatusCode != http.StatusOK:
+		return out, fmt.Errorf("stream-gateway reconnect: status %d", resp.StatusCode)
+	}
+	var r struct {
+		CameraID string `json:"camera_id"`
+		Status   string `json:"status"`
+	}
+	if err := json.Unmarshal(body, &r); err == nil && r.Status != "" {
+		out.Status = r.Status
+	} else {
+		out.Status = "reconnecting"
+	}
+	return out, nil
 }

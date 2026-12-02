@@ -446,6 +446,7 @@ services:
       # single shard in compose; k8s uses the per-shard template with {shard}
       WM_STREAM_GATEWAY_URL: http://stream-gateway:8090
       WM_STREAM_GATEWAY_REPLICAS: "1"            # gateway name for WM_STREAM_GATEWAY_SHARDS
+      WM_PROMETHEUS_URL: http://prometheus:9090      # admin capacity panels
       WM_PUBLIC_BASE_URL: http://localhost:8080
       WM_CORS_ORIGINS: http://localhost:3000
       WM_RATE_LIMIT_BACKEND: nats                # shared token buckets in KV WM_RATELIMIT (bootstrap)
