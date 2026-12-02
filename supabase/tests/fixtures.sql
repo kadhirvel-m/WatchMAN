@@ -86,6 +86,8 @@ begin
     values (p_tenant, 'access', 'staff', v_staff, p_user);
   insert into public.storage_purge_queue (tenant_id, bucket, object_key, reason) values (p_tenant, 'clips', p_tenant || '/x.mp4', 'manual');
   insert into public.idempotency_keys (tenant_id, actor_id, key, method, path, request_hash) values (p_tenant, p_user, 'idem-key-' || p_tag, 'POST', '/api/v1/x', 'h');
+  insert into public.push_subscriptions (tenant_id, user_id, platform, token, locale)
+    values (p_tenant, p_user, 'expo', 'ExponentPushToken[' || p_tag || '-fixture-token]', 'ta');
   insert into public.token_revocations (jti, user_id, expires_at) values ('jti-' || p_tag, p_user, now() + interval '1 hour');
   insert into storage.objects (bucket_id, name) values
     ('clips', p_tenant || '/' || (select id from public.sites where tenant_id = p_tenant order by code limit 1) || '/cam/2026/12/01/c.mp4'),

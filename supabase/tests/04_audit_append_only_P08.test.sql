@@ -30,7 +30,7 @@ select throws_ok($$update public.clips set status = 'ok', sha256 = null where sh
                  '23514', null, 'ready clip requires storage key + sha256');
 
 -- sealed evidence packs are immutable
-update public.evidence_packs set status = 'sealed', manifest_sha256 = repeat('c', 64), signature = 'sig', sealed_at = now(), signing_key_id = 'k1'
+update public.evidence_packs set status = 'sealed', manifest_sha256 = repeat('c', 64), signature = 'hmac-sha256:' || repeat('d', 64), sealed_at = now(), signing_key_id = 'k1'
  where title = 'Pack a1';
 select throws_ok($$update public.evidence_packs set clip_ids = '{}' where title = 'Pack a1'$$, '23000', null, 'P08 sealed evidence pack immutable');
 select ok(exists (select 1 from public.audit_logs where resource_type = 'evidence_packs' and action = 'evidence_packs.update'), 'evidence pack changes audited');

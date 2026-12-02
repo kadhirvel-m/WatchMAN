@@ -32,13 +32,18 @@ supabase/
     …001300_reference_catalog price list (paise), 43-rule catalog, retention / AI routing / feature-flag defaults
     …001400_realtime_storage_ops audit triggers, realtime publication, storage buckets + policies, pg_cron jobs, grants
     …001500_fk_indexes        FK covering indexes (quality gate)
+    …20261202000100_v1_1_enums     contract v1.1: delivery_status + suppressed/opted_out, ack_action + resolve, ack_via + system
+    …20261202000200_v1_1_schema    contract v1.1 R6: push_subscriptions, vision_staff_face_templates RPC, model_pin flags,
+                              assistant bucket, tenant hard-delete fix, operational-column filtering, evidence HMAC
+                              signature check, wm_ops.heartbeat + wm_metrics role, realtime re-assertion
+    …20261202000300_reference_v1_1 rule ids site_back_online / lockdown / panic / notify.digest, R6 permission assertion
   seed.sql                    dev-only demo tenants (jewellery + logistics, shadow mode)
   scripts/schema_md.sql       generator for SCHEMA.md
   scripts/rbac_matrix.sql     generator for the rbac.md matrix
   tests/
     shim.sql                  TEST ONLY: emulates Supabase roles, auth.*, storage.*, default grants
     helpers.sql, fixtures.sql two-tenant fixture touching every tenant table
-    NN_*.test.sql             pgTAP suites
+    NN_*.test.sql             pgTAP suites (12_contract_v1_1_R6 covers every R6 item)
     run.sh                    throw-away PG16 cluster → shim → migrations → seed → tests
 ```
 
@@ -58,7 +63,7 @@ supabase db reset --linked                                     # dev only: migra
 for f in supabase/migrations/*.sql; do psql "$WM_DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f "$f"; done
 ```
 
-Latest result: **11 suites, 462 assertions, 0 failures** (PG 16, pgvector 0.6, pgTAP).
+Latest result: **12 suites, 533 assertions, 0 failures** (PG 16, pgvector 0.6, pgTAP).
 
 ## Configuration used by the database
 
@@ -87,6 +92,19 @@ Latest result: **11 suites, 462 assertions, 0 failures** (PG 16, pgvector 0.6, p
 * **Maintenance / emergency**: `wm.in_maintenance(tenant, site, camera, at)` and `wm.active_emergencies(tenant, site)` (service_role). `rule_definitions.verification_default.bypass_maintenance` marks fire/smoke and panic (N06).
 * **Budgets**: `wm.ai_spend_today_paise(tenant)` versus `ai_provider_configs.daily_budget_paise` (A02).
 * **Semantic search**: `public.search_events(tenant_id, vector(768), limit, from, to, site_ids, camera_ids, min_similarity)` runs as SECURITY INVOKER, so the caller's RLS applies.
+* **Contract v1.1 (R6) objects**
+  * `alert_deliveries.status` also takes `suppressed` and `opted_out`.
+  * `alert_acks.action = 'resolve'` sets `alerts.status = resolved` and `resolved_at/by`, and does not set `acknowledged_*`. Auto-resolve: insert `(action 'resolve', via 'system', user_id null)` as service_role. End users need `alert:manage` to resolve, and they cannot use `via = 'system'`.
+  * `push_subscriptions(id, tenant_id, user_id, platform expo|fcm|apns|webpush, token, keys, device_label, app_version, locale, created_at, updated_at, last_seen_at, revoked_at)`. `token` is the Expo/FCM/APNs token or the Web Push endpoint URL, with `keys = {p256dh, auth}` for webpush. RLS lets users touch their own rows only. There is one active row per `(platform, token)`, so the gateway upserts with service_role `on conflict (platform, token) where revoked_at is null`. Set `revoked_at` when the provider reports the token as unregistered.
+  * `public.vision_staff_face_templates(p_tenant_id)` (service_role only) returns `(staff_id, embedding, consent_active, template_id, model, key_id, nonce, algo, encrypted, quality_score, enrolled_at)`. **`embedding` is base64 of the app-encrypted ciphertext** (AES-256-GCM by default; decrypt with the key named by `key_id`). It is `null` when consent is not active, or when the staff member is inactive or deleted.
+  * Model pins: `feature_flags` rows `key = 'model_pin:<model_name>'` with `value = {"version": "<ver>"}` (enforced by CHECK). A pin applies only while `enabled` and not expired, with site > tenant > global precedence. `wm.model_pin(model, tenant, site)` returns the effective version.
+  * Storage bucket `assistant`: `<tenant_id>/assistant/<conversation_id>/<message_id>.<ext>` (audio/images, 20 MB). Services write it. The conversation's user or `conversation:read` holders can read. `snapshots` keys are `<tenant>/<site>/<camera>/<yyyy>/<mm>/<dd>/<event_id>.jpg`.
+  * New rule ids: `platform.health.site_back_online` (info), `platform.emergency.lockdown` (critical, bypasses maintenance), `platform.emergency.panic`, `platform.notify.digest` (info). Each has en and ta names.
+  * `recorders.clock_offset_ms`: the gateway health consumer writes stream-gateway `pts_drift_ms` here (service_role). Operational columns (`status`, `status_reason`, `last_seen_at`, `last_frame_at`, `auth_failures`, `clock_offset_ms`) on cameras and recorders no longer bump `config_version`, snapshot `config_versions` or write audit rows.
+  * `evidence_packs.signature` must be `hmac-sha256:<64 hex>` (HMAC-SHA256 over the canonical manifest, key `signing_key_id`, which is required). Ed25519 (`ed25519:<b64>`) is on the roadmap and already passes the check.
+  * **Tenant hard delete** (`delete from tenants`) now cascades. It is blocked only by an active legal hold, or by GST records (`invoices`, `payments`, `commissions` keep ON DELETE RESTRICT on purpose: retain 72 months, offboard with status `cancelled`). Purge the tenant's storage prefix through the Storage API first.
+  * `wm_ops.heartbeat` (single row; pg_cron job `wm-ops-heartbeat` upserts it every minute) and the `wm_metrics` LOGIN role (pg_monitor, SELECT on the heartbeat only, `statement_timeout` 10 s) are created by migration. **The `wm_metrics` password is still set by the infra bootstrap** from the secret store.
+  * Realtime: `supabase_realtime` publishes `alerts`, `camera_health`, `events`, `emergency_states` and `notifications_inbox` with `publish_via_partition_root = true`. alerts and camera_health are plain tables, and the flag is needed for the partitioned `events`.
 * Clients must **select explicit columns** on tables with hidden columns (`cameras`, `recorders`, `integrations`, `ai_provider_configs`, `staff_face_templates`, `api_keys`, `profiles`, `staff`, `alert_recipients`, `conversations`, `data_requests`). Otherwise use `*_directory` views or `phone_masked`.
 
 ## Failure-mode coverage
@@ -97,13 +115,13 @@ Latest result: **11 suites, 462 assertions, 0 failures** (PG 16, pgvector 0.6, p
 | P06 stolen key / JWT | `api_keys` hash + scopes + TTL + revocation, `token_revocations`, `wm.resolve_api_key` | `09_secrets_billing` |
 | P08 evidence tampering | clip sha256 / key immutability, sealed evidence packs immutable, append-only hashed audit log | `04_audit_append_only_P08` |
 | P09 DPDP delete | `data_requests` + `wm.execute_erasure` (verify gate, legal-hold exception, certificate) | `06_consent_dpdp_P09_P10` |
-| P10 consent withdrawal | trigger deletes templates immediately, manual fallback, audit; consent expiry handled by retention | `06_…`, `05_retention` |
+| P10 consent withdrawal | trigger deletes templates immediately, manual fallback, audit; consent expiry handled by retention; RPC withholds ciphertext when consent / staff inactive | `06_…`, `05_retention`, `12_contract_v1_1_R6` |
 | P11 non-payment | `tenants.status` freezes writes except billing/DPDP/ack (`wm.perm_allowed_when_frozen`) | `03_rbac` |
-| P13 bad config | versions + `config_versions` snapshots + polygon validation | `10_ops_controls` |
+| P13 bad config | versions + `config_versions` snapshots + polygon validation; model rollback via `model_pin:*` flags | `10_ops_controls`, `12_contract_v1_1_R6` |
 | P14 time zone | all `timestamptz` UTC, tenant/site/profile `timezone` default Asia/Kolkata, IST day boundaries in budget functions | schema |
 | A06 duplicate events | PK `(id, started_at)` upsert, unique delivery receipts | `07_partitions_idempotency_A06` |
 | V02 auth failure | `auth_failures`, status reset on credential change | `09_secrets_billing` |
-| V07 clock skew | `received_at`, `recorders.clock_offset_ms` | schema |
+| V07 clock skew | `received_at`, `recorders.clock_offset_ms` (service-written, not versioned or audited) | `12_contract_v1_1_R6` |
 | N04 / N06 | `notification_policies.quiet_min_severity_passthrough ∈ {high, critical}`, `maintenance_windows.allow_critical`, `wm.in_maintenance` | `10_ops_controls` |
 | A02 AI cost | `ai_usage`, budgets, `wm.ai_spend_today_paise` | schema |
 
@@ -121,6 +139,7 @@ Latest result: **11 suites, 462 assertions, 0 failures** (PG 16, pgvector 0.6, p
 
 ## Known limitations / needs real infrastructure
 * Tested against a local PG16 with a **shim** of Supabase auth/storage/realtime. The real Supabase Vault path (`vault.create_secret`) is implemented but was exercised only by code review, because there is no Vault locally. Run `select wm.secret_backend()` on the project to confirm it is `vault`.
+* pg_cron is not available in the local test cluster, so the `wm-ops-heartbeat` job is only scheduled on Supabase. The migration seeds one heartbeat row, so restore-verify sees a row, and the row stays stale until cron runs. On Supabase Cloud, `grant pg_monitor to wm_metrics` may need a superuser; the migration then raises a NOTICE and does not fail.
 * Realtime delivery of the partitioned `events` table relies on `publish_via_partition_root = true`. Verify on the target Supabase version. Otherwise use Realtime Broadcast from the gateway for events (alerts and camera_health are plain tables).
 * HNSW index tuning (`m`, `ef_construction`, `hnsw.ef_search`) is left at defaults. pgvector ≥ 0.8 `iterative_scan` is recommended for filtered search at scale.
 * The 0015 FK indexes are created non-concurrently, which is fine on first deploy. On a populated DB use `CREATE INDEX CONCURRENTLY`.

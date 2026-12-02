@@ -177,6 +177,8 @@ Founder's simplified "Owner, Manager, Viewer, WatchMAN-Support" (docs/07) maps t
 | Staff face templates | `template_ciphertext` is AES-256-GCM, encrypted by vision-worker with a KMS/k8s key (`key_id`). The column is hidden from API roles. A template can only be inserted with an active `face_attendance` consent. Withdrawing consent deletes the templates in the same transaction (P10). |
 | Phone numbers | Stored in E.164 (CHECK). Full columns are hidden from `authenticated`. The generated `phone_masked` (`+91******3210`) and the `profiles_directory` / `staff_directory` views are readable. `public.reveal_phone(kind, id)` needs `pii:read` and writes an audit row. |
 | API keys | HMAC-SHA256 hash only, never readable. Resolved by the gateway through `wm.resolve_api_key()` (service_role). |
+| Push tokens (`push_subscriptions`) | Own rows only: a user reads / registers / revokes only rows with `user_id = auth.uid()` in a tenant they belong to. The notifier reads them with service_role. One active row per `(platform, token)`. |
+| Face templates for vision-worker | `public.vision_staff_face_templates(p_tenant_id)` is executable by `service_role` only. It returns ciphertext (`embedding` = base64, plus `key_id`, `nonce`, `algo`), never plaintext, and withholds the ciphertext when consent is not active. |
 | Audit log | Append-only (UPDATE/DELETE/TRUNCATE blocked by trigger, including for service_role). Each row has a sha256 content hash. Partitioned monthly and kept 1095 days. |
 
 ## 6. Storage paths and access
@@ -186,15 +188,35 @@ All buckets are private. The first path segment is the tenant id.
 | Bucket | Path | Read | Write |
 |---|---|---|---|
 | clips | `<tenant>/<site>/<camera>/<yyyy>/<mm>/<dd>/<clip>.mp4` | `clip:read` (tenant or site) | service only |
-| snapshots | `<tenant>/<site>/<camera>/…/<event>.jpg` | `event:read` | service only |
+| snapshots | `<tenant>/<site>/<camera>/<yyyy>/<mm>/<dd>/<event_id>.jpg` | `event:read` | service only |
 | evidence | `<tenant>/<site>/<pack>/…`, `<tenant>/consents/<staff>/…` | `evidence:read` / `staff_consent:read` | consents: `staff_consent:write`; packs: service |
 | exports | `<tenant>/<user>/…`, `<tenant>/reports/…`, `<tenant>/data_requests/…` | owner user / `report:read` / `data_request:read` | service |
 | imports | `<tenant>/<integration>/<file>` | `integration:read` | `integration:run` |
 | avatars | `<tenant>/<user>/avatar.*` | members of the tenant | the user |
+| assistant | `<tenant>/assistant/<conversation_id>/<message_id>.<wav\|ogg\|mp3\|png…>` | the conversation's user, or `conversation:read` | service only (ai-brain / notifier) |
 
 Users normally get short-lived signed URLs from the gateway, which also writes an audit row (`clip.viewed`) for every clip view.
 
-## 7. Adding a permission or role
+## 7. Contract v1.1 (R6) permission mapping
+
+ai-brain and gateway asked for these keys. Each already existed in the 0012 catalogue with the same meaning, so the mapping is the identity and no new key was added. Migration `20261202000300_reference_v1_1.sql` asserts that all ten exist.
+
+| Requested key | DB key | Meaning | System roles holding it |
+|---|---|---|---|
+| `assistant:use` | `assistant:use` | Use the natural-language assistant | tenant_owner, tenant_admin, site_manager, viewer, super_admin |
+| `event:read` | `event:read` | View detected events | all except dealer_*, technician |
+| `clip:read` | `clip:read` | Watch clips and snapshots | super_admin, support_agent, tenant_owner, tenant_admin, site_manager, viewer, auditor |
+| `camera:read` | `camera:read` | View recorders, cameras and health | all roles |
+| `site:read` | `site:read` | View sites | all roles |
+| `alert:read` | `alert:read` | View alerts and delivery status | all except dealer_*, technician |
+| `alert:ack` | `alert:ack` | Acknowledge / mark alerts (`ack`, `false_alarm`, `real_incident`, `escalate`) | super_admin, support_agent, tenant_owner, tenant_admin, site_manager, viewer |
+| `attendance:read` | `attendance:read` | View attendance | super_admin, support_agent, tenant_owner, tenant_admin, site_manager, auditor |
+| `vehicle:read` | `vehicle:read` | View ANPR gate ledger | super_admin, support_agent, tenant_owner, tenant_admin, site_manager, viewer, auditor |
+| `report:read` | `report:read` | View reports | all except dealer_agent, technician |
+
+The ack action `resolve` (new in v1.1) is **not** covered by `alert:ack`. An end user needs `alert:manage` on the alert's tenant or site (restrictive RLS policy `alert_acks_insert_guard`). `via = 'system'` (auto-resolve) is reserved for service_role.
+
+## 8. Adding a permission or role
 1. Add a new migration that inserts into `public.permissions`. `super_admin` receives it automatically.
 2. Grant it to system roles in the same migration (`insert into role_permissions … on conflict do nothing`).
 3. Use it in a policy: `select wm._std_policies('<table>', '<res>:read', '<res>:write', 'site_id');`.
