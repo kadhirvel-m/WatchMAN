@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { normaliseIndianPhone, passwordLoginSchema, phoneStartSchema, phoneVerifySchema, safeNext, magicLinkSchema } from './auth';
 import { credentialsStep, hostStep, isValidHost, namingStep } from '@/features/cameras/dvr-schema';
-import { buildRuleConfigSchema, defaultParams, paramValidator } from '@/features/rules/rule-schema';
-import { notificationSchema } from '@/features/notifications/schema';
+import { buildRuleConfigSchema, defaultParams, paramValidator, requiresVerification, ruleParams } from '@/features/rules/rule-schema';
+import { escalationSchema, notificationSchema } from '@/features/notifications/schema';
 import { apiKeySchema, checkCsvFile, ewaySchema, webhookSchema } from '@/features/integrations/schemas';
 import { dataRequestSchema, retentionSchema } from '@/features/privacy/privacy-view';
 import { buildConfirmSchema } from '@/components/common/confirm-dialog';
@@ -14,7 +14,7 @@ import { inviteSchema } from '@/features/users/users-view';
 import { sanitizeCustomRolePermissions } from '@/features/users/matrix';
 import { surveyResultSchema, uploadSufficient } from '@/features/tech/tech-views';
 import { siteSchema } from '@/features/sites/sites-view';
-import { RULE_DEFINITIONS, createMockDb } from '@/mocks/fixtures';
+import { PERMISSION_CATALOG, RULE_DEFINITIONS } from '@/mocks/fixtures';
 
 const SITE = '00000000-0000-4000-8003-000000000001';
 
@@ -67,9 +67,9 @@ describe('DVR wizard validation', () => {
 
 describe('rule configuration validation (from rule_definitions schema)', () => {
   const tray = RULE_DEFINITIONS.find((d) => d.id === 'jewellery.counter.tray_out_too_long')!;
-  const base = { enabled: true, severity: 'high', params: defaultParams(tray), schedule: { mode: 'always', days: [1], start: '10:00', end: '21:00' }, cooldown_s: 600, verification: 'ai', camera_ids: ['c1'] };
-  it('builds param validators with min/max/integer', () => {
-    const v = paramValidator(tray.params_schema.properties.max_minutes!, true);
+  const base = { enabled: true, severity: 'high', params: defaultParams(tray), schedule_id: '', cooldown_s: 600, verification: 'vlm', camera_id: '', zone_ids: [] };
+  it('builds param validators with min/max/integer from threshold_schema', () => {
+    const v = paramValidator(ruleParams(tray).find(([k]) => k === 'max_minutes')![1], true);
     expect(v.safeParse('10').success).toBe(true);
     expect(v.safeParse(0).success).toBe(false);
     expect(v.safeParse(121).success).toBe(false);
@@ -84,41 +84,40 @@ describe('rule configuration validation (from rule_definitions schema)', () => {
     const r = buildRuleConfigSchema(tray).safeParse({ ...base, verification: 'none' });
     expect(r.error?.issues[0]?.message).toBe('verificationRequired');
   });
-  it('custom schedules need days and distinct times; cameras required', () => {
-    const s = buildRuleConfigSchema(tray);
-    expect(s.safeParse({ ...base, schedule: { mode: 'custom', days: [], start: '10:00', end: '11:00' } }).success).toBe(false);
-    expect(s.safeParse({ ...base, schedule: { mode: 'custom', days: [1], start: '10:00', end: '10:00' } }).success).toBe(false);
-    expect(s.safeParse({ ...base, schedule: { mode: 'custom', days: [1], start: '25:00', end: '10:00' } }).success).toBe(false);
-    expect(s.safeParse({ ...base, camera_ids: [] }).success).toBe(false);
+  it('infers editable thresholds from default_thresholds when threshold_schema is empty', () => {
+    const inferred = ruleParams({ ...tray, threshold_schema: {}, default_thresholds: { max_minutes: 10, log_all: true, classes: ['a'] } as never });
+    expect(inferred.map(([k, p]) => `${k}:${p.type}`)).toEqual(['max_minutes:integer', 'log_all:boolean']);
+    expect(buildRuleConfigSchema(tray).safeParse({ ...base, cooldown_s: 90000 }).success).toBe(false);
   });
   it('every fixture rule definition produces a schema that accepts its own defaults', () => {
     for (const d of RULE_DEFINITIONS) {
-      expect(buildRuleConfigSchema(d).safeParse({ ...base, severity: d.default_severity, verification: d.requires_verification ? 'ai' : 'none', params: defaultParams(d) }).success, d.id).toBe(true);
+      expect(buildRuleConfigSchema(d).safeParse({ ...base, severity: d.default_severity, verification: requiresVerification(d) ? 'vlm' : 'none', params: defaultParams(d) }).success, d.id ?? '').toBe(true);
     }
   });
 });
 
 describe('notification settings validation (N03/N04)', () => {
-  const valid = structuredClone(createMockDb().notifications);
-  it('accepts the fixture settings', () => expect(notificationSchema.safeParse(valid).success).toBe(true));
+  const valid = { channels: ['whatsapp'], locale: 'ta', quiet_hours: { enabled: true, start: '22:30', end: '07:00' }, quiet_min_severity_passthrough: 'critical', push_enabled: true, min_push_severity: 'medium', digest_enabled: true, daily_summary: true };
+  const levels = { levels: [{ after_s: 0, user_ids: ['a', 'b'], channels: ['whatsapp'] }, { after_s: 120, user_ids: ['c'], channels: ['voice'] }, { after_s: 300, user_ids: [], channels: ['voice'] }] };
+  it('accepts valid settings and escalation levels', () => {
+    expect(notificationSchema.safeParse(valid).success).toBe(true);
+    expect(escalationSchema.safeParse(levels).success).toBe(true);
+  });
   it('first level must be immediate and levels strictly increasing', () => {
-    const bad = structuredClone(valid);
-    bad.escalation[0]!.after_s = 30;
-    bad.escalation[2]!.after_s = 60;
-    const msgs = notificationSchema.safeParse(bad).error?.issues.map((i) => i.message);
+    const bad = structuredClone(levels);
+    bad.levels[0]!.after_s = 30;
+    bad.levels[2]!.after_s = 60;
+    const msgs = escalationSchema.safeParse(bad).error?.issues.map((i) => i.message);
     expect(msgs).toContain('firstImmediate');
     expect(msgs).toContain('increasing');
   });
   it('only the last level may be empty (support desk)', () => {
-    const bad = structuredClone(valid);
-    bad.escalation[1]!.user_ids = [];
-    expect(notificationSchema.safeParse(bad).error?.issues[0]?.message).toBe('recipients');
+    const bad = structuredClone(levels);
+    bad.levels[1]!.user_ids = [];
+    expect(escalationSchema.safeParse(bad).error?.issues[0]?.message).toBe('recipients');
   });
-  it('each recipient needs a channel; quiet hours need distinct times', () => {
-    const bad = structuredClone(valid);
-    bad.recipients[0]!.channels = [];
-    bad.quiet_hours = { enabled: true, start: '22:00', end: '22:00', digest: true };
-    const msgs = notificationSchema.safeParse(bad).error?.issues.map((i) => i.message);
+  it('at least one channel; quiet hours need distinct times', () => {
+    const msgs = notificationSchema.safeParse({ ...valid, channels: [], quiet_hours: { enabled: true, start: '22:00', end: '22:00' } }).error?.issues.map((i) => i.message);
     expect(msgs).toEqual(expect.arrayContaining(['channels', 'sameTime']));
   });
 });
@@ -131,7 +130,7 @@ describe('integration validation', () => {
     expect(webhookSchema.safeParse({ url: 'https://erp.example.in', events: [] }).success).toBe(false);
   });
   it('API keys need a name and scope', () => {
-    expect(apiKeySchema.safeParse({ name: 'ERP', scopes: ['events:read'], expires_in_days: '90' }).success).toBe(true);
+    expect(apiKeySchema.safeParse({ name: 'ERP', scopes: ['event:read'], expires_in_days: '90' }).success).toBe(true);
     expect(apiKeySchema.safeParse({ name: 'ERP', scopes: [], expires_in_days: '90' }).success).toBe(false);
     expect(apiKeySchema.safeParse({ name: 'ERP', scopes: ['admin:all'], expires_in_days: '90' }).success).toBe(false);
   });
@@ -148,16 +147,16 @@ describe('integration validation', () => {
 });
 
 describe('privacy, emergency and admin form validation', () => {
-  it('P09: delete requests require typing DELETE', () => {
-    const base = { kind: 'delete', subject: 'Visitor X', subject_contact: '9876543210', confirm: '' };
+  it('P09: erasure requests require typing DELETE', () => {
+    const base = { kind: 'erasure', subject_type: 'visitor', subject: 'Visitor X', subject_contact: '9876543210', confirm: '' };
     expect(dataRequestSchema.safeParse(base).success).toBe(false);
     expect(dataRequestSchema.safeParse({ ...base, confirm: 'delete' }).success).toBe(true);
     expect(dataRequestSchema.safeParse({ ...base, kind: 'export' }).success).toBe(true);
   });
   it('retention cannot exceed the plan', () => {
     const s = retentionSchema(30);
-    expect(s.safeParse({ clips_days: 31, snapshots_days: 30, events_days: 180, audit_days: 730 }).error?.issues[0]?.message).toBe('exceedsPlan');
-    expect(s.safeParse({ clips_days: 30, snapshots_days: 30, events_days: 180, audit_days: 100 }).success).toBe(false);
+    expect(s.safeParse({ clips: 31, alerts: 365, events: 180, audit_logs: 730 }).error?.issues[0]?.message).toBe('exceedsPlan');
+    expect(s.safeParse({ clips: 30, alerts: 365, events: 180, audit_logs: 100 }).success).toBe(false);
   });
   it('emergency confirmations need a reason, a duration and (for panic) the phrase', () => {
     const s = buildConfirmSchema({ requireReason: true, confirmPhrase: 'PANIC', hasDuration: true });
@@ -165,19 +164,19 @@ describe('privacy, emergency and admin form validation', () => {
     expect(s.safeParse({ reason: 'Robbery in progress', duration: 15, phrase: 'panic' }).success).toBe(true);
     expect(s.safeParse({ reason: 'Robbery in progress', duration: 15, phrase: 'PANC' }).success).toBe(false);
   });
-  it('maintenance windows need a scope target and end after start', () => {
-    const base = { scope_type: 'tenant', scope_id: 'x', starts_at: '2026-12-02T10:00', ends_at: '2026-12-02T12:00', reason: 'DVR firmware', suppress_non_critical: true };
+  it('maintenance windows need a tenant, end after start and last at most 72 h', () => {
+    const base = { tenant_id: 'x', site_id: '', starts_at: '2026-12-02T10:00', ends_at: '2026-12-02T12:00', reason: 'DVR firmware', suppress_non_critical: true };
     expect(maintenanceSchema.safeParse(base).success).toBe(true);
-    expect(maintenanceSchema.safeParse({ ...base, scope_id: '' }).success).toBe(false);
-    expect(maintenanceSchema.safeParse({ ...base, scope_type: 'global', scope_id: '' }).success).toBe(true);
+    expect(maintenanceSchema.safeParse({ ...base, tenant_id: '' }).success).toBe(false);
     expect(maintenanceSchema.safeParse({ ...base, ends_at: '2026-12-02T09:00' }).success).toBe(false);
+    expect(maintenanceSchema.safeParse({ ...base, ends_at: '2026-12-06T09:00' }).success).toBe(false);
   });
   it('AI fallback chain reordering', () => {
     expect(moveInChain(['a', 'b', 'c'], 2, -1)).toEqual(['a', 'c', 'b']);
     expect(moveInChain(['a', 'b'], 0, -1)).toEqual(['a', 'b']);
   });
-  it('custom roles can never contain admin permissions', () => {
-    expect(sanitizeCustomRolePermissions(['alerts:read', 'admin:tenants', 'alerts:read', 'bogus'])).toEqual(['alerts:read']);
+  it('custom roles can never contain platform-only permissions', () => {
+    expect(sanitizeCustomRolePermissions(['alert:read', 'platform:ops', 'alert:read', 'bogus'], PERMISSION_CATALOG)).toEqual(['alert:read']);
   });
 });
 
@@ -185,27 +184,30 @@ describe('tenant form validation', () => {
   it('staff + P10 consent capture', () => {
     expect(staffSchema.safeParse({ name: 'Meena', designation: 'Sales', phone: '', site_id: SITE }).success).toBe(true);
     expect(staffSchema.safeParse({ name: 'Meena', designation: 'Sales', phone: '123', site_id: SITE }).success).toBe(false);
-    expect(consentSchema.safeParse({ method: 'paper', document_ref: 'F-12', confirmed: false }).success).toBe(false);
-    expect(consentSchema.safeParse({ method: 'paper', document_ref: 'F-12', confirmed: true }).success).toBe(true);
+    expect(consentSchema.safeParse({ method: 'signed_paper', document_ref: 'F-12', confirmed: false }).success).toBe(false);
+    expect(consentSchema.safeParse({ method: 'signed_paper', document_ref: 'F-12', confirmed: true }).success).toBe(true);
   });
   it('invite requires an email or phone', () => {
-    expect(inviteSchema.safeParse({ full_name: 'Ravi', email: '', phone: '', role_id: 'viewer' }).success).toBe(false);
-    expect(inviteSchema.safeParse({ full_name: 'Ravi', email: '', phone: '9876543210', role_id: 'viewer' }).success).toBe(true);
+    expect(inviteSchema.safeParse({ full_name: 'Ravi', email: '', phone: '', role_key: 'viewer', site_id: '' }).success).toBe(false);
+    expect(inviteSchema.safeParse({ full_name: 'Ravi', email: '', phone: '9876543210', role_key: 'viewer', site_id: '' }).success).toBe(true);
   });
-  it('event search: plate / waybill charset and time range', () => {
-    const base = { q: '', plate: '', waybill: '', from: '', to: '', severity: 'all', site_id: '' };
+  it('event search: plate charset and time range', () => {
+    const base = { q: '', plate: '', from: '', to: '', severity: 'all', site_id: '' };
     expect(eventSearchSchema.safeParse({ ...base, plate: 'TN37 CK4521' }).success).toBe(true);
     expect(eventSearchSchema.safeParse({ ...base, plate: "TN37'--" }).success).toBe(false);
     expect(eventSearchSchema.safeParse({ ...base, from: '2026-12-02T10:00', to: '2026-12-01T10:00' }).success).toBe(false);
   });
   it('dealer onboarding', () => {
-    const v = { business_name: 'Thangam', vertical: 'jewellery', city: 'Salem', owner_name: 'Ravi', owner_phone: '9876543210', owner_email: '', cameras: '6', plan_id: 'pro', consent: true };
+    const v = { business_name: 'Thangam', vertical: 'jewellery', city: 'Salem', owner_name: 'Ravi', owner_phone: '9876543210', owner_email: '', gstin: '', consent: true };
     expect(onboardSchema.safeParse(v).success).toBe(true);
     expect(onboardSchema.safeParse({ ...v, consent: false }).success).toBe(false);
-    expect(onboardSchema.safeParse({ ...v, cameras: 0 }).success).toBe(false);
+    expect(onboardSchema.safeParse({ ...v, gstin: '33ABCDE1234F1Y5' }).success).toBe(false);
   });
   it('site + technician survey', () => {
-    expect(siteSchema.safeParse({ name: 'Hub', address: '1 Main Rd', city: 'Hosur', connection: 'vpn' }).success).toBe(false);
+    const site = { name: 'Hub', code: 'HSR', kind: 'hub', address: '1 Main Rd', city: 'Hosur', connection: 'connector' };
+    expect(siteSchema.safeParse(site).success).toBe(true);
+    expect(siteSchema.safeParse({ ...site, connection: 'vpn' }).success).toBe(false);
+    expect(siteSchema.safeParse({ ...site, code: 'a b' }).success).toBe(false);
     expect(surveyResultSchema.safeParse({ upload_mbps: '4.2', jitter_ms: '20', cameras_ok: '6', notes: '' }).success).toBe(true);
     expect(uploadSufficient(3.6, 6)).toBe(true);
     expect(uploadSufficient(3.5, 6)).toBe(false);

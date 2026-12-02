@@ -11,7 +11,8 @@ import { BellRing, Eye, FlaskConical, Languages, LogOut, Menu, Monitor, Moon, Ra
 import { visibleNav, type NavGroup } from '@/lib/nav';
 import { isMockMode } from '@/lib/env';
 import { api } from '@/lib/api/client';
-import { useLiveUpdates } from '@/lib/realtime';
+import { useLiveUpdates, type LiveAlert } from '@/lib/realtime';
+import { useNames } from '@/lib/api/hooks';
 import { enablePush, pushSupported } from '@/lib/push';
 import { setLocale } from '@/i18n/actions';
 import { endViewAs, signOut, switchTenant } from '@/app/actions';
@@ -94,23 +95,24 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [pending, startTransition] = useTransition();
   const groups = visibleNav(me.permissions);
   const hasTenantScope = can('dashboard:view');
+  const names = useNames(hasTenantScope);
 
   const emergency = useQuery({
     queryKey: ['emergency', 'active'],
-    queryFn: api.emergencyStates,
+    queryFn: () => api.emergencies(),
     enabled: can('emergency:read') && hasTenantScope,
     refetchInterval: 30_000,
   });
 
   const onAlert = useCallback(
-    (a: { id: string; severity: string; title: { en: string; ta: string }; camera_name: string }) => {
+    (a: LiveAlert) => {
       const fn = a.severity === 'critical' || a.severity === 'high' ? toast.error : toast.info;
       fn(localized(a.title, locale), {
-        description: a.camera_name,
+        description: names.camera(a.camera_id),
         action: { label: t('view'), onClick: () => router.push(`/alerts/${a.id}`) },
       });
     },
-    [locale, router, t],
+    [locale, router, t, names],
   );
   const live = useLiveUpdates(hasTenantScope ? me.active_tenant_id : null, onAlert, can('alerts:read'));
 
@@ -120,7 +122,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       router.refresh();
     });
 
-  const activeEmergencies = emergency.data ?? [];
+  const activeEmergencies = emergency.data?.items ?? [];
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
@@ -248,7 +250,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 {pushSupported() ? (
                   <DropdownMenuItem
                     onSelect={async () => {
-                      const r = await enablePush().catch(() => 'denied' as const);
+                      const r = await enablePush(me.user.locale).catch(() => 'denied' as const);
                       (r === 'granted' ? toast.success : toast.info)(t(`push.${r}`));
                     }}
                   >

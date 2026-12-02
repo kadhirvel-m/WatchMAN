@@ -2,7 +2,7 @@ import 'server-only';
 import { cookies } from 'next/headers';
 import { isMockMode } from '@/lib/env';
 import { serverEnv } from '@/lib/env.server';
-import { COOKIES, isUuid, parseMockSession } from '@/lib/cookies';
+import { COOKIES, isUuid, isViewAsToken, parseMockSession } from '@/lib/cookies';
 import { getAuthContext } from '@/lib/auth/session';
 import { gatewayHeaders } from './gateway';
 import { log } from './log';
@@ -38,6 +38,25 @@ export function isSafePath(segments: string[]): boolean {
 }
 
 /**
+ * Mock mode only: answers a gateway request from the MSW handlers over the in-memory fixture DB
+ * (src/mocks/handlers.ts), exactly as the real gateway would be called.
+ */
+export async function mockGatewayFetch(
+  method: string,
+  pathAndQuery: string,
+  o: { userId: string; tenantId: string | null; viewAs: string | null; headers?: Record<string, string>; body?: BodyInit },
+): Promise<Response> {
+  const { getResponse } = await import('msw');
+  const { createHandlers, getMockDb, MOCK_HEADERS } = await import('@/mocks/handlers');
+  const headers = new Headers(o.headers);
+  headers.set(MOCK_HEADERS.user, o.userId);
+  if (o.tenantId) headers.set(MOCK_HEADERS.tenant, o.tenantId);
+  if (o.viewAs) headers.set(MOCK_HEADERS.viewAs, o.viewAs);
+  const res = await getResponse(createHandlers(getMockDb), new Request(`http://mock.local/api/v1${pathAndQuery}`, { method, headers, body: o.body }));
+  return res ?? problem(404, 'not_found');
+}
+
+/**
  * Same-origin backend-for-frontend proxy: browser -> /api/v1/* -> gateway /api/v1/*.
  * Attaches the user's JWT server-side, enforces CSRF + read-only impersonation, adds
  * traceparent, bounds time and body size, and strips hop-by-hop / sensitive headers.
@@ -60,28 +79,27 @@ export async function handleBff(req: Request, segments: string[]): Promise<Respo
 
   const store = await cookies();
   const viewAs = store.get(COOKIES.viewAs)?.value;
-  if (mutating && isUuid(viewAs)) return done(problem(403, 'read_only_impersonation', 'View-as sessions are read-only'));
+  if (mutating && isViewAsToken(viewAs)) return done(problem(403, 'read_only_impersonation', 'View-as sessions are read-only'));
 
   const search = new URL(req.url).search;
 
   if (isMockMode) {
     const s = parseMockSession(store.get(COOKIES.mockSession)?.value);
     if (!s) return done(problem(401, 'unauthenticated'));
-    const { getResponse } = await import('msw');
-    const { createHandlers, getMockDb, MOCK_HEADERS } = await import('@/mocks/handlers');
-    const headers = new Headers();
+    const fwd: Record<string, string> = {};
     for (const h of FORWARD_REQUEST_HEADERS) {
       const v = req.headers.get(h);
-      if (v) headers.set(h, v);
+      if (v) fwd[h] = v;
     }
-    headers.set(MOCK_HEADERS.user, s.uid);
     const tenant = store.get(COOKIES.tenant)?.value;
-    if (isUuid(tenant)) headers.set(MOCK_HEADERS.tenant, tenant);
-    if (isUuid(viewAs)) headers.set(MOCK_HEADERS.viewAs, viewAs);
-    const body = mutating ? await req.arrayBuffer() : undefined;
-    const mockReq = new Request(`http://mock.local/api/v1${path}${search}`, { method, headers, body });
-    const res = await getResponse(createHandlers(getMockDb), mockReq);
-    return done(res ?? problem(404, 'not_found'));
+    const res = await mockGatewayFetch(method, `${path}${search}`, {
+      userId: s.uid,
+      tenantId: isUuid(tenant) ? tenant : null,
+      viewAs: isViewAsToken(viewAs) ? viewAs : null,
+      headers: fwd,
+      body: mutating ? await req.arrayBuffer() : undefined,
+    });
+    return done(res);
   }
 
   const auth = await getAuthContext();
@@ -95,11 +113,10 @@ export async function handleBff(req: Request, segments: string[]): Promise<Respo
   const fwd = req.headers.get('x-forwarded-for');
   if (fwd) headers.set('X-Forwarded-For', fwd.split(',')[0]!.trim());
 
-  // The gateway scopes list endpoints with ?tenant_id=… (contracts/openapi.yaml); add the active
-  // tenant unless the caller set one. RLS + gateway checks still enforce membership (P05).
+  // The active tenant travels as X-WM-Tenant-Id (contract v1.1 R7) and the support view-as token as
+  // X-WM-View-As (gatewayHeaders); the query string is forwarded untouched. RLS + gateway checks
+  // still enforce membership (P05).
   const target = new URL(`${env.WM_GATEWAY_URL}/api/v1${path}${search}`);
-  const scopeTenant = auth.viewAs ?? auth.tenantId;
-  if (method === 'GET' && scopeTenant && !target.searchParams.has('tenant_id')) target.searchParams.set('tenant_id', scopeTenant);
   try {
     const upstream = await fetch(target, {
       method,
@@ -109,7 +126,7 @@ export async function handleBff(req: Request, segments: string[]): Promise<Respo
       duplex: mutating ? 'half' : undefined,
       cache: 'no-store',
       redirect: 'manual',
-      signal: AbortSignal.timeout(env.WM_GATEWAY_TIMEOUT_MS * (path.includes('/csv') || path.includes('/discover') ? 8 : 1)),
+      signal: AbortSignal.timeout(env.WM_GATEWAY_TIMEOUT_MS * (path.endsWith('/upload') || path.includes('/discover') || path.startsWith('/assistant/') ? 8 : 1)),
     });
     const out = new Headers({ 'Cache-Control': 'no-store' });
     for (const h of FORWARD_RESPONSE_HEADERS) {

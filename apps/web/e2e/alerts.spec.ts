@@ -6,25 +6,25 @@ test.beforeEach(async ({ page }) => {
   await login(page, USERS.manager);
 });
 
-test('acknowledge an alert from the inbox detail and download the evidence pack', async ({ page }) => {
+test('acknowledge an alert from the inbox detail and create a sealed evidence pack', async ({ page }) => {
   await page.goto('/alerts');
   const rows = page.getByTestId('alert-row');
   await expect(rows).toHaveCount(5);
   const title = (await rows.first().getByRole('link').textContent())!;
   await rows.first().getByRole('link').click();
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
-  // clip unavailable in mock → snapshot fallback (V10)
-  await expect(page.getByText(/Showing the snapshot/)).toBeVisible();
+  // clip not in the recorder buffer in mock → notice (V10)
+  await expect(page.getByText(/The video clip is not available/)).toBeVisible();
 
   await page.getByRole('textbox', { name: 'Note (optional)' }).fill('Checked on CCTV, staff returned');
   await page.getByTestId('ack-button').click();
   await expect(page.getByText('Alert acknowledged.')).toBeVisible();
   await expect(page.getByText(/marked “OK, seen” via Web/)).toBeVisible();
 
-  const download = page.waitForEvent('download');
   await page.getByTestId('evidence-pack').click();
-  const file = await download;
-  expect(file.suggestedFilename()).toMatch(/^evidence-.*\.json$/);
+  await expect(page.getByText(/Evidence pack ready \(SHA-256/)).toBeVisible();
+  await expect(page.getByTestId('evidence-sha')).toHaveText(/^[0-9a-f]{64}$/);
+  await expect(page.getByTestId('evidence-verified')).toContainText('sealed and verified');
 
   await page.getByRole('link', { name: 'Back to alerts' }).click();
   await expect(page.getByTestId('alert-row')).toHaveCount(4);

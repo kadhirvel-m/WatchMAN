@@ -5,7 +5,8 @@ import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { BellOff, PauseCircle, ShieldAlert, Siren, TrendingUp, XCircle } from 'lucide-react';
 import { api } from '@/lib/api/client';
-import { EMERGENCY_ACTIONS, type EmergencyAction, type EmergencyState } from '@/lib/api/types';
+import { EMERGENCY_ACTIONS, type Emergency, type EmergencyAction, type Page } from '@/lib/api/types';
+import { useNames, useSites } from '@/lib/api/hooks';
 import { PageHeader } from '@/components/common/page-header';
 import { QueryView, EmptyState } from '@/components/common/states';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -33,29 +34,33 @@ export function EmergencyPanel({ scope }: { scope: 'tenant' | 'global' }) {
   const qc = useQueryClient();
   const { can } = useMe();
   const isGlobal = scope === 'global';
-  const sites = useQuery({ queryKey: ['sites'], queryFn: api.sites, enabled: !isGlobal });
+  const sites = useSites(!isGlobal);
+  const names = useNames(!isGlobal);
+  const scopeName = (e: Emergency) => (e.scope.type === 'global' ? t('global') : e.site_id || e.scope.site_id ? names.site(e.site_id ?? e.scope.site_id) || t('site') : t('wholeBusiness'));
   const [target, setTarget] = useState<string>(isGlobal ? 'global' : 'tenant');
   const key = ['emergency', isGlobal ? 'global' : 'active'];
-  const states = useQuery({ queryKey: key, queryFn: isGlobal ? api.admin.emergencyStates : api.emergencyStates, refetchInterval: 15_000 });
+  const states = useQuery({ queryKey: key, queryFn: () => (isGlobal ? api.admin.emergencies() : api.emergencies()), select: (p) => p.items, refetchInterval: 15_000 });
   const canTrigger = isGlobal ? can('admin:emergency') : can('emergency:trigger');
+  const known = (a: string): a is EmergencyAction => (EMERGENCY_ACTIONS as readonly string[]).includes(a);
+  const label = (a: string) => (known(a) ? t(`actions.${a}.label`) : a);
 
   const trigger = useMutation({
     mutationFn: ({ action, reason, durationMin }: { action: EmergencyAction; reason: string; durationMin: number }) =>
       api.triggerEmergency({
         action,
         reason,
-        duration_min: durationMin,
-        scope_type: target === 'global' ? 'global' : target === 'tenant' ? 'tenant' : 'site',
-        scope_id: target === 'global' || target === 'tenant' ? null : target,
+        duration_minutes: durationMin,
+        scope: target === 'global' ? 'global' : target === 'tenant' ? 'tenant' : 'site',
+        ...(target === 'global' || target === 'tenant' ? {} : { site_id: target }),
       }),
     onSuccess: (s) => {
-      qc.setQueryData<EmergencyState[]>(key, (xs) => [s, ...(xs ?? [])]);
+      qc.setQueryData<Page<Emergency>>(key, (p) => ({ items: [s, ...(p?.items ?? [])] }));
       void qc.invalidateQueries({ queryKey: ['emergency'] });
-      toast.success(t('activated', { action: t(`actions.${s.action}.label`) }));
+      toast.success(t('activated', { action: label(s.action) }));
     },
   });
   const clear = useMutation({
-    mutationFn: ({ id, reason }: { id: string; reason: string }) => api.clearEmergency(id, reason),
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => api.endEmergency(id, reason),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['emergency'] });
       toast.success(t('cleared'));
@@ -74,22 +79,31 @@ export function EmergencyPanel({ scope }: { scope: 'tenant' | 'global' }) {
             {(list) => (
               <ul className="grid gap-2" data-testid="active-emergencies">
                 {list.map((s) => {
-                  const Icon = ICONS[s.action];
+                  const Icon = known(s.action) ? ICONS[s.action] : Siren;
                   return (
                     <li key={s.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive/40 bg-destructive/5 p-3">
                       <Icon className="size-5 text-destructive" aria-hidden />
                       <div className="grid min-w-0 flex-1 gap-0.5">
                         <p className="font-medium">
-                          {t(`actions.${s.action}.label`)} · <span className="text-muted-foreground">{s.scope.name}</span>
+                          {label(s.action)} · <span className="text-muted-foreground">{scopeName(s)}</span>
+                          {s.status === 'calling' ? <Badge tone="danger" className="ms-2">{t('calling')}</Badge> : null}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          {t('by', { name: s.actor_name })} · “{s.reason}” · {t('expires')} <Time value={s.expires_at} mode="relative" />
+                          “{s.reason ?? ''}” · {t('expires')} <Time value={s.expires_at ?? s.until ?? null} mode="relative" />
+                          {s.clips_requested ? ` · ${t('clipsRequested', { count: s.clips_requested })}` : ''}
                         </p>
+                        {s.callees.length ? (
+                          <ul className="mt-1 flex flex-wrap gap-2 text-xs" aria-label={t('callees')}>
+                            {s.callees.map((c, i) => (
+                              <li key={`${c.user_id ?? c.name}-${i}`}><Badge tone={c.status === 'answered' || c.status === 'delivered' ? 'success' : c.status === 'failed' || c.status === 'no_answer' ? 'danger' : 'neutral'}>{c.name} · {t(`calleeStatus.${c.status}`)}</Badge></li>
+                            ))}
+                          </ul>
+                        ) : null}
                       </div>
                       {canTrigger ? (
                         <ConfirmDialog
                           trigger={<Button size="sm" variant="outline"><XCircle aria-hidden /> {t('clear')}</Button>}
-                          title={t('clearTitle', { action: t(`actions.${s.action}.label`) })}
+                          title={t('clearTitle', { action: label(s.action) })}
                           confirmLabel={t('clear')}
                           requireReason
                           onConfirm={({ reason }) => clear.mutateAsync({ id: s.id, reason })}
@@ -111,7 +125,7 @@ export function EmergencyPanel({ scope }: { scope: 'tenant' | 'global' }) {
               <Label htmlFor="em-scope">{t('scope')}</Label>
               <Select id="em-scope" value={target} onChange={(e) => setTarget(e.target.value)}>
                 <option value="tenant">{t('wholeBusiness')}</option>
-                {sites.data?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                {sites.data?.map((s) => <option key={s.id} value={s.id ?? ''}>{s.name}</option>)}
               </Select>
             </div>
           ) : null}

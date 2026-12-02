@@ -27,7 +27,10 @@
       "voice": "Voice call",
       "push": "App push",
       "web": "Web",
-      "mobile": "Mobile app"
+      "mobile": "Mobile app",
+      "api": "API",
+      "system": "Automatic",
+      "email": "Email"
     }
   },
   "errors": {
@@ -91,7 +94,13 @@
     "levels": "Use between 1 and 5 escalation levels.",
     "firstImmediate": "The first level must notify immediately (0 seconds).",
     "increasing": "Each level must wait longer than the previous one.",
-    "verificationRequired": "High and critical alerts for this rule need AI verification."
+    "verificationRequired": "High and critical alerts for this rule need AI verification.",
+    "invalidFormat": "The format is not valid.",
+    "subnet": "Enter a private subnet no larger than /24, e.g. 192.168.1.0/24.",
+    "channelCount": "Enter a number of channels from 1 to 64.",
+    "reportRange": "Choose a range of at most 93 days, with the end after the start.",
+    "subject": "Use a wm.* subject prefix, e.g. wm.alert.raise.",
+    "maxWindow": "Maintenance windows are limited to 72 hours."
   },
   "confirm": {
     "defaultDescription": "Please confirm you want to continue.",
@@ -126,7 +135,8 @@
     "false_alarm": "False alarm",
     "real_incident": "Real incident",
     "escalated": "Escalated",
-    "resolved": "Resolved"
+    "resolved": "Resolved",
+    "suppressed": "Suppressed"
   },
   "days": {
     "0": "Sun",
@@ -184,7 +194,6 @@
       "customers": "Customers",
       "onboard": "Onboard customer",
       "commissions": "Commissions",
-      "leads": "Leads",
       "surveys": "Site surveys"
     }
   },
@@ -313,20 +322,19 @@
     "last7d": "Last 7 days",
     "medianAck": "Median response",
     "seconds": "{s} s",
-    "alertsByHour": "Alerts per hour (last 24 h)",
-    "hoursAgo": "{h} h ago",
-    "now": "Now",
     "sites": "Sites",
-    "siteStatus": {
-      "online": "Online",
-      "partial": "Partly offline",
-      "offline": "Offline",
-      "maintenance": "Maintenance"
-    },
     "needsAttention": "Needs attention",
     "allAlerts": "All alerts",
     "allClear": "All clear",
-    "allClearHint": "There are no open alerts. We will notify you on WhatsApp if anything happens."
+    "allClearHint": "There are no open alerts. We will notify you on WhatsApp if anything happens.",
+    "openBySeverity": "Open alerts by severity",
+    "events24h": "{count, plural, =0 {No events in 24 h} one {# event in 24 h} other {# events in 24 h}}",
+    "vehiclesOnSite": "{count, plural, one {# vehicle on site} other {# vehicles on site}}",
+    "siteHealth": {
+      "success": "Online",
+      "warning": "Partly offline",
+      "danger": "Offline"
+    }
   },
   "alerts": {
     "title": "Alerts",
@@ -352,25 +360,27 @@
     "note": "Note (optional)",
     "escalateTitle": "Escalate this alert?",
     "escalateDescription": "Everyone in the escalation chain will be called now, including the WatchMAN support desk.",
-    "evidencePack": "Download evidence pack",
+    "evidencePack": "Create sealed evidence pack",
     "evidenceReady": "Evidence pack ready (SHA-256 {sha}…)",
     "timeline": "Delivery & response",
     "deliveredTo": "{channel} to {name}: {status}",
     "ackedBy": "{name} marked “{action}” via {via}",
     "clipOf": "Video clip: {title}",
     "snapshotOf": "Snapshot: {title}",
-    "clipUnavailable": "Showing the snapshot — the video clip is not available for this time.",
+    "clipUnavailable": "The video clip is not available for this alert (it may be outside the recorder's buffer).",
     "actions": {
       "ack": "OK, seen",
       "false_alarm": "False alarm",
       "real_incident": "Real issue",
-      "escalate": "Escalate"
+      "escalate": "Escalate",
+      "resolve": "Resolve"
     },
     "ackDone": {
       "ack": "Alert acknowledged.",
       "false_alarm": "Marked as false alarm. Thanks — this improves accuracy.",
       "real_incident": "Marked as a real incident.",
-      "escalate": "Escalation started."
+      "escalate": "Escalation started.",
+      "resolve": "Alert resolved."
     },
     "verificationStatus": {
       "verified": "Verified",
@@ -384,8 +394,15 @@
       "sent": "sent",
       "delivered": "delivered",
       "read": "read",
-      "failed": "failed"
-    }
+      "failed": "failed",
+      "suppressed": "suppressed",
+      "opted_out": "opted out"
+    },
+    "clipLoading": "Loading the clip…",
+    "someone": "A team member",
+    "system": "WatchMAN",
+    "evidenceValid": "Evidence pack sealed and verified ({algo}).",
+    "evidenceInvalid": "Evidence pack verification failed. Contact WatchMAN support."
   },
   "cameras": {
     "title": "Cameras",
@@ -412,10 +429,6 @@
     "stream": "Stream",
     "reason": "Reason",
     "analysis": "AI analysis on this camera",
-    "reconnect": "Reconnect",
-    "reconnectTitle": "Reconnect this camera?",
-    "reconnectDescription": "WatchMAN will drop and re-open the stream. Analysis pauses for a few seconds.",
-    "reconnectQueued": "Reconnect requested.",
     "streams": {
       "sub": "Sub-stream (low bandwidth)",
       "main": "Main stream (high detail)"
@@ -442,11 +455,8 @@
     "testIntro": "We will try one connection to {host}. To protect your DVR from lock-out, WatchMAN stops after 3 failed logins.",
     "testConnection": "Test connection",
     "testOk": "Connected to {model} in {ms} ms.",
-    "discoverIntro": "We will list the channels on this recorder with a preview of each.",
-    "discovering": "Finding channels…",
-    "discover": "Find channels",
+    "discover": "Continue to names",
     "nameIntro": "{count, plural, one {Found # channel.} other {Found # channels.}} Give each camera a name your team will recognise.",
-    "previewAlt": "Preview of channel {n}",
     "includeChannel": "Include channel {n}",
     "cameraName": "Camera name",
     "create": "Add cameras",
@@ -462,34 +472,46 @@
     "vendors": {
       "xmeye": "XMEye / XiongMai",
       "dahua": "Dahua",
-      "hikvision": "Hikvision / Prama",
+      "hikvision": "Hikvision",
       "cpplus": "CP Plus",
       "onvif": "Other (ONVIF)",
-      "other": "Other (RTSP URL)"
+      "prama": "Prama",
+      "uniview": "Uniview",
+      "generic": "Other (RTSP)"
     },
     "testErrors": {
       "auth_failed": "Wrong username or password",
       "unreachable": "Recorder not reachable",
       "timeout": "The recorder did not answer in time",
       "max_connections": "The recorder has too many viewers",
-      "unsupported": "This recorder model is not supported yet"
+      "unsupported": "This recorder model is not supported yet",
+      "other": "The recorder could not be tested"
     },
     "testHelp": {
       "auth_failed": "Check the login on the DVR screen. After 3 failures WatchMAN stops trying so the DVR does not lock the account.",
       "unreachable": "Check the address, port and that the secure connector is online. Internet or power may be down at the shop.",
       "timeout": "The connection is slow. Check the shop’s upload speed and try again.",
       "max_connections": "Close other viewers (mobile apps, other PCs) and retry. WatchMAN uses one connection per channel.",
-      "unsupported": "Choose “Other (ONVIF)” or contact WatchMAN support."
-    }
+      "unsupported": "Choose “Other (ONVIF)” or contact WatchMAN support.",
+      "other": "Check the address and port, then try again or contact WatchMAN support."
+    },
+    "scanSubnet": "Scan the shop network (optional)",
+    "scanHint": "Looks for recorders answering RTSP on the site's private network.",
+    "scan": "Scan",
+    "scanFound": "Recorders found",
+    "scanNone": "{count, plural, one {Scanned # address, no recorder found.} other {Scanned # addresses, no recorder found.}}",
+    "channelsDetected": "{count, plural, one {The recorder reports # channel.} other {The recorder reports # channels.}} Adjust if needed.",
+    "channelsUnknown": "The recorder did not report its channel count. Enter how many channels it has.",
+    "channelCount": "Number of channels"
   },
   "zones": {
     "title": "Zones — {camera}",
     "subtitle": "Draw where counters, staff areas, doors and docks are. Rules only look inside these zones.",
     "back": "Back to camera",
     "defaultName": "Zone {n}",
-    "saved": "Zones saved (version {version}). Cameras reload them within seconds.",
-    "conflict": "Someone else saved zones for this camera. Reload to see their changes.",
-    "rolledBack": "Restored. Now at version {version}.",
+    "saved": "Zones saved. Cameras reload them within seconds.",
+    "conflict": "Someone else changed zones for this camera. The latest zones have been reloaded.",
+    "rolledBack": "Restored zone “{name}”.",
     "toolbar": "Zone tools",
     "select": "Select",
     "draw": "Draw zone",
@@ -512,19 +534,28 @@
     "noVersions": "No saved versions yet.",
     "current": "Current",
     "rollback": "Restore",
-    "rollbackTitle": "Restore version {version}?",
+    "rollbackTitle": "Restore “{name}” to version {version}?",
     "rollbackDescription": "This creates a new version with the old zones. Rules use it within seconds.",
     "editorCrashed": "The editor had a problem. Click to reload it.",
     "kinds": {
-      "counter": "Counter",
-      "staff": "Staff side",
-      "customer": "Customer side",
-      "door": "Door / entry",
       "safe": "Safe / locker",
       "dock": "Loading dock",
-      "gate": "Gate",
       "restricted": "Restricted area",
-      "workshop": "Workshop"
+      "workshop": "Workshop",
+      "entrance": "Entrance",
+      "door_line": "Door line (counting)",
+      "counter_staff": "Counter — staff side",
+      "counter_customer": "Counter — customer side",
+      "counter_surface": "Counter surface (trays)",
+      "staff_area": "Staff area",
+      "gate_lane": "Gate lane",
+      "gate_line": "Gate line",
+      "dock_door_line": "Dock door line",
+      "yard": "Yard",
+      "parking": "Parking",
+      "walkway": "Walkway",
+      "perimeter": "Perimeter",
+      "custom": "Other"
     },
     "issues": {
       "tooFewPoints": "Needs at least 3 points",
@@ -534,6 +565,11 @@
       "outOfBounds": "Points must stay inside the image",
       "nameRequired": "Name is required",
       "duplicateName": "Another zone has this name"
+    },
+    "operations": {
+      "INSERT": "created",
+      "UPDATE": "changed",
+      "DELETE": "deleted"
     }
   },
   "rules": {
@@ -557,26 +593,18 @@
     "thresholds": "Thresholds",
     "range": "Allowed: {min} to {max}",
     "schedule": "Schedule",
-    "scheduleMode": "Active",
-    "days": "Days",
-    "start": "Start",
-    "end": "End",
     "cooldown": "Cooldown (seconds)",
     "cooldownHint": "Minimum time between two alerts from this rule on the same camera.",
-    "cameras": "Cameras",
     "history": "Version history",
     "rollback": "Restore",
     "rollbackTitle": "Restore version {version} of this rule?",
     "verificationModes": {
       "none": "Off",
-      "ai": "Verify when possible",
-      "ai_required": "Always verify (send unverified if AI is down)"
+      "classifier": "Quick check (on-site classifier)",
+      "vlm": "Full AI review (vision-language model)"
     },
     "scheduleModes": {
-      "always": "Always",
-      "business_hours": "During business hours",
-      "after_hours": "After business hours",
-      "custom": "Custom"
+      "always": "Always"
     },
     "units": {
       "s": "seconds",
@@ -603,16 +631,19 @@
       "logistics_dock": "Logistics · Dock & loading",
       "logistics_safety": "Logistics · Safety",
       "platform_health": "Platform · Camera health"
-    }
+    },
+    "scheduleHint": "Schedules are managed per site; without one the rule is always active.",
+    "camera": "Camera",
+    "allCameras": "All cameras at this site",
+    "cameraFixed": "The camera of an existing rule cannot be changed."
   },
   "events": {
     "title": "Event timeline",
-    "subtitle": "Search everything WatchMAN detected — by time, camera, number plate or waybill.",
+    "subtitle": "Search everything WatchMAN detected — by time, site, camera, severity or number plate.",
     "query": "Search",
-    "queryHint": "Plain words work, e.g. “tray counter 2” or “red truck dock”.",
+    "queryHint": "Filters the loaded events by words in the caption, rule or camera.",
     "queryPlaceholder": "What are you looking for?",
     "plate": "Number plate",
-    "waybill": "Waybill / LR number",
     "from": "From",
     "to": "To",
     "severity": "Severity",
@@ -621,7 +652,14 @@
     "allSites": "All sites",
     "empty": "No events found",
     "emptyHint": "Widen the time range or remove some filters.",
-    "confidence": "{pct}% confidence"
+    "confidence": "{pct}% confidence",
+    "gateVisits": "Gate visits",
+    "noVisits": "No gate visits for this plate.",
+    "entered": "In",
+    "exited": "Out",
+    "onSite": "Still on site",
+    "unexpected": "Not expected",
+    "unverified": "Unverified"
   },
   "assistant": {
     "title": "AI assistant",
@@ -661,74 +699,96 @@
     "connections": {
       "connector": "Secure connector (recommended)",
       "port_forward": "Port forward",
-      "fibre": "Fibre with static IP"
+      "direct_fibre": "Fibre with static IP"
     },
     "connectionHint": {
       "connector": "A small WireGuard router at the shop. The DVR is never exposed to the internet.",
       "port_forward": "Requires strict IP allow-listing.",
-      "fibre": "Needs a public or static IP from the ISP."
+      "direct_fibre": "Needs a public or static IP from the ISP."
     },
     "status": {
-      "online": "Online",
-      "partial": "Partly offline",
-      "offline": "Offline",
-      "maintenance": "Maintenance"
-    }
+      "onboarding": "Onboarding",
+      "shadow": "Shadow mode",
+      "active": "Active",
+      "paused": "Paused",
+      "decommissioned": "Decommissioned"
+    },
+    "code": "Site code",
+    "codeHint": "2–16 letters or digits, e.g. TNR. Used in reports and WhatsApp messages.",
+    "kind": "Type",
+    "kinds": {
+      "shop": "Shop",
+      "showroom": "Showroom",
+      "warehouse": "Warehouse",
+      "yard": "Yard",
+      "hub": "Hub",
+      "office": "Office",
+      "workshop": "Workshop"
+    },
+    "health": "Health",
+    "healthStatus": {
+      "healthy": "Healthy",
+      "degraded": "Degraded",
+      "offline": "Offline"
+    },
+    "uploadTested": "Tested upload",
+    "issues": "Open issues",
+    "noIssues": "No issues reported."
   },
   "reports": {
     "title": "Reports",
-    "subtitle": "Footfall, conversion, staff and logistics reports. Times are in IST.",
+    "subtitle": "Daily summary, alert and detection reports, gate log and claims evidence. Times are in IST.",
     "from": "From",
     "to": "To",
     "jewellery": "Jewellery",
     "logistics": "Logistics",
     "footfall": "Footfall",
-    "conversion": "Conversion",
-    "conversionHint": "Visitor sessions matched to bills from your ERP.",
-    "staffTracked": "Staff tracked",
-    "footfallByDay": "Footfall by day",
     "csv": "CSV",
-    "day": "Day",
-    "in": "In",
-    "out": "Out",
-    "conversionByCounter": "Conversion by counter",
-    "counter": "Counter",
-    "sessions": "Sessions",
-    "bills": "Bills",
-    "staff": "Staff",
-    "name": "Name",
-    "counterHours": "Hours at counter",
-    "phoneUse": "Phone-use alerts",
-    "attendance": "Attendance",
-    "date": "Date",
-    "source": "Source",
-    "claims": "Claims evidence by waybill",
-    "waybill": "Waybill / LR number",
-    "waybillInvalid": "Use 4–32 letters, numbers or dashes.",
-    "find": "Find clips",
-    "clip": "Clip",
-    "noScans": "No scans found for this waybill.",
+    "claims": "Claims evidence",
     "gateLog": "Gate log (ANPR)",
     "plate": "Plate",
     "entry": "Entry",
     "exit": "Exit",
     "expected": "Expected",
-    "ewayBill": "E-way bill",
     "onSite": "On site",
     "yes": "Yes",
     "unknownTruck": "Unknown truck",
     "detention": "Detention over limit",
-    "hoursOnSite": "Hours on site",
-    "limit": "Limit (h)",
-    "dockTurnaround": "Dock turnaround",
-    "dock": "Dock",
-    "trucks": "Trucks",
-    "avgMin": "Avg minutes",
-    "idleMin": "Idle minutes",
-    "sources": {
-      "face": "Face (consented)",
-      "manual": "Manual"
-    }
+    "summary": "Summary",
+    "period": "Period",
+    "periods": {
+      "day": "Today",
+      "week": "Last 7 days",
+      "month": "Last 30 days"
+    },
+    "alertsTotal": "Alerts",
+    "criticalCount": "{count, plural, =0 {none critical} one {# critical} other {# critical}}",
+    "acknowledged": "Acknowledged",
+    "falseAlarms": "False alarms",
+    "uptime": "Camera uptime",
+    "eventsByRule": "Detections by rule",
+    "rule": "Rule",
+    "events": "Events",
+    "noEvents": "No detections in this period.",
+    "alertsRaised": "Alerts raised",
+    "falseAlarmRate": "False-alarm rate",
+    "confirmedIncidents": "Confirmed incidents",
+    "visits": "Gate visits",
+    "uniquePlates": "{count, plural, one {# unique plate} other {# unique plates}}",
+    "unknownTrucks": "Unknown trucks",
+    "limitHours": "Limit {h} h",
+    "dwellP50": "Median dwell (h)",
+    "dwellP90": "90th percentile {h} h",
+    "evidencePacks": "Sealed evidence packs",
+    "packTitle": "Title",
+    "caseRef": "Case reference",
+    "sealed": "Sealed",
+    "manifest": "Manifest SHA-256",
+    "noPacks": "No evidence packs in this period.",
+    "incidents": "Incidents",
+    "status": "Status",
+    "started": "Started",
+    "noIncidents": "No incidents in this period."
   },
   "staff": {
     "title": "Staff & face consent",
@@ -761,8 +821,10 @@
     "enrolled": "Enrolled",
     "notEnrolled": "Not enrolled",
     "methods": {
-      "paper": "Signed paper form",
-      "digital": "Digital signature"
+      "signed_paper": "Signed paper form",
+      "e_sign": "Digital signature (e-sign)",
+      "in_app": "In the WatchMAN app",
+      "whatsapp": "On WhatsApp"
     },
     "consentStatus": {
       "granted": "Given",
@@ -840,18 +902,9 @@
   },
   "notifications": {
     "title": "Notification settings",
-    "subtitle": "Who gets alerts, on which channel and language, and what happens if nobody responds.",
+    "subtitle": "How you and your team are alerted, in which language, and what happens if nobody responds.",
     "saved": "Notification settings saved.",
-    "recipients": "Recipients",
-    "recipientsHint": "WhatsApp is used only for people who have opted in. Anyone who replied STOP is never messaged.",
-    "name": "Name",
     "language": "Language",
-    "whatsappOptIn": "WhatsApp",
-    "channelFor": "{channel} for {name}",
-    "languageFor": "Language for {name}",
-    "optedOut": "Opted out",
-    "optedIn": "Opted in",
-    "pendingOptIn": "Awaiting opt-in",
     "escalation": "Escalation chain",
     "escalationHint": "If a critical alert is not acknowledged, the next level is called.",
     "addLevel": "Add level",
@@ -864,11 +917,27 @@
     "quietEnabled": "Use quiet hours",
     "start": "Start",
     "end": "End",
-    "digest": "Send a digest at the end of quiet hours",
-    "delivery": "Delivery",
-    "defaultLanguage": "Default alert language",
-    "minSeverity": "Lowest severity sent on WhatsApp",
-    "minSeverityHint": "Lower-severity alerts still appear in the panel and the daily summary."
+    "digest": "Send a digest after quiet hours",
+    "mine": "My alerts",
+    "mineHint": "Applies only to you. Critical alerts always reach you.",
+    "tenantDefaults": "Business defaults",
+    "tenantDefaultsHint": "Used for everyone who has not set their own preferences.",
+    "channels": "Channels",
+    "passthrough": "During quiet hours, still deliver",
+    "pushEnabled": "App and browser push",
+    "minPushSeverity": "Lowest severity sent as push",
+    "dailySummary": "Daily summary on WhatsApp",
+    "devices": "Push devices",
+    "devicesHint": "Phones and browsers that receive WatchMAN push alerts.",
+    "noDevices": "No devices registered yet.",
+    "enableBrowserPush": "Enable on this browser",
+    "pushOn": "Push alerts enabled on this browser.",
+    "pushResult": {
+      "denied": "Notifications are blocked in this browser's settings.",
+      "unsupported": "This browser does not support push notifications.",
+      "unconfigured": "Push is not configured on this server yet."
+    },
+    "optedOutNotice": "You replied STOP on WhatsApp, so WatchMAN will not message you there. Reply START to opt in again."
   },
   "users": {
     "title": "Users & roles",
@@ -883,15 +952,10 @@
     "email": "Email",
     "phone": "Mobile",
     "role": "Role",
-    "status": "Status",
-    "mfa": "2-step",
-    "mfaOn": "Two-step verification on",
-    "mfaOff": "Off",
-    "lastSeen": "Last seen",
     "roleFor": "Role for {name}",
-    "disable": "Disable",
-    "disableTitle": "Disable {name}?",
-    "disableDescription": "They are signed out everywhere and can no longer sign in.",
+    "disable": "Remove access",
+    "disableTitle": "Remove {name}’s access?",
+    "disableDescription": "They lose access to this business immediately. Their history stays in the audit log.",
     "builtin": "Built-in",
     "custom": "Custom",
     "permCount": "{n, plural, one {# permission} other {# permissions}}",
@@ -904,11 +968,13 @@
     "deleteRole": "Delete role {name}",
     "matrix": "Permission matrix",
     "resource": "Area",
-    "statuses": {
-      "active": "Active",
-      "invited": "Invited",
-      "disabled": "Disabled"
-    }
+    "scope": "Access to",
+    "scopeHint": "Limit this person to one site, or give access to all sites.",
+    "allSites": "All sites",
+    "expires": "Access until",
+    "roleChanged": "Role changed.",
+    "accessRemoved": "Access removed.",
+    "whatsappOptedOut": "WhatsApp opted out"
   },
   "permissions": {
     "actions": {
@@ -946,6 +1012,70 @@
       "privacy": "Privacy",
       "emergency": "Emergency",
       "audit": "Audit log"
+    },
+    "gateway": {
+      "resources": {
+        "ai_config": "AI settings",
+        "ai_usage": "AI usage",
+        "alert": "Alerts",
+        "alert_policy": "Alert policies",
+        "api_key": "API keys",
+        "assistant": "AI assistant",
+        "attendance": "Attendance",
+        "audit": "Audit log",
+        "billing": "Billing",
+        "camera": "Cameras",
+        "clip": "Video clips",
+        "commission": "Commissions",
+        "config": "Configuration history",
+        "connector": "Site connectors",
+        "conversation": "Assistant conversations",
+        "data_request": "Privacy requests",
+        "dealer": "Dealers",
+        "emergency": "Emergency",
+        "erp_record": "ERP records",
+        "event": "Events",
+        "evidence": "Evidence packs",
+        "face_template": "Face templates",
+        "feature_flag": "Feature flags",
+        "incident": "Incidents",
+        "integration": "Integrations",
+        "legal_hold": "Legal holds",
+        "maintenance": "Maintenance",
+        "member": "Team members",
+        "notification": "Notifications",
+        "pii": "Personal data",
+        "report": "Reports",
+        "retention": "Retention",
+        "role": "Roles",
+        "rule": "Rules",
+        "schedule": "Schedules",
+        "site": "Sites",
+        "staff": "Staff",
+        "staff_consent": "Staff consent",
+        "support_ticket": "Support tickets",
+        "survey": "Site surveys",
+        "tenant": "Business profile",
+        "vehicle": "Vehicles",
+        "zone": "Zones"
+      },
+      "actions": {
+        "read": "View",
+        "write": "Edit",
+        "manage": "Manage",
+        "ack": "Acknowledge",
+        "create": "Create",
+        "export": "Export",
+        "live_view": "Live view",
+        "credentials_write": "Passwords",
+        "request": "Request",
+        "rollback": "Restore",
+        "trigger": "Trigger",
+        "delete": "Delete",
+        "process": "Process",
+        "run": "Run",
+        "use": "Use"
+      }
     }
   },
   "billing": {
@@ -960,7 +1090,7 @@
     "autopay": "UPI AutoPay",
     "upiAutopay": "UPI AutoPay mandate",
     "mandate": "Mandate",
-    "vpa": "UPI ID",
+    "vpa": "Mandate",
     "nextDebit": "Next debit",
     "maxAmount": "Maximum debit",
     "retentionTier": "Retention tier",
@@ -976,8 +1106,6 @@
     "amount": "Amount",
     "gst": "GST",
     "status": "Status",
-    "download": "Download",
-    "downloadInvoice": "Download invoice {n}",
     "statusNotice": {
       "grace": "Payment is overdue. Service continues during the grace period until",
       "read_only": "Your account is read-only because of an unpaid invoice. Alerts continue; settings cannot be changed.",
@@ -993,7 +1121,10 @@
       "paid": "Paid",
       "due": "Due",
       "overdue": "Overdue",
-      "void": "Void"
+      "void": "Void",
+      "issued": "Due",
+      "draft": "Draft",
+      "partially_paid": "Partly paid"
     }
   },
   "privacy": {
@@ -1007,7 +1138,7 @@
     "requestCreated": "Request received. We will verify it and keep you updated.",
     "kind": "Type",
     "subject": "Whose data",
-    "contact": "Their phone or email",
+    "contact": "Their mobile number (optional)",
     "contactHint": "Used only to verify identity and send the result.",
     "deleteWarning": "Deletion removes or anonymises this person’s data across events, clips and attendance, except where a legal hold applies.",
     "typeDelete": "Type DELETE to confirm",
@@ -1015,20 +1146,22 @@
     "status": "Status",
     "received": "Received",
     "due": "Due by",
-    "certificate": "Certificate",
-    "download": "Download",
+    "certificate": "Certificate SHA-256",
     "retention": "Retention",
     "retentionHint": "Older data is deleted automatically every night.",
     "retentionSaved": "Retention saved.",
     "clipsDays": "Video clips (days)",
     "maxForPlan": "Up to {n} days on your plan.",
-    "snapshotsDays": "Snapshots (days)",
     "eventsDays": "Event records (days)",
     "auditDays": "Audit log (days)",
     "auditHint": "At least 1 year, as required for security audits.",
     "kinds": {
       "export": "Export",
-      "delete": "Delete"
+      "access": "Access (copy of data)",
+      "correction": "Correction",
+      "erasure": "Erasure (delete)",
+      "nomination": "Nomination",
+      "grievance": "Grievance"
     },
     "statuses": {
       "received": "Received",
@@ -1036,8 +1169,17 @@
       "in_progress": "In progress",
       "completed": "Completed",
       "rejected": "Rejected",
-      "legal_hold": "Legal hold"
-    }
+      "legal_hold": "Legal hold",
+      "closed": "Closed"
+    },
+    "subjectType": "Who is asking",
+    "subjectTypes": {
+      "visitor": "Customer / visitor",
+      "staff": "Staff member",
+      "user": "Panel user",
+      "contact": "Other contact"
+    },
+    "alertsDays": "Keep alerts (days)"
   },
   "emergency": {
     "title": "Emergency controls",
@@ -1049,7 +1191,6 @@
     "noneActiveHint": "Everything is running normally.",
     "activated": "{action} is active.",
     "cleared": "Emergency control ended.",
-    "by": "by {name}",
     "expires": "ends",
     "clear": "End now",
     "clearTitle": "End “{action}” now?",
@@ -1089,6 +1230,20 @@
         "cta": "Trigger panic",
         "confirm": "This immediately calls all contacts and the WatchMAN support desk."
       }
+    },
+    "global": "All tenants",
+    "site": "Site",
+    "calling": "Calling",
+    "callees": "People being contacted",
+    "clipsRequested": "{count, plural, one {# clip saved} other {# clips saved}}",
+    "calleeStatus": {
+      "queued": "queued",
+      "calling": "calling",
+      "answered": "answered",
+      "sent": "sent",
+      "delivered": "delivered",
+      "failed": "failed",
+      "no_answer": "no answer"
     }
   },
   "audit": {
@@ -1103,56 +1258,48 @@
     "action": "Action",
     "resource": "Resource",
     "ip": "IP",
-    "viaViewAs": "via view-as"
+    "viaViewAs": "via view-as",
+    "system": "WatchMAN (system)"
   },
   "admin": {
     "overview": {
       "title": "Global overview",
-      "subtitle": "Platform health, SLOs and cost across every tenant.",
+      "subtitle": "Platform health and load across every tenant.",
       "tenants": "Tenants",
       "active": "{n} active",
-      "sites": "Sites",
       "camerasOnline": "Cameras online",
       "ofCameras": "of {n} cameras",
-      "aiCostToday": "AI cost today",
-      "monthBudget": "{pct}% of monthly budget",
-      "openIncidents": "Open incidents",
       "dlq": "Dead-letter messages",
-      "alertsPerHour": "Alerts per hour (all tenants)",
-      "slos": "Service level objectives",
-      "slo": "Objective",
-      "target": "Target",
-      "current": "Current",
       "state": "State",
-      "met": "Met",
-      "breached": "Breached",
-      "sloNames": {
-        "event_to_whatsapp_p95": "Event → WhatsApp (p95)",
-        "stream_availability": "Stream availability",
-        "api_availability": "API availability",
-        "false_alerts_per_camera_day": "False alerts / camera / day",
-        "assistant_p95": "Assistant answer (p95)"
-      }
+      "alerts24h": "Alerts (24 h)",
+      "openAlerts": "{n} open",
+      "openTickets": "Open support tickets",
+      "activeEmergencies": "Active emergencies",
+      "openBySeverity": "Open alerts by severity (all tenants)",
+      "failedDeliveries": "{n} failed deliveries in 1 h",
+      "overdueRequests": "{n} overdue privacy requests",
+      "database": "database {status} ({ms} ms)",
+      "services": "Services",
+      "service": "Service",
+      "version": "Version",
+      "stale": "No heartbeat",
+      "recentTenants": "Newest tenants",
+      "created": "Created"
     },
     "tenants": {
       "title": "Tenants",
-      "subtitle": "Every customer business, its plan, health and billing state.",
+      "subtitle": "Every customer business, its plan and billing state. Status follows billing (grace → read-only → paused).",
       "empty": "No tenants match",
       "name": "Business",
       "vertical": "Vertical",
-      "dealer": "Dealer",
       "plan": "Plan",
-      "cameras": "Cameras",
+      "cameras": "Cameras billed",
       "mrr": "MRR",
       "viewAsTenant": "View {name} as tenant (read-only)",
-      "changeStatusFor": "Change status of {name}",
-      "changeStatus": "Change status…",
-      "statusChanged": "Tenant status updated.",
-      "confirmStatus": "Set {name} to “{status}”?",
-      "apply": "Apply",
       "verticals": {
         "jewellery": "Jewellery",
-        "logistics": "Logistics"
+        "logistics": "Logistics",
+        "both": "Jewellery & logistics"
       },
       "statuses": {
         "active": "Active",
@@ -1160,13 +1307,6 @@
         "grace": "Grace period",
         "read_only": "Read-only",
         "paused": "Paused"
-      },
-      "statusEffects": {
-        "active": "Full service resumes.",
-        "shadow": "Alerts go only to WatchMAN staff for tuning.",
-        "grace": "Service continues; the customer sees payment reminders.",
-        "read_only": "Alerts continue but settings cannot be changed.",
-        "paused": "Analysis stops. Data is kept until the retention period ends."
       }
     },
     "dealers": {
@@ -1178,16 +1318,17 @@
       "saved": "Dealer saved.",
       "name": "Name",
       "city": "City",
-      "customers": "Customers",
       "commission": "Commission %",
       "statuses": {
         "active": "Active",
-        "suspended": "Suspended"
-      }
+        "suspended": "Suspended",
+        "terminated": "Terminated"
+      },
+      "phone": "Contact mobile"
     },
     "plans": {
       "title": "Plans & pricing",
-      "subtitle": "Per-camera monthly prices (excluding GST) and retention.",
+      "subtitle": "Per-camera monthly prices (excluding GST). Retention is fixed per plan.",
       "plan": "Plan",
       "pricePerCamera": "₹ per camera / month",
       "retention": "Retention",
@@ -1196,20 +1337,19 @@
       "days": "{n} days",
       "saved": "{name} plan saved.",
       "priceFor": "Price for {name}",
-      "retentionFor": "Retention for {name}",
       "activeFor": "{name} available for new customers",
       "confirmTitle": "Update the {name} plan?",
       "confirmDescription": "New prices apply to new invoices only. Existing invoices are not changed."
     },
     "invoices": {
       "title": "Invoices & payments",
-      "subtitle": "All tenant invoices, UPI AutoPay results and manual payments.",
+      "subtitle": "All tenant invoices. Payments are recorded automatically from Razorpay (UPI AutoPay).",
       "empty": "No invoices",
       "tenant": "Tenant",
-      "markPaid": "Mark paid",
-      "markPaidTitle": "Mark invoice {n} as paid?",
-      "markPaidHint": "Enter the payment reference (UTR / cheque number) as the reason.",
-      "markedPaid": "Invoice marked as paid."
+      "issue": "Issue",
+      "issueTitle": "Issue invoice {n}?",
+      "issueHint": "The invoice is numbered, locked and sent to the customer.",
+      "issued": "Invoice issued."
     },
     "flags": {
       "title": "Feature flags",
@@ -1217,21 +1357,16 @@
       "rollout": "Roll-out",
       "toggle": "Toggle {key}",
       "overrides": "Overrides: {list}",
-      "saved": "Flag updated."
+      "saved": "Flag updated.",
+      "killSwitch": "Kill switch"
     },
     "ai": {
       "title": "AI providers",
-      "subtitle": "Health, fallback chains and budgets for every AI task. Critical alerts are never blocked by AI failures.",
+      "subtitle": "Recent provider health, fallback chains and budgets for every AI task. Critical alerts are never blocked by AI failures.",
       "providers": "Providers",
       "provider": "Provider",
       "health": "Health",
-      "circuit": "Circuit",
-      "p95": "p95 ms",
       "errors": "Errors",
-      "costToday": "Cost today",
-      "test": "Test",
-      "testOk": "{id} answered in {ms} ms.",
-      "testFail": "{id} failed: {error}",
       "policies": "Routing policies",
       "policiesHint": "The first provider handles the task; the next ones are used in order if it fails or is over budget.",
       "task": "Task",
@@ -1256,11 +1391,9 @@
         "caption": "Event captions",
         "embed": "Search embeddings",
         "summary": "Daily summaries",
-        "voice": "Voice notes (Tamil speech)"
-      },
-      "kinds": {
-        "cloud": "Cloud",
-        "self_hosted": "Self-hosted"
+        "transcribe": "Voice notes (speech to text)",
+        "translate": "Translation",
+        "tts": "Spoken replies"
       },
       "statuses": {
         "healthy": "Healthy",
@@ -1268,10 +1401,20 @@
         "down": "Down",
         "disabled": "Disabled"
       },
-      "circuits": {
-        "closed": "Closed",
-        "open": "Open",
-        "half_open": "Half-open"
+      "noUsage": "No AI calls recorded yet.",
+      "calls": "Calls",
+      "avgMs": "Avg ms",
+      "cost": "Cost",
+      "disabled": "Disabled",
+      "providerNames": {
+        "vertex_gemini": "Vertex AI Gemini",
+        "anthropic": "Anthropic Claude",
+        "openai": "OpenAI",
+        "azure_openai": "Azure OpenAI",
+        "bedrock": "AWS Bedrock",
+        "vllm": "Self-hosted (vLLM)",
+        "ollama": "Self-hosted (Ollama)",
+        "sarvam": "Sarvam (Tamil speech)"
       }
     },
     "incidents": {
@@ -1289,7 +1432,9 @@
         "investigating": "Investigating",
         "identified": "Identified",
         "monitoring": "Monitoring",
-        "resolved": "Resolved"
+        "resolved": "Resolved",
+        "open": "Open",
+        "closed": "Closed"
       }
     },
     "support": {
@@ -1299,54 +1444,52 @@
       "tenant": "Tenant",
       "subject": "Subject",
       "priority": "Priority",
-      "assignee": "Assignee",
       "opened": "Opened",
       "statusFor": "Status of ticket {n}",
       "statuses": {
         "open": "Open",
-        "pending": "Pending",
         "resolved": "Resolved",
-        "closed": "Closed"
+        "closed": "Closed",
+        "pending_customer": "Waiting for customer",
+        "pending_internal": "Waiting on WatchMAN"
       },
       "priorities": {
-        "low": "Low",
-        "normal": "Normal",
-        "high": "High",
-        "urgent": "Urgent"
-      }
+        "p1": "P1 · Urgent",
+        "p2": "P2 · High",
+        "p3": "P3 · Normal",
+        "p4": "P4 · Low"
+      },
+      "sla": "SLA due"
     },
     "health": {
       "title": "System health",
-      "subtitle": "Services, queues, dead letters and GPUs in the WatchMAN cluster.",
+      "subtitle": "Services, database, NATS streams and dead letters in the WatchMAN cluster.",
       "services": "Services",
       "service": "Service",
       "state": "State",
       "version": "Version",
-      "replicas": "Replicas",
-      "p95": "p95 ms",
       "queues": "Queues (NATS JetStream)",
       "stream": "Stream",
-      "pending": "Pending",
       "consumers": "Consumers",
-      "redeliveries": "Redeliveries (1 h)",
       "dlq": "Dead-letter queue",
       "dlqEmpty": "The dead-letter queue is empty.",
-      "oldest": "oldest",
       "replay": "Replay",
       "replayTitle": "Replay {subject}?",
       "replayHint": "Messages are re-sent to their original consumers. Consumers are idempotent, so duplicates are safe.",
       "replayed": "{n} messages replayed.",
-      "gpus": "GPUs",
-      "node": "Node",
-      "util": "Utilisation",
-      "memory": "Memory",
-      "temp": "Temp",
-      "cameras": "Cameras",
       "states": {
         "up": "Up",
         "degraded": "Degraded",
         "down": "Down"
-      }
+      },
+      "database": "Database {status} · {ms} ms",
+      "nats": "NATS {status}",
+      "asOf": "Updated",
+      "instance": "Instance",
+      "lastSeen": "Last heartbeat",
+      "messages": "Messages",
+      "dlqWaiting": "messages waiting in the dead-letter stream.",
+      "originPrefix": "Original subject prefix"
     },
     "maintenance": {
       "title": "Maintenance windows",
@@ -1361,15 +1504,17 @@
       "suppress": "Suppress non-critical alerts during this window",
       "suppression": "Suppression",
       "suppressShort": "Non-critical suppressed",
-      "none": "None",
       "empty": "No maintenance scheduled",
       "scheduled": "Maintenance window scheduled.",
-      "cancelWindow": "Cancel maintenance window",
+      "cancelWindow": "End this maintenance window now",
       "scopes": {
-        "global": "All tenants",
         "tenant": "One tenant",
         "site": "One site"
-      }
+      },
+      "site": "Site (optional)",
+      "allSites": "All sites of the tenant",
+      "criticalAllowed": "critical still sent",
+      "endNow": "End now"
     },
     "viewAs": {
       "title": "View as tenant",
@@ -1383,11 +1528,13 @@
       "start": "Start read-only view",
       "started": "Read-only view started.",
       "errors": {
-        "validation": "Choose a tenant and give a reason.",
+        "validation": "Choose a tenant and user, and give a reason.",
         "forbidden": "You are not allowed to view as tenants.",
         "notFound": "That tenant no longer exists.",
         "server": "Could not start the view. Please retry."
-      }
+      },
+      "user": "Customer user",
+      "userHint": "You will see exactly what this person can see."
     }
   },
   "dealer": {
@@ -1395,8 +1542,6 @@
     "customersSubtitle": "Businesses you have onboarded and their status.",
     "noCustomers": "No customers yet",
     "customers": "Customers",
-    "cameras": "Cameras",
-    "mrr": "Monthly revenue",
     "business": "Business",
     "vertical": "Vertical",
     "city": "City",
@@ -1408,37 +1553,26 @@
     "ownerPhone": "Owner mobile",
     "ownerPhoneHint": "WhatsApp alerts go to this number after the owner opts in.",
     "ownerEmail": "Owner email (optional)",
-    "plan": "Plan",
     "consentAffirm": "The owner has agreed to the WatchMAN terms and privacy notice.",
     "createCustomer": "Create customer",
     "onboarded": "{name} has been created.",
-    "onboardedHint": "Next: book a technician for the site survey and connector install.",
+    "onboardedHint": "The owner gets an invitation on WhatsApp/SMS. The business starts in 2-week shadow mode; WatchMAN sets the plan at activation.",
     "onboardAnother": "Onboard another",
     "commissionsTitle": "Commissions",
     "commissionsSubtitle": "Your earnings by month.",
     "noCommissions": "No commissions yet",
     "period": "Month",
     "amount": "Amount",
-    "leadsTitle": "Leads",
-    "leadsSubtitle": "Prospects you are working on.",
-    "addLead": "Add lead",
     "phone": "Mobile",
-    "noLeads": "No leads yet",
-    "added": "Added",
-    "stage": "Stage",
-    "stageFor": "Stage for {name}",
     "commissionStatus": {
       "accrued": "Accrued",
       "approved": "Approved",
       "paid": "Paid"
     },
-    "stages": {
-      "new": "New",
-      "contacted": "Contacted",
-      "demo": "Demo done",
-      "won": "Won",
-      "lost": "Lost"
-    }
+    "activeCustomers": "Active",
+    "inShadow": "In shadow mode",
+    "gstin": "GSTIN (optional)",
+    "rate": "Rate"
   },
   "tech": {
     "title": "Site surveys",
@@ -1446,9 +1580,8 @@
     "empty": "No visits assigned",
     "back": "Back to surveys",
     "progress": "{done}/{total} steps done",
-    "progressLabel": "Survey progress",
     "healthChecklist": "Camera health checklist",
-    "installSteps": "Install steps — {method}",
+    "installSteps": "Connector install steps",
     "results": "Test results",
     "uploadResults": "Upload test results",
     "uploadHint": "Run a 10-minute upload test at the shop. WatchMAN needs at least 0.6 Mbps per analysed camera.",
@@ -1463,14 +1596,30 @@
     "submitResults": "Submit results",
     "uploaded": "Results uploaded.",
     "statuses": {
-      "scheduled": "Scheduled",
       "in_progress": "In progress",
-      "completed": "Completed"
+      "completed": "Completed",
+      "assigned": "Assigned",
+      "submitted": "Submitted",
+      "cancelled": "Cancelled"
     },
-    "connections": {
-      "connector": "secure connector",
-      "port_forward": "port forward",
-      "fibre": "fibre"
+    "kinds": {
+      "survey": "Site survey",
+      "install": "Installation",
+      "maintenance": "Maintenance"
+    },
+    "runSpeedTest": "Run speed test",
+    "connector": "Secure connector",
+    "connectorHint": "Get a one-time code to enrol the WireGuard connector at this site. It expires in 30 minutes.",
+    "getCode": "Get enrolment code",
+    "code": "Code",
+    "endpoint": "Endpoint",
+    "expires": "Expires",
+    "connectorStatus": "Connector",
+    "connectorStatuses": {
+      "pending": "Waiting for device",
+      "enrolled": "Enrolled",
+      "online": "Online",
+      "offline": "Offline"
     }
   }
 }

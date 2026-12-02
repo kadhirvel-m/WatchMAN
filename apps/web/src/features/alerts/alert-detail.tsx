@@ -3,9 +3,12 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useLocale, useTranslations } from 'next-intl';
-import { ArrowLeft, Check, Download, ShieldCheck, Siren, ThumbsDown, TrendingUp } from 'lucide-react';
+import { ArrowLeft, Check, CheckCircle2, FileLock2, ShieldCheck, Siren, ThumbsDown, TrendingUp } from 'lucide-react';
 import { toast } from 'sonner';
-import { api, resourceUrl } from '@/lib/api/client';
+import { api } from '@/lib/api/client';
+import { useNames } from '@/lib/api/hooks';
+import { asNumber, asRecord, asString, pickLocale } from '@/lib/api/json';
+import type { EvidencePack } from '@/lib/api/types';
 import { PageHeader } from '@/components/common/page-header';
 import { QueryView, useErrorMessage } from '@/components/common/states';
 import { AlertStatusBadge, SeverityBadge } from '@/components/common/badges';
@@ -30,23 +33,32 @@ export function AlertDetail({ id }: { id: string }) {
   const q = useQuery({ queryKey: ['alert', id], queryFn: () => api.alert(id) });
   const ack = useAckAlert();
   const [note, setNote] = useState('');
+  const names = useNames();
+  const deliveries = useQuery({ queryKey: ['alert-deliveries', id], queryFn: () => api.alertDeliveries(id), select: (p) => p.items });
+  const acks = useQuery({ queryKey: ['alert-acks', id], queryFn: () => api.alertAcks(id), select: (p) => p.items });
+  const eventId = q.data?.event_id;
+  const event = useQuery({ queryKey: ['event', eventId], queryFn: () => api.event(eventId!), enabled: Boolean(eventId) && can('events:read') });
+  const members = useQuery({ queryKey: ['members'], queryFn: api.members, enabled: can('users:read'), select: (p) => new Map(p.items.map((m) => [m.user_id, m.full_name ?? ''])) });
+  const who = (userId: string | null | undefined) => (userId ? members.data?.get(userId) || t('someone') : t('system'));
+  const [pack, setPack] = useState<EvidencePack | null>(null);
   const evidence = useMutation({
-    mutationFn: () => api.evidencePack(id),
-    onSuccess: (r) => {
-      const url = resourceUrl(r.path);
-      if (url) {
-        const a = document.createElement('a');
-        a.href = url;
-        a.rel = 'noopener';
-        a.download = '';
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-      }
-      toast.success(t('evidenceReady', { sha: r.sha256.slice(0, 12) }));
+    mutationFn: () => {
+      const a = q.data!;
+      return api.createEvidencePack({
+        title: `${pickLocale(a.title, 'en')} — ${a.id}`,
+        reason: note.trim() || 'Exported from the alert page',
+        site_id: a.site_id ?? undefined,
+        event_ids: a.event_id ? [a.event_id] : [],
+        clip_ids: a.clip_id ? [a.clip_id] : [],
+      });
+    },
+    onSuccess: (p) => {
+      setPack(p);
+      toast.success(t('evidenceReady', { sha: (p.manifest_sha256 ?? '').slice(0, 12) }));
     },
     onError: (e) => toast.error(errMsg(e)),
   });
+  const verify = useQuery({ queryKey: ['evidence-verify', pack?.id], queryFn: () => api.verifyEvidencePack(pack!.id!), enabled: Boolean(pack?.id) });
 
   return (
     <>
@@ -54,11 +66,15 @@ export function AlertDetail({ id }: { id: string }) {
         <ArrowLeft className="size-4" aria-hidden /> {t('back')}
       </Link>
       <QueryView query={q} rows={6}>
-        {(a) => (
+        {(a) => {
+          const v = asRecord(event.data?.verification);
+          const vStatus = asString(v.status, a.unverified ? 'unverified' : event.data?.verification_status ?? 'pending');
+          const score = asNumber(v.score);
+          return (
           <>
             <PageHeader
               title={localized(a.title, locale)}
-              description={`${a.site_name} · ${a.camera_name}`}
+              description={[names.site(a.site_id), names.camera(a.camera_id)].filter(Boolean).join(' · ')}
               actions={
                 <>
                   <SeverityBadge severity={a.severity} />
@@ -70,7 +86,7 @@ export function AlertDetail({ id }: { id: string }) {
               <div className="grid gap-5">
                 <Card>
                   <CardContent className="p-2">
-                    <ClipPlayer clipPath={a.clip_path} snapshotPath={a.snapshot_path} label={localized(a.title, locale)} />
+                    <ClipPlayer clipId={a.clip_id} label={localized(a.title, locale)} />
                   </CardContent>
                 </Card>
                 <Card>
@@ -80,29 +96,29 @@ export function AlertDetail({ id }: { id: string }) {
                   <CardContent>
                     <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
                       <dt className="text-muted-foreground">{t('raisedAt')}</dt>
-                      <dd><Time value={a.created_at} /></dd>
+                      <dd><Time value={a.created_at ?? null} /></dd>
                       <dt className="text-muted-foreground">{t('rule')}</dt>
                       <dd className="font-mono text-xs break-all">{a.rule_id}</dd>
                       <dt className="text-muted-foreground">{t('verification')}</dt>
                       <dd className="flex flex-wrap items-center gap-2">
-                        <Badge tone={a.verification.status === 'verified' ? 'success' : a.verification.status === 'unverified' ? 'warning' : 'neutral'}>
+                        <Badge tone={vStatus === 'verified' ? 'success' : vStatus === 'unverified' ? 'warning' : 'neutral'}>
                           <ShieldCheck aria-hidden />
-                          {t(`verificationStatus.${a.verification.status}`)}
+                          {t.has(`verificationStatus.${vStatus}`) ? t(`verificationStatus.${vStatus}`) : vStatus}
                         </Badge>
-                        {a.verification.provider ? <span className="text-xs text-muted-foreground">{a.verification.provider} · {a.verification.score?.toFixed(2)}</span> : null}
+                        {asString(v.provider) ? <span className="text-xs text-muted-foreground">{asString(v.provider)}{score !== null ? ` · ${score.toFixed(2)}` : ''}</span> : null}
                       </dd>
-                      {a.verification.reason ? (
+                      {asString(v.reason) ? (
                         <>
                           <dt className="text-muted-foreground">{t('aiReason')}</dt>
-                          <dd>{a.verification.reason}</dd>
+                          <dd>{asString(v.reason)}</dd>
                         </>
                       ) : null}
                       <dt className="text-muted-foreground">{t('message')}</dt>
                       <dd>{localized(a.body, locale)}</dd>
-                      {a.clip_sha256 ? (
+                      {pack?.manifest_sha256 ? (
                         <>
                           <dt className="text-muted-foreground">{t('sha256')}</dt>
-                          <dd className="font-mono text-xs break-all">{a.clip_sha256}</dd>
+                          <dd className="font-mono text-xs break-all" data-testid="evidence-sha">{pack.manifest_sha256}</dd>
                         </>
                       ) : null}
                     </dl>
@@ -148,8 +164,14 @@ export function AlertDetail({ id }: { id: string }) {
                 ) : null}
                 {can('evidence:export') ? (
                   <Button variant="outline" onClick={() => evidence.mutate()} loading={evidence.isPending} data-testid="evidence-pack">
-                    <Download aria-hidden /> {t('evidencePack')}
+                    <FileLock2 aria-hidden /> {t('evidencePack')}
                   </Button>
+                ) : null}
+                {pack && verify.data ? (
+                  <p className={verify.data.valid ? 'flex items-center gap-2 text-sm text-success' : 'text-sm text-destructive'} role="status" data-testid="evidence-verified">
+                    {verify.data.valid ? <CheckCircle2 className="size-4" aria-hidden /> : null}
+                    {verify.data.valid ? t('evidenceValid', { algo: verify.data.algorithm ?? '' }) : t('evidenceInvalid')}
+                  </p>
                 ) : null}
                 <Card>
                   <CardHeader>
@@ -157,19 +179,19 @@ export function AlertDetail({ id }: { id: string }) {
                   </CardHeader>
                   <CardContent>
                     <ol className="grid gap-3 border-s ps-4 text-sm">
-                      {a.deliveries.map((d, i) => (
-                        <li key={`d${i}`} className="relative">
+                      {(deliveries.data ?? []).map((d) => (
+                        <li key={`d${d.id}`} className="relative">
                           <span aria-hidden className="absolute -start-[21px] top-1.5 size-2.5 rounded-full bg-primary" />
-                          <p>{t('deliveredTo', { name: d.recipient_name, channel: tc(`channels.${d.channel}`), status: t(`deliveryStatus.${d.status}`) })}</p>
-                          <Time value={d.at} className="text-xs text-muted-foreground" />
+                          <p>{t('deliveredTo', { name: who(d.recipient_user_id), channel: tc.has(`channels.${d.channel}`) ? tc(`channels.${d.channel}`) : (d.channel ?? ''), status: t.has(`deliveryStatus.${d.status}`) ? t(`deliveryStatus.${d.status}`) : (d.status ?? '') })}</p>
+                          <Time value={d.at ?? null} className="text-xs text-muted-foreground" />
                         </li>
                       ))}
-                      {a.acks.map((k, i) => (
-                        <li key={`a${i}`} className="relative">
+                      {(acks.data ?? []).map((k) => (
+                        <li key={`a${k.id}`} className="relative">
                           <span aria-hidden className="absolute -start-[21px] top-1.5 size-2.5 rounded-full bg-success" />
-                          <p>{t('ackedBy', { name: k.user_name, action: t(`actions.${k.action}`), via: tc(`channels.${k.via}`) })}</p>
+                          <p>{t('ackedBy', { name: who(k.user_id), action: t.has(`actions.${k.action}`) ? t(`actions.${k.action}`) : (k.action ?? ''), via: tc.has(`channels.${k.via}`) ? tc(`channels.${k.via}`) : (k.via ?? '') })}</p>
                           {k.note ? <p className="text-muted-foreground">“{k.note}”</p> : null}
-                          <Time value={k.at} className="text-xs text-muted-foreground" />
+                          <Time value={k.at ?? null} className="text-xs text-muted-foreground" />
                         </li>
                       ))}
                     </ol>
@@ -178,7 +200,8 @@ export function AlertDetail({ id }: { id: string }) {
               </div>
             </div>
           </>
-        )}
+          );
+        }}
       </QueryView>
     </>
   );

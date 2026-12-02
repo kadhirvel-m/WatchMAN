@@ -1,3 +1,4 @@
+import { pickLocale } from '@/lib/api/json';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
@@ -10,7 +11,7 @@ export function formatPaise(paise: number, locale = 'en-IN'): string {
   return new Intl.NumberFormat(locale === 'ta' ? 'ta-IN' : 'en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: paise % 100 === 0 ? 0 : 2 }).format(paise / 100);
 }
 
-export function localized(value: { en: string; ta: string } | null | undefined, locale: string): string {
-  if (!value) return '';
-  return locale === 'ta' ? value.ta || value.en : value.en;
+/** Picks the locale from a `{en, ta}` JSON value (or plain string) as stored by the gateway. */
+export function localized(value: unknown, locale: string): string {
+  return pickLocale(value, locale);
 }

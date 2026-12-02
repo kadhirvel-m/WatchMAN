@@ -1,4 +1,4 @@
-import type { Zone } from '@/lib/api/types';
+import type { EditorZone as Zone } from '@/lib/api/types';
 
 export interface History {
   past: Zone[][];

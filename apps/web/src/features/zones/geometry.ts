@@ -1,4 +1,4 @@
-import type { Point, Zone } from '@/lib/api/types';
+import type { EditorZone as Zone, Point } from '@/lib/api/types';
 
 export const MIN_ZONE_AREA = 0.0005; // 0.05% of the frame
 export const MAX_POINTS = 32;

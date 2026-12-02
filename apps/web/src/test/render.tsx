@@ -9,8 +9,8 @@ import type { Me } from '@/lib/api/types';
 import { computeMe } from '@/mocks/handlers';
 import { getTestDb, DEFAULT_USER } from './msw';
 
-export function testMe(userId = DEFAULT_USER, viewAs: string | null = null): Me {
-  const me = computeMe(getTestDb(), userId, null, viewAs);
+export function testMe(userId = DEFAULT_USER, viewAsToken: string | null = null): Me {
+  const me = computeMe(getTestDb(), userId, null, viewAsToken);
   if (!me) throw new Error('unknown test user');
   return me;
 }

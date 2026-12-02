@@ -2,7 +2,10 @@
 export const COOKIES = {
   mockSession: 'wm_mock_session',
   tenant: 'wm_tenant',
+  /** Support view-as token from POST /admin/impersonations (sent as X-WM-View-As). */
   viewAs: 'wm_view_as',
+  /** Impersonation id, to end it with DELETE /admin/impersonations/{id}. */
+  viewAsId: 'wm_view_as_id',
   locale: 'NEXT_LOCALE',
 } as const;
 
@@ -31,4 +34,9 @@ export function serializeMockSession(s: MockSession): string {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function isUuid(v: string | undefined | null): v is string {
   return !!v && UUID_RE.test(v);
+}
+
+/** Opaque view-as token minted by the gateway (bounded charset/length; never parsed client-side). */
+export function isViewAsToken(v: string | undefined | null): v is string {
+  return !!v && v.length >= 16 && v.length <= 4096 && /^[A-Za-z0-9._~+/=-]+$/.test(v);
 }

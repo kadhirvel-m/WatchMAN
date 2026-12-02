@@ -9,7 +9,7 @@ describe('Add DVR wizard', () => {
   it('validates each step, explains auth failures (V02) and creates cameras', async () => {
     const user = userEvent.setup();
     renderWithProviders(<DvrWizard />);
-    await user.click(screen.getByRole('radio', { name: 'Hikvision / Prama' }));
+    await user.click(screen.getByRole('radio', { name: 'Hikvision' }));
     await user.click(screen.getByRole('button', { name: /Next/ }));
 
     // host step validation
@@ -43,7 +43,8 @@ describe('Add DVR wizard', () => {
     expect(await screen.findByTestId('test-ok')).toHaveTextContent('DS-7608NI');
     await user.click(screen.getByRole('button', { name: /Next/ }));
 
-    // discovery + naming
+    // channel count (from the RTSP test) + naming
+    expect(await screen.findByText(/The recorder reports 4 channels/)).toBeInTheDocument();
     await user.click(await screen.findByTestId('discover'));
     const names = await screen.findAllByRole('textbox', { name: 'Camera name' });
     expect(names).toHaveLength(4);
@@ -55,8 +56,11 @@ describe('Add DVR wizard', () => {
     await user.type(names[1]!, 'Gate');
     await user.click(screen.getByRole('checkbox', { name: 'Include channel 4' }));
     const before = getTestDb().cameras.length;
+    const recorders = getTestDb().recorders.length;
     await user.click(screen.getByTestId('create-cameras'));
     expect(await screen.findByRole('status')).toHaveTextContent('3 cameras added');
     expect(getTestDb().cameras.length).toBe(before + 3);
+    expect(getTestDb().recorders.length).toBe(recorders + 1);
+    expect(getTestDb().recorders.at(-1)?.has_credentials).toBe(true);
   });
 });

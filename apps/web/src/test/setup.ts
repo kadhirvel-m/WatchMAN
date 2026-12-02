@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { afterAll, afterEach, beforeAll, vi } from 'vitest';
 import { cleanup } from '@testing-library/react';
-import { server, resetTestDb, installRelativeFetch } from './msw';
+import { server, resetTestDb, installRelativeFetch, takeContractViolations, watchContract } from './msw';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn(), prefetch: vi.fn() }),
@@ -28,8 +28,11 @@ if (!Element.prototype.scrollIntoView) Element.prototype.scrollIntoView = () => 
 beforeAll(() => {
   server.listen({ onUnhandledFrame: 'error' });
   installRelativeFetch();
+  watchContract();
 });
-afterEach(() => {
+afterEach(async () => {
+  const violations = await takeContractViolations();
+  if (violations.length) throw new Error(`Mock gateway responses violate contracts/openapi.yaml:\n${[...new Set(violations)].join('\n')}`);
   cleanup();
   server.resetHandlers();
   resetTestDb();

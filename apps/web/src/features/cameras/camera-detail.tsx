@@ -4,8 +4,9 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
-import { ArrowLeft, Pause, Play, RotateCw, Shapes } from 'lucide-react';
+import { ArrowLeft, Pause, Play, Shapes } from 'lucide-react';
 import { api } from '@/lib/api/client';
+import { useNames } from '@/lib/api/hooks';
 import type { Camera } from '@/lib/api/types';
 import { PageHeader } from '@/components/common/page-header';
 import { QueryView, useErrorMessage } from '@/components/common/states';
@@ -15,7 +16,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
-import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { useMe } from '@/components/common/me-context';
 import { LiveSnapshot } from './live-snapshot';
 
@@ -40,7 +40,13 @@ export function CameraDetail({ id }: { id: string }) {
     },
     onSettled: () => void qc.invalidateQueries({ queryKey: ['cameras'] }),
   });
-  const reconnect = useMutation({ mutationFn: () => api.reconnectCamera(id), onSuccess: () => toast.success(t('reconnectQueued')) });
+  const names = useNames();
+  const health = useQuery({
+    queryKey: ['camera-health', 'camera', id],
+    queryFn: () => api.cameraHealth({ limit: 500 }),
+    select: (p) => p.items.find((h) => h.camera_id === id) ?? null,
+    refetchInterval: 15_000,
+  });
 
   return (
     <>
@@ -51,8 +57,8 @@ export function CameraDetail({ id }: { id: string }) {
         {(c) => (
           <>
             <PageHeader
-              title={c.name}
-              description={`${c.site_name} · ${t('channel', { n: c.channel })}`}
+              title={c.name ?? ''}
+              description={`${names.site(c.site_id)} · ${t('channel', { n: c.channel ?? 0 })}`}
               actions={
                 <>
                   <CameraStatusBadge status={c.status} />
@@ -69,7 +75,7 @@ export function CameraDetail({ id }: { id: string }) {
             <div className="grid gap-5 lg:grid-cols-[2fr_1fr]">
               <Card>
                 <CardContent className="grid gap-2 p-2">
-                  {can('cameras:live') ? <LiveSnapshot path={c.snapshot_path} alt={t('snapshotAlt', { name: c.name })} intervalMs={2000} paused={paused} /> : null}
+                  {can('cameras:live') ? <LiveSnapshot cameraId={c.id} alt={t('snapshotAlt', { name: c.name ?? '' })} intervalMs={2000} paused={paused} /> : null}
                   <div className="flex items-center justify-between px-1">
                     <span className="text-xs text-muted-foreground">{t('liveHint')}</span>
                     <Button size="sm" variant="ghost" onClick={() => setPaused((p) => !p)} aria-pressed={paused}>
@@ -88,11 +94,11 @@ export function CameraDetail({ id }: { id: string }) {
                     <dt className="text-muted-foreground">{t('lastFrame')}</dt>
                     <dd><Time value={c.last_frame_at} mode="relative" /></dd>
                     <dt className="text-muted-foreground">{t('fps')}</dt>
-                    <dd className="tabular">{c.fps_in}</dd>
+                    <dd className="tabular">{health.data?.fps_in ?? '—'}</dd>
                     <dt className="text-muted-foreground">{t('bitrate')}</dt>
-                    <dd className="tabular">{c.bitrate_kbps} kbps</dd>
+                    <dd className="tabular">{health.data?.bitrate_kbps ?? '—'} kbps</dd>
                     <dt className="text-muted-foreground">{t('stream')}</dt>
-                    <dd>{t(`streams.${c.stream}`)}</dd>
+                    <dd>{t(`streams.${c.use_main_stream ? 'main' : 'sub'}`)}</dd>
                     {c.status_reason ? (
                       <>
                         <dt className="text-muted-foreground">{t('reason')}</dt>
@@ -101,23 +107,10 @@ export function CameraDetail({ id }: { id: string }) {
                     ) : null}
                   </dl>
                   {can('cameras:write') ? (
-                    <>
-                      <div className="flex items-center justify-between gap-3">
-                        <Label htmlFor="analysis">{t('analysis')}</Label>
-                        <Switch id="analysis" checked={c.analysis_enabled} onCheckedChange={(v) => toggle.mutate(v)} />
-                      </div>
-                      <ConfirmDialog
-                        trigger={
-                          <Button variant="outline">
-                            <RotateCw aria-hidden /> {t('reconnect')}
-                          </Button>
-                        }
-                        title={t('reconnectTitle')}
-                        description={t('reconnectDescription')}
-                        confirmLabel={t('reconnect')}
-                        onConfirm={() => reconnect.mutateAsync()}
-                      />
-                    </>
+                    <div className="flex items-center justify-between gap-3">
+                      <Label htmlFor="analysis">{t('analysis')}</Label>
+                      <Switch id="analysis" checked={Boolean(c.analysis_enabled)} onCheckedChange={(v) => toggle.mutate(v)} />
+                    </div>
                   ) : null}
                 </CardContent>
               </Card>

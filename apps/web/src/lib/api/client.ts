@@ -1,10 +1,16 @@
 import type * as T from './types';
+import type { BodyOf, Method, QueryOf, ResponseOf, Route, RoutesWith } from './types';
 
 /**
- * Typed client for the gateway /api/v1. The browser always calls the same-origin BFF
- * (`/api/v1/*`, see app/api/v1/[...path]/route.ts) which attaches the Supabase JWT
- * server-side and forwards to WM_GATEWAY_URL — so no token or internal URL is exposed
- * to client JavaScript and CSP connect-src stays 'self'.
+ * Typed client for the gateway /api/v1 (contracts/openapi.yaml → generated.ts).
+ *
+ * Every call goes through `get/post/put/patch/del`, whose route argument is constrained to the
+ * routes the contract declares for that method, and whose query/body/response types are taken
+ * from the generated operation — a call that is not in the spec does not compile
+ * (src/lib/api/contract.test.ts also checks it against openapi.yaml at test time).
+ *
+ * The browser always calls the same-origin BFF (`/api/v1/*`, app/api/v1/[...path]/route.ts), which
+ * attaches the Supabase JWT, `X-WM-Tenant-Id` and (read-only) `X-WM-View-As` server-side.
  */
 
 export const API_BASE = '/api/v1';
@@ -26,11 +32,12 @@ export class ApiError extends Error {
     return this.status === 403;
   }
   get isConflict() {
-    return this.status === 409;
+    return this.status === 409 || this.status === 412;
   }
 }
 
-type Query = Record<string, string | number | boolean | undefined | null>;
+type QueryValue = string | number | boolean | undefined | null;
+type Query = Record<string, QueryValue>;
 
 export interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -65,7 +72,7 @@ async function toProblem(res: Response): Promise<T.Problem> {
   if (ct.includes('json')) {
     try {
       const body = (await res.json()) as Partial<T.Problem>;
-      return { title: body.title ?? res.statusText, status: body.status ?? res.status, ...body } as T.Problem;
+      return { ...body, title: body.title ?? res.statusText, status: body.status ?? res.status };
     } catch {
       /* fall through to generic problem */
     }
@@ -73,11 +80,12 @@ async function toProblem(res: Response): Promise<T.Problem> {
   return { title: res.statusText || 'Request failed', status: res.status };
 }
 
+/** Low-level request. Prefer the typed `get/post/put/patch/del` helpers below. */
 export async function request<R>(path: string, opts: RequestOptions = {}): Promise<R> {
   const method = opts.method ?? 'GET';
   const headers: Record<string, string> = { Accept: 'application/json', ...opts.headers };
   let body: BodyInit | undefined;
-  if (opts.body instanceof FormData) {
+  if (opts.body instanceof FormData || opts.body instanceof Blob || typeof opts.body === 'string') {
     body = opts.body;
   } else if (opts.body !== undefined) {
     headers['Content-Type'] = 'application/json';
@@ -105,193 +113,311 @@ export async function request<R>(path: string, opts: RequestOptions = {}): Promi
     throw new ApiError({ title: timedOut ? 'timeout' : 'network_error', status: 0, detail: timedOut ? 'The request timed out' : 'Network error' });
   }
   if (!res.ok) throw new ApiError(await toProblem(res));
-  if (res.status === 204) return undefined as R;
+  if (res.status === 204 || res.status === 205) return undefined as R;
+  const ct = res.headers.get('content-type') ?? '';
+  if (!ct.includes('json')) return undefined as R;
   return (await res.json()) as R;
 }
 
-/** Same-origin path for binary resources (snapshots, clips, PDFs) served through the BFF. */
-export function resourceUrl(path: string | null | undefined): string | null {
-  if (!path) return null;
-  if (/^https?:\/\//i.test(path) || path.startsWith('//')) return null; // never follow absolute URLs from data
-  return `${API_BASE}${path.startsWith('/') ? path : `/${path}`}`;
+// ---------------------------------------------------------------------------
+// Contract-typed helpers
+// ---------------------------------------------------------------------------
+type PathParams = Record<string, string>;
+/** Substitutes `{name}` segments; every value is URI-encoded. */
+export function fillPath(route: string, params: PathParams = {}): string {
+  return route.replace(/\{([^}]+)\}/g, (_, k: string) => {
+    const v = params[k];
+    if (v === undefined || v === '') throw new Error(`missing path parameter ${k} for ${route}`);
+    return encodeURIComponent(v);
+  });
 }
 
-const enc = encodeURIComponent;
-export const ACK_PATH: Record<T.AckAction, string> = { ack: 'ack', false_alarm: 'false-alarm', real_incident: 'real-incident', escalate: 'escalate' };
+interface CallOpts<R extends Route, M extends Method> {
+  params?: PathParams;
+  query?: [QueryOf<R, M>] extends [never] ? never : QueryOf<R, M>;
+  signal?: AbortSignal;
+  timeoutMs?: number;
+  headers?: Record<string, string>;
+}
+interface BodyOpts<R extends Route, M extends Method> extends CallOpts<R, M> {
+  body?: BodyOf<R, M> | FormData | Blob | string;
+}
+
+const toQuery = (q: unknown): Query | undefined => (q ? (q as Query) : undefined);
+
+export function get<R extends RoutesWith<'get'>>(route: R, o: CallOpts<R, 'get'> = {}): Promise<ResponseOf<R, 'get'>> {
+  return request(fillPath(route, o.params), { method: 'GET', query: toQuery(o.query), signal: o.signal, timeoutMs: o.timeoutMs, headers: o.headers });
+}
+export function post<R extends RoutesWith<'post'>>(route: R, o: BodyOpts<R, 'post'> = {}): Promise<ResponseOf<R, 'post'>> {
+  return request(fillPath(route, o.params), { method: 'POST', query: toQuery(o.query), body: o.body, timeoutMs: o.timeoutMs, headers: o.headers });
+}
+export function put<R extends RoutesWith<'put'>>(route: R, o: BodyOpts<R, 'put'> = {}): Promise<ResponseOf<R, 'put'>> {
+  return request(fillPath(route, o.params), { method: 'PUT', query: toQuery(o.query), body: o.body, timeoutMs: o.timeoutMs, headers: o.headers });
+}
+export function patch<R extends RoutesWith<'patch'>>(route: R, o: BodyOpts<R, 'patch'> = {}): Promise<ResponseOf<R, 'patch'>> {
+  return request(fillPath(route, o.params), { method: 'PATCH', query: toQuery(o.query), body: o.body, timeoutMs: o.timeoutMs, headers: o.headers });
+}
+export function del<R extends RoutesWith<'delete'>>(route: R, o: BodyOpts<R, 'delete'> = {}): Promise<ResponseOf<R, 'delete'>> {
+  return request(fillPath(route, o.params), { method: 'DELETE', query: toQuery(o.query), body: o.body, timeoutMs: o.timeoutMs, headers: o.headers });
+}
+
+/** Follows `next_cursor` until exhausted (bounded) — for small reference lists (sites, cameras, roles…). */
+export async function listAll<X>(fetchPage: (cursor: string | undefined) => Promise<T.Page<X>>, maxPages = 20): Promise<X[]> {
+  const out: X[] = [];
+  let cursor: string | undefined;
+  for (let i = 0; i < maxPages; i++) {
+    const page = await fetchPage(cursor);
+    out.push(...page.items);
+    if (!page.next_cursor) break;
+    cursor = page.next_cursor;
+  }
+  return out;
+}
+
+const id = (v: string) => ({ id: v });
+const LIST = 200;
+
+export const ACK_ROUTE = {
+  ack: '/alerts/{id}/ack',
+  false_alarm: '/alerts/{id}/false-alarm',
+  real_incident: '/alerts/{id}/real-incident',
+  escalate: '/alerts/{id}/escalate',
+  resolve: '/alerts/{id}/resolve',
+} as const satisfies Record<T.AckAction, RoutesWith<'post'>>;
+
+/** Zone-set save = per-zone create / update / delete (the gateway versions each zone in config_versions). */
+async function saveCameraZones(camera: Pick<T.Camera, 'id' | 'site_id'>, before: T.EditorZone[], after: T.EditorZone[]): Promise<T.Zone[]> {
+  const cameraId = camera.id ?? '';
+  const siteId = camera.site_id ?? '';
+  const prev = new Map(before.filter((z) => z.persisted).map((z) => [z.id, z]));
+  const keep = new Set(after.filter((z) => z.persisted).map((z) => z.id));
+  for (const z of before) if (z.persisted && !keep.has(z.id)) await del('/zones/{id}', { params: id(z.id) });
+  const out: T.Zone[] = [];
+  for (const z of after) {
+    const polygon = z.polygon.map(([x, y]) => [x, y]);
+    const old = prev.get(z.id);
+    if (!z.persisted) {
+      out.push(await post('/zones', { body: { camera_id: cameraId, site_id: siteId, name: z.name, kind: z.kind, polygon, shape_type: 'polygon' } }));
+    } else if (old && (old.name !== z.name || old.kind !== z.kind || JSON.stringify(old.polygon) !== JSON.stringify(z.polygon))) {
+      out.push(await patch('/zones/{id}', { params: id(z.id), body: { name: z.name, kind: z.kind, polygon } }));
+    }
+  }
+  return out;
+}
+
+/** Add-recorder wizard: create the recorder, then one camera per selected channel. */
+async function createRecorderWithCameras(body: {
+  site_id: string;
+  name: string;
+  vendor: T.RecorderVendor;
+  host: string;
+  rtsp_port: number;
+  channels: number;
+  username: string;
+  password: string;
+  cameras: { channel: number; name: string; analysis_enabled: boolean }[];
+}): Promise<{ recorder: T.Recorder; cameras: T.Camera[] }> {
+  const recorder = await post('/recorders', {
+    body: { site_id: body.site_id, name: body.name, vendor: body.vendor, host: body.host, rtsp_port: body.rtsp_port, channels: body.channels, credentials: { username: body.username, password: body.password } },
+  });
+  const cameras: T.Camera[] = [];
+  for (const c of body.cameras) {
+    cameras.push(await post('/cameras', { body: { site_id: body.site_id, recorder_id: recorder.id ?? null, channel: c.channel, name: c.name, analysis_enabled: c.analysis_enabled } }));
+  }
+  return { recorder, cameras };
+}
 
 export const api = {
-  me: () => request<T.Me>('/me'),
+  // ---------- identity ----------
+  me: () => get('/me'),
+  myFlags: () => get('/me/flags'),
+  myNotifications: (unread?: boolean) => get('/me/notifications', { query: unread ? { unread: 'true' } : {} }),
+  readNotification: (nid: string) => post('/me/notifications/{id}/read', { params: id(nid) }),
+  revokeSession: () => post('/auth/revoke-session'),
 
-  // dashboard
-  dashboard: () => request<T.TenantDashboard>('/dashboard'),
+  // ---------- dashboard ----------
+  dashboard: () => get('/dashboard'),
+  dailySummary: (q: QueryOf<'/reports/summary', 'get'> = {}) => get('/reports/summary', { query: q }),
 
-  // sites
-  sites: () => request<T.Site[]>('/sites'),
-  site: (id: string) => request<T.Site>(`/sites/${enc(id)}`),
-  createSite: (body: Pick<T.Site, 'name' | 'address' | 'city' | 'connection'>) => request<T.Site>('/sites', { method: 'POST', body }),
-  updateSite: (id: string, body: Partial<T.Site>) => request<T.Site>(`/sites/${enc(id)}`, { method: 'PATCH', body }),
+  // ---------- sites ----------
+  sites: (q: QueryOf<'/sites', 'get'> = {}) => get('/sites', { query: { limit: LIST, ...q } }),
+  site: (sid: string) => get('/sites/{id}', { params: id(sid) }),
+  siteHealth: (sid: string) => get('/sites/{id}/health', { params: id(sid) }),
+  createSite: (body: BodyOf<'/sites', 'post'>) => post('/sites', { body }),
+  updateSite: (sid: string, body: BodyOf<'/sites/{id}', 'patch'>) => patch('/sites/{id}', { params: id(sid), body }),
 
-  // cameras & DVRs
-  cameras: (q: { site_id?: string; status?: string } = {}) => request<T.Camera[]>('/cameras', { query: q }),
-  camera: (id: string) => request<T.Camera>(`/cameras/${enc(id)}`),
-  updateCamera: (id: string, body: Partial<Pick<T.Camera, 'name' | 'analysis_enabled' | 'stream'>>) =>
-    request<T.Camera>(`/cameras/${enc(id)}`, { method: 'PATCH', body }),
-  reconnectCamera: (id: string) => request<void>(`/cameras/${enc(id)}/reconnect`, { method: 'POST' }),
-  testDvr: (body: T.DvrTestRequest) => request<T.DvrTestResult>('/dvrs/test', { method: 'POST', body, timeoutMs: 45_000 }),
-  discoverChannels: (body: T.DvrTestRequest) => request<T.DiscoveredChannel[]>('/dvrs/discover', { method: 'POST', body, timeoutMs: 60_000 }),
-  createDvr: (body: T.DvrCreateRequest) => request<{ dvr: T.Dvr; cameras: T.Camera[] }>('/dvrs', { method: 'POST', body }),
+  // ---------- recorders & cameras ----------
+  recorders: (q: QueryOf<'/recorders', 'get'> = {}) => get('/recorders', { query: { limit: LIST, ...q } }),
+  testRecorder: (body: T.RecorderTestRequest) => post('/recorders/test', { body, timeoutMs: 45_000 }),
+  discoverRecorders: (body: T.RecorderDiscoverRequest) => post('/recorders/discover', { body, timeoutMs: 90_000 }),
+  createRecorderWithCameras,
+  cameras: (q: QueryOf<'/cameras', 'get'> = {}) => get('/cameras', { query: { limit: LIST, ...q } }),
+  camera: (cid: string) => get('/cameras/{id}', { params: id(cid) }),
+  updateCamera: (cid: string, body: BodyOf<'/cameras/{id}', 'patch'>) => patch('/cameras/{id}', { params: id(cid), body }),
+  cameraSnapshot: (cid: string, quality: 'sub' | 'main' = 'sub') => get('/cameras/{id}/snapshot', { params: id(cid), query: { quality } }),
+  cameraHealth: (q: QueryOf<'/camera-health', 'get'> = {}) => get('/camera-health', { query: q }),
 
-  // zones (versioned, P13)
-  zones: (cameraId: string) => request<T.ZoneSet>(`/cameras/${enc(cameraId)}/zones`),
-  saveZones: (cameraId: string, body: { base_version: number; zones: T.Zone[] }) =>
-    request<T.ZoneSet>(`/cameras/${enc(cameraId)}/zones`, { method: 'PUT', body }),
-  zoneVersions: (cameraId: string) => request<T.ConfigVersion[]>(`/cameras/${enc(cameraId)}/zones/versions`),
-  rollbackZones: (cameraId: string, version: number) =>
-    request<T.ZoneSet>(`/cameras/${enc(cameraId)}/zones/rollback`, { method: 'POST', body: { version } }),
+  // ---------- zones (each zone versioned in config_versions, P13) ----------
+  zones: (cameraId: string) => get('/zones', { query: { camera_id: cameraId, limit: LIST } }),
+  saveCameraZones,
+  configVersions: (q: QueryOf<'/config-versions', 'get'>) => get('/config-versions', { query: { limit: 50, ...q } }),
+  rollbackConfig: (versionId: number) => post('/config-versions/{id}/rollback', { params: id(String(versionId)) }),
 
-  // rules
-  ruleDefinitions: () => request<T.RuleDefinition[]>('/rule-definitions'),
-  ruleConfigs: (siteId?: string) => request<T.RuleConfig[]>('/rule-configs', { query: { site_id: siteId } }),
-  saveRuleConfig: (body: Omit<T.RuleConfig, 'id' | 'version'> & { id?: string; base_version?: number }) =>
-    body.id
-      ? request<T.RuleConfig>(`/rule-configs/${enc(body.id)}`, { method: 'PUT', body })
-      : request<T.RuleConfig>('/rule-configs', { method: 'POST', body }),
-  ruleConfigVersions: (id: string) => request<T.ConfigVersion[]>(`/rule-configs/${enc(id)}/versions`),
-  rollbackRuleConfig: (id: string, version: number) =>
-    request<T.RuleConfig>(`/rule-configs/${enc(id)}/rollback`, { method: 'POST', body: { version } }),
+  // ---------- rules ----------
+  ruleDefinitions: (q: QueryOf<'/rule-definitions', 'get'> = {}) => get('/rule-definitions', { query: { limit: LIST, ...q } }),
+  ruleConfigs: (q: QueryOf<'/rule-configs', 'get'> = {}) => get('/rule-configs', { query: { limit: LIST, ...q } }),
+  createRuleConfig: (body: BodyOf<'/rule-configs', 'post'>) => post('/rule-configs', { body }),
+  updateRuleConfig: (rid: string, body: BodyOf<'/rule-configs/{id}', 'patch'>, version?: number | null) =>
+    patch('/rule-configs/{id}', { params: id(rid), body, ...(version ? { headers: { 'If-Match': String(version) } } : {}) }),
+  schedules: (q: QueryOf<'/schedules', 'get'> = {}) => get('/schedules', { query: q }),
 
-  // alerts
-  alerts: (f: T.AlertFilters = {}) => request<T.Page<T.Alert>>('/alerts', { query: { ...f } }),
-  alert: (id: string) => request<T.Alert>(`/alerts/${enc(id)}`),
-  /** One endpoint per response, as in contracts/openapi.yaml (alert_ack / alert_false_alarm / …). */
-  ackAlert: (id: string, body: { action: T.AckAction; note?: string }) =>
-    request<T.Alert>(`/alerts/${enc(id)}/${ACK_PATH[body.action]}`, { method: 'POST', body: body.note ? { note: body.note } : {} }),
-  evidencePack: (id: string) => request<{ path: string; sha256: string; expires_at: string }>(`/alerts/${enc(id)}/evidence-pack`, { method: 'POST' }),
+  // ---------- alerts ----------
+  alerts: (q: QueryOf<'/alerts', 'get'> = {}) => get('/alerts', { query: q }),
+  alert: (aid: string) => get('/alerts/{id}', { params: id(aid) }),
+  ackAlert: (aid: string, action: T.AckAction, note?: string) => post(ACK_ROUTE[action], { params: id(aid), body: note ? { note } : {} }),
+  alertDeliveries: (alertId: string) => get('/alert-deliveries', { query: { alert_id: alertId, limit: 100 } }),
+  alertAcks: (alertId: string) => get('/alert-acks', { query: { alert_id: alertId, limit: 100 } }),
+  clipUrl: (clipId: string) => get('/clips/{id}/url', { params: id(clipId) }),
+  createEvidencePack: (body: BodyOf<'/evidence-packs', 'post'>) => post('/evidence-packs', { body }),
+  verifyEvidencePack: (pid: string) => get('/evidence-packs/{id}/verify', { params: id(pid) }),
 
-  // events
-  events: (q: T.EventSearch = {}) => request<T.Page<T.WmEvent>>('/events', { query: { ...q } }),
+  // ---------- events ----------
+  events: (q: QueryOf<'/events', 'get'> = {}) => get('/events', { query: q }),
+  event: (eid: string) => get('/events/{id}', { params: id(eid) }),
+  vehiclesSeen: (q: QueryOf<'/vehicles-seen', 'get'> = {}) => get('/vehicles-seen', { query: q }),
 
-  // assistant (same agent as WhatsApp via ai-brain /v1/assistant/query)
-  assistantHistory: () => request<T.AssistantMessage[]>('/assistant/messages'),
-  assistantAsk: (text: string, locale: T.Locale) =>
-    request<T.AssistantMessage>('/assistant/query', { method: 'POST', body: { text, locale }, timeoutMs: 45_000 }),
+  // ---------- assistant (same agent as WhatsApp via ai-brain /v1/assistant/query) ----------
+  assistantAsk: (body: BodyOf<'/assistant/query', 'post'>) => post('/assistant/query', { body, timeoutMs: 45_000 }),
+  assistantAskVoice: (form: FormData) => post('/assistant/query', { body: form, timeoutMs: 90_000 }),
 
-  // reports
-  jewelleryReport: (q: { from: string; to: string; site_id?: string }) => request<T.JewelleryReport>('/reports/jewellery', { query: q }),
-  logisticsReport: (q: { from: string; to: string; site_id?: string }) => request<T.LogisticsReport>('/reports/logistics', { query: q }),
-  claimEvidence: (waybill: string) => request<T.ClaimEvidence>('/reports/claims', { query: { waybill } }),
+  // ---------- reports ----------
+  jewelleryReport: (q: QueryOf<'/reports/jewellery', 'get'>) => get('/reports/jewellery', { query: q }),
+  logisticsReport: (q: QueryOf<'/reports/logistics', 'get'>) => get('/reports/logistics', { query: q }),
+  claimsReport: (q: QueryOf<'/reports/claims', 'get'>) => get('/reports/claims', { query: q }),
 
-  // staff & consent
-  staff: () => request<T.StaffMember[]>('/staff'),
-  createStaff: (body: { name: string; designation: string; phone?: string | undefined; site_id: string }) =>
-    request<T.StaffMember>('/staff', { method: 'POST', body }),
-  recordConsent: (id: string, body: { method: 'paper' | 'digital'; document_ref: string; confirmed: true }) =>
-    request<T.StaffMember>(`/staff/${enc(id)}/consent`, { method: 'POST', body }),
-  withdrawConsent: (id: string, body: { reason: string }) =>
-    request<T.StaffMember>(`/staff/${enc(id)}/consent/withdraw`, { method: 'POST', body }),
+  // ---------- staff & consent ----------
+  staff: (q: QueryOf<'/staff', 'get'> = {}) => get('/staff', { query: { limit: LIST, ...q } }),
+  createStaff: (body: BodyOf<'/staff', 'post'>) => post('/staff', { body }),
+  staffConsents: (q: QueryOf<'/staff-consents', 'get'> = {}) => get('/staff-consents', { query: { limit: LIST, ...q } }),
+  recordConsent: (body: BodyOf<'/staff-consents', 'post'>) => post('/staff-consents', { body }),
+  withdrawConsent: (consentId: string, reason: string) => post('/staff-consents/{id}/withdraw', { params: id(consentId), body: { reason } }),
+  deleteFaceTemplates: (staffId: string) => del('/staff/{id}/face-templates', { params: id(staffId) }),
 
-  // integrations
-  integrations: () => request<T.Integration[]>('/integrations'),
-  uploadErpCsv: (form: FormData) => request<T.CsvImportResult>('/integrations/erp/csv', { method: 'POST', body: form, timeoutMs: 120_000 }),
-  apiKeys: () => request<T.ApiKey[]>('/api-keys'),
-  createApiKey: (body: { name: string; scopes: string[]; expires_in_days: number | null }) =>
-    request<T.ApiKeyCreated>('/api-keys', { method: 'POST', body }),
-  revokeApiKey: (id: string) => request<void>(`/api-keys/${enc(id)}`, { method: 'DELETE' }),
-  webhooks: () => request<T.Webhook[]>('/webhooks'),
-  createWebhook: (body: { url: string; events: string[] }) => request<T.Webhook & { secret: string }>('/webhooks', { method: 'POST', body }),
-  deleteWebhook: (id: string) => request<void>(`/webhooks/${enc(id)}`, { method: 'DELETE' }),
-  saveEwayBill: (body: { gstin: string; provider: string; enabled: boolean }) => request<T.Integration>('/integrations/eway-bill', { method: 'PUT', body }),
+  // ---------- integrations ----------
+  integrations: (q: QueryOf<'/integrations', 'get'> = {}) => get('/integrations', { query: { limit: LIST, ...q } }),
+  createIntegration: (body: BodyOf<'/integrations', 'post'>) => post('/integrations', { body }),
+  updateIntegration: (iid: string, body: BodyOf<'/integrations/{id}', 'patch'>) => patch('/integrations/{id}', { params: id(iid), body }),
+  deleteIntegration: (iid: string) => del('/integrations/{id}', { params: id(iid) }),
+  uploadIntegrationCsv: (iid: string, csv: string) =>
+    post('/integrations/{id}/upload', { params: id(iid), body: new Blob([csv], { type: 'text/csv' }), timeoutMs: 120_000 }),
+  integrationRuns: (q: QueryOf<'/integration-runs', 'get'> = {}) => get('/integration-runs', { query: q }),
+  apiKeys: () => get('/api-keys', { query: { limit: LIST } }),
+  createApiKey: (body: BodyOf<'/api-keys', 'post'>) => post('/api-keys', { body }),
+  revokeApiKey: (kid: string) => post('/api-keys/{id}/revoke', { params: id(kid) }),
 
-  // notifications
-  notificationSettings: () => request<T.NotificationSettings>('/notification-settings'),
-  saveNotificationSettings: (body: T.NotificationSettings) => request<T.NotificationSettings>('/notification-settings', { method: 'PUT', body }),
+  // ---------- notifications ----------
+  notificationSettings: () => get('/notification-settings'),
+  saveNotificationSettings: (body: T.NotificationSettingsUpdate) => put('/notification-settings', { body }),
+  escalationPolicies: () => get('/escalation-policies', { query: { limit: LIST } }),
+  createEscalationPolicy: (body: BodyOf<'/escalation-policies', 'post'>) => post('/escalation-policies', { body }),
+  updateEscalationPolicy: (pid: string, body: BodyOf<'/escalation-policies/{id}', 'patch'>) => patch('/escalation-policies/{id}', { params: id(pid), body }),
+  subscribePush: (body: T.PushSubscriptionRequest) => post('/push/subscriptions', { body }),
+  unsubscribePush: (token: string) => del('/push/subscriptions', { query: { token } }),
 
-  // users & roles
-  users: () => request<T.TenantUser[]>('/users'),
-  inviteUser: (body: { full_name: string; email?: string | undefined; phone?: string | undefined; role_id: string; site_ids: string[] }) =>
-    request<T.TenantUser>('/users/invitations', { method: 'POST', body }),
-  updateUser: (id: string, body: { role_id?: string; status?: T.TenantUser['status'] }) =>
-    request<T.TenantUser>(`/users/${enc(id)}`, { method: 'PATCH', body }),
-  roles: () => request<T.Role[]>('/roles'),
-  saveRole: (body: { id?: string; name: string; permissions: string[] }) =>
-    body.id ? request<T.Role>(`/roles/${enc(body.id)}`, { method: 'PUT', body }) : request<T.Role>('/roles', { method: 'POST', body }),
-  deleteRole: (id: string) => request<void>(`/roles/${enc(id)}`, { method: 'DELETE' }),
+  // ---------- users & roles ----------
+  members: () => get('/members'),
+  invite: (body: T.Invitation) => post('/invitations', { body }),
+  grantMembership: (body: BodyOf<'/memberships', 'post'>) => post('/memberships', { body }),
+  revokeMembership: (membershipId: string) => del('/memberships/{id}', { params: id(membershipId) }),
+  roles: () => get('/roles'),
+  permissionCatalog: () => get('/permissions'),
+  createRole: (body: BodyOf<'/roles', 'post'>) => post('/roles', { body }),
+  updateRole: (rid: string, body: BodyOf<'/roles/{id}', 'patch'>) => patch('/roles/{id}', { params: id(rid), body }),
+  deleteRole: (rid: string) => del('/roles/{id}', { params: id(rid) }),
 
-  // billing
-  subscription: () => request<T.Subscription>('/billing/subscription'),
-  changeRetention: (retention_days: number) => request<T.Subscription>('/billing/subscription', { method: 'PATCH', body: { retention_days } }),
+  // ---------- billing ----------
+  subscriptions: () => get('/subscriptions', { query: { limit: 10 } }),
+  updateSubscription: (sid: string, body: BodyOf<'/subscriptions/{id}', 'patch'>) => patch('/subscriptions/{id}', { params: id(sid), body }),
+  plans: (q: QueryOf<'/plans', 'get'> = {}) => get('/plans', { query: { limit: LIST, ...q } }),
+  invoices: (q: QueryOf<'/invoices', 'get'> = {}) => get('/invoices', { query: { limit: 100, ...q } }),
+  payments: (q: QueryOf<'/payments', 'get'> = {}) => get('/payments', { query: q }),
 
-  // privacy
-  dataRequests: () => request<T.DataRequest[]>('/privacy/requests'),
-  createDataRequest: (body: { kind: 'export' | 'delete'; subject: string; subject_contact: string }) =>
-    request<T.DataRequest>('/privacy/requests', { method: 'POST', body }),
-  retention: () => request<T.RetentionPolicy>('/privacy/retention'),
-  saveRetention: (body: Omit<T.RetentionPolicy, 'max_clips_days'>) => request<T.RetentionPolicy>('/privacy/retention', { method: 'PUT', body }),
+  // ---------- privacy ----------
+  dataRequests: (q: QueryOf<'/data-requests', 'get'> = {}) => get('/data-requests', { query: { limit: 100, ...q } }),
+  createDataRequest: (body: BodyOf<'/data-requests', 'post'>) => post('/data-requests', { body }),
+  retentionPolicies: () => get('/retention-policies', { query: { limit: LIST } }),
+  createRetentionPolicy: (body: BodyOf<'/retention-policies', 'post'>) => post('/retention-policies', { body }),
+  updateRetentionPolicy: (rid: string, body: BodyOf<'/retention-policies/{id}', 'patch'>) => patch('/retention-policies/{id}', { params: id(rid), body }),
+  legalHolds: () => get('/legal-holds', { query: { limit: 100 } }),
 
-  // emergency
-  emergencyStates: () => request<T.EmergencyState[]>('/emergency'),
-  triggerEmergency: (body: T.EmergencyRequest) => request<T.EmergencyState>('/emergency', { method: 'POST', body }),
-  clearEmergency: (id: string, reason: string) => request<void>(`/emergency/${enc(id)}/clear`, { method: 'POST', body: { reason } }),
+  // ---------- emergency ----------
+  emergencies: (includeEnded = false) => get('/emergency', { query: includeEnded ? { include_ended: 'true' } : {} }),
+  triggerEmergency: (body: T.EmergencyRequest) => post('/emergency', { body }),
+  endEmergency: (eid: string, reason: string) => del('/emergency/{id}', { params: id(eid), query: { reason } }),
 
-  // audit
-  audit: (q: { q?: string; actor?: string; action?: string; from?: string; to?: string; cursor?: string } = {}) =>
-    request<T.Page<T.AuditEntry>>('/audit-logs', { query: q }),
+  // ---------- audit ----------
+  audit: (q: QueryOf<'/audit-logs', 'get'> = {}) => get('/audit-logs', { query: { limit: 50, ...q } }),
 
   // ---------- super-admin ----------
   admin: {
-    overview: () => request<T.AdminOverview>('/admin/overview'),
-    tenants: (q: { q?: string; status?: string } = {}) => request<T.AdminTenant[]>('/admin/tenants', { query: q }),
-    updateTenantStatus: (id: string, body: { status: T.AdminTenant['status']; reason: string }) =>
-      request<T.AdminTenant>(`/admin/tenants/${enc(id)}/status`, { method: 'POST', body }),
-    dealers: () => request<T.Dealer[]>('/admin/dealers'),
-    saveDealer: (body: { id?: string; name: string; city: string; commission_pct: number }) =>
-      body.id ? request<T.Dealer>(`/admin/dealers/${enc(body.id)}`, { method: 'PUT', body }) : request<T.Dealer>('/admin/dealers', { method: 'POST', body }),
-    plans: () => request<T.Plan[]>('/admin/plans'),
-    savePlan: (body: T.Plan) => request<T.Plan>(`/admin/plans/${enc(body.id)}`, { method: 'PUT', body }),
-    invoices: (q: { status?: string } = {}) => request<T.Invoice[]>('/admin/invoices', { query: q }),
-    markInvoicePaid: (id: string, body: { reference: string }) => request<T.Invoice>(`/admin/invoices/${enc(id)}/mark-paid`, { method: 'POST', body }),
-    flags: () => request<T.FeatureFlag[]>('/admin/feature-flags'),
-    saveFlag: (key: string, body: { enabled: boolean; rollout_pct: number }) =>
-      request<T.FeatureFlag>(`/admin/feature-flags/${enc(key)}`, { method: 'PATCH', body }),
-    aiProviders: () => request<T.AiProvider[]>('/admin/ai/providers'),
-    testAiProvider: (id: string) => request<T.AiProviderTestResult>(`/admin/ai/providers/${enc(id)}/test`, { method: 'POST', timeoutMs: 60_000 }),
-    aiPolicies: () => request<T.AiPolicy[]>('/admin/ai/policies'),
-    saveAiPolicy: (body: Pick<T.AiPolicy, 'id' | 'chain' | 'daily_budget_paise'>) =>
-      request<T.AiPolicy>(`/admin/ai/policies/${enc(body.id)}`, { method: 'PUT', body }),
-    incidents: () => request<T.Incident[]>('/admin/incidents'),
-    createIncident: (body: { title: string; severity: T.Incident['severity'] }) => request<T.Incident>('/admin/incidents', { method: 'POST', body }),
-    updateIncident: (id: string, body: { status: T.Incident['status']; note: string }) =>
-      request<T.Incident>(`/admin/incidents/${enc(id)}`, { method: 'PATCH', body }),
-    tickets: (q: { status?: string } = {}) => request<T.SupportTicket[]>('/admin/support-tickets', { query: q }),
-    updateTicket: (id: string, body: { status: T.SupportTicket['status'] }) =>
-      request<T.SupportTicket>(`/admin/support-tickets/${enc(id)}`, { method: 'PATCH', body }),
-    audit: (q: { q?: string; tenant?: string; cursor?: string } = {}) => request<T.Page<T.AuditEntry>>('/admin/audit-logs', { query: q }),
-    health: () => request<T.SystemHealth>('/admin/system-health'),
-    replayDlq: (subject: string) => request<{ replayed: number }>('/admin/dlq/replay', { method: 'POST', body: { subject } }),
-    maintenance: () => request<T.MaintenanceWindow[]>('/admin/maintenance-windows'),
-    createMaintenance: (body: { scope_type: 'global' | 'tenant' | 'site'; scope_id: string | null; starts_at: string; ends_at: string; reason: string; suppress_non_critical: boolean }) =>
-      request<T.MaintenanceWindow>('/admin/maintenance-windows', { method: 'POST', body }),
-    deleteMaintenance: (id: string) => request<void>(`/admin/maintenance-windows/${enc(id)}`, { method: 'DELETE' }),
-    emergencyStates: () => request<T.EmergencyState[]>('/admin/emergency'),
+    overview: () => get('/admin/overview'),
+    health: () => get('/admin/health'),
+    tenants: (q: QueryOf<'/tenants', 'get'> = {}) => get('/tenants', { query: { limit: LIST, ...q } }),
+    tenant: (tid: string) => get('/tenants/{id}', { params: id(tid) }),
+    createTenant: (body: BodyOf<'/tenants', 'post'>) => post('/tenants', { body }),
+    updateTenant: (tid: string, body: BodyOf<'/tenants/{id}', 'patch'>) => patch('/tenants/{id}', { params: id(tid), body }),
+    tenantSubscriptions: (tenantId: string) => get('/subscriptions', { query: { tenant_id: tenantId, limit: 10 } }),
+    tenantMembers: (tenantId: string) => get('/members', { query: { tenant_id: tenantId } }),
+    dealers: () => get('/dealers'),
+    createDealer: (body: BodyOf<'/dealers', 'post'>) => post('/dealers', { body }),
+    updateDealer: (did: string, body: BodyOf<'/dealers/{id}', 'patch'>) => patch('/dealers/{id}', { params: id(did), body }),
+    plans: () => get('/plans', { query: { limit: LIST } }),
+    createPlan: (body: BodyOf<'/plans', 'post'>) => post('/plans', { body }),
+    updatePlan: (pid: string, body: BodyOf<'/plans/{id}', 'patch'>) => patch('/plans/{id}', { params: id(pid), body }),
+    invoices: (q: QueryOf<'/invoices', 'get'> = {}) => get('/invoices', { query: { limit: 100, ...q } }),
+    issueInvoice: (iid: string) => post('/invoices/{id}/issue', { params: id(iid) }),
+    flags: () => get('/feature-flags', { query: { limit: LIST } }),
+    createFlag: (body: BodyOf<'/feature-flags', 'post'>) => post('/feature-flags', { body }),
+    updateFlag: (fid: string, body: BodyOf<'/feature-flags/{id}', 'patch'>) => patch('/feature-flags/{id}', { params: id(fid), body }),
+    aiConfigs: () => get('/ai-provider-configs', { query: { limit: LIST } }),
+    updateAiConfig: (cid: string, body: BodyOf<'/ai-provider-configs/{id}', 'patch'>, version?: number | null) =>
+      patch('/ai-provider-configs/{id}', { params: id(cid), body, ...(version ? { headers: { 'If-Match': String(version) } } : {}) }),
+    aiUsage: (q: QueryOf<'/ai-usage', 'get'> = {}) => get('/ai-usage', { query: { limit: 200, ...q } }),
+    incidents: () => get('/incidents', { query: { limit: 100 } }),
+    createIncident: (body: BodyOf<'/incidents', 'post'>) => post('/incidents', { body }),
+    updateIncident: (iid: string, body: BodyOf<'/incidents/{id}', 'patch'>) => patch('/incidents/{id}', { params: id(iid), body }),
+    incidentTimeline: (incidentId: string) => get('/incident-timeline', { query: { incident_id: incidentId, limit: 100 } }),
+    addIncidentNote: (body: BodyOf<'/incident-timeline', 'post'>) => post('/incident-timeline', { body }),
+    tickets: (q: QueryOf<'/support-tickets', 'get'> = {}) => get('/support-tickets', { query: { limit: 100, ...q } }),
+    updateTicket: (tid: string, body: BodyOf<'/support-tickets/{id}', 'patch'>) => patch('/support-tickets/{id}', { params: id(tid), body }),
+    audit: (q: QueryOf<'/audit-logs', 'get'> = {}) => get('/audit-logs', { query: { limit: 50, ...q } }),
+    replayDlq: (body: T.DlqReplayRequest) => post('/admin/dlq/replay', { body, timeoutMs: 60_000 }),
+    maintenance: () => get('/maintenance-windows', { query: { limit: 100 } }),
+    createMaintenance: (body: BodyOf<'/maintenance-windows', 'post'>) => post('/maintenance-windows', { body }),
+    updateMaintenance: (mid: string, body: BodyOf<'/maintenance-windows/{id}', 'patch'>) => patch('/maintenance-windows/{id}', { params: id(mid), body }),
+    emergencies: () => get('/emergency'),
+    runBillingSweep: () => post('/admin/sweeps/billing'),
   },
 
   // ---------- dealer ----------
   dealer: {
-    customers: () => request<T.DealerCustomer[]>('/dealer/customers'),
-    onboard: (body: T.OnboardCustomerRequest) => request<T.DealerCustomer>('/dealer/customers', { method: 'POST', body }),
-    commissions: () => request<T.Commission[]>('/dealer/commissions'),
-    leads: () => request<T.Lead[]>('/dealer/leads'),
-    updateLead: (id: string, body: { stage: T.Lead['stage'] }) => request<T.Lead>(`/dealer/leads/${enc(id)}`, { method: 'PATCH', body }),
-    createLead: (body: { name: string; city: string; vertical: T.Vertical; phone: string }) => request<T.Lead>('/dealer/leads', { method: 'POST', body }),
+    customers: () => get('/tenants', { query: { limit: LIST } }),
+    onboard: (body: BodyOf<'/tenants', 'post'>) => post('/tenants', { body }),
+    linkTenant: (dealerId: string, body: BodyOf<'/dealers/{id}/tenants', 'post'>) => post('/dealers/{id}/tenants', { params: id(dealerId), body }),
+    commissions: (dealerId: string) => get('/dealers/{id}/commissions', { params: id(dealerId) }),
   },
 
   // ---------- technician ----------
   tech: {
-    surveys: () => request<T.SiteSurvey[]>('/technician/surveys'),
-    survey: (id: string) => request<T.SiteSurvey>(`/technician/surveys/${enc(id)}`),
-    updateChecklist: (id: string, body: { list: 'checklist' | 'install_steps'; item_id: string; done: boolean; note?: string | null }) =>
-      request<T.SiteSurvey>(`/technician/surveys/${enc(id)}/items`, { method: 'PATCH', body }),
-    uploadResults: (id: string, body: T.SurveyResultInput) => request<T.SiteSurvey>(`/technician/surveys/${enc(id)}/results`, { method: 'POST', body }),
+    jobs: () => get('/technician/jobs'),
+    job: (jid: string) => get('/technician/jobs/{id}', { params: id(jid) }),
+    connectorEnrollment: (jid: string) => get('/technician/jobs/{id}/connector', { params: id(jid) }),
+    surveys: (q: QueryOf<'/site-surveys', 'get'> = {}) => get('/site-surveys', { query: q }),
+    survey: (sid: string) => get('/site-surveys/{id}', { params: id(sid) }),
+    createSurvey: (body: BodyOf<'/site-surveys', 'post'>) => post('/site-surveys', { body }),
+    updateSurvey: (sid: string, body: BodyOf<'/site-surveys/{id}', 'patch'>) => patch('/site-surveys/{id}', { params: id(sid), body }),
+    uploadPhoto: (form: FormData) => post('/site-surveys/photos', { body: form, timeoutMs: 60_000 }),
+    speedTestUpload: (payload: string) => post('/technician/speed-test', { body: { payload }, timeoutMs: 60_000 }),
   },
 };
 

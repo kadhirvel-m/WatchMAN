@@ -9,9 +9,9 @@ test('super admin switches the AI provider chain for alert verification', async 
   await page.getByRole('link', { name: 'AI providers' }).click();
   await expect(page.getByRole('heading', { name: 'AI providers' })).toBeVisible();
 
-  // provider health test
-  await page.getByRole('row', { name: /Anthropic Claude/ }).getByRole('button', { name: 'Test' }).click();
-  await expect(page.getByText(/anthropic-claude answered in/)).toBeVisible();
+  // provider health derived from recent ai_usage rows
+  await expect(page.getByRole('row', { name: /Anthropic Claude/ })).toContainText('Healthy');
+  await expect(page.getByRole('row', { name: /^OpenAI/ })).toContainText('Down');
 
   const policy = page.getByTestId('policy-verify-default');
   await expect(policy.getByRole('listitem').first()).toContainText('Vertex AI Gemini');
@@ -30,7 +30,8 @@ test('super admin switches the AI provider chain for alert verification', async 
 test('support agent can "view as" a tenant read-only (audited)', async ({ page }) => {
   await login(page, USERS.support, /\/admin/);
   await page.goto('/admin/view-as');
-  await page.getByRole('combobox', { name: 'Tenant' }).selectOption({ label: 'Lakshmi Jewellers · Chennai' });
+  await page.getByRole('combobox', { name: 'Tenant' }).selectOption({ label: 'Lakshmi Jewellers' });
+  await page.getByRole('combobox', { name: 'Customer user' }).selectOption({ label: 'Lakshmi Narayanan · Owner' });
   await page.getByRole('textbox', { name: 'Reason' }).fill('Ticket WM-1042 locker camera');
   await page.getByRole('button', { name: 'Start read-only view' }).click();
   await expect(page).toHaveURL(/\/dashboard/);
@@ -40,10 +41,13 @@ test('support agent can "view as" a tenant read-only (audited)', async ({ page }
   await expect(page.getByRole('button', { name: /OK, seen/ })).toHaveCount(0);
   // the BFF rejects writes even if forced from the browser
   const status = await page.evaluate(async () => {
-    const r = await fetch('/api/v1/alerts/00000000-0000-4000-8008-000000000001/ack', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'ack' }) });
+    const r = await fetch('/api/v1/alerts/00000000-0000-4000-8008-000000000001/ack', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) });
     return r.status;
   });
   expect(status).toBe(403);
   await page.getByRole('button', { name: 'End view-as' }).click();
   await expect(page).toHaveURL(/\/admin$/);
+  // the impersonation start is in the tenant's audit trail
+  await page.goto('/admin/audit');
+  await expect(page.getByRole('cell', { name: 'support.impersonation.start', exact: true }).first()).toBeVisible();
 });

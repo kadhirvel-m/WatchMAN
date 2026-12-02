@@ -2,8 +2,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocale, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
-import { Download } from 'lucide-react';
-import { api, resourceUrl } from '@/lib/api/client';
+import { api } from '@/lib/api/client';
+import type { Invoice, Plan, Subscription } from '@/lib/api/types';
+import { pickLocale } from '@/lib/api/json';
 import { PageHeader } from '@/components/common/page-header';
 import { QueryView, useErrorMessage } from '@/components/common/states';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -16,7 +17,21 @@ import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { useMe } from '@/components/common/me-context';
 import { formatPaise } from '@/lib/utils';
 
-const TIERS = [7, 30, 90];
+/** retention_days tiers allowed by PATCH /subscriptions/{id}. */
+const TIERS = [30, 90, 365] as const;
+
+interface BillingData {
+  sub: Subscription;
+  plan: Plan | undefined;
+  invoices: Invoice[];
+}
+
+export function InvoiceStatus({ status }: { status: string | null | undefined }) {
+  const t = useTranslations('billing');
+  const s = status ?? 'draft';
+  const tone = s === 'paid' ? 'success' : s === 'overdue' ? 'danger' : s === 'void' || s === 'draft' ? 'neutral' : 'warning';
+  return <Badge tone={tone}>{t.has(`invoiceStatus.${s}`) ? t(`invoiceStatus.${s}`) : s}</Badge>;
+}
 
 export function BillingView() {
   const t = useTranslations('billing');
@@ -24,11 +39,18 @@ export function BillingView() {
   const { can } = useMe();
   const qc = useQueryClient();
   const errMsg = useErrorMessage();
-  const sub = useQuery({ queryKey: ['subscription'], queryFn: api.subscription });
+  const sub = useQuery({
+    queryKey: ['subscription'],
+    queryFn: async (): Promise<BillingData | undefined> => {
+      const [subs, plans, invoices] = await Promise.all([api.subscriptions(), api.plans(), api.invoices({ limit: 24 })]);
+      const current = subs.items.find((x) => x.status !== 'cancelled') ?? subs.items[0];
+      return current ? { sub: current, plan: plans.items.find((p) => p.id === current.plan_id), invoices: invoices.items } : undefined;
+    },
+  });
   const change = useMutation({
-    mutationFn: api.changeRetention,
-    onSuccess: (s) => {
-      qc.setQueryData(['subscription'], s);
+    mutationFn: (days: (typeof TIERS)[number]) => api.updateSubscription(sub.data?.sub.id ?? '', { retention_days: days }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['subscription'] });
       toast.success(t('retentionChanged'));
     },
     onError: (e) => toast.error(errMsg(e)),
@@ -37,18 +59,23 @@ export function BillingView() {
     <>
       <PageHeader title={t('title')} description={t('subtitle')} />
       <QueryView query={sub} rows={5}>
-        {(s) => (
+        {({ sub: s, plan, invoices }) => {
+          const notice = s.status === 'past_due' || s.grace_until ? 'grace' : s.status === 'paused' || s.status === 'read_only' ? s.status : null;
+          const autopay = s.mandate_status === 'active' ? 'active' : s.mandate_status === 'failed' ? 'failed' : s.mandate_status ? 'pending' : 'none';
+          const price = plan?.price_paise ?? 0;
+          const qty = s.quantity ?? 0;
+          return (
           <div className="grid gap-5">
-            {s.status !== 'active' ? (
+            {notice ? (
               <p role="alert" className="rounded-md border border-warning/40 bg-warning-bg p-3 text-sm text-warning">
-                {t(`statusNotice.${s.status}`)} {s.grace_until ? <Time value={s.grace_until} mode="date" /> : null}
+                {t(`statusNotice.${notice}`)} {s.grace_until ? <Time value={s.grace_until} mode="date" /> : null}
               </p>
             ) : null}
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              <Stat label={t('plan')} value={s.plan.name} hint={t('perCamera', { price: formatPaise(s.plan.price_paise_per_camera_month, locale) })} />
-              <Stat label={t('cameras')} value={s.cameras} hint={t('monthly', { amount: formatPaise(s.plan.price_paise_per_camera_month * s.cameras, locale) })} />
-              <Stat label={t('retention')} value={t('days', { n: s.retention_days })} />
-              <Stat label={t('autopay')} value={t(`autopayStatus.${s.autopay.status}`)} tone={s.autopay.status === 'active' ? 'good' : s.autopay.status === 'failed' ? 'bad' : 'warn'} hint={s.autopay.vpa_masked ?? undefined} />
+              <Stat label={t('plan')} value={pickLocale(plan?.name, locale) || '—'} hint={t('perCamera', { price: formatPaise(price, locale) })} />
+              <Stat label={t('cameras')} value={qty} hint={t('monthly', { amount: formatPaise(price * qty, locale) })} />
+              <Stat label={t('retention')} value={t('days', { n: s.retention_days ?? 0 })} />
+              <Stat label={t('autopay')} value={t(`autopayStatus.${autopay}`)} tone={autopay === 'active' ? 'good' : autopay === 'failed' ? 'bad' : 'warn'} hint={s.mandate_ref ?? undefined} />
             </div>
             <div className="grid gap-5 lg:grid-cols-2">
               <Card>
@@ -56,13 +83,13 @@ export function BillingView() {
                 <CardContent>
                   <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
                     <dt className="text-muted-foreground">{t('mandate')}</dt>
-                    <dd><Badge tone={s.autopay.status === 'active' ? 'success' : s.autopay.status === 'failed' ? 'danger' : 'warning'}>{t(`autopayStatus.${s.autopay.status}`)}</Badge></dd>
+                    <dd><Badge tone={autopay === 'active' ? 'success' : autopay === 'failed' ? 'danger' : 'warning'}>{t(`autopayStatus.${autopay}`)}</Badge></dd>
                     <dt className="text-muted-foreground">{t('vpa')}</dt>
-                    <dd className="tabular">{s.autopay.vpa_masked ?? '—'}</dd>
+                    <dd className="tabular">{s.mandate_ref ?? '—'}</dd>
                     <dt className="text-muted-foreground">{t('nextDebit')}</dt>
-                    <dd><Time value={s.autopay.next_debit_at} mode="date" /></dd>
+                    <dd><Time value={s.current_period_end ?? null} mode="date" /></dd>
                     <dt className="text-muted-foreground">{t('maxAmount')}</dt>
-                    <dd className="tabular">{s.autopay.max_amount_paise ? formatPaise(s.autopay.max_amount_paise, locale) : '—'}</dd>
+                    <dd className="tabular">{s.mandate_max_paise ? formatPaise(s.mandate_max_paise, locale) : '—'}</dd>
                   </dl>
                 </CardContent>
               </Card>
@@ -79,9 +106,9 @@ export function BillingView() {
                           key={d}
                           trigger={<Button variant="outline" aria-pressed="false">{t('days', { n: d })}</Button>}
                           title={t('changeRetentionTitle', { n: d })}
-                          description={d < s.retention_days ? t('reduceWarning') : t('increaseNote')}
+                          description={d < (s.retention_days ?? 0) ? t('reduceWarning') : t('increaseNote')}
                           confirmLabel={t('confirmChange')}
-                          destructive={d < s.retention_days}
+                          destructive={d < (s.retention_days ?? 0)}
                           onConfirm={() => change.mutateAsync(d)}
                         />
                       ) : (
@@ -93,28 +120,22 @@ export function BillingView() {
               </Card>
             </div>
             <Table label={t('invoices')}>
-              <THead><TR><TH>{t('number')}</TH><TH>{t('period')}</TH><TH className="text-end">{t('amount')}</TH><TH className="text-end">{t('gst')}</TH><TH>{t('status')}</TH><TH><span className="sr-only">{t('download')}</span></TH></TR></THead>
+              <THead><TR><TH>{t('number')}</TH><TH>{t('period')}</TH><TH className="text-end">{t('amount')}</TH><TH className="text-end">{t('gst')}</TH><TH>{t('status')}</TH></TR></THead>
               <TBody>
-                {s.invoices.map((i) => (
+                {invoices.map((i) => (
                   <TR key={i.id}>
                     <TD className="tabular">{i.number}</TD>
-                    <TD className="tabular">{i.period}</TD>
-                    <TD className="tabular text-end">{formatPaise(i.amount_paise, locale)}</TD>
-                    <TD className="tabular text-end">{formatPaise(i.gst_paise, locale)}</TD>
-                    <TD><Badge tone={i.status === 'paid' ? 'success' : i.status === 'overdue' ? 'danger' : 'warning'}>{t(`invoiceStatus.${i.status}`)}</Badge></TD>
-                    <TD className="text-end">
-                      {resourceUrl(i.pdf_path) ? (
-                        <Button size="sm" variant="ghost" asChild>
-                          <a href={resourceUrl(i.pdf_path)!} download aria-label={t('downloadInvoice', { n: i.number })}><Download aria-hidden /></a>
-                        </Button>
-                      ) : null}
-                    </TD>
+                    <TD className="tabular">{i.period_start?.slice(0, 7) ?? '—'}</TD>
+                    <TD className="tabular text-end">{formatPaise(i.total_paise ?? 0, locale)}</TD>
+                    <TD className="tabular text-end">{formatPaise((i.cgst_paise ?? 0) + (i.sgst_paise ?? 0) + (i.igst_paise ?? 0), locale)}</TD>
+                    <TD><InvoiceStatus status={i.status} /></TD>
                   </TR>
                 ))}
               </TBody>
             </Table>
           </div>
-        )}
+          );
+        }}
       </QueryView>
     </>
   );

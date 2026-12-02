@@ -1,13 +1,21 @@
-/* Mock fixtures: deterministic demo data used by MSW handlers (NEXT_PUBLIC_WM_MOCK=1) and tests. */
+/**
+ * Mock fixtures: deterministic demo data for the MSW gateway (NEXT_PUBLIC_WM_MOCK=1) and tests.
+ *
+ * Every row is typed with the generated OpenAPI schemas (src/lib/api/types.ts → generated.ts), so the
+ * fixtures cannot drift from contracts/openapi.yaml at compile time; src/mocks/contract.test.ts also
+ * validates every mocked response against the spec's JSON Schemas at test time.
+ */
 import type * as T from '@/lib/api/types';
+import { toJson } from '@/lib/api/json';
 import { BUILTIN_ROLE_PERMISSIONS, type BuiltinRole } from '@/lib/rbac/permissions';
+import { GATEWAY_PERMISSION_MAP } from '@/lib/rbac/gateway-adapter';
 
-export const id = (group: number, n: number) =>
-  `00000000-0000-4000-8${String(group).padStart(3, '0')}-${String(n).padStart(12, '0')}`;
+export const id = (group: number, n: number) => `00000000-0000-4000-8${String(group).padStart(3, '0')}-${String(n).padStart(12, '0')}`;
 
 export const MOCK_PASSWORD = 'WatchMAN@demo1';
 export const MOCK_OTP = '123456';
 
+/** Mock-only identity record (stands in for Supabase auth.users + profiles + memberships). */
 export interface MockUser {
   id: string;
   email: string;
@@ -16,6 +24,7 @@ export interface MockUser {
   role: BuiltinRole;
   tenant_id: string | null;
   dealer_id: string | null;
+  locale: T.Locale;
 }
 
 export const TENANT_LAKSHMI = id(1, 1);
@@ -23,514 +32,584 @@ export const TENANT_KAVERI = id(1, 2);
 export const TENANT_MURUGAN = id(1, 3);
 export const TENANT_FREIGHT = id(1, 4);
 export const DEALER_SECURETECH = id(2, 1);
+export const SITE_TNAGAR = id(3, 1);
+export const SITE_MYLAPORE = id(3, 2);
+export const SITE_PEELAMEDU = id(3, 3);
+export const SITE_HOSUR = id(3, 4);
 
 export const MOCK_USERS: MockUser[] = [
-  { id: id(9, 1), email: 'admin@watchman.in', phone: '+919800000001', full_name: 'Arun Kumar', role: 'super_admin', tenant_id: null, dealer_id: null },
-  { id: id(9, 2), email: 'support@watchman.in', phone: '+919800000002', full_name: 'Divya R', role: 'support_agent', tenant_id: null, dealer_id: null },
-  { id: id(9, 3), email: 'ops@watchman.in', phone: '+919800000003', full_name: 'Karthik S', role: 'ops_engineer', tenant_id: null, dealer_id: null },
-  { id: id(9, 4), email: 'owner@lakshmijewellers.in', phone: '+919876543210', full_name: 'Lakshmi Narayanan', role: 'tenant_owner', tenant_id: TENANT_LAKSHMI, dealer_id: null },
-  { id: id(9, 5), email: 'manager@lakshmijewellers.in', phone: '+919876543211', full_name: 'Senthil M', role: 'site_manager', tenant_id: TENANT_LAKSHMI, dealer_id: null },
-  { id: id(9, 6), email: 'viewer@lakshmijewellers.in', phone: '+919876543212', full_name: 'Priya V', role: 'viewer', tenant_id: TENANT_LAKSHMI, dealer_id: null },
-  { id: id(9, 7), email: 'auditor@lakshmijewellers.in', phone: '+919876543213', full_name: 'Ravi Auditor', role: 'auditor', tenant_id: TENANT_LAKSHMI, dealer_id: null },
-  { id: id(9, 8), email: 'owner@kaveri-logistics.in', phone: '+919876543214', full_name: 'Murali Kaveri', role: 'tenant_owner', tenant_id: TENANT_KAVERI, dealer_id: null },
-  { id: id(9, 9), email: 'dealer@securetech.in', phone: '+919876543215', full_name: 'Ganesh SecureTech', role: 'dealer_admin', tenant_id: null, dealer_id: DEALER_SECURETECH },
-  { id: id(9, 10), email: 'tech@watchman.in', phone: '+919876543216', full_name: 'Bala Technician', role: 'technician', tenant_id: null, dealer_id: null },
+  { id: id(9, 1), email: 'admin@watchman.in', phone: '+919800000001', full_name: 'Arun Kumar', role: 'super_admin', tenant_id: null, dealer_id: null, locale: 'en' },
+  { id: id(9, 2), email: 'support@watchman.in', phone: '+919800000002', full_name: 'Divya R', role: 'support_agent', tenant_id: null, dealer_id: null, locale: 'en' },
+  { id: id(9, 3), email: 'ops@watchman.in', phone: '+919800000003', full_name: 'Karthik S', role: 'ops_engineer', tenant_id: null, dealer_id: null, locale: 'en' },
+  { id: id(9, 4), email: 'owner@lakshmijewellers.in', phone: '+919876543210', full_name: 'Lakshmi Narayanan', role: 'tenant_owner', tenant_id: TENANT_LAKSHMI, dealer_id: null, locale: 'ta' },
+  { id: id(9, 5), email: 'manager@lakshmijewellers.in', phone: '+919876543211', full_name: 'Senthil M', role: 'site_manager', tenant_id: TENANT_LAKSHMI, dealer_id: null, locale: 'en' },
+  { id: id(9, 6), email: 'viewer@lakshmijewellers.in', phone: '+919876543212', full_name: 'Priya V', role: 'viewer', tenant_id: TENANT_LAKSHMI, dealer_id: null, locale: 'ta' },
+  { id: id(9, 7), email: 'auditor@lakshmijewellers.in', phone: '+919876543213', full_name: 'Ravi Auditor', role: 'auditor', tenant_id: TENANT_LAKSHMI, dealer_id: null, locale: 'en' },
+  { id: id(9, 8), email: 'owner@kaveri-logistics.in', phone: '+919876543214', full_name: 'Murali Kaveri', role: 'tenant_owner', tenant_id: TENANT_KAVERI, dealer_id: null, locale: 'en' },
+  { id: id(9, 9), email: 'dealer@securetech.in', phone: '+919876543215', full_name: 'Ganesh SecureTech', role: 'dealer_admin', tenant_id: null, dealer_id: DEALER_SECURETECH, locale: 'en' },
+  { id: id(9, 10), email: 'tech@watchman.in', phone: '+919876543216', full_name: 'Bala Technician', role: 'technician', tenant_id: null, dealer_id: null, locale: 'ta' },
 ];
+
+/** Gateway permission keys (services/gateway/internal/domain/permissions_gen.go). */
+export const PERMISSION_CATALOG: T.PermissionInfo[] = [
+  'ai_config:manage', 'ai_config:read', 'ai_usage:read', 'alert:ack', 'alert:manage', 'alert:read', 'alert_policy:read', 'alert_policy:write',
+  'api_key:manage', 'api_key:read', 'assistant:use', 'attendance:read', 'attendance:write', 'audit:read', 'billing:manage', 'billing:read',
+  'camera:credentials_write', 'camera:live_view', 'camera:read', 'camera:write', 'clip:export', 'clip:read', 'clip:request', 'commission:manage',
+  'commission:read', 'config:read', 'config:rollback', 'connector:read', 'connector:write', 'conversation:read', 'data_request:create',
+  'data_request:process', 'data_request:read', 'dealer:manage_tenants', 'dealer:read', 'dealer:write', 'emergency:read', 'emergency:trigger',
+  'erp_record:read', 'event:export', 'event:read', 'evidence:create', 'evidence:read', 'face_template:delete', 'face_template:write',
+  'feature_flag:manage', 'feature_flag:read', 'incident:read', 'incident:write', 'integration:read', 'integration:run', 'integration:write',
+  'legal_hold:manage', 'legal_hold:read', 'maintenance:read', 'maintenance:write', 'member:manage', 'member:read', 'notification:read',
+  'pii:read', 'plan:manage', 'platform:impersonate', 'platform:ops', 'report:read', 'retention:manage', 'retention:read', 'role:manage',
+  'role:read', 'rule:read', 'rule:write', 'rule_catalog:write', 'schedule:read', 'schedule:write', 'site:read', 'site:write', 'staff:read',
+  'staff:write', 'staff_consent:read', 'staff_consent:write', 'support_ticket:create', 'support_ticket:manage', 'support_ticket:read',
+  'survey:read', 'survey:write', 'tenant:create', 'tenant:delete', 'tenant:read', 'tenant:suspend', 'tenant:write', 'vehicle:read', 'zone:read', 'zone:write',
+].map((Key) => ({ Key, PlatformOnly: /^(platform|plan|tenant:create|tenant:delete|tenant:suspend|feature_flag:manage|ai_config:manage|billing:manage|retention:manage|rule_catalog|support_ticket:manage|commission:manage|dealer:manage)/.test(Key), Sensitive: /credentials|live_view|clip|pii|audit|event:|evidence|face|consent|data_request|api_key:manage|impersonate|legal_hold:manage|conversation/.test(Key) }));
+
+/** Built-in role → gateway permission keys (mirrors supabase reference_rbac seeds via the UI catalogue). */
+export function gatewayPermissionsForRole(role: BuiltinRole): string[] {
+  const out = new Set<string>();
+  for (const p of BUILTIN_ROLE_PERMISSIONS[role]) for (const g of GATEWAY_PERMISSION_MAP[p]) out.add(g);
+  if (role === 'tenant_owner' || role === 'tenant_admin') ['config:read', 'config:rollback', 'schedule:read', 'evidence:read', 'tenant:read', 'role:read', 'vehicle:read', 'attendance:read', 'legal_hold:read', 'integration:run', 'staff_consent:read', 'face_template:delete', 'face_template:write'].forEach((g) => out.add(g));
+  if (role === 'site_manager') ['config:read', 'config:rollback', 'schedule:read', 'evidence:read', 'vehicle:read', 'attendance:read'].forEach((g) => out.add(g));
+  if (role === 'viewer' || role === 'auditor') ['config:read', 'vehicle:read'].forEach((g) => out.add(g));
+  if (role === 'super_admin') PERMISSION_CATALOG.forEach((p) => out.add(p.Key));
+  if (role === 'support_agent' || role === 'ops_engineer') ['tenant:read', 'support_ticket:read', 'incident:read', 'maintenance:read', 'ai_usage:read', 'feature_flag:read', 'audit:read'].forEach((g) => out.add(g));
+  if (role === 'ops_engineer') ['maintenance:write', 'emergency:trigger', 'emergency:read'].forEach((g) => out.add(g));
+  if (role === 'dealer_admin' || role === 'dealer_agent') ['dealer:read', 'tenant:read', 'tenant:create'].forEach((g) => out.add(g));
+  return [...out].sort();
+}
 
 const minutesAgo = (now: number, m: number) => new Date(now - m * 60_000).toISOString();
 const minutesAhead = (now: number, m: number) => new Date(now + m * 60_000).toISOString();
+const L = (en: string, ta: string) => toJson({ en, ta });
+const sha = (seed: string) => Array.from({ length: 64 }, (_, i) => '0123456789abcdef'[(seed.charCodeAt(i % seed.length) + i * 7) % 16]).join('');
 
-const L = (en: string, ta: string): T.Localized => ({ en, ta });
+// ---------------------------------------------------------------------------
+// Rule catalogue (rule_definitions). threshold_schema carries bilingual titles for the form.
+// ---------------------------------------------------------------------------
+interface ParamDef {
+  type: 'number' | 'integer' | 'boolean' | 'string';
+  title: { en: string; ta: string };
+  minimum?: number;
+  maximum?: number;
+  default: number | boolean | string;
+  unit?: 's' | 'min' | 'h' | 'count' | 'pct';
+  enum?: string[];
+}
+function rd(
+  ruleId: string, name: [string, string], description: [string, string], severity: T.Severity, zoneKinds: T.ZoneKind[], phase: 'v1' | 'v1.5' | 'v2',
+  verify: boolean, params: Record<string, ParamDef>, required: string[] = [], cooldown = 300, schedule: 'always' | 'business_hours' | 'after_hours' = 'always',
+): T.RuleDefinition {
+  const [vertical] = ruleId.split('.');
+  return {
+    id: ruleId, pack: ruleId.split('.').slice(0, 2).join('.'), vertical, name: L(...name), description: L(...description), logic: description[0],
+    default_severity: severity, default_cooldown_s: cooldown, default_schedule_kind: schedule, required_zone_kinds: zoneKinds, required_camera_kinds: [],
+    default_thresholds: toJson(Object.fromEntries(Object.entries(params).map(([k, p]) => [k, p.default]))),
+    threshold_schema: toJson({ type: 'object', properties: params, required }),
+    verification_default: toJson(verify ? { mode: 'vlm', min_score: 0.6, frames: 6 } : { mode: 'none' }),
+    requires_erp: false, requires_consent: ruleId.includes('attendance'), emits_alert: !ruleId.includes('footfall'), phase, difficulty: 'medium', enabled: true, version: 1,
+    created_at: '2026-11-01T00:00:00.000Z', updated_at: '2026-11-01T00:00:00.000Z',
+  };
+}
+const t = (en: string, ta: string) => ({ en, ta });
 
 export const RULE_DEFINITIONS: T.RuleDefinition[] = [
-  {
-    id: 'jewellery.security.mask_at_entry', pack: 'jewellery.security', vertical: 'jewellery',
-    name: L('Helmet / mask at entry', 'நுழைவில் ஹெல்மெட் / முகமூடி'),
-    description: L('Covered face detected in the door zone during business hours.', 'வணிக நேரத்தில் கதவுப் பகுதியில் மூடிய முகம் கண்டறியப்பட்டது.'),
-    default_severity: 'high', zone_kinds: ['door'], phase: 'v1', requires_verification: true,
-    params_schema: { type: 'object', properties: {
-      min_confidence: { type: 'number', title: L('Minimum confidence', 'குறைந்தபட்ச நம்பகத்தன்மை'), minimum: 0.3, maximum: 0.99, default: 0.7 },
-      dwell_s: { type: 'integer', title: L('Seconds in zone', 'பகுதியில் விநாடிகள்'), minimum: 1, maximum: 60, default: 3, unit: 's' },
-    }, required: ['min_confidence'] },
-  },
-  {
-    id: 'jewellery.security.after_hours_intrusion', pack: 'jewellery.security', vertical: 'jewellery',
-    name: L('After-hours intrusion', 'வேலை நேரத்திற்குப் பின் ஊடுருவல்'),
-    description: L('Person detected in any zone outside configured hours.', 'அமைக்கப்பட்ட நேரத்திற்கு வெளியே ஒருவர் கண்டறியப்பட்டார்.'),
-    default_severity: 'critical', zone_kinds: ['counter', 'safe', 'door', 'restricted'], phase: 'v1', requires_verification: true,
-    params_schema: { type: 'object', properties: {
-      min_persons: { type: 'integer', title: L('Minimum people', 'குறைந்தபட்ச நபர்கள்'), minimum: 1, maximum: 10, default: 1, unit: 'count' },
-    } },
-  },
-  {
-    id: 'jewellery.security.safe_opened', pack: 'jewellery.security', vertical: 'jewellery',
-    name: L('Safe / locker opening', 'பெட்டகம் / லாக்கர் திறப்பு'),
-    description: L('Person in the safe zone with door-state change; alert outside allowed hours.', 'பெட்டகப் பகுதியில் கதவு நிலை மாற்றம்; அனுமதி நேரத்திற்கு வெளியே எச்சரிக்கை.'),
-    default_severity: 'high', zone_kinds: ['safe'], phase: 'v1', requires_verification: false,
-    params_schema: { type: 'object', properties: {
-      log_only_in_hours: { type: 'boolean', title: L('Only log during allowed hours', 'அனுமதி நேரத்தில் பதிவு மட்டும்'), default: true },
-    } },
-  },
-  {
-    id: 'jewellery.counter.tray_out_too_long', pack: 'jewellery.counter', vertical: 'jewellery',
-    name: L('Tray out too long', 'தட்டு நீண்ட நேரம் வெளியே'),
-    description: L('Tray on the counter longer than the configured minutes.', 'அமைக்கப்பட்ட நிமிடங்களுக்கு மேல் தட்டு கவுண்டரில் உள்ளது.'),
-    default_severity: 'high', zone_kinds: ['counter'], phase: 'v1', requires_verification: true,
-    params_schema: { type: 'object', properties: {
-      max_minutes: { type: 'integer', title: L('Maximum minutes', 'அதிகபட்ச நிமிடங்கள்'), minimum: 1, maximum: 120, default: 10, unit: 'min' },
-    }, required: ['max_minutes'] },
-  },
-  {
-    id: 'jewellery.counter.customer_alone_with_tray', pack: 'jewellery.counter', vertical: 'jewellery',
-    name: L('Customer alone with open tray', 'திறந்த தட்டுடன் வாடிக்கையாளர் தனியாக'),
-    description: L('Tray present, customer side occupied and staff zone empty.', 'தட்டு உள்ளது, வாடிக்கையாளர் பக்கம் நிரம்பியுள்ளது, ஊழியர் பகுதி காலியாக உள்ளது.'),
-    default_severity: 'critical', zone_kinds: ['counter', 'staff', 'customer'], phase: 'v1', requires_verification: true,
-    params_schema: { type: 'object', properties: {
-      max_seconds: { type: 'integer', title: L('Seconds alone', 'தனியாக விநாடிகள்'), minimum: 5, maximum: 600, default: 20, unit: 's' },
-    } },
-  },
-  {
-    id: 'jewellery.counter.unattended', pack: 'jewellery.counter', vertical: 'jewellery',
-    name: L('Counter unattended', 'கவுண்டர் கவனிப்பின்றி'),
-    description: L('Staff zone empty during business hours.', 'வணிக நேரத்தில் ஊழியர் பகுதி காலியாக உள்ளது.'),
-    default_severity: 'medium', zone_kinds: ['staff'], phase: 'v1', requires_verification: false,
-    params_schema: { type: 'object', properties: {
-      max_minutes: { type: 'integer', title: L('Maximum minutes', 'அதிகபட்ச நிமிடங்கள்'), minimum: 1, maximum: 60, default: 5, unit: 'min' },
-    } },
-  },
-  {
-    id: 'jewellery.staff.phone_use', pack: 'jewellery.staff', vertical: 'jewellery',
-    name: L('Phone use at counter', 'கவுண்டரில் கைப்பேசி பயன்பாடு'),
-    description: L('Staff using a phone in the staff zone for too long.', 'ஊழியர் பகுதியில் நீண்ட நேரம் கைப்பேசி பயன்பாடு.'),
-    default_severity: 'low', zone_kinds: ['staff'], phase: 'v1', requires_verification: false,
-    params_schema: { type: 'object', properties: {
-      max_seconds: { type: 'integer', title: L('Seconds', 'விநாடிகள்'), minimum: 10, maximum: 900, default: 60, unit: 's' },
-    } },
-  },
-  {
-    id: 'jewellery.sales.footfall', pack: 'jewellery.sales', vertical: 'jewellery',
-    name: L('Footfall counting', 'வருகை எண்ணிக்கை'),
-    description: L('Line-crossing count at the door, by hour.', 'கதவில் கோடு கடக்கும் எண்ணிக்கை, மணிநேர வாரியாக.'),
-    default_severity: 'info', zone_kinds: ['door'], phase: 'v1', requires_verification: false,
-    params_schema: { type: 'object', properties: {
-      direction: { type: 'string', title: L('Entry direction', 'நுழைவு திசை'), default: 'up', enum: ['up', 'down', 'left', 'right'] },
-    } },
-  },
-  {
-    id: 'logistics.gate.anpr', pack: 'logistics.gate', vertical: 'logistics',
-    name: L('Number-plate gate ledger', 'எண் பலகை வாயில் பதிவேடு'),
-    description: L('Reads Indian plates at the gate and pairs entry/exit.', 'வாயிலில் இந்திய எண் பலகைகளைப் படித்து நுழைவு/வெளியேற்றத்தை இணைக்கிறது.'),
-    default_severity: 'info', zone_kinds: ['gate'], phase: 'v1', requires_verification: false,
-    params_schema: { type: 'object', properties: {
-      flag_unknown: { type: 'boolean', title: L('Flag trucks not in ERP / e-way bill', 'ERP / இ-வே பில்லில் இல்லாத லாரிகளைக் குறி'), default: true },
-      min_ocr_confidence: { type: 'number', title: L('Minimum OCR confidence', 'குறைந்தபட்ச OCR நம்பகத்தன்மை'), minimum: 0.5, maximum: 0.99, default: 0.8 },
-    } },
-  },
-  {
-    id: 'logistics.gate.detention', pack: 'logistics.gate', vertical: 'logistics',
-    name: L('Detention over limit', 'அனுமதி நேரத்தை மீறிய தங்கல்'),
-    description: L('Truck on site longer than N hours.', 'N மணிநேரத்துக்கு மேல் லாரி வளாகத்தில் உள்ளது.'),
-    default_severity: 'medium', zone_kinds: ['gate'], phase: 'v1', requires_verification: false,
-    params_schema: { type: 'object', properties: {
-      max_hours: { type: 'number', title: L('Maximum hours', 'அதிகபட்ச மணிநேரம்'), minimum: 0.5, maximum: 72, default: 4, unit: 'h' },
-    }, required: ['max_hours'] },
-  },
-  {
-    id: 'logistics.dock.idle_with_truck', pack: 'logistics.dock', vertical: 'logistics',
-    name: L('Idle dock with truck waiting', 'லாரி காத்திருக்கும் செயலற்ற டாக்'),
-    description: L('Truck present but no loading activity.', 'லாரி உள்ளது ஆனால் ஏற்றுதல் செயல்பாடு இல்லை.'),
-    default_severity: 'medium', zone_kinds: ['dock'], phase: 'v1', requires_verification: false,
-    params_schema: { type: 'object', properties: {
-      max_idle_minutes: { type: 'integer', title: L('Idle minutes', 'செயலற்ற நிமிடங்கள்'), minimum: 5, maximum: 240, default: 20, unit: 'min' },
-    } },
-  },
-  {
-    id: 'logistics.safety.fire_smoke', pack: 'logistics.safety', vertical: 'logistics',
-    name: L('Fire / smoke', 'தீ / புகை'),
-    description: L('Fire or smoke detected and verified; always high priority.', 'தீ அல்லது புகை கண்டறியப்பட்டு சரிபார்க்கப்பட்டது; எப்போதும் உயர் முன்னுரிமை.'),
-    default_severity: 'critical', zone_kinds: [], phase: 'v1', requires_verification: true,
-    params_schema: { type: 'object', properties: {
-      min_confidence: { type: 'number', title: L('Minimum confidence', 'குறைந்தபட்ச நம்பகத்தன்மை'), minimum: 0.3, maximum: 0.99, default: 0.6 },
-    } },
-  },
-  {
-    id: 'logistics.safety.ppe', pack: 'logistics.safety', vertical: 'logistics',
-    name: L('PPE missing (vest / helmet)', 'பாதுகாப்பு உடை இல்லை (வேஸ்ட் / ஹெல்மெட்)'),
-    description: L('Person without vest or helmet in a PPE zone.', 'PPE பகுதியில் வேஸ்ட் அல்லது ஹெல்மெட் இல்லாத நபர்.'),
-    default_severity: 'medium', zone_kinds: ['dock', 'restricted'], phase: 'v1', requires_verification: false,
-    params_schema: { type: 'object', properties: {
-      require_helmet: { type: 'boolean', title: L('Require helmet', 'ஹெல்மெட் தேவை'), default: true },
-      require_vest: { type: 'boolean', title: L('Require vest', 'வேஸ்ட் தேவை'), default: true },
-    } },
-  },
-  {
-    id: 'platform.health.camera_tamper', pack: 'platform.health', vertical: 'platform',
-    name: L('Camera tamper', 'கேமரா சேதப்படுத்தல்'),
-    description: L('Covered, blurred, blacked-out or moved view.', 'மூடப்பட்ட, மங்கலான, கருமையான அல்லது நகர்த்தப்பட்ட காட்சி.'),
-    default_severity: 'high', zone_kinds: [], phase: 'v1', requires_verification: false,
-    params_schema: { type: 'object', properties: {
-      sensitivity: { type: 'string', title: L('Sensitivity', 'உணர்திறன்'), default: 'medium', enum: ['low', 'medium', 'high'] },
-    } },
-  },
-  {
-    id: 'platform.health.site_offline', pack: 'platform.health', vertical: 'platform',
-    name: L('Site / DVR offline', 'தளம் / DVR இணைப்பில் இல்லை'),
-    description: L('Stream lost for more than 2 minutes.', '2 நிமிடங்களுக்கு மேல் ஸ்ட்ரீம் இழப்பு.'),
-    default_severity: 'high', zone_kinds: [], phase: 'v1', requires_verification: false,
-    params_schema: { type: 'object', properties: {
-      offline_minutes: { type: 'integer', title: L('Minutes before alert', 'எச்சரிக்கைக்கு முன் நிமிடங்கள்'), minimum: 2, maximum: 60, default: 2, unit: 'min' },
-    } },
-  },
+  rd('jewellery.security.covered_face_entry', ['Helmet / mask at entry', 'நுழைவில் ஹெல்மெட் / முகமூடி'], ['Covered face detected in the door zone during business hours.', 'வணிக நேரத்தில் கதவுப் பகுதியில் மூடிய முகம் கண்டறியப்பட்டது.'], 'high', ['entrance'], 'v1', true, {
+    min_confidence: { type: 'number', title: t('Minimum confidence', 'குறைந்தபட்ச நம்பகத்தன்மை'), minimum: 0.3, maximum: 0.99, default: 0.7 },
+    min_duration_s: { type: 'integer', title: t('Seconds in zone', 'பகுதியில் விநாடிகள்'), minimum: 1, maximum: 60, default: 3, unit: 's' },
+  }, ['min_confidence'], 120, 'business_hours'),
+  rd('jewellery.security.after_hours_intrusion', ['After-hours intrusion', 'வேலை நேரத்திற்குப் பின் ஊடுருவல்'], ['Person detected in any zone outside configured hours.', 'அமைக்கப்பட்ட நேரத்திற்கு வெளியே ஒருவர் கண்டறியப்பட்டார்.'], 'critical', [], 'v1', true, {
+    min_persons: { type: 'integer', title: t('Minimum people', 'குறைந்தபட்ச நபர்கள்'), minimum: 1, maximum: 10, default: 1, unit: 'count' },
+  }, [], 300, 'after_hours'),
+  rd('jewellery.security.safe_opening', ['Safe / locker opening', 'பெட்டகம் / லாக்கர் திறப்பு'], ['Person in the safe zone with door-state change; alert outside allowed hours.', 'பெட்டகப் பகுதியில் கதவு நிலை மாற்றம்; அனுமதி நேரத்திற்கு வெளியே எச்சரிக்கை.'], 'high', ['safe'], 'v1', false, {
+    log_all: { type: 'boolean', title: t('Log every opening', 'ஒவ்வொரு திறப்பையும் பதிவு செய்'), default: true },
+  }, [], 60),
+  rd('jewellery.counter.tray_out_too_long', ['Tray out too long', 'தட்டு நீண்ட நேரம் வெளியே'], ['Tray on the counter longer than the configured minutes.', 'அமைக்கப்பட்ட நிமிடங்களுக்கு மேல் தட்டு கவுண்டரில் உள்ளது.'], 'high', ['counter_surface'], 'v1', true, {
+    max_minutes: { type: 'integer', title: t('Maximum minutes', 'அதிகபட்ச நிமிடங்கள்'), minimum: 1, maximum: 120, default: 10, unit: 'min' },
+  }, ['max_minutes'], 600, 'business_hours'),
+  rd('jewellery.counter.customer_alone_with_tray', ['Customer alone with open tray', 'திறந்த தட்டுடன் வாடிக்கையாளர் தனியாக'], ['Tray present, customer side occupied and staff zone empty.', 'தட்டு உள்ளது, வாடிக்கையாளர் பக்கம் நிரம்பியுள்ளது, ஊழியர் பகுதி காலியாக உள்ளது.'], 'critical', ['counter_surface', 'counter_staff', 'counter_customer'], 'v1', true, {
+    max_seconds: { type: 'integer', title: t('Seconds alone', 'தனியாக விநாடிகள்'), minimum: 5, maximum: 600, default: 20, unit: 's' },
+  }, [], 120, 'business_hours'),
+  rd('jewellery.counter.unattended', ['Counter unattended', 'கவுண்டர் கவனிப்பின்றி'], ['Staff zone empty during business hours.', 'வணிக நேரத்தில் ஊழியர் பகுதி காலியாக உள்ளது.'], 'medium', ['counter_staff'], 'v1', false, {
+    max_minutes: { type: 'integer', title: t('Maximum minutes', 'அதிகபட்ச நிமிடங்கள்'), minimum: 1, maximum: 60, default: 5, unit: 'min' },
+  }, [], 600, 'business_hours'),
+  rd('jewellery.staff.phone_use', ['Phone use at counter', 'கவுண்டரில் கைப்பேசி பயன்பாடு'], ['Staff using a phone in the staff zone for too long.', 'ஊழியர் பகுதியில் நீண்ட நேரம் கைப்பேசி பயன்பாடு.'], 'low', ['staff_area'], 'v1', false, {
+    max_seconds: { type: 'integer', title: t('Seconds', 'விநாடிகள்'), minimum: 10, maximum: 900, default: 60, unit: 's' },
+  }, [], 1800, 'business_hours'),
+  rd('jewellery.sales.footfall', ['Footfall counting', 'வருகை எண்ணிக்கை'], ['Line-crossing count at the door, by hour.', 'கதவில் கோடு கடக்கும் எண்ணிக்கை, மணிநேர வாரியாக.'], 'info', ['door_line'], 'v1', false, {
+    direction: { type: 'string', title: t('Entry direction', 'நுழைவு திசை'), default: 'up', enum: ['up', 'down', 'left', 'right'] },
+  }),
+  rd('logistics.gate.plate_seen', ['Number-plate gate ledger', 'எண் பலகை வாயில் பதிவேடு'], ['Reads Indian plates at the gate; the gateway pairs entry/exit visits.', 'வாயிலில் இந்திய எண் பலகைகளைப் படித்து நுழைவு/வெளியேற்றத்தை இணைக்கிறது.'], 'info', ['gate_lane'], 'v1', false, {
+    flag_unknown: { type: 'boolean', title: t('Flag trucks not in ERP / e-way bill', 'ERP / இ-வே பில்லில் இல்லாத லாரிகளைக் குறி'), default: true },
+    min_ocr_confidence: { type: 'number', title: t('Minimum OCR confidence', 'குறைந்தபட்ச OCR நம்பகத்தன்மை'), minimum: 0.5, maximum: 0.99, default: 0.8 },
+  }),
+  rd('logistics.gate.detention_exceeded', ['Detention over limit', 'அனுமதி நேரத்தை மீறிய தங்கல்'], ['Truck on site longer than N hours.', 'N மணிநேரத்துக்கு மேல் லாரி வளாகத்தில் உள்ளது.'], 'medium', ['gate_lane'], 'v1', false, {
+    max_hours: { type: 'number', title: t('Maximum hours', 'அதிகபட்ச மணிநேரம்'), minimum: 0.5, maximum: 72, default: 4, unit: 'h' },
+  }, ['max_hours'], 3600),
+  rd('logistics.dock.idle_with_truck', ['Idle dock with truck waiting', 'லாரி காத்திருக்கும் செயலற்ற டாக்'], ['Truck present but no loading activity.', 'லாரி உள்ளது ஆனால் ஏற்றுதல் செயல்பாடு இல்லை.'], 'medium', ['dock'], 'v1', false, {
+    max_idle_minutes: { type: 'integer', title: t('Idle minutes', 'செயலற்ற நிமிடங்கள்'), minimum: 5, maximum: 240, default: 20, unit: 'min' },
+  }),
+  rd('logistics.safety.fire_smoke', ['Fire / smoke', 'தீ / புகை'], ['Fire or smoke detected and verified; always high priority.', 'தீ அல்லது புகை கண்டறியப்பட்டு சரிபார்க்கப்பட்டது; எப்போதும் உயர் முன்னுரிமை.'], 'critical', [], 'v1', true, {
+    min_confidence: { type: 'number', title: t('Minimum confidence', 'குறைந்தபட்ச நம்பகத்தன்மை'), minimum: 0.3, maximum: 0.99, default: 0.6 },
+  }, [], 60),
+  rd('logistics.safety.ppe_missing', ['PPE missing (vest / helmet)', 'பாதுகாப்பு உடை இல்லை (வேஸ்ட் / ஹெல்மெட்)'], ['Person without vest or helmet in a PPE zone.', 'PPE பகுதியில் வேஸ்ட் அல்லது ஹெல்மெட் இல்லாத நபர்.'], 'medium', ['dock', 'restricted'], 'v1', false, {
+    require_helmet: { type: 'boolean', title: t('Require helmet', 'ஹெல்மெட் தேவை'), default: true },
+    require_vest: { type: 'boolean', title: t('Require vest', 'வேஸ்ட் தேவை'), default: true },
+  }),
+  rd('platform.health.camera_tamper', ['Camera tamper', 'கேமரா சேதப்படுத்தல்'], ['View blocked, moved or blurred.', 'காட்சி மறைக்கப்பட்டது, நகர்த்தப்பட்டது அல்லது மங்கலானது.'], 'high', [], 'v1', false, {
+    brightness_drop_pct: { type: 'integer', title: t('Brightness drop %', 'ஒளிர்வு குறைவு %'), minimum: 30, maximum: 100, default: 80, unit: 'pct' },
+  }, [], 900),
+  rd('platform.health.camera_offline', ['Camera offline', 'கேமரா இணைப்பில் இல்லை'], ['No frames received for N minutes.', 'N நிமிடங்களாக பிரேம்கள் பெறப்படவில்லை.'], 'medium', [], 'v1', false, {
+    offline_minutes: { type: 'integer', title: t('Minutes before alert', 'எச்சரிக்கைக்கு முன் நிமிடங்கள்'), minimum: 2, maximum: 60, default: 2, unit: 'min' },
+  }, [], 900),
 ];
-
-function snapshotPath(cameraId: string) {
-  return `/cameras/${cameraId}/snapshot.jpg`;
-}
-
-export interface MockDb {
-  now: number;
-  users: MockUser[];
-  tenants: T.AdminTenant[];
-  dealers: T.Dealer[];
-  sites: T.Site[];
-  dvrs: T.Dvr[];
-  cameras: T.Camera[];
-  zones: Map<string, T.ZoneSet>;
-  zoneHistory: Map<string, T.ZoneSet[]>;
-  ruleConfigs: T.RuleConfig[];
-  ruleHistory: Map<string, T.RuleConfig[]>;
-  alerts: T.Alert[];
-  events: T.WmEvent[];
-  assistant: T.AssistantMessage[];
-  staff: T.StaffMember[];
-  integrations: T.Integration[];
-  apiKeys: T.ApiKey[];
-  webhooks: T.Webhook[];
-  notifications: T.NotificationSettings;
-  tenantUsers: T.TenantUser[];
-  roles: T.Role[];
-  subscription: T.Subscription;
-  plans: T.Plan[];
-  invoices: T.Invoice[];
-  dataRequests: T.DataRequest[];
-  retention: T.RetentionPolicy;
-  emergency: T.EmergencyState[];
-  audit: T.AuditEntry[];
-  flags: T.FeatureFlag[];
-  aiProviders: T.AiProvider[];
-  aiPolicies: T.AiPolicy[];
-  incidents: T.Incident[];
-  tickets: T.SupportTicket[];
-  health: T.SystemHealth;
-  maintenance: T.MaintenanceWindow[];
-  dealerCustomers: T.DealerCustomer[];
-  commissions: T.Commission[];
-  leads: T.Lead[];
-  surveys: T.SiteSurvey[];
-  seq: number;
-}
 
 const ALERT_TEMPLATES: { rule: string; sev: T.Severity; en: string; ta: string }[] = [
   { rule: 'jewellery.counter.tray_out_too_long', sev: 'high', en: 'Tray out for 14 min at Counter 2', ta: 'கவுண்டர் 2-ல் தட்டு 14 நிமிடங்களாக வெளியே' },
   { rule: 'jewellery.counter.customer_alone_with_tray', sev: 'critical', en: 'Customer alone with open tray', ta: 'திறந்த தட்டுடன் வாடிக்கையாளர் தனியாக' },
-  { rule: 'jewellery.security.mask_at_entry', sev: 'high', en: 'Masked person at main entrance', ta: 'முதன்மை நுழைவாயிலில் முகமூடி அணிந்த நபர்' },
+  { rule: 'jewellery.security.covered_face_entry', sev: 'high', en: 'Masked person at main entrance', ta: 'முதன்மை நுழைவாயிலில் முகமூடி அணிந்த நபர்' },
   { rule: 'jewellery.counter.unattended', sev: 'medium', en: 'Counter 1 unattended for 7 min', ta: 'கவுண்டர் 1 7 நிமிடங்களாக கவனிப்பின்றி' },
   { rule: 'jewellery.staff.phone_use', sev: 'low', en: 'Phone use at counter for 3 min', ta: 'கவுண்டரில் 3 நிமிடம் கைப்பேசி பயன்பாடு' },
   { rule: 'platform.health.camera_tamper', sev: 'high', en: 'Camera view blocked', ta: 'கேமரா காட்சி மறைக்கப்பட்டது' },
   { rule: 'jewellery.security.after_hours_intrusion', sev: 'critical', en: 'Person detected after hours', ta: 'வேலை நேரத்திற்குப் பின் நபர் கண்டறியப்பட்டார்' },
 ];
 
+/** Checklist items stored in site_surveys.checklist (jsonb). */
+export interface SurveyItem {
+  id: string;
+  list: 'checklist' | 'install_steps';
+  label: { en: string; ta: string };
+  done: boolean;
+  note: string | null;
+}
+
+export interface MockMembership {
+  id: string;
+  user_id: string;
+  role_key: string;
+  scope_type: 'global' | 'dealer' | 'tenant' | 'site';
+  tenant_id: string | null;
+  site_id: string | null;
+  dealer_id: string | null;
+  expires_at: string | null;
+}
+export interface MockImpersonation {
+  id: string;
+  token: string;
+  actor_id: string;
+  user_id: string;
+  tenant_id: string;
+  expires_at: string;
+  ended: boolean;
+}
+export interface MockPushDevice extends T.PushDevice {
+  user_id: string;
+  token: string;
+}
+
+export interface MockDb {
+  now: number;
+  seq: number;
+  users: MockUser[];
+  memberships: MockMembership[];
+  impersonations: MockImpersonation[];
+  tenants: T.Tenant[];
+  dealers: T.Dealer[];
+  dealerTenants: { dealer_id: string; tenant_id: string; commission_bps: number }[];
+  commissions: T.Commission[];
+  sites: T.Site[];
+  recorders: T.Recorder[];
+  cameras: T.Camera[];
+  cameraHealth: T.CameraHealth[];
+  zones: T.Zone[];
+  configVersions: T.ConfigVersion[];
+  ruleDefinitions: T.RuleDefinition[];
+  ruleConfigs: T.RuleConfig[];
+  alerts: T.Alert[];
+  alertDeliveries: T.AlertDelivery[];
+  alertAcks: T.AlertAck[];
+  events: T.WmEvent[];
+  clips: T.Clip[];
+  evidencePacks: T.EvidencePack[];
+  vehicles: T.VehicleSeen[];
+  staff: T.StaffMember[];
+  staffConsents: T.StaffConsent[];
+  integrations: T.Integration[];
+  integrationRuns: T.IntegrationRun[];
+  apiKeys: T.ApiKey[];
+  roles: T.Role[];
+  escalationPolicies: T.EscalationPolicy[];
+  notificationPolicies: T.NotificationPolicy[];
+  pushDevices: MockPushDevice[];
+  plans: T.Plan[];
+  subscriptions: T.Subscription[];
+  invoices: T.Invoice[];
+  dataRequests: T.DataRequest[];
+  retentionPolicies: T.RetentionPolicy[];
+  emergencies: T.Emergency[];
+  audit: T.AuditEntry[];
+  flags: T.FeatureFlag[];
+  aiConfigs: T.AiProviderConfig[];
+  aiUsage: T.AiUsage[];
+  incidents: T.Incident[];
+  incidentTimeline: T.IncidentTimelineEntry[];
+  tickets: T.SupportTicket[];
+  maintenance: T.MaintenanceWindow[];
+  surveys: T.SiteSurvey[];
+  inbox: T.InboxItem[];
+  /** id → technician_id (site_surveys.technician_id). */
+  dlq: { subject: string; count: number }[];
+}
+
 export function createMockDb(now = Date.now()): MockDb {
-  const tenants: T.AdminTenant[] = [
-    { id: TENANT_LAKSHMI, name: 'Lakshmi Jewellers', vertical: 'jewellery', city: 'Chennai', dealer_name: 'SecureTech Systems', plan_id: 'pro', status: 'active', sites: 2, cameras: 10, cameras_online: 8, mrr_paise: 1_500_000, created_at: minutesAgo(now, 60 * 24 * 120) },
-    { id: TENANT_KAVERI, name: 'Kaveri Logistics', vertical: 'logistics', city: 'Coimbatore', dealer_name: null, plan_id: 'enterprise', status: 'active', sites: 1, cameras: 6, cameras_online: 6, mrr_paise: 2_400_000, created_at: minutesAgo(now, 60 * 24 * 80) },
-    { id: TENANT_MURUGAN, name: 'Sri Murugan Gold House', vertical: 'jewellery', city: 'Madurai', dealer_name: 'SecureTech Systems', plan_id: 'starter', status: 'grace', sites: 1, cameras: 4, cameras_online: 3, mrr_paise: 600_000, created_at: minutesAgo(now, 60 * 24 * 40) },
-    { id: TENANT_FREIGHT, name: 'TN Freight Movers', vertical: 'logistics', city: 'Hosur', dealer_name: null, plan_id: 'pro', status: 'shadow', sites: 1, cameras: 8, cameras_online: 7, mrr_paise: 0, created_at: minutesAgo(now, 60 * 24 * 6) },
+  const created = minutesAgo(now, 60 * 24 * 120);
+  const tenants: T.Tenant[] = [
+    { id: TENANT_LAKSHMI, name: 'Lakshmi Jewellers', slug: 'lakshmi-jewellers', legal_name: 'Lakshmi Jewellers Pvt Ltd', vertical: 'jewellery', status: 'active', timezone: 'Asia/Kolkata', default_locale: 'ta', gstin: '33AAACL1234F1Z5', state_code: '33', data_region: 'in', settings: toJson({ city: 'Chennai' }), created_at: created, updated_at: created },
+    { id: TENANT_KAVERI, name: 'Kaveri Logistics', slug: 'kaveri-logistics', legal_name: 'Kaveri Logistics LLP', vertical: 'logistics', status: 'active', timezone: 'Asia/Kolkata', default_locale: 'en', state_code: '33', data_region: 'in', settings: toJson({ city: 'Coimbatore' }), created_at: minutesAgo(now, 60 * 24 * 80), updated_at: created },
+    { id: TENANT_MURUGAN, name: 'Sri Murugan Gold House', slug: 'sri-murugan-gold', vertical: 'jewellery', status: 'grace', grace_until: minutesAhead(now, 60 * 24 * 5), timezone: 'Asia/Kolkata', default_locale: 'ta', state_code: '33', data_region: 'in', settings: toJson({ city: 'Madurai' }), created_at: minutesAgo(now, 60 * 24 * 40), updated_at: created },
+    { id: TENANT_FREIGHT, name: 'TN Freight Movers', slug: 'tn-freight', vertical: 'logistics', status: 'shadow', shadow_mode_until: minutesAhead(now, 60 * 24 * 8), timezone: 'Asia/Kolkata', default_locale: 'en', state_code: '33', data_region: 'in', settings: toJson({ city: 'Hosur' }), created_at: minutesAgo(now, 60 * 24 * 6), updated_at: created },
   ];
 
-  const siteTN = id(3, 1);
-  const siteMy = id(3, 2);
-  const siteKv = id(3, 3);
+  const site = (sid: string, tenantId: string, name: string, code: string, kind: T.SiteKind, conn: T.SiteConnection, line1: string, city: string, open: string, close: string): T.Site => ({
+    id: sid, tenant_id: tenantId, name, code, kind, status: 'active', connection_mode: conn, timezone: 'Asia/Kolkata',
+    address: toJson({ line1, city, state: 'Tamil Nadu' }), business_hours: toJson({ open, close, days: [1, 2, 3, 4, 5, 6] }),
+    shadow_mode_until: null, upload_mbps_tested: 12, config_version: 3, created_at: created, updated_at: created,
+  });
   const sites: T.Site[] = [
-    { id: siteTN, tenant_id: TENANT_LAKSHMI, name: 'T. Nagar Showroom', address: '42 Usman Road, T. Nagar', city: 'Chennai', timezone: 'Asia/Kolkata', connection: 'connector', status: 'online', cameras_total: 6, cameras_online: 6, shadow_mode_until: null, business_hours: { open: '10:00', close: '21:00', days: [1, 2, 3, 4, 5, 6, 0] } },
-    { id: siteMy, tenant_id: TENANT_LAKSHMI, name: 'Mylapore Branch', address: '7 Kutchery Road, Mylapore', city: 'Chennai', timezone: 'Asia/Kolkata', connection: 'fibre', status: 'partial', cameras_total: 4, cameras_online: 2, shadow_mode_until: null, business_hours: { open: '10:00', close: '20:30', days: [1, 2, 3, 4, 5, 6] } },
-    { id: siteKv, tenant_id: TENANT_KAVERI, name: 'Peelamedu Warehouse', address: 'SIDCO Industrial Estate', city: 'Coimbatore', timezone: 'Asia/Kolkata', connection: 'connector', status: 'online', cameras_total: 6, cameras_online: 6, shadow_mode_until: null, business_hours: { open: '06:00', close: '22:00', days: [1, 2, 3, 4, 5, 6] } },
+    site(SITE_TNAGAR, TENANT_LAKSHMI, 'T. Nagar Showroom', 'TNR', 'showroom', 'connector', '42 Usman Road, T. Nagar', 'Chennai', '10:00', '21:00'),
+    site(SITE_MYLAPORE, TENANT_LAKSHMI, 'Mylapore Branch', 'MYL', 'shop', 'direct_fibre', '7 Kutchery Road, Mylapore', 'Chennai', '10:00', '20:30'),
+    site(SITE_PEELAMEDU, TENANT_KAVERI, 'Peelamedu Warehouse', 'PLM', 'warehouse', 'connector', 'SIDCO Industrial Estate', 'Coimbatore', '06:00', '22:00'),
+    { ...site(SITE_HOSUR, TENANT_FREIGHT, 'Hosur Hub', 'HSR', 'hub', 'connector', 'SIPCOT Phase II', 'Hosur', '00:00', '23:59'), status: 'onboarding' },
   ];
 
-  const dvrs: T.Dvr[] = [
-    { id: id(4, 1), site_id: siteTN, vendor: 'dahua', host: '10.8.0.11', port: 554, channels: 8, username_set: true },
-    { id: id(4, 2), site_id: siteMy, vendor: 'xmeye', host: '10.8.0.12', port: 554, channels: 4, username_set: true },
-    { id: id(4, 3), site_id: siteKv, vendor: 'hikvision', host: '10.8.0.21', port: 554, channels: 8, username_set: true },
-  ];
+  const recorders: T.Recorder[] = [
+    [id(4, 1), SITE_TNAGAR, TENANT_LAKSHMI, 'dahua', '10.8.0.11', 8, 'XVR5108HS'],
+    [id(4, 2), SITE_MYLAPORE, TENANT_LAKSHMI, 'xmeye', '10.8.0.12', 4, 'AHB7804'],
+    [id(4, 3), SITE_PEELAMEDU, TENANT_KAVERI, 'hikvision', '10.8.0.21', 8, 'DS-7608NI'],
+  ].map(([rid, sid, tid, vendor, host, ch, model]) => ({
+    id: rid as string, site_id: sid as string, tenant_id: tid as string, name: `DVR ${model as string}`, vendor: vendor as string, host: host as string, rtsp_port: 554, http_port: 80,
+    channels: ch as number, model: model as string, firmware: 'V4.001', status: 'online', has_credentials: true, auth_failures: 0, clock_offset_ms: 120,
+    last_seen_at: minutesAgo(now, 0), config_version: 1, created_at: created, updated_at: created,
+  }));
 
-  const camDefs: [string, string, number, T.CameraStatus, string | null][] = [
-    [siteTN, 'Main entrance', 1, 'online', null],
-    [siteTN, 'Counter 1 overhead', 2, 'online', null],
-    [siteTN, 'Counter 2 overhead', 3, 'online', null],
-    [siteTN, 'Safe room', 4, 'online', null],
-    [siteTN, 'Billing desk', 5, 'online', null],
-    [siteTN, 'Street view', 6, 'online', null],
-    [siteMy, 'Entrance', 1, 'online', null],
-    [siteMy, 'Counter', 2, 'online', null],
-    [siteMy, 'Back office', 3, 'offline', 'No frames for 9 min (DVR channel down)'],
-    [siteMy, 'Locker', 4, 'tampered', 'View blocked (brightness drop 92%)'],
-    [siteKv, 'Main gate ANPR', 1, 'online', null],
-    [siteKv, 'Exit gate ANPR', 2, 'online', null],
-    [siteKv, 'Dock 1', 3, 'online', null],
-    [siteKv, 'Dock 2', 4, 'degraded', 'Bandwidth low: keyframe-only mode'],
-    [siteKv, 'Yard', 5, 'online', null],
-    [siteKv, 'Warehouse aisle', 6, 'online', null],
+  const camDefs: [string, string, number, T.CameraStatus, string | null, T.CameraKind][] = [
+    [SITE_TNAGAR, 'Main entrance', 1, 'online', null, 'entrance'],
+    [SITE_TNAGAR, 'Counter 1 overhead', 2, 'online', null, 'counter_overhead'],
+    [SITE_TNAGAR, 'Counter 2 overhead', 3, 'online', null, 'counter_overhead'],
+    [SITE_TNAGAR, 'Safe room', 4, 'online', null, 'safe'],
+    [SITE_TNAGAR, 'Billing desk', 5, 'online', null, 'general'],
+    [SITE_TNAGAR, 'Street view', 6, 'online', null, 'perimeter'],
+    [SITE_MYLAPORE, 'Entrance', 1, 'online', null, 'entrance'],
+    [SITE_MYLAPORE, 'Counter', 2, 'online', null, 'counter_overhead'],
+    [SITE_MYLAPORE, 'Back office', 3, 'offline', 'No frames for 9 min (DVR channel down)', 'general'],
+    [SITE_MYLAPORE, 'Locker', 4, 'tampered', 'View blocked (brightness drop 92%)', 'safe'],
+    [SITE_PEELAMEDU, 'Main gate ANPR', 1, 'online', null, 'anpr'],
+    [SITE_PEELAMEDU, 'Exit gate ANPR', 2, 'online', null, 'anpr'],
+    [SITE_PEELAMEDU, 'Dock 1', 3, 'online', null, 'dock'],
+    [SITE_PEELAMEDU, 'Dock 2', 4, 'degraded', 'Bandwidth low: keyframe-only mode', 'dock'],
+    [SITE_PEELAMEDU, 'Yard', 5, 'online', null, 'perimeter'],
+    [SITE_PEELAMEDU, 'Warehouse aisle', 6, 'online', null, 'general'],
   ];
-  const cameras: T.Camera[] = camDefs.map(([siteId, name, ch, status, reason], i) => {
-    const site = sites.find((s) => s.id === siteId)!;
+  const cameras: T.Camera[] = [];
+  const cameraHealth: T.CameraHealth[] = [];
+  camDefs.forEach(([siteId, name, ch, status, reason, kind], i) => {
+    const s = sites.find((x) => x.id === siteId)!;
     const cid = id(5, i + 1);
-    return {
-      id: cid, tenant_id: site.tenant_id, site_id: siteId, site_name: site.name, dvr_id: dvrs.find((d) => d.site_id === siteId)?.id ?? null,
-      name, channel: ch, status, status_reason: reason,
-      last_frame_at: status === 'offline' ? minutesAgo(now, 9) : minutesAgo(now, 0),
-      fps_in: status === 'online' ? 5 : status === 'degraded' ? 1 : 0, bitrate_kbps: status === 'online' ? 512 : status === 'degraded' ? 128 : 0,
-      analysis_enabled: true, stream: name.includes('ANPR') || name.includes('overhead') ? 'main' : 'sub', snapshot_path: snapshotPath(cid),
-    };
+    const lastFrame = status === 'offline' ? minutesAgo(now, 9) : minutesAgo(now, 0);
+    cameras.push({
+      id: cid, tenant_id: s.tenant_id, site_id: siteId, recorder_id: recorders.find((r) => r.site_id === siteId)?.id ?? null, name, channel: ch, kind, status, status_reason: reason,
+      last_frame_at: lastFrame, analysis_enabled: true, analysis_fps: 5, codec: i % 3 ? 'h264' : 'h265', resolution: kind === 'anpr' || kind === 'counter_overhead' ? '1920x1080' : '704x576',
+      use_main_stream: kind === 'anpr' || kind === 'counter_overhead', has_credentials: true, config_version: 1, created_at: created, updated_at: created,
+    });
+    cameraHealth.push({
+      camera_id: cid, tenant_id: s.tenant_id, site_id: siteId, status, reason, last_frame_at: lastFrame, consecutive_failures: status === 'online' ? 0 : 4,
+      fps_in: status === 'online' ? 5 : status === 'degraded' ? 1 : 0, bitrate_kbps: status === 'online' ? 512 : status === 'degraded' ? 128 : 0, reported_at: minutesAgo(now, 0), updated_at: minutesAgo(now, 0),
+    });
   });
 
-  const zones = new Map<string, T.ZoneSet>();
-  const zoneHistory = new Map<string, T.ZoneSet[]>();
   const counterCam = cameras[1]!;
-  const initialZones: T.ZoneSet = {
-    camera_id: counterCam.id, version: 3, updated_at: minutesAgo(now, 60 * 24 * 2), updated_by: 'Lakshmi Narayanan',
-    zones: [
-      { id: id(6, 1), camera_id: counterCam.id, name: 'Counter top', kind: 'counter', polygon: [[0.2, 0.45], [0.8, 0.45], [0.8, 0.7], [0.2, 0.7]] },
-      { id: id(6, 2), camera_id: counterCam.id, name: 'Staff side', kind: 'staff', polygon: [[0.15, 0.05], [0.85, 0.05], [0.85, 0.42], [0.15, 0.42]] },
-    ],
-  };
-  zones.set(counterCam.id, initialZones);
-  zoneHistory.set(counterCam.id, [
-    { ...initialZones, version: 1, updated_at: minutesAgo(now, 60 * 24 * 30), zones: initialZones.zones.slice(0, 1) },
-    { ...initialZones, version: 2, updated_at: minutesAgo(now, 60 * 24 * 10) },
-    initialZones,
-  ]);
-
-  const ruleConfigs: T.RuleConfig[] = [
-    { id: id(7, 1), rule_id: 'jewellery.counter.tray_out_too_long', site_id: siteTN, camera_ids: [counterCam.id, cameras[2]!.id], zone_ids: [id(6, 1)], enabled: true, severity: 'high', params: { max_minutes: 10 }, schedule: { mode: 'business_hours', days: [0, 1, 2, 3, 4, 5, 6], start: '10:00', end: '21:00' }, cooldown_s: 600, verification: 'ai', version: 2 },
-    { id: id(7, 2), rule_id: 'jewellery.security.after_hours_intrusion', site_id: siteTN, camera_ids: cameras.slice(0, 6).map((c) => c.id), zone_ids: [], enabled: true, severity: 'critical', params: { min_persons: 1 }, schedule: { mode: 'after_hours', days: [0, 1, 2, 3, 4, 5, 6], start: '21:00', end: '10:00' }, cooldown_s: 300, verification: 'ai_required', version: 1 },
-    { id: id(7, 3), rule_id: 'jewellery.staff.phone_use', site_id: siteTN, camera_ids: [counterCam.id], zone_ids: [id(6, 2)], enabled: false, severity: 'low', params: { max_seconds: 60 }, schedule: { mode: 'business_hours', days: [1, 2, 3, 4, 5, 6], start: '10:00', end: '21:00' }, cooldown_s: 1800, verification: 'none', version: 1 },
+  const zone = (zid: string, name: string, kind: T.ZoneKind, polygon: number[][], version: number): T.Zone => ({
+    id: zid, tenant_id: TENANT_LAKSHMI, site_id: SITE_TNAGAR, camera_id: counterCam.id, name, kind, polygon: toJson(polygon), shape_type: 'polygon', enabled: true,
+    direction: null, attributes: toJson({}), version, created_by: id(9, 4), created_at: minutesAgo(now, 60 * 24 * 30), updated_at: minutesAgo(now, 60 * 24 * 2),
+  });
+  const zones: T.Zone[] = [
+    zone(id(6, 1), 'Counter top', 'counter_surface', [[0.2, 0.45], [0.8, 0.45], [0.8, 0.7], [0.2, 0.7]], 2),
+    zone(id(6, 2), 'Staff side', 'counter_staff', [[0.15, 0.05], [0.85, 0.05], [0.85, 0.42], [0.15, 0.42]], 1),
   ];
-  const ruleHistory = new Map<string, T.RuleConfig[]>();
-  ruleHistory.set(id(7, 1), [{ ...ruleConfigs[0]!, version: 1, params: { max_minutes: 15 } }, ruleConfigs[0]!]);
+  const configVersions: T.ConfigVersion[] = [
+    { id: 101, tenant_id: TENANT_LAKSHMI, site_id: SITE_TNAGAR, entity_type: 'zones', entity_id: id(6, 1), operation: 'INSERT', changed_by: id(9, 4), created_at: minutesAgo(now, 60 * 24 * 30), snapshot: toJson({ ...zones[0], polygon: [[0.25, 0.5], [0.75, 0.5], [0.75, 0.7], [0.25, 0.7]], version: 1 }) },
+    { id: 102, tenant_id: TENANT_LAKSHMI, site_id: SITE_TNAGAR, entity_type: 'zones', entity_id: id(6, 2), operation: 'INSERT', changed_by: id(9, 4), created_at: minutesAgo(now, 60 * 24 * 10), snapshot: toJson(zones[1]) },
+    { id: 103, tenant_id: TENANT_LAKSHMI, site_id: SITE_TNAGAR, entity_type: 'zones', entity_id: id(6, 1), operation: 'UPDATE', changed_by: id(9, 4), created_at: minutesAgo(now, 60 * 24 * 2), snapshot: toJson(zones[0]) },
+    { id: 104, tenant_id: TENANT_LAKSHMI, site_id: SITE_TNAGAR, entity_type: 'rule_configs', entity_id: id(7, 1), operation: 'INSERT', changed_by: id(9, 4), created_at: minutesAgo(now, 60 * 24 * 3), snapshot: toJson({ id: id(7, 1), rule_id: 'jewellery.counter.tray_out_too_long', thresholds: { max_minutes: 15 }, version: 1 }) },
+  ];
+
+  const ruleConfig = (rid: string, ruleId: string, cameraId: string | null | undefined, zoneIds: string[], enabled: boolean, severity: T.Severity, thresholds: Record<string, unknown>, cooldown: number, mode: T.VerificationMode, version: number): T.RuleConfig => ({
+    id: rid, tenant_id: TENANT_LAKSHMI, site_id: SITE_TNAGAR, camera_id: cameraId ?? null, rule_id: ruleId, enabled, shadow: false, severity, thresholds: toJson(thresholds), zone_ids: zoneIds,
+    schedule_id: null, cooldown_s: cooldown, verification_policy: toJson(mode === 'none' ? { mode } : { mode, min_score: 0.6, frames: 6 }), escalation_policy_id: id(28, 1),
+    notification_policy_id: null, version, updated_by: id(9, 4), created_at: minutesAgo(now, 60 * 24 * 3), updated_at: minutesAgo(now, 60 * 24),
+  });
+  const ruleConfigs: T.RuleConfig[] = [
+    ruleConfig(id(7, 1), 'jewellery.counter.tray_out_too_long', counterCam.id, [id(6, 1)], true, 'high', { max_minutes: 10 }, 600, 'vlm', 2),
+    ruleConfig(id(7, 2), 'jewellery.security.after_hours_intrusion', null, [], true, 'critical', { min_persons: 1 }, 300, 'vlm', 1),
+    ruleConfig(id(7, 3), 'jewellery.staff.phone_use', counterCam.id, [id(6, 2)], false, 'low', { max_seconds: 60 }, 1800, 'none', 1),
+  ];
 
   const tenantCams = cameras.filter((c) => c.tenant_id === TENANT_LAKSHMI);
   const alerts: T.Alert[] = [];
   const events: T.WmEvent[] = [];
+  const clips: T.Clip[] = [];
+  const alertDeliveries: T.AlertDelivery[] = [];
+  const alertAcks: T.AlertAck[] = [];
   for (let i = 0; i < 24; i++) {
     const tpl = ALERT_TEMPLATES[i % ALERT_TEMPLATES.length]!;
     const cam = tenantCams[i % tenantCams.length]!;
-    const created = minutesAgo(now, 7 + i * 47);
+    const camSite = sites.find((s) => s.id === cam.site_id)!;
+    const at = minutesAgo(now, 7 + i * 47);
     const status: T.AlertStatus = i < 5 ? 'open' : i % 5 === 0 ? 'false_alarm' : i % 7 === 0 ? 'real_incident' : 'acknowledged';
     const aid = id(8, i + 1);
     const eid = id(10, i + 1);
-    const verification: T.Verification =
-      i === 2 ? { status: 'unverified', provider: null, model: null, score: null, reason: 'All verifiers unavailable; sent unverified (A01)' }
-        : { status: 'verified', provider: 'vertex-gemini', model: 'gemini-2.5-flash', score: 0.86, reason: 'Tray visible on counter, no staff in staff zone' };
+    const clipId = id(29, i + 1);
+    const verification = i === 2
+      ? { status: 'unverified', provider: null, model: null, score: null, reason: 'All verifiers unavailable; sent unverified (A01)' }
+      : { status: 'verified', provider: 'vertex-gemini', model: 'gemini-2.5-flash', score: 0.86, reason: 'Tray visible on counter, no staff in staff zone' };
+    const snapshotKey = `${TENANT_LAKSHMI}/${cam.site_id}/${cam.id}/2026/12/01/${eid}.jpg`;
     alerts.push({
-      id: aid, event_id: eid, tenant_id: TENANT_LAKSHMI, site_id: cam.site_id, site_name: cam.site_name, camera_id: cam.id, camera_name: cam.name,
-      rule_id: tpl.rule, severity: tpl.sev, status, title: L(tpl.en, tpl.ta), body: L(`${tpl.en} — ${cam.site_name}, ${cam.name}`, `${tpl.ta} — ${cam.site_name}, ${cam.name}`),
-      created_at: created, snapshot_path: cam.snapshot_path, clip_path: `/clips/${eid}.mp4`, clip_sha256: 'a3f1c9e2b7d04c6e9f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f70',
-      verification,
-      deliveries: [
-        { recipient_name: 'Lakshmi Narayanan', channel: 'whatsapp', status: 'read', at: minutesAgo(now, 6 + i * 47) },
-        { recipient_name: 'Senthil M', channel: 'whatsapp', status: 'delivered', at: minutesAgo(now, 6 + i * 47) },
-      ],
-      acks: status === 'open' ? [] : [{ user_name: 'Senthil M', action: status === 'false_alarm' ? 'false_alarm' : status === 'real_incident' ? 'real_incident' : 'ack', via: i % 2 ? 'whatsapp' : 'web', at: minutesAgo(now, 4 + i * 47), note: null }],
+      id: aid, event_id: eid, tenant_id: TENANT_LAKSHMI, site_id: cam.site_id, camera_id: cam.id, rule_id: tpl.rule, severity: tpl.sev, status,
+      title: L(i === 2 ? `Unverified: ${tpl.en}` : tpl.en, i === 2 ? `சரிபார்க்கப்படவில்லை: ${tpl.ta}` : tpl.ta),
+      body: L(`${tpl.en} — ${camSite.name}, ${cam.name}`, `${tpl.ta} — ${camSite.name}, ${cam.name}`),
+      unverified: i === 2, clip_id: i % 4 === 3 ? null : clipId, snapshot_key: snapshotKey, dedupe_key: `${tpl.rule}:${cam.id}:${i}`, escalation_level: 1,
+      escalation_policy_id: id(28, 1), event_started_at: at, created_at: at, updated_at: at, is_shadow: false, legal_hold: false, collapsed_count: 0,
+      acknowledged_at: status === 'open' ? null : minutesAgo(now, 4 + i * 47), acknowledged_by: status === 'open' ? null : id(9, 5),
     });
     events.push({
-      id: eid, tenant_id: TENANT_LAKSHMI, site_id: cam.site_id, site_name: cam.site_name, camera_id: cam.id, camera_name: cam.name,
-      rule_id: tpl.rule, pack: tpl.rule.split('.').slice(0, 2).join('.'), severity: tpl.sev, started_at: created, ended_at: minutesAgo(now, 5 + i * 47),
-      confidence: 0.82, verification, attributes: { duration_s: 120 + i * 13 }, objects: [{ track_id: `t${i}`, class: 'person', bbox: [0.3, 0.2, 0.2, 0.5], score: 0.91 }],
-      caption: L(`${tpl.en} near ${cam.name}`, `${cam.name} அருகே ${tpl.ta}`), snapshot_path: cam.snapshot_path, alert_id: aid,
+      id: eid, tenant_id: TENANT_LAKSHMI, site_id: cam.site_id, camera_id: cam.id, rule_id: tpl.rule, pack: tpl.rule.split('.').slice(0, 2).join('.'), severity: tpl.sev,
+      started_at: at, ended_at: minutesAgo(now, 5 + i * 47), detected_at: at, received_at: at, confidence: 0.82, verification: toJson(verification), verification_status: verification.status,
+      attributes: toJson({ duration_s: 120 + i * 13 }), objects: toJson([{ track_id: `t${i}`, class: 'person', bbox: [0.3, 0.2, 0.2, 0.5], score: 0.91 }]),
+      caption: `${tpl.en} near ${cam.name}`, snapshot_key: snapshotKey, zone_ids: [], clip_request_id: clipId, schema_version: 1, is_shadow: false, legal_hold: false,
     });
+    if (i % 4 !== 3) {
+      clips.push({ id: clipId, tenant_id: TENANT_LAKSHMI, site_id: cam.site_id, camera_id: cam.id, event_id: eid, status: i % 4 === 1 ? 'failed' : 'ready', quality: 'sub', reason: 'event',
+        from_ts: at, to_ts: minutesAgo(now, 6 + i * 47), duration_s: 30, size_bytes: 2_400_000, storage_bucket: 'clips', storage_key: `${TENANT_LAKSHMI}/${cam.site_id}/${clipId}.mp4`,
+        sha256: sha(clipId), error: i % 4 === 1 ? 'not_in_buffer' : null, created_at: at, ready_at: at, expires_at: minutesAhead(now, 60 * 24 * 30) });
+    }
+    alertDeliveries.push(
+      { id: i * 2 + 1, alert_id: aid, tenant_id: TENANT_LAKSHMI, recipient_user_id: id(9, 4), channel: 'whatsapp', status: 'read', provider: 'meta', attempt: 1, at: minutesAgo(now, 6 + i * 47), created_at: at },
+      { id: i * 2 + 2, alert_id: aid, tenant_id: TENANT_LAKSHMI, recipient_user_id: id(9, 5), channel: 'whatsapp', status: 'delivered', provider: 'meta', attempt: 1, at: minutesAgo(now, 6 + i * 47), created_at: at },
+    );
+    if (status !== 'open') {
+      alertAcks.push({ id: id(30, i + 1), alert_id: aid, tenant_id: TENANT_LAKSHMI, user_id: id(9, 5), action: status === 'false_alarm' ? 'false_alarm' : status === 'real_incident' ? 'real_incident' : 'ack', via: i % 2 ? 'whatsapp' : 'web', note: null, at: minutesAgo(now, 4 + i * 47), created_at: minutesAgo(now, 4 + i * 47) });
+    }
   }
-  // logistics events (ANPR) for Kaveri
   const plates = ['TN37CK4521', 'TN38BZ9902', 'KA01AB1234', 'TN66Q7781', 'MH12PQ5566'];
+  const gateCam = cameras[10]!;
+  const vehicles: T.VehicleSeen[] = [];
   plates.forEach((plate, i) => {
-    const cam = cameras[10]!;
+    const eid = id(11, i + 1);
     events.push({
-      id: id(11, i + 1), tenant_id: TENANT_KAVERI, site_id: cam.site_id, site_name: cam.site_name, camera_id: cam.id, camera_name: cam.name,
-      rule_id: 'logistics.gate.anpr', pack: 'logistics.gate', severity: 'info', started_at: minutesAgo(now, 30 + i * 90), ended_at: null, confidence: 0.93,
-      verification: { status: 'skipped', provider: null, model: null, score: null, reason: null }, attributes: { plate, direction: 'in', waybill: `LR-2026-${1000 + i}` },
-      objects: [], caption: L(`Truck ${plate} entered main gate`, `லாரி ${plate} முதன்மை வாயிலில் நுழைந்தது`), snapshot_path: cam.snapshot_path, alert_id: null,
+      id: eid, tenant_id: TENANT_KAVERI, site_id: gateCam.site_id, camera_id: gateCam.id, rule_id: 'logistics.gate.plate_seen', pack: 'logistics.gate', severity: 'info',
+      started_at: minutesAgo(now, 30 + i * 90), ended_at: null, detected_at: minutesAgo(now, 30 + i * 90), confidence: 0.93, verification: toJson({ status: 'skipped' }), verification_status: 'skipped',
+      attributes: toJson({ plate, direction: 'entry', plate_confidence: 0.93 }), objects: toJson([]), caption: `Truck ${plate} entered main gate`, snapshot_key: null, zone_ids: [], schema_version: 1,
+    });
+    const exited = i === 1 || i === 3;
+    vehicles.push({
+      id: id(31, i + 1), tenant_id: TENANT_KAVERI, site_id: SITE_PEELAMEDU, plate, plate_confidence: 0.93, entry_at: minutesAgo(now, 30 + i * 90), entry_camera_id: gateCam.id, entry_event_id: eid,
+      exit_at: exited ? minutesAgo(now, 10 + i * 40) : null, exit_camera_id: exited ? cameras[11]!.id : null, dwell_seconds: exited ? (20 + i * 50) * 60 : null,
+      status: exited ? 'exited' : 'on_site', expected: i !== 2, vehicle_class: 'truck', created_at: minutesAgo(now, 30 + i * 90), updated_at: minutesAgo(now, 10),
     });
   });
 
   const staff: T.StaffMember[] = [
-    { id: id(12, 1), name: 'Meena K', designation: 'Sales — Counter 1', phone_last4: '4410', site_id: siteTN, consent: { status: 'granted', granted_at: minutesAgo(now, 60 * 24 * 60), withdrawn_at: null, method: 'paper' }, face_enrolled: true, face_delete_due_at: null },
-    { id: id(12, 2), name: 'Suresh P', designation: 'Sales — Counter 2', phone_last4: '7781', site_id: siteTN, consent: { status: 'granted', granted_at: minutesAgo(now, 60 * 24 * 58), withdrawn_at: null, method: 'digital' }, face_enrolled: true, face_delete_due_at: null },
-    { id: id(12, 3), name: 'Anitha R', designation: 'Cashier', phone_last4: '0921', site_id: siteTN, consent: { status: 'pending', granted_at: null, withdrawn_at: null, method: null }, face_enrolled: false, face_delete_due_at: null },
-    { id: id(12, 4), name: 'Vignesh S', designation: 'Security guard', phone_last4: '3345', site_id: siteMy, consent: { status: 'withdrawn', granted_at: minutesAgo(now, 60 * 24 * 90), withdrawn_at: minutesAgo(now, 60 * 5), method: 'paper' }, face_enrolled: true, face_delete_due_at: minutesAhead(now, 60 * 19) },
+    [id(12, 1), 'Meena K', 'Sales — Counter 1', '+919840014410', SITE_TNAGAR],
+    [id(12, 2), 'Suresh P', 'Sales — Counter 2', '+919840027781', SITE_TNAGAR],
+    [id(12, 3), 'Anitha R', 'Cashier', '+919840030921', SITE_TNAGAR],
+    [id(12, 4), 'Vignesh S', 'Security guard', '+919840043345', SITE_MYLAPORE],
+  ].map(([sid, name, designation, phone, siteId], i) => ({
+    id: sid, tenant_id: TENANT_LAKSHMI, site_id: siteId, full_name: name, designation, phone_e164: phone, employee_code: `LJ-${101 + i}`, attendance_mode: i < 2 ? 'face' : 'manual',
+    active: true, joined_on: '2025-04-01', left_on: null, created_at: created, updated_at: created,
+  }));
+  const consent = (cid: string, staffId: string, status: string, method: T.ConsentMethod, grantedAgo: number, withdrawnAgo: number | null): T.StaffConsent => ({
+    id: cid, tenant_id: TENANT_LAKSHMI, staff_id: staffId, purpose: 'face_attendance', method, status, notice_version: '2026-01', notice_locale: 'ta',
+    granted_at: minutesAgo(now, grantedAgo), withdrawn_at: withdrawnAgo === null ? null : minutesAgo(now, withdrawnAgo), withdrawal_reason: withdrawnAgo === null ? null : 'Staff request',
+    recorded_by: id(9, 4), created_at: minutesAgo(now, grantedAgo), updated_at: minutesAgo(now, withdrawnAgo ?? grantedAgo),
+  });
+  const staffConsents: T.StaffConsent[] = [
+    consent(id(32, 1), id(12, 1), 'granted', 'signed_paper', 60 * 24 * 60, null),
+    consent(id(32, 2), id(12, 2), 'granted', 'e_sign', 60 * 24 * 58, null),
+    consent(id(32, 4), id(12, 4), 'withdrawn', 'signed_paper', 60 * 24 * 90, 60 * 5),
   ];
 
-  const roles: T.Role[] = (['tenant_owner', 'tenant_admin', 'site_manager', 'viewer', 'auditor'] as const).map((r) => ({
-    id: r, name: r, builtin: true, permissions: [...BUILTIN_ROLE_PERMISSIONS[r]], users: r === 'tenant_owner' ? 1 : r === 'site_manager' ? 1 : r === 'viewer' ? 1 : r === 'auditor' ? 1 : 0,
+  const systemRoles: T.Role[] = (['tenant_owner', 'tenant_admin', 'site_manager', 'viewer', 'auditor'] as const).map((r, i) => ({
+    id: id(13, 10 + i), key: r, name: r.replace('_', ' ').replace(/^\w/, (c) => c.toUpperCase()), description: null, is_system: true, tenant_id: null,
+    allowed_scopes: ['tenant', 'site'], permissions: gatewayPermissionsForRole(r), created_at: created, updated_at: created, deleted_at: null,
   }));
-  roles.push({ id: id(13, 1), name: 'Night supervisor', builtin: false, permissions: ['dashboard:view', 'alerts:read', 'alerts:ack', 'cameras:read', 'cameras:live', 'clips:view', 'emergency:read', 'emergency:trigger'], users: 0 });
+  const roles: T.Role[] = [
+    ...systemRoles,
+    { id: id(13, 1), key: 'night_supervisor', name: 'Night supervisor', description: 'Acknowledge alerts and trigger emergencies overnight', is_system: false, tenant_id: TENANT_LAKSHMI, allowed_scopes: ['tenant', 'site'],
+      permissions: ['alert:read', 'alert:ack', 'camera:read', 'camera:live_view', 'clip:read', 'emergency:read', 'emergency:trigger'], created_at: created, updated_at: created, deleted_at: null },
+  ];
 
+  const memberships: MockMembership[] = MOCK_USERS.map((u, i) => ({
+    id: id(33, i + 1), user_id: u.id, role_key: u.role, scope_type: u.tenant_id ? 'tenant' : u.dealer_id ? 'dealer' : 'global', tenant_id: u.tenant_id, site_id: null, dealer_id: u.dealer_id, expires_at: null,
+  }));
+
+  const plan = (pid: string, code: string, name: [string, string], price: number, retention: number, features: string[], vertical: string): T.Plan => ({
+    id: pid, code, name: L(...name), description: `${name[0]} plan`, price_paise: price, billing_period: 'month', unit: 'camera', retention_days: retention, features: toJson(Object.fromEntries(features.map((f) => [f, true]))),
+    gst_rate_bps: 1800, sac_code: '998319', active: true, is_custom: false, kind: 'subscription', vertical, min_quantity: 1, min_term_months: 1, created_at: created, updated_at: created,
+  });
   const plans: T.Plan[] = [
-    { id: 'starter', name: 'Starter', price_paise_per_camera_month: 99_900, retention_days: 7, features: ['alerts', 'whatsapp', 'health'], active: true },
-    { id: 'pro', name: 'Pro', price_paise_per_camera_month: 149_900, retention_days: 30, features: ['alerts', 'whatsapp', 'health', 'reports', 'assistant', 'attendance'], active: true },
-    { id: 'enterprise', name: 'Enterprise', price_paise_per_camera_month: 199_900, retention_days: 90, features: ['alerts', 'whatsapp', 'health', 'reports', 'assistant', 'attendance', 'erp_api', 'sso', 'evidence_packs'], active: true },
+    plan(id(34, 1), 'starter', ['Starter', 'தொடக்கம்'], 99_900, 7, ['alerts', 'whatsapp', 'health'], 'jewellery'),
+    plan(id(34, 2), 'pro', ['Pro', 'புரோ'], 149_900, 30, ['alerts', 'whatsapp', 'health', 'reports', 'assistant', 'attendance'], 'jewellery'),
+    plan(id(34, 3), 'enterprise', ['Enterprise', 'நிறுவனம்'], 199_900, 90, ['alerts', 'whatsapp', 'health', 'reports', 'assistant', 'attendance', 'erp_api', 'sso', 'evidence_packs'], 'logistics'),
   ];
-  const invoices: T.Invoice[] = [0, 1, 2, 3].map((i) => ({
-    id: id(14, i + 1), number: `WM/2026-27/${String(140 + i).padStart(5, '0')}`, tenant_name: i === 3 ? 'Sri Murugan Gold House' : 'Lakshmi Jewellers',
-    period: ['2026-11', '2026-10', '2026-09', '2026-11'][i]!, amount_paise: i === 3 ? 400_000 : 1_499_000, gst_paise: i === 3 ? 72_000 : 269_820,
-    status: i === 0 ? 'due' : i === 3 ? 'overdue' : 'paid', issued_at: minutesAgo(now, 60 * 24 * (1 + i * 30)), pdf_path: `/billing/invoices/${id(14, i + 1)}.pdf`,
+  const subscriptions: T.Subscription[] = [
+    { id: id(35, 1), tenant_id: TENANT_LAKSHMI, plan_id: plans[1]!.id, quantity: 10, retention_days: 30, status: 'active', billing_interval: 'month', dealer_id: DEALER_SECURETECH,
+      current_period_start: minutesAgo(now, 60 * 24 * 21), current_period_end: minutesAhead(now, 60 * 24 * 9), mandate_provider: 'razorpay', mandate_type: 'upi_autopay', mandate_status: 'active',
+      mandate_ref: 'lak****@okhdfcbank', mandate_max_paise: 2_500_000, grace_until: null, created_at: created, updated_at: created },
+    { id: id(35, 2), tenant_id: TENANT_KAVERI, plan_id: plans[2]!.id, quantity: 6, retention_days: 90, status: 'active', billing_interval: 'month', current_period_start: minutesAgo(now, 60 * 24 * 10),
+      current_period_end: minutesAhead(now, 60 * 24 * 20), mandate_status: null, created_at: created, updated_at: created },
+    { id: id(35, 3), tenant_id: TENANT_MURUGAN, plan_id: plans[0]!.id, quantity: 4, retention_days: 30, status: 'past_due', billing_interval: 'month', dealer_id: DEALER_SECURETECH,
+      current_period_start: minutesAgo(now, 60 * 24 * 35), current_period_end: minutesAgo(now, 60 * 24 * 5), mandate_status: 'failed', grace_until: minutesAhead(now, 60 * 24 * 5), created_at: created, updated_at: created },
+  ];
+  const invoices: T.Invoice[] = [0, 1, 2, 3].map((i) => {
+    const tenantId = i === 3 ? TENANT_MURUGAN : TENANT_LAKSHMI;
+    const sub = i === 3 ? 400_000 : 1_499_000;
+    return {
+      id: id(14, i + 1), tenant_id: tenantId, subscription_id: i === 3 ? id(35, 3) : id(35, 1), number: `WM/2026-27/${String(140 + i).padStart(5, '0')}`,
+      period_start: ['2026-11-01', '2026-10-01', '2026-09-01', '2026-11-01'][i], period_end: ['2026-11-30', '2026-10-31', '2026-09-30', '2026-11-30'][i],
+      issue_date: ['2026-12-01', '2026-11-01', '2026-10-01', '2026-11-01'][i], due_date: ['2026-12-08', '2026-11-08', '2026-10-08', '2026-11-08'][i],
+      subtotal_paise: sub, taxable_paise: sub, cgst_paise: Math.round(sub * 0.09), sgst_paise: Math.round(sub * 0.09), igst_paise: 0, total_paise: Math.round(sub * 1.18),
+      amount_paid_paise: i === 1 || i === 2 ? Math.round(sub * 1.18) : 0, status: i === 0 ? 'issued' : i === 3 ? 'overdue' : 'paid', currency: 'INR', gst_rate_bps: 1800,
+      customer_legal_name: i === 3 ? 'Sri Murugan Gold House' : 'Lakshmi Jewellers Pvt Ltd', place_of_supply: '33', pdf_storage_key: null, created_at: created, updated_at: created,
+    };
+  });
+
+  const escalationPolicies: T.EscalationPolicy[] = [
+    { id: id(28, 1), tenant_id: TENANT_LAKSHMI, site_id: null, name: 'Default', is_default: true, min_severity: 'medium', repeat_last_level: false, version: 2,
+      levels: toJson([{ level: 1, after_s: 0, channels: ['whatsapp'], targets: [{ user_id: id(9, 4) }, { user_id: id(9, 5) }] }, { level: 2, after_s: 120, channels: ['whatsapp', 'voice'], targets: [{ user_id: id(9, 6) }] }, { level: 3, after_s: 300, channels: ['voice'], targets: [{ watchman_support: true }] }]),
+      created_at: created, updated_at: created },
+  ];
+  const notificationPolicies: T.NotificationPolicy[] = [
+    { id: id(36, 1), tenant_id: TENANT_LAKSHMI, site_id: null, user_id: null, channels: ['whatsapp', 'push'], locale: 'ta', quiet_hours: toJson({ enabled: true, start: '22:30', end: '07:00', timezone: 'Asia/Kolkata' }),
+      quiet_min_severity_passthrough: 'critical', digest_enabled: true, digest_time_local: '08:00', daily_summary: true, max_alerts_per_hour: 30, created_at: created, updated_at: created },
+    { id: id(36, 2), tenant_id: TENANT_LAKSHMI, site_id: null, user_id: id(9, 4), channels: ['whatsapp', 'voice', 'push'], locale: 'ta', quiet_hours: toJson({ enabled: false, start: '23:00', end: '06:00', timezone: 'Asia/Kolkata' }),
+      quiet_min_severity_passthrough: 'high', digest_enabled: false, daily_summary: true, created_at: created, updated_at: created },
+  ];
+
+  const audit: T.AuditEntry[] = [
+    { id: id(20, 1), tenant_id: TENANT_LAKSHMI, occurred_at: minutesAgo(now, 15), actor_id: id(9, 5), actor_type: 'user', action: 'alert.ack', resource_type: 'alerts', resource_id: id(8, 6), actor_ip: '49.204.0.0', details: toJson({ action: 'ack' }) },
+    { id: id(20, 2), tenant_id: TENANT_LAKSHMI, occurred_at: minutesAgo(now, 60 * 26), actor_id: id(9, 4), actor_type: 'user', action: 'zones.update', resource_type: 'zones', resource_id: id(6, 1), actor_ip: '49.204.0.0', details: toJson({ version: 2 }) },
+    { id: id(20, 3), tenant_id: TENANT_LAKSHMI, occurred_at: minutesAgo(now, 60 * 30), actor_id: id(9, 2), actor_type: 'user', action: 'support.impersonation.start', resource_type: 'profiles', resource_id: id(9, 4), actor_ip: '10.0.0.5', details: toJson({ read_only: true, reason: 'Ticket WM-1042' }) },
+    { id: id(20, 4), tenant_id: TENANT_LAKSHMI, occurred_at: minutesAgo(now, 60 * 48), actor_id: id(9, 4), actor_type: 'user', action: 'clip.url', resource_type: 'clips', resource_id: id(29, 3), actor_ip: '49.204.0.0', details: toJson({}) },
+  ];
+
+  const flag = (fid: string, key: string, description: string, enabled: boolean, pct: number, tenantId: string | null = null): T.FeatureFlag => ({
+    id: fid, key, description, enabled, rollout_percent: pct, tenant_id: tenantId, site_id: null, is_kill_switch: false, value: null, expires_at: null, updated_by: id(9, 1), created_at: created, updated_at: minutesAgo(now, 60 * 24 * 3),
+  });
+  const flags: T.FeatureFlag[] = [
+    flag(id(37, 1), 'assistant.voice_notes', 'Voice-note questions on WhatsApp (Sarvam STT)', true, 100),
+    flag(id(37, 2), 'vision.tray_count_v15', 'Tray count in vs out (v1.5 beta)', false, 10),
+    flag(id(37, 3), 'vision.tray_count_v15', 'Tray count in vs out (v1.5 beta)', true, 100, TENANT_LAKSHMI),
+    flag(id(37, 4), 'search.semantic_events', 'Plain-language Tamil/English event search (VLM embeddings)', true, 50),
+    flag(id(37, 5), 'notify.voice_fallback', 'Voice-call fallback for unacknowledged critical alerts', true, 100),
+  ];
+
+  const aiConfig = (cid: string, task: T.AiTask, chain: [T.AiProviderId, string][], budget: number, tenantId: string | null = null): T.AiProviderConfig => ({
+    id: cid, task, tenant_id: tenantId, chain: toJson(chain.map(([provider, model]) => ({ provider, model, timeout_ms: 8000 }))), daily_budget_paise: budget, monthly_budget_paise: budget * 30,
+    alert_at_percent: 80, enabled: true, pii_redaction: true, allow_cross_border: false, has_credentials: true, degrade_to: null, version: 1, updated_by: id(9, 3), created_at: created, updated_at: created,
+  });
+  const aiConfigs: T.AiProviderConfig[] = [
+    aiConfig(id(21, 1), 'verify', [['vertex_gemini', 'gemini-2.5-flash'], ['anthropic', 'claude-haiku'], ['vllm', 'qwen2.5-vl-7b']], 1_000_000),
+    aiConfig(id(21, 2), 'assistant', [['vertex_gemini', 'gemini-2.5-pro'], ['anthropic', 'claude-sonnet'], ['openai', 'gpt-4.1-mini']], 500_000),
+    aiConfig(id(21, 3), 'transcribe', [['sarvam', 'saarika-v2'], ['vertex_gemini', 'gemini-2.5-flash']], 200_000),
+    aiConfig(id(21, 4), 'verify', [['vertex_gemini', 'gemini-2.5-flash'], ['vllm', 'qwen2.5-vl-7b']], 150_000, TENANT_LAKSHMI),
+  ];
+  const usageRows: [T.AiProviderId, string, string, number, number, number][] = [
+    ['vertex_gemini', 'gemini-2.5-flash', 'verify', 1820, 1, 220], ['vertex_gemini', 'gemini-2.5-pro', 'assistant', 2600, 1, 900], ['anthropic', 'claude-haiku', 'verify', 2400, 1, 180],
+    ['openai', 'gpt-4.1-mini', 'assistant', 5100, 0, 140], ['openai', 'gpt-4.1-mini', 'assistant', 5300, 0, 0], ['vllm', 'qwen2.5-vl-7b', 'verify', 950, 1, 0], ['sarvam', 'saarika-v2', 'transcribe', 1300, 1, 60],
+  ];
+  const aiUsage: T.AiUsage[] = usageRows.map(([provider, model, task, latency, ok, cost], i) => ({
+    id: i + 1, tenant_id: TENANT_LAKSHMI, provider, model, task, latency_ms: latency, status: ok ? 'ok' : 'error', cost_paise: cost, input_tokens: 1200, output_tokens: 80, images: task === 'verify' ? 6 : 0, at: minutesAgo(now, 5 + i * 11), request_id: `req-${i}`,
   }));
 
-  const recipients: T.Recipient[] = [
-    { user_id: id(9, 4), name: 'Lakshmi Narayanan', phone_last4: '3210', channels: ['whatsapp', 'voice'], locale: 'ta', whatsapp_opt_in: true, opted_out: false },
-    { user_id: id(9, 5), name: 'Senthil M', phone_last4: '3211', channels: ['whatsapp', 'sms'], locale: 'en', whatsapp_opt_in: true, opted_out: false },
-    { user_id: id(9, 6), name: 'Priya V', phone_last4: '3212', channels: ['whatsapp'], locale: 'ta', whatsapp_opt_in: false, opted_out: false },
+  const incidents: T.Incident[] = [
+    { id: id(22, 1), kind: 'platform', title: 'Elevated WhatsApp delivery latency', priority: 'p2', status: 'monitoring', started_at: minutesAgo(now, 95), detected_at: minutesAgo(now, 95), resolved_at: null,
+      affected_services: ['notifier'], affected_tenant_ids: [TENANT_LAKSHMI, TENANT_KAVERI], description: 'BSP reports degraded API', tenant_id: null, created_at: minutesAgo(now, 95), updated_at: minutesAgo(now, 40) },
+    { id: id(22, 2), kind: 'platform', title: 'GPU node gpu-02 restarted (OOM)', priority: 'p3', status: 'resolved', started_at: minutesAgo(now, 60 * 30), detected_at: minutesAgo(now, 60 * 30), resolved_at: minutesAgo(now, 60 * 29),
+      affected_services: ['vision-worker'], affected_tenant_ids: [TENANT_KAVERI], tenant_id: null, created_at: minutesAgo(now, 60 * 30), updated_at: minutesAgo(now, 60 * 29) },
+  ];
+  const incidentTimeline: T.IncidentTimelineEntry[] = [
+    { id: 1, incident_id: id(22, 1), kind: 'note', body: 'p95 event→WhatsApp at 48 s; BSP reports degraded API.', actor_id: id(9, 3), internal: true, at: minutesAgo(now, 95) },
+    { id: 2, incident_id: id(22, 1), kind: 'action', body: 'SMS fallback engaged for critical; latency recovering.', actor_id: id(9, 3), internal: true, at: minutesAgo(now, 40) },
+  ];
+  const tickets: T.SupportTicket[] = [
+    { id: id(23, 1), number: 1042, tenant_id: TENANT_LAKSHMI, subject: 'Mylapore locker camera shows tampered', category: 'camera', priority: 'p2', status: 'open', assignee_id: id(9, 2), channel: 'whatsapp', created_at: minutesAgo(now, 60 * 4), updated_at: minutesAgo(now, 60), sla_due_at: minutesAhead(now, 60 * 4) },
+    { id: id(23, 2), number: 1039, tenant_id: TENANT_KAVERI, subject: 'ANPR misreads on HSRP plates at night', category: 'alerts', priority: 'p3', status: 'pending_customer', assignee_id: null, channel: 'web', created_at: minutesAgo(now, 60 * 30), updated_at: minutesAgo(now, 60 * 5) },
+    { id: id(23, 3), number: 1031, tenant_id: TENANT_MURUGAN, subject: 'UPI AutoPay mandate failed', category: 'billing', priority: 'p1', status: 'open', assignee_id: id(9, 2), channel: 'phone', created_at: minutesAgo(now, 60 * 50), updated_at: minutesAgo(now, 60 * 2) },
+  ];
+
+  const checklist = (items: SurveyItem[]) => toJson({ items });
+  const item = (iid: string, list: SurveyItem['list'], en: string, ta: string, done: boolean): SurveyItem => ({ id: iid, list, label: { en, ta }, done, note: null });
+  const surveys: T.SiteSurvey[] = [
+    { id: id(27, 1), tenant_id: TENANT_FREIGHT, site_id: SITE_HOSUR, technician_id: id(9, 10), status: 'draft', upload_mbps: null, jitter_ms: null, notes: null, photo_keys: [], created_at: minutesAgo(now, 60 * 24), updated_at: minutesAgo(now, 60),
+      checklist: checklist([
+        item('power', 'checklist', 'UPS / stable power at DVR', 'DVR-க்கு UPS / நிலையான மின்சாரம்', true),
+        item('upload', 'checklist', 'Upload ≥ 0.6 Mbps per camera (10-min test)', 'ஒரு கேமராவுக்கு ≥ 0.6 Mbps பதிவேற்றம் (10 நிமிட சோதனை)', false),
+        item('substream', 'checklist', 'Substream enabled on every channel', 'ஒவ்வொரு சேனலிலும் சப்ஸ்ட்ரீம் இயக்கப்பட்டது', false),
+        item('password', 'checklist', 'DVR default password changed', 'DVR இயல்புநிலை கடவுச்சொல் மாற்றப்பட்டது', true),
+        item('views', 'checklist', 'Gate / dock cameras framed for plates', 'எண் பலகைகளுக்கு வாயில் / டாக் கேமராக்கள் சரிசெய்யப்பட்டது', false),
+        item('router', 'install_steps', 'Plug WireGuard connector into shop LAN', 'WireGuard இணைப்பியை கடை LAN-ல் இணைக்கவும்', true),
+        item('tunnel', 'install_steps', 'Confirm tunnel handshake in panel', 'பேனலில் டன்னல் இணைப்பை உறுதிசெய்யவும்', false),
+        item('rtsp', 'install_steps', 'Verify RTSP on each channel', 'ஒவ்வொரு சேனலிலும் RTSP சரிபார்க்கவும்', false),
+        item('label', 'install_steps', 'Label connector with site ID', 'இணைப்பியில் தள ID ஒட்டவும்', false),
+      ]) },
+    { id: id(27, 2), tenant_id: TENANT_LAKSHMI, site_id: SITE_MYLAPORE, technician_id: id(9, 10), status: 'draft', upload_mbps: null, jitter_ms: null, notes: null, photo_keys: [], created_at: minutesAgo(now, 60 * 5), updated_at: minutesAgo(now, 60 * 5),
+      checklist: checklist([item('locker', 'checklist', 'Re-mount locker camera (tamper)', 'லாக்கர் கேமராவை மீண்டும் பொருத்தவும் (சேதம்)', false)]) },
   ];
 
   return {
-    now, users: MOCK_USERS.map((u) => ({ ...u })), tenants,
+    now, seq: 1000,
+    users: MOCK_USERS.map((u) => ({ ...u })),
+    memberships,
+    impersonations: [],
+    tenants,
     dealers: [
-      { id: DEALER_SECURETECH, name: 'SecureTech Systems', city: 'Chennai', tenants: 2, commission_pct: 15, status: 'active', contact_phone_last4: '3215' },
-      { id: id(2, 2), name: 'Kongu CCTV Solutions', city: 'Erode', tenants: 0, commission_pct: 12, status: 'active', contact_phone_last4: '8812' },
+      { id: DEALER_SECURETECH, name: 'SecureTech Systems', legal_name: 'SecureTech Systems Pvt Ltd', contact_email: 'dealer@securetech.in', contact_phone_e164: '+919876543215', default_commission_bps: 1500, status: 'active', state_code: '33', metadata: toJson({ city: 'Chennai' }), created_at: created, updated_at: created },
+      { id: id(2, 2), name: 'Kongu CCTV Solutions', contact_phone_e164: '+919876508812', default_commission_bps: 1200, status: 'active', state_code: '33', metadata: toJson({ city: 'Erode' }), created_at: created, updated_at: created },
     ],
-    sites, dvrs, cameras, zones, zoneHistory, ruleConfigs, ruleHistory, alerts, events,
-    assistant: [
-      { id: id(15, 1), role: 'user', created_at: minutesAgo(now, 60), parts: [{ type: 'text', text: 'How many alerts yesterday evening?' }] },
-      { id: id(15, 2), role: 'assistant', created_at: minutesAgo(now, 59), parts: [{ type: 'text', text: 'There were 3 alerts between 6 pm and 10 pm yesterday at T. Nagar Showroom: 2 tray-out-too-long (Counter 2) and 1 counter unattended. All were acknowledged by Senthil M.' }, { type: 'event_ref', event_id: id(10, 1), caption: 'Tray out — Counter 2' }] },
-    ],
-    staff,
-    integrations: [
-      { id: id(16, 1), kind: 'erp_csv', name: 'Billing ERP (CSV import)', status: 'connected', last_run_at: minutesAgo(now, 60 * 14), last_run_status: 'ok', records_last_run: 212 },
-      { id: id(16, 2), kind: 'eway_bill', name: 'E-way bill (GSP)', status: 'disabled', last_run_at: null, last_run_status: null, records_last_run: null },
-    ],
-    apiKeys: [{ id: id(17, 1), name: 'ERP sync', prefix: 'wm_live_8f2a', scopes: ['events:read', 'integrations:write'], created_at: minutesAgo(now, 60 * 24 * 30), expires_at: minutesAhead(now, 60 * 24 * 335), last_used_at: minutesAgo(now, 60 * 3), revoked: false }],
-    webhooks: [{ id: id(18, 1), url: 'https://erp.lakshmijewellers.in/hooks/watchman', events: ['alert.raised', 'alert.acknowledged'], active: true, secret_last4: '9c1e', last_delivery_status: 200 }],
-    notifications: {
-      recipients,
-      escalation: [
-        { level: 1, after_s: 0, user_ids: [id(9, 4), id(9, 5)] },
-        { level: 2, after_s: 120, user_ids: [id(9, 6)] },
-        { level: 3, after_s: 300, user_ids: [] },
-      ],
-      quiet_hours: { enabled: true, start: '22:30', end: '07:00', digest: true },
-      default_locale: 'ta', min_severity_whatsapp: 'medium',
-    },
-    tenantUsers: MOCK_USERS.filter((u) => u.tenant_id === TENANT_LAKSHMI).map((u, i) => ({
-      id: u.id, full_name: u.full_name, email: u.email, phone_last4: u.phone.slice(-4), role_id: u.role, role_name: u.role, site_ids: [],
-      status: 'active', mfa_enabled: u.role === 'tenant_owner', last_seen_at: minutesAgo(now, 10 + i * 300),
-    })),
-    roles,
-    subscription: {
-      plan: plans[1]!, cameras: 10, retention_days: 30, status: 'active', grace_until: null,
-      autopay: { status: 'active', vpa_masked: 'lak****@okhdfcbank', next_debit_at: minutesAhead(now, 60 * 24 * 9), max_amount_paise: 2_500_000 },
-      invoices: invoices.slice(0, 3),
-    },
-    plans, invoices,
-    dataRequests: [
-      { id: id(19, 1), kind: 'export', subject: 'Customer: R. Kannan', status: 'completed', created_at: minutesAgo(now, 60 * 24 * 12), due_at: minutesAgo(now, 60 * 24 * 2), certificate_path: `/privacy/requests/${id(19, 1)}/certificate.pdf` },
-      { id: id(19, 2), kind: 'delete', subject: 'Former staff: Vignesh S', status: 'in_progress', created_at: minutesAgo(now, 60 * 5), due_at: minutesAhead(now, 60 * 24 * 29), certificate_path: null },
-    ],
-    retention: { clips_days: 30, events_days: 180, snapshots_days: 30, audit_days: 730, max_clips_days: 30 },
-    emergency: [],
-    audit: [
-      { id: id(20, 1), at: minutesAgo(now, 15), actor_name: 'Senthil M', actor_role: 'site_manager', tenant_name: 'Lakshmi Jewellers', action: 'alert.ack', resource: 'alert', resource_id: id(8, 6), ip: '49.204.x.x', via_impersonation: false, details: { action: 'ack' } },
-      { id: id(20, 2), at: minutesAgo(now, 60 * 26), actor_name: 'Lakshmi Narayanan', actor_role: 'tenant_owner', tenant_name: 'Lakshmi Jewellers', action: 'zones.update', resource: 'camera', resource_id: counterCam.id, ip: '49.204.x.x', via_impersonation: false, details: { version: 3 } },
-      { id: id(20, 3), at: minutesAgo(now, 60 * 30), actor_name: 'Divya R', actor_role: 'support_agent', tenant_name: 'Lakshmi Jewellers', action: 'impersonation.start', resource: 'tenant', resource_id: TENANT_LAKSHMI, ip: '10.0.0.5', via_impersonation: true, details: { mode: 'read_only', ticket: 'WM-1042' } },
-      { id: id(20, 4), at: minutesAgo(now, 60 * 48), actor_name: 'Lakshmi Narayanan', actor_role: 'tenant_owner', tenant_name: 'Lakshmi Jewellers', action: 'clip.view', resource: 'clip', resource_id: id(10, 3), ip: '49.204.x.x', via_impersonation: false, details: {} },
-    ],
-    flags: [
-      { key: 'assistant.voice_notes', description: 'Voice-note questions on WhatsApp (Sarvam STT)', enabled: true, rollout_pct: 100, tenant_overrides: [], updated_at: minutesAgo(now, 60 * 24 * 3) },
-      { key: 'vision.tray_count_v15', description: 'Tray count in vs out (v1.5 beta)', enabled: false, rollout_pct: 10, tenant_overrides: [{ tenant_id: TENANT_LAKSHMI, tenant_name: 'Lakshmi Jewellers', enabled: true }], updated_at: minutesAgo(now, 60 * 24 * 7) },
-      { key: 'search.semantic_events', description: 'Plain-language Tamil/English event search (VLM embeddings)', enabled: true, rollout_pct: 50, tenant_overrides: [], updated_at: minutesAgo(now, 60 * 24) },
-      { key: 'notify.voice_fallback', description: 'Voice-call fallback for unacknowledged critical alerts', enabled: true, rollout_pct: 100, tenant_overrides: [], updated_at: minutesAgo(now, 60 * 24 * 20) },
-    ],
-    aiProviders: [
-      { id: 'vertex-gemini', name: 'Vertex AI Gemini (asia-south1)', kind: 'cloud', status: 'healthy', circuit: 'closed', p95_ms: 1820, error_rate: 0.004, cost_today_paise: 182_300 },
-      { id: 'anthropic-claude', name: 'Anthropic Claude', kind: 'cloud', status: 'healthy', circuit: 'closed', p95_ms: 2400, error_rate: 0.002, cost_today_paise: 41_200 },
-      { id: 'openai', name: 'OpenAI', kind: 'cloud', status: 'degraded', circuit: 'half_open', p95_ms: 5100, error_rate: 0.08, cost_today_paise: 9_800 },
-      { id: 'azure-openai', name: 'Azure OpenAI (Central India)', kind: 'cloud', status: 'disabled', circuit: 'closed', p95_ms: null, error_rate: 0, cost_today_paise: 0 },
-      { id: 'bedrock', name: 'AWS Bedrock (Mumbai)', kind: 'cloud', status: 'healthy', circuit: 'closed', p95_ms: 2900, error_rate: 0.01, cost_today_paise: 0 },
-      { id: 'vllm-qwen', name: 'Self-hosted Qwen-VL (vLLM)', kind: 'self_hosted', status: 'healthy', circuit: 'closed', p95_ms: 950, error_rate: 0.001, cost_today_paise: 0 },
-      { id: 'sarvam', name: 'Sarvam (Tamil speech)', kind: 'cloud', status: 'healthy', circuit: 'closed', p95_ms: 1300, error_rate: 0.003, cost_today_paise: 12_400 },
-    ],
-    aiPolicies: [
-      { id: id(21, 1), tenant_id: null, tenant_name: null, task: 'verify', chain: ['vertex-gemini', 'anthropic-claude', 'vllm-qwen'], daily_budget_paise: 1_000_000, spent_today_paise: 160_000 },
-      { id: id(21, 2), tenant_id: null, tenant_name: null, task: 'assistant', chain: ['vertex-gemini', 'anthropic-claude', 'openai'], daily_budget_paise: 500_000, spent_today_paise: 72_000 },
-      { id: id(21, 3), tenant_id: null, tenant_name: null, task: 'voice', chain: ['sarvam', 'vertex-gemini'], daily_budget_paise: 200_000, spent_today_paise: 12_400 },
-      { id: id(21, 4), tenant_id: TENANT_LAKSHMI, tenant_name: 'Lakshmi Jewellers', task: 'verify', chain: ['vertex-gemini', 'vllm-qwen'], daily_budget_paise: 150_000, spent_today_paise: 124_000 },
-    ],
-    incidents: [
-      { id: id(22, 1), title: 'Elevated WhatsApp delivery latency', severity: 'sev2', status: 'monitoring', started_at: minutesAgo(now, 95), resolved_at: null, affected_tenants: 31,
-        timeline: [{ at: minutesAgo(now, 95), author: 'Karthik S', note: 'p95 event→WhatsApp at 48 s; BSP reports degraded API.' }, { at: minutesAgo(now, 40), author: 'Karthik S', note: 'SMS fallback engaged for critical; latency recovering.' }] },
-      { id: id(22, 2), title: 'GPU node gpu-02 restarted (OOM)', severity: 'sev3', status: 'resolved', started_at: minutesAgo(now, 60 * 30), resolved_at: minutesAgo(now, 60 * 29), affected_tenants: 4, timeline: [] },
-    ],
-    tickets: [
-      { id: id(23, 1), number: 'WM-1042', tenant_name: 'Lakshmi Jewellers', subject: 'Mylapore locker camera shows tampered', priority: 'high', status: 'open', assignee: 'Divya R', created_at: minutesAgo(now, 60 * 4) },
-      { id: id(23, 2), number: 'WM-1039', tenant_name: 'Kaveri Logistics', subject: 'ANPR misreads on HSRP plates at night', priority: 'normal', status: 'pending', assignee: null, created_at: minutesAgo(now, 60 * 30) },
-      { id: id(23, 3), number: 'WM-1031', tenant_name: 'Sri Murugan Gold House', subject: 'UPI AutoPay mandate failed', priority: 'urgent', status: 'open', assignee: 'Divya R', created_at: minutesAgo(now, 60 * 50) },
-    ],
-    health: {
-      services: [
-        { name: 'gateway', status: 'up', version: '1.0.0', replicas: '3/3', p95_ms: 84 },
-        { name: 'notifier', status: 'up', version: '1.0.0', replicas: '2/2', p95_ms: 120 },
-        { name: 'stream-gateway', status: 'up', version: '1.0.0', replicas: '2/2', p95_ms: null },
-        { name: 'vision-worker', status: 'degraded', version: '1.0.0', replicas: '3/4', p95_ms: 210 },
-        { name: 'ai-brain', status: 'up', version: '1.0.0', replicas: '2/2', p95_ms: 2300 },
-        { name: 'web', status: 'up', version: '1.0.0', replicas: '2/2', p95_ms: 95 },
-      ],
-      queues: [
-        { stream: 'WM_EVENTS', pending: 12, consumers: 3, redeliveries_1h: 4 },
-        { stream: 'WM_ALERTS', pending: 0, consumers: 2, redeliveries_1h: 1 },
-        { stream: 'WM_HEALTH', pending: 3, consumers: 2, redeliveries_1h: 0 },
-        { stream: 'WM_CHAT', pending: 1, consumers: 2, redeliveries_1h: 0 },
-      ],
-      dlq: [{ subject: 'wm.dlq.wm.alert.raise', count: 2, oldest_at: minutesAgo(now, 70) }],
-      gpus: [
-        { node: 'gpu-01', util_pct: 71, mem_used_gb: 17.2, mem_total_gb: 24, temp_c: 68, cameras: 96 },
-        { node: 'gpu-02', util_pct: 64, mem_used_gb: 15.9, mem_total_gb: 24, temp_c: 66, cameras: 88 },
-      ],
-    },
-    maintenance: [{ id: id(24, 1), scope: { type: 'site', id: siteMy, name: 'Mylapore Branch' }, starts_at: minutesAhead(now, 60 * 20), ends_at: minutesAhead(now, 60 * 23), reason: 'DVR firmware upgrade', suppress_non_critical: true }],
-    dealerCustomers: [
-      { tenant_id: TENANT_LAKSHMI, name: 'Lakshmi Jewellers', vertical: 'jewellery', city: 'Chennai', cameras: 10, status: 'active', mrr_paise: 1_500_000, onboarded_at: minutesAgo(now, 60 * 24 * 120) },
-      { tenant_id: TENANT_MURUGAN, name: 'Sri Murugan Gold House', vertical: 'jewellery', city: 'Madurai', cameras: 4, status: 'grace', mrr_paise: 600_000, onboarded_at: minutesAgo(now, 60 * 24 * 40) },
-    ],
+    dealerTenants: [{ dealer_id: DEALER_SECURETECH, tenant_id: TENANT_LAKSHMI, commission_bps: 1500 }, { dealer_id: DEALER_SECURETECH, tenant_id: TENANT_MURUGAN, commission_bps: 1500 }],
     commissions: [
-      { id: id(25, 1), period: '2026-11', customers: 2, amount_paise: 315_000, status: 'accrued' },
-      { id: id(25, 2), period: '2026-10', customers: 2, amount_paise: 315_000, status: 'approved' },
-      { id: id(25, 3), period: '2026-09', customers: 1, amount_paise: 225_000, status: 'paid' },
+      { id: id(25, 1), dealer_id: DEALER_SECURETECH, tenant_id: TENANT_LAKSHMI, period_month: '2026-11-01', base_paise: 1_499_000, rate_bps: 1500, amount_paise: 224_850, status: 'accrued', created_at: created, updated_at: created },
+      { id: id(25, 2), dealer_id: DEALER_SECURETECH, tenant_id: TENANT_MURUGAN, period_month: '2026-11-01', base_paise: 400_000, rate_bps: 1500, amount_paise: 60_000, status: 'accrued', created_at: created, updated_at: created },
+      { id: id(25, 3), dealer_id: DEALER_SECURETECH, tenant_id: TENANT_LAKSHMI, period_month: '2026-10-01', base_paise: 1_499_000, rate_bps: 1500, amount_paise: 224_850, status: 'paid', paid_at: minutesAgo(now, 60 * 24 * 20), payout_ref: 'NEFT-88121', created_at: created, updated_at: created },
     ],
-    leads: [
-      { id: id(26, 1), name: 'Thangamayil Jewels (Salem)', city: 'Salem', vertical: 'jewellery', phone_last4: '1122', stage: 'demo', created_at: minutesAgo(now, 60 * 24 * 3) },
-      { id: id(26, 2), name: 'Velan Transports', city: 'Trichy', vertical: 'logistics', phone_last4: '9090', stage: 'new', created_at: minutesAgo(now, 60 * 8) },
+    sites, recorders, cameras, cameraHealth, zones, configVersions,
+    ruleDefinitions: RULE_DEFINITIONS.map((r) => ({ ...r })),
+    ruleConfigs, alerts, alertDeliveries, alertAcks, events, clips, vehicles,
+    evidencePacks: [],
+    staff, staffConsents,
+    integrations: [
+      { id: id(16, 1), tenant_id: TENANT_LAKSHMI, kind: 'csv_import', name: 'Billing ERP (CSV import)', provider: 'csv', status: 'active', has_credentials: false, last_success_at: minutesAgo(now, 60 * 14), last_error: null, config: toJson({}), field_mapping: toJson({}), schedule_cron: null, site_id: null, created_at: created, updated_at: created },
+      { id: id(16, 2), tenant_id: TENANT_LAKSHMI, kind: 'eway_bill', name: 'E-way bill (GSP)', provider: 'nic', status: 'disabled', has_credentials: false, last_success_at: null, last_error: null, config: toJson({ gstin: '' }), field_mapping: toJson({}), schedule_cron: null, site_id: null, created_at: created, updated_at: created },
+      { id: id(18, 1), tenant_id: TENANT_LAKSHMI, kind: 'webhook', name: 'ERP alert webhook', provider: 'https', status: 'active', has_credentials: true, last_success_at: minutesAgo(now, 30), last_error: null, config: toJson({ url: 'https://erp.lakshmijewellers.in/hooks/watchman', events: ['alert.raised', 'alert.acknowledged'] }), field_mapping: toJson({}), schedule_cron: null, site_id: null, created_at: created, updated_at: created },
     ],
-    surveys: [
-      {
-        id: id(27, 1), tenant_name: 'TN Freight Movers', site_name: 'Hosur Hub', address: 'SIPCOT Phase II, Hosur', scheduled_at: minutesAhead(now, 60 * 3), status: 'in_progress', connection: 'connector',
-        checklist: [
-          { id: 'power', label: L('UPS / stable power at DVR', 'DVR-க்கு UPS / நிலையான மின்சாரம்'), done: true, note: null },
-          { id: 'upload', label: L('Upload ≥ 0.6 Mbps per camera (10-min test)', 'ஒரு கேமராவுக்கு ≥ 0.6 Mbps பதிவேற்றம் (10 நிமிட சோதனை)'), done: false, note: null },
-          { id: 'substream', label: L('Substream enabled on every channel', 'ஒவ்வொரு சேனலிலும் சப்ஸ்ட்ரீம் இயக்கப்பட்டது'), done: false, note: null },
-          { id: 'password', label: L('DVR default password changed', 'DVR இயல்புநிலை கடவுச்சொல் மாற்றப்பட்டது'), done: true, note: null },
-          { id: 'views', label: L('Gate / dock cameras framed for plates', 'எண் பலகைகளுக்கு வாயில் / டாக் கேமராக்கள் சரிசெய்யப்பட்டது'), done: false, note: null },
-        ],
-        install_steps: [
-          { id: 'router', label: L('Plug WireGuard connector into shop LAN', 'WireGuard இணைப்பியை கடை LAN-ல் இணைக்கவும்'), done: true, note: null },
-          { id: 'tunnel', label: L('Confirm tunnel handshake in panel', 'பேனலில் டன்னல் இணைப்பை உறுதிசெய்யவும்'), done: false, note: null },
-          { id: 'rtsp', label: L('Verify RTSP on each channel', 'ஒவ்வொரு சேனலிலும் RTSP சரிபார்க்கவும்'), done: false, note: null },
-          { id: 'label', label: L('Label connector with site ID', 'இணைப்பியில் தள ID ஒட்டவும்'), done: false, note: null },
-        ],
-        results: null,
-      },
-      {
-        id: id(27, 2), tenant_name: 'Lakshmi Jewellers', site_name: 'Mylapore Branch', address: '7 Kutchery Road, Mylapore', scheduled_at: minutesAhead(now, 60 * 26), status: 'scheduled', connection: 'fibre',
-        checklist: [{ id: 'locker', label: L('Re-mount locker camera (tamper)', 'லாக்கர் கேமராவை மீண்டும் பொருத்தவும் (சேதம்)'), done: false, note: null }],
-        install_steps: [], results: null,
-      },
+    integrationRuns: [
+      { id: id(38, 1), tenant_id: TENANT_LAKSHMI, integration_id: id(16, 1), status: 'succeeded', trigger: 'upload', rows_read: 212, rows_upserted: 212, rows_rejected: 0, errors: toJson([]), started_at: minutesAgo(now, 60 * 14), finished_at: minutesAgo(now, 60 * 14), created_at: minutesAgo(now, 60 * 14) },
     ],
-    seq: 1000,
+    apiKeys: [{ id: id(17, 1), tenant_id: TENANT_LAKSHMI, name: 'ERP sync', prefix: 'wm_live_8f2a', scopes: ['event:read', 'integration:write'], allowed_cidrs: [], site_ids: [], created_by: id(9, 4), created_at: minutesAgo(now, 60 * 24 * 30), expires_at: minutesAhead(now, 60 * 24 * 335), last_used_at: minutesAgo(now, 60 * 3), last_used_ip: '49.204.0.0', revoked_at: null, revoked_by: null, updated_at: created }],
+    roles, escalationPolicies, notificationPolicies,
+    pushDevices: [{ id: id(39, 1), tenant_id: TENANT_LAKSHMI, user_id: id(9, 4), token: 'ExponentPushToken[demo-lakshmi]', platform: 'expo', token_hint: '…kshmi]', device_label: 'Pixel 8', locale: 'ta', app_version: '1.0.0', last_seen_at: minutesAgo(now, 30), created_at: created, revoked_at: null }],
+    plans, subscriptions, invoices,
+    dataRequests: [
+      { id: id(19, 1), tenant_id: TENANT_LAKSHMI, request_type: 'export', subject_type: 'visitor', subject_name: 'R. Kannan', status: 'completed', received_via: 'email', created_at: minutesAgo(now, 60 * 24 * 12), due_at: minutesAgo(now, 60 * 24 * 2), completed_at: minutesAgo(now, 60 * 24 * 3), certificate_sha256: sha('cert-1'), updated_at: minutesAgo(now, 60 * 24 * 3) },
+      { id: id(19, 2), tenant_id: TENANT_LAKSHMI, request_type: 'erasure', subject_type: 'staff', subject_name: 'Vignesh S', subject_staff_id: id(12, 4), status: 'in_progress', received_via: 'paper', created_at: minutesAgo(now, 60 * 5), due_at: minutesAhead(now, 60 * 24 * 29), updated_at: minutesAgo(now, 60 * 5) },
+    ],
+    retentionPolicies: ([['clips', 30], ['events', 180], ['alerts', 365], ['audit_logs', 730]] as const).map(([cls, days], i) => ({ id: id(40, i + 1), tenant_id: TENANT_LAKSHMI, data_class: cls, retention_days: days, action: 'delete', enabled: true, updated_by: id(9, 4), created_at: created, updated_at: created })),
+    emergencies: [],
+    audit, flags, aiConfigs, aiUsage, incidents, incidentTimeline, tickets,
+    maintenance: [{ id: id(24, 1), tenant_id: TENANT_LAKSHMI, site_id: SITE_MYLAPORE, camera_id: null, starts_at: minutesAhead(now, 60 * 20), ends_at: minutesAhead(now, 60 * 23), reason: 'DVR firmware upgrade', allow_critical: true, created_by: id(9, 3), cancelled_at: null, created_at: created, updated_at: created }],
+    surveys,
+    inbox: [{ id: id(41, 1), tenant_id: TENANT_LAKSHMI, user_id: id(9, 4), kind: 'digest', title: L('Daily summary ready', 'தினசரி சுருக்கம் தயார்'), body: L('5 open alerts, 1 camera offline.', '5 திறந்த எச்சரிக்கைகள், 1 கேமரா இணைப்பில் இல்லை.'), link: '/dashboard', alert_id: null, read_at: null, created_at: minutesAgo(now, 60 * 3) }],
+    dlq: [{ subject: 'wm.dlq.wm.alert.raise', count: 2 }],
   };
 }

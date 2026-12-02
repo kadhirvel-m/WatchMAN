@@ -9,7 +9,7 @@ import { useErrorMessage } from '@/components/common/states';
 /** Alert lists are cached either as a plain page or as an infinite query. */
 type CachedList = Page<Alert> | InfiniteData<Page<Alert>, string>;
 
-export const ACK_STATUS: Record<AckAction, AlertStatus> = { ack: 'acknowledged', false_alarm: 'false_alarm', real_incident: 'real_incident', escalate: 'escalated' };
+export const ACK_STATUS: Record<AckAction, AlertStatus> = { ack: 'acknowledged', false_alarm: 'false_alarm', real_incident: 'real_incident', escalate: 'escalated', resolve: 'resolved' };
 
 /** Optimistically updates every cached alert list + the detail, rolling back on failure. */
 export function useAckAlert() {
@@ -17,7 +17,7 @@ export function useAckAlert() {
   const t = useTranslations('alerts');
   const errMsg = useErrorMessage();
   return useMutation({
-    mutationFn: ({ id, action, note }: { id: string; action: AckAction; note?: string }) => api.ackAlert(id, { action, ...(note ? { note } : {}) }),
+    mutationFn: ({ id, action, note }: { id: string; action: AckAction; note?: string }) => api.ackAlert(id, action, note),
     onMutate: async ({ id, action }) => {
       await qc.cancelQueries({ queryKey: ['alerts'] });
       await qc.cancelQueries({ queryKey: ['alert', id] });
@@ -40,6 +40,7 @@ export function useAckAlert() {
     },
     onSuccess: (alert, { action }) => {
       qc.setQueryData(['alert', alert.id], alert);
+      void qc.invalidateQueries({ queryKey: ['alert-acks', alert.id] });
       toast.success(t(`ackDone.${action}`));
     },
     onSettled: () => {

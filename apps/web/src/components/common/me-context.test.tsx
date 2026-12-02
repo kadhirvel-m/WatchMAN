@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { screen } from '@testing-library/react';
 import { Can } from './me-context';
 import { renderWithProviders, testMe } from '@/test/render';
+import { startTestViewAs } from '@/test/msw';
 
 const VIEWER = '00000000-0000-4000-8009-000000000006';
 const SUPPORT = '00000000-0000-4000-8009-000000000002';
 const LAKSHMI = '00000000-0000-4000-8001-000000000001';
+const OWNER = '00000000-0000-4000-8009-000000000004';
 
 describe('<Can> permission guard', () => {
   it('renders children when the permission is granted', () => {
@@ -20,7 +22,7 @@ describe('<Can> permission guard', () => {
   });
 
   it('read-only view-as session denies every write permission client-side', () => {
-    const me = testMe(SUPPORT, LAKSHMI);
+    const me = testMe(SUPPORT, startTestViewAs(SUPPORT, LAKSHMI, OWNER));
     expect(me.view_as?.tenant_name).toBe('Lakshmi Jewellers');
     renderWithProviders(
       <>

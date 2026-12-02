@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { Point, Zone } from '@/lib/api/types';
+import type { EditorZone as Zone, Point } from '@/lib/api/types';
 import { isSelfIntersecting, MIN_ZONE_AREA, movePoint, normalisePoint, pointInPolygon, polygonArea, segmentsIntersect, toSvgPoints, translatePolygon, validateZone, validateZones } from './geometry';
 import { HISTORY_LIMIT, historyReducer, initHistory } from './history';
 
 const square: Point[] = [[0.1, 0.1], [0.5, 0.1], [0.5, 0.5], [0.1, 0.5]];
 const bowtie: Point[] = [[0.1, 0.1], [0.5, 0.5], [0.5, 0.1], [0.1, 0.5]];
-const zone = (id: string, polygon: Point[], name = id): Zone => ({ id, camera_id: 'c', name, kind: 'counter', polygon });
+const zone = (id: string, polygon: Point[], name = id): Zone => ({ id, name, kind: 'counter_surface', polygon, persisted: true });
 
 describe('zone editor geometry', () => {
   it('computes polygon area independent of winding', () => {

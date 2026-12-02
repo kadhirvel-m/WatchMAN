@@ -1,28 +1,29 @@
 'use client';
 import { useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { useFormatter, useLocale, useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Search, X } from 'lucide-react';
-import { api, resourceUrl } from '@/lib/api/client';
-import { SEVERITIES, type EventSearch } from '@/lib/api/types';
+import { api } from '@/lib/api/client';
+import { SEVERITIES, type QueryOf } from '@/lib/api/types';
+import { useNames, useSites } from '@/lib/api/hooks';
+import { asRecord, asString } from '@/lib/api/json';
 import { PageHeader } from '@/components/common/page-header';
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/states';
-import { SeverityBadge, SEV_BAR } from '@/components/common/badges';
+import { SeverityBadge, sevBar } from '@/components/common/badges';
 import { Time } from '@/components/common/time';
 import { Field } from '@/components/ui/field';
 import { Input, Select } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { localized, cn } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 
 export const eventSearchSchema = z
   .object({
     q: z.string().max(200),
     plate: z.string().max(15).regex(/^[A-Za-z0-9 ]*$/, 'plate'),
-    waybill: z.string().max(32).regex(/^[A-Za-z0-9-]*$/, 'waybill'),
     from: z.string(),
     to: z.string(),
     severity: z.string(),
@@ -31,17 +32,26 @@ export const eventSearchSchema = z
   .refine((v) => !v.from || !v.to || v.from <= v.to, { path: ['to'], message: 'range' });
 
 type FormValues = z.infer<typeof eventSearchSchema>;
-const EMPTY: FormValues = { q: '', plate: '', waybill: '', from: '', to: '', severity: 'all', site_id: '' };
+const EMPTY: FormValues = { q: '', plate: '', from: '', to: '', severity: 'all', site_id: '' };
+type EventQuery = QueryOf<'/events', 'get'>;
 
 export function EventsView() {
   const t = useTranslations('events');
   const tc = useTranslations('common');
   const tv = useTranslations('validation');
   const ts = useTranslations('severity');
-  const locale = useLocale();
   const f = useFormatter();
-  const [search, setSearch] = useState<EventSearch>({});
-  const sites = useQuery({ queryKey: ['sites'], queryFn: api.sites });
+  const [search, setSearch] = useState<EventQuery>({});
+  const [text, setText] = useState('');
+  const [plate, setPlate] = useState('');
+  const sites = useSites();
+  const names = useNames();
+  const vehicles = useQuery({
+    queryKey: ['vehicles-seen', plate, search.site_id ?? '', search.from ?? '', search.to ?? ''],
+    queryFn: () => api.vehiclesSeen({ plate, site_id: search.site_id, from: search.from, to: search.to, limit: 50 }),
+    enabled: Boolean(plate),
+    select: (p) => p.items,
+  });
   const form = useForm<FormValues>({ resolver: zodResolver(eventSearchSchema), defaultValues: EMPTY });
   const list = useInfiniteQuery({
     queryKey: ['events', search],
@@ -49,9 +59,13 @@ export function EventsView() {
     initialPageParam: '',
     getNextPageParam: (p) => p.next_cursor ?? undefined,
   });
-  const items = list.data?.pages.flatMap((p) => p.items) ?? [];
+  const needle = text.trim().toLowerCase();
+  const items = (list.data?.pages.flatMap((p) => p.items) ?? []).filter((e) => {
+    if (plate && asString(asRecord(e.attributes).plate).toUpperCase() !== plate) return false;
+    return !needle || `${e.caption ?? ''} ${e.rule_id ?? ''} ${names.camera(e.camera_id)}`.toLowerCase().includes(needle);
+  });
   const byDay = items.reduce<Record<string, typeof items>>((acc, e) => {
-    const day = f.dateTime(new Date(e.started_at), 'date');
+    const day = f.dateTime(new Date(e.started_at ?? 0), 'date');
     (acc[day] ??= []).push(e);
     return acc;
   }, {});
@@ -65,14 +79,13 @@ export function EventsView() {
         noValidate
         className="mb-5 grid gap-3 rounded-lg border bg-surface p-3 md:grid-cols-3 xl:grid-cols-4"
         onSubmit={form.handleSubmit((v) => {
-          const s: EventSearch = {};
-          if (v.q) s.q = v.q;
-          if (v.plate) s.plate = v.plate.toUpperCase().replace(/\s/g, '');
-          if (v.waybill) s.waybill = v.waybill;
+          const s: EventQuery = {};
           if (v.from) s.from = new Date(v.from).toISOString();
           if (v.to) s.to = new Date(v.to).toISOString();
-          if (v.severity !== 'all') s.severity = v.severity as EventSearch['severity'];
+          if (v.severity !== 'all') s.severity = v.severity;
           if (v.site_id) s.site_id = v.site_id;
+          setText(v.q);
+          setPlate(v.plate.toUpperCase().replace(/\s/g, ''));
           setSearch(s);
         })}
       >
@@ -81,9 +94,6 @@ export function EventsView() {
         </Field>
         <Field label={t('plate')} error={err.plate ? tv('plate') : undefined}>
           <Input {...form.register('plate')} placeholder="TN37CK4521" autoCapitalize="characters" />
-        </Field>
-        <Field label={t('waybill')} error={err.waybill ? tv('waybill') : undefined}>
-          <Input {...form.register('waybill')} placeholder="LR-2026-1001" />
         </Field>
         <Field label={t('from')}>
           <Input type="datetime-local" {...form.register('from')} />
@@ -100,15 +110,32 @@ export function EventsView() {
         <Field label={t('site')}>
           <Select {...form.register('site_id')}>
             <option value="">{t('allSites')}</option>
-            {sites.data?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            {sites.data?.map((s) => <option key={s.id} value={s.id ?? ''}>{s.name}</option>)}
           </Select>
         </Field>
         <div className="flex items-end gap-2 md:col-span-3 xl:col-span-4">
           <Button type="submit"><Search aria-hidden /> {tc('search')}</Button>
-          <Button variant="ghost" onClick={() => { form.reset(EMPTY); setSearch({}); }}><X aria-hidden /> {tc('clear')}</Button>
+          <Button variant="ghost" onClick={() => { form.reset(EMPTY); setSearch({}); setText(''); setPlate(''); }}><X aria-hidden /> {tc('clear')}</Button>
         </div>
       </form>
 
+      {plate && vehicles.data ? (
+        <section aria-label={t('gateVisits')} className="mb-5 rounded-lg border bg-surface p-3">
+          <h2 className="mb-2 text-sm font-semibold">{t('gateVisits')}</h2>
+          {vehicles.data.length === 0 ? <p className="text-sm text-muted-foreground">{t('noVisits')}</p> : (
+            <ul className="grid gap-1 text-sm" data-testid="vehicle-visits">
+              {vehicles.data.map((v) => (
+                <li key={v.id} className="flex flex-wrap items-center gap-2">
+                  <Badge className="font-mono">{v.plate}</Badge>
+                  <span>{t('entered')} <Time value={v.entry_at ?? null} /></span>
+                  <span className="text-muted-foreground">{v.exit_at ? <>{t('exited')} <Time value={v.exit_at} /></> : t('onSite')}</span>
+                  {v.expected === false ? <Badge tone="warning">{t('unexpected')}</Badge> : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : null}
       {list.isPending ? (
         <LoadingState rows={6} />
       ) : list.error ? (
@@ -122,24 +149,20 @@ export function EventsView() {
               <h2 className="sticky top-14 z-10 mb-2 bg-background/95 py-1 text-sm font-semibold text-muted-foreground backdrop-blur">{day}</h2>
               <ol className="grid gap-2 border-s ps-4">
                 {evs.map((e) => {
-                  const snap = resourceUrl(e.snapshot_path);
+                  const attrs = asRecord(e.attributes);
                   return (
                     <li key={e.id} className="relative flex gap-3 rounded-lg border bg-surface p-3">
-                      <span aria-hidden className={cn('absolute -start-[21px] top-4 size-2.5 rounded-full', SEV_BAR[e.severity])} />
-                      {snap ? (
-                        // eslint-disable-next-line @next/next/no-img-element -- authenticated snapshot
-                        <img src={snap} alt="" className="media hidden aspect-video w-32 shrink-0 rounded object-cover sm:block" loading="lazy" />
-                      ) : null}
+                      <span aria-hidden className={cn('absolute -start-[21px] top-4 size-2.5 rounded-full', sevBar(e.severity))} />
                       <div className="grid min-w-0 gap-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <Time value={e.started_at} mode="time" className="text-sm font-medium" />
+                          <Time value={e.started_at ?? null} mode="time" className="text-sm font-medium" />
                           <SeverityBadge severity={e.severity} />
-                          {typeof e.attributes.plate === 'string' ? <Badge className="font-mono">{e.attributes.plate}</Badge> : null}
-                          {typeof e.attributes.waybill === 'string' ? <Badge tone="info">{e.attributes.waybill}</Badge> : null}
+                          {typeof attrs.plate === 'string' ? <Badge className="font-mono">{attrs.plate}</Badge> : null}
+                          {e.verification_status === 'unverified' ? <Badge tone="warning">{t('unverified')}</Badge> : null}
                         </div>
-                        <p className="text-sm">{localized(e.caption, locale) || e.rule_id}</p>
+                        <p className="text-sm">{e.caption || e.rule_id}</p>
                         <p className="truncate text-xs text-muted-foreground">
-                          {e.site_name} · {e.camera_name} · {t('confidence', { pct: Math.round(e.confidence * 100) })}
+                          {names.site(e.site_id)} · {names.camera(e.camera_id)} · {t('confidence', { pct: Math.round((e.confidence ?? 0) * 100) })}
                         </p>
                       </div>
                     </li>

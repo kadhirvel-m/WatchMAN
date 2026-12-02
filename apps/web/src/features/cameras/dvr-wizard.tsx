@@ -1,28 +1,29 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowLeft, ArrowRight, CheckCircle2, PlugZap, XCircle } from 'lucide-react';
-import { api, resourceUrl } from '@/lib/api/client';
-import { DVR_VENDORS, type DiscoveredChannel, type DvrTestResult, type DvrVendor } from '@/lib/api/types';
+import { ArrowLeft, ArrowRight, CheckCircle2, PlugZap, Radar, XCircle } from 'lucide-react';
+import { api } from '@/lib/api/client';
+import { useSites } from '@/lib/api/hooks';
+import { RECORDER_VENDORS, type RecorderDiscoverResult, type RecorderTestResult, type RecorderVendor } from '@/lib/api/types';
 import { PageHeader } from '@/components/common/page-header';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input, Select } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
-import { ErrorState, LoadingState, useErrorMessage } from '@/components/common/states';
+import { ErrorState, useErrorMessage } from '@/components/common/states';
 import { cn } from '@/lib/utils';
-import { credentialsStep, DEFAULT_PORTS, hostStep, namingStep } from './dvr-schema';
+import { channelCountSchema, credentialsStep, DEFAULT_PORTS, hostStep, namingStep, subnetSchema } from './dvr-schema';
 
 const STEPS = ['vendor', 'host', 'credentials', 'test', 'discover', 'name'] as const;
 type Step = (typeof STEPS)[number];
 
 interface Draft {
-  vendor: DvrVendor;
+  vendor: RecorderVendor;
   site_id: string;
   host: string;
   port: number;
@@ -62,27 +63,50 @@ export function DvrWizard() {
   const qc = useQueryClient();
   const [step, setStep] = useState<Step>('vendor');
   const [draft, setDraft] = useState<Draft>({ vendor: 'dahua', site_id: '', host: '', port: 554, username: '', password: '' });
-  const [test, setTest] = useState<DvrTestResult | null>(null);
-  const [channels, setChannels] = useState<DiscoveredChannel[] | null>(null);
-  const sites = useQuery({ queryKey: ['sites'], queryFn: api.sites });
+  const [test, setTest] = useState<RecorderTestResult | null>(null);
+  const [channels, setChannels] = useState<number[] | null>(null);
+  const [channelCount, setChannelCount] = useState('4');
+  const [subnet, setSubnet] = useState('');
+  const [scan, setScan] = useState<RecorderDiscoverResult | null>(null);
+  const sites = useSites();
 
   const hostForm = useForm({ resolver: zodResolver(hostStep), values: { site_id: draft.site_id, host: draft.host, port: draft.port } });
   const credForm = useForm({ resolver: zodResolver(credentialsStep), values: { username: draft.username, password: draft.password } });
+  const hostSite = useWatch({ control: hostForm.control, name: 'site_id' });
   const nameForm = useForm<{ cameras: { channel: number; name: string; include: boolean }[] }>({ resolver: zodResolver(namingStep), defaultValues: { cameras: [] } });
 
-  const req = () => ({ site_id: draft.site_id, vendor: draft.vendor, host: draft.host, port: draft.port, username: draft.username, password: draft.password });
-  const testMut = useMutation({ mutationFn: () => api.testDvr(req()), onSuccess: setTest, onError: () => setTest(null) });
-  const discoverMut = useMutation({
-    mutationFn: () => api.discoverChannels(req()),
-    onSuccess: (list) => {
-      setChannels(list);
-      nameForm.reset({ cameras: list.map((c) => ({ channel: c.channel, name: t('defaultName', { n: c.channel }), include: true })) });
-      setStep('name');
+  // POST /recorders/test: TCP + RTSP OPTIONS/DESCRIBE with Basic/Digest; credentials are never stored by the test.
+  const testMut = useMutation({
+    mutationFn: () => api.testRecorder({ site_id: draft.site_id, vendor: draft.vendor, host: draft.host, rtsp_port: draft.port, username: draft.username, password: draft.password }),
+    onSuccess: (r) => {
+      setTest(r);
+      if (r.channels_detected) setChannelCount(String(r.channels_detected));
     },
+    onError: () => setTest(null),
   });
+  // POST /recorders/discover: RTSP scan of a private subnet (≤ /24) at the site.
+  const scanMut = useMutation({ mutationFn: (cidr: string) => api.discoverRecorders({ site_id: draft.site_id || hostForm.getValues('site_id'), cidr }), onSuccess: setScan });
+  const confirmChannels = () => {
+    const n = channelCountSchema.safeParse(channelCount);
+    if (!n.success) return;
+    const list = Array.from({ length: n.data }, (_, i) => i + 1);
+    setChannels(list);
+    nameForm.reset({ cameras: list.map((ch) => ({ channel: ch, name: t('defaultName', { n: ch }), include: true })) });
+    setStep('name');
+  };
   const createMut = useMutation({
     mutationFn: (cams: { channel: number; name: string; include: boolean }[]) =>
-      api.createDvr({ ...req(), cameras: cams.filter((c) => c.include).map((c) => ({ channel: c.channel, name: c.name.trim(), analysis_enabled: true })) }),
+      api.createRecorderWithCameras({
+        site_id: draft.site_id,
+        name: test?.result.server ? `${test.result.server} (${draft.host})` : `${t(`vendors.${draft.vendor}`)} (${draft.host})`,
+        vendor: draft.vendor,
+        host: draft.host,
+        rtsp_port: draft.port,
+        channels: channels?.length ?? cams.length,
+        username: draft.username,
+        password: draft.password,
+        cameras: cams.filter((c) => c.include).map((c) => ({ channel: c.channel, name: c.name.trim(), analysis_enabled: true })),
+      }),
     onSuccess: () => {
       setDraft((d) => ({ ...d, password: '' })); // never keep the DVR password in memory longer than needed
       void qc.invalidateQueries({ queryKey: ['cameras'] });
@@ -140,7 +164,7 @@ export function DvrWizard() {
               <fieldset className="grid gap-2">
                 <legend className="mb-2 text-sm font-medium">{t('vendorQuestion')}</legend>
                 <div className="grid gap-2 sm:grid-cols-3">
-                  {DVR_VENDORS.map((v) => (
+                  {RECORDER_VENDORS.map((v) => (
                     <label key={v} className={cn('flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm', draft.vendor === v && 'border-primary bg-accent')}>
                       <input type="radio" name="vendor" value={v} checked={draft.vendor === v} onChange={() => setDraft((d) => ({ ...d, vendor: v, port: DEFAULT_PORTS[v] }))} className="accent-[var(--primary)]" />
                       <span>{t(`vendors.${v}`)}</span>
@@ -168,7 +192,7 @@ export function DvrWizard() {
               <Field label={t('site')} required error={hostErr('site_id')}>
                 <Select {...hostForm.register('site_id')}>
                   <option value="">{t('chooseSite')}</option>
-                  {sites.data?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  {sites.data?.map((s) => <option key={s.id} value={s.id ?? ''}>{s.name}</option>)}
                 </Select>
               </Field>
               <div className="grid gap-4 sm:grid-cols-[3fr_1fr]">
@@ -178,6 +202,38 @@ export function DvrWizard() {
                 <Field label={t('port')} required error={hostErr('port')}>
                   <Input type="number" inputMode="numeric" {...hostForm.register('port')} />
                 </Field>
+              </div>
+              <div className="grid gap-2 rounded-md border p-3">
+                <div className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
+                  <Field label={t('scanSubnet')} description={t('scanHint')} error={subnet && !subnetSchema.safeParse(subnet).success ? tv('subnet') : undefined}>
+                    <Input value={subnet} onChange={(e) => setSubnet(e.target.value)} placeholder="192.168.1.0/24" spellCheck={false} autoComplete="off" />
+                  </Field>
+                  <Button
+                    variant="outline"
+                    loading={scanMut.isPending}
+                    disabled={!subnetSchema.safeParse(subnet).success || !hostSite}
+                    onClick={() => scanMut.mutate(subnet.trim())}
+                    data-testid="scan-subnet"
+                  >
+                    <Radar aria-hidden /> {t('scan')}
+                  </Button>
+                </div>
+                {scanMut.error ? <ErrorState error={scanMut.error} compact /> : null}
+                {scan ? (
+                  scan.found.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">{t('scanNone', { count: scan.scanned })}</p>
+                  ) : (
+                    <ul className="grid gap-1" aria-label={t('scanFound')}>
+                      {scan.found.map((f) => (
+                        <li key={`${f.host}:${f.port}`}>
+                          <Button size="sm" variant="ghost" onClick={() => hostForm.reset({ ...hostForm.getValues(), host: f.host, port: f.port })}>
+                            {f.host}:{f.port}{f.server ? ` · ${f.server}` : ''}
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  )
+                ) : null}
               </div>
               <div className="flex justify-between gap-2">
                 <Button variant="outline" onClick={() => setStep('vendor')}><ArrowLeft aria-hidden /> {tc('back')}</Button>
@@ -224,15 +280,15 @@ export function DvrWizard() {
                   test.ok ? (
                     <p className="flex items-center gap-2 rounded-md bg-success-bg p-3 text-sm text-success" data-testid="test-ok">
                       <CheckCircle2 className="size-4" aria-hidden />
-                      {t('testOk', { model: test.model ?? '—', ms: test.latency_ms ?? 0 })}
+                      {t('testOk', { model: test.result.server ?? test.result.vendor_hint ?? '—', ms: test.latency_ms ?? test.result.latency_ms })}
                     </p>
                   ) : (
                     <div className="grid gap-1 rounded-md bg-destructive/10 p-3 text-sm text-destructive" role="alert">
                       <p className="flex items-center gap-2 font-medium">
                         <XCircle className="size-4" aria-hidden />
-                        {t(`testErrors.${test.error_code ?? 'unreachable'}`)}
+                        {t(`testErrors.${test.error_code ?? 'other'}`)}
                       </p>
-                      <p className="text-foreground/80">{t(`testHelp.${test.error_code ?? 'unreachable'}`)}</p>
+                      <p className="text-foreground/80">{t(`testHelp.${test.error_code ?? 'other'}`)}</p>
                     </div>
                   )
                 ) : null}
@@ -245,17 +301,23 @@ export function DvrWizard() {
           ) : null}
 
           {step === 'discover' ? (
-            <div className="grid gap-4">
-              <p className="text-sm text-muted-foreground">{t('discoverIntro')}</p>
-              {discoverMut.isPending ? <LoadingState rows={3} label={t('discovering')} /> : null}
-              {discoverMut.error ? <ErrorState error={discoverMut.error} onRetry={() => discoverMut.mutate()} /> : null}
+            <form
+              noValidate
+              className="grid gap-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                confirmChannels();
+              }}
+            >
+              <p className="text-sm text-muted-foreground">{test?.channels_detected ? t('channelsDetected', { count: test.channels_detected }) : t('channelsUnknown')}</p>
+              <Field label={t('channelCount')} error={channelCountSchema.safeParse(channelCount).success ? undefined : tv('channelCount')}>
+                <Input type="number" inputMode="numeric" min={1} max={64} value={channelCount} onChange={(e) => setChannelCount(e.target.value)} className="max-w-32" />
+              </Field>
               <div className="flex justify-between gap-2">
                 <Button variant="outline" onClick={() => setStep('test')}><ArrowLeft aria-hidden /> {tc('back')}</Button>
-                <Button onClick={() => discoverMut.mutate()} loading={discoverMut.isPending} data-testid="discover">
-                  {t('discover')}
-                </Button>
+                <Button type="submit" data-testid="discover">{t('discover')}</Button>
               </div>
-            </div>
+            </form>
           ) : null}
 
           {step === 'name' && channels ? (
@@ -265,15 +327,11 @@ export function DvrWizard() {
                 {channels.map((ch, i) => {
                   const err = nameForm.formState.errors.cameras?.[i]?.name?.message;
                   return (
-                    <li key={ch.channel} className="grid gap-2 rounded-lg border p-3">
-                      {ch.snapshot_path ? (
-                        // eslint-disable-next-line @next/next/no-img-element -- live DVR preview through the BFF
-                        <img src={resourceUrl(ch.snapshot_path) ?? ''} alt={t('previewAlt', { n: ch.channel })} className="media aspect-video w-full rounded bg-black object-cover" />
-                      ) : null}
+                    <li key={ch} className="grid gap-2 rounded-lg border p-3">
                       <div className="flex items-center gap-2 text-xs text-muted-foreground">
                         <Checkbox id={`inc-${i}`} {...nameForm.register(`cameras.${i}.include`)} />
-                        <label htmlFor={`inc-${i}`}>{t('includeChannel', { n: ch.channel })}</label>
-                        <span className="ms-auto tabular">{ch.resolution} · {ch.codec.toUpperCase()}</span>
+                        <label htmlFor={`inc-${i}`}>{t('includeChannel', { n: ch })}</label>
+                        {test?.resolution ? <span className="ms-auto tabular">{test.resolution}{test.codec ? ` · ${test.codec.toUpperCase()}` : ''}</span> : null}
                       </div>
                       <Field label={t('cameraName')} error={err ? tv(err) : undefined}>
                         <Input {...nameForm.register(`cameras.${i}.name`)} maxLength={80} />

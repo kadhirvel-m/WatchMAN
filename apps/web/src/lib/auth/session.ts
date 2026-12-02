@@ -3,11 +3,11 @@ import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { isMockMode } from '@/lib/env';
-import { COOKIES, isUuid, parseMockSession } from '@/lib/cookies';
+import { COOKIES, isUuid, isViewAsToken, parseMockSession } from '@/lib/cookies';
 import { can, type PermissionRequirement } from '@/lib/rbac/check';
-import type { Me, TenantRef } from '@/lib/api/types';
-import { adaptGatewayMe, type GatewayMe } from '@/lib/rbac/gateway-adapter';
-import { gatewayJson } from '@/lib/server/gateway';
+import type { Me } from '@/lib/api/types';
+import { adaptGatewayMe } from '@/lib/rbac/gateway-adapter';
+import { gatewayGet } from '@/lib/server/gateway';
 import { log } from '@/lib/server/log';
 
 export interface AuthContext {
@@ -16,6 +16,7 @@ export interface AuthContext {
   /** Supabase access token (real mode only). Never sent to client components. */
   accessToken: string | null;
   tenantId: string | null;
+  /** Support view-as token (X-WM-View-As); the session is read-only while it is set. */
   viewAs: string | null;
 }
 
@@ -24,7 +25,7 @@ export const getAuthContext = cache(async (): Promise<AuthContext | null> => {
   const store = await cookies();
   const tenant = store.get(COOKIES.tenant)?.value;
   const viewAs = store.get(COOKIES.viewAs)?.value;
-  const common = { tenantId: isUuid(tenant) ? tenant : null, viewAs: isUuid(viewAs) ? viewAs : null };
+  const common = { tenantId: isUuid(tenant) ? tenant : null, viewAs: isViewAsToken(viewAs) ? viewAs : null };
   if (isMockMode) {
     const s = parseMockSession(store.get(COOKIES.mockSession)?.value);
     return s ? { userId: s.uid, aal: s.aal, accessToken: null, ...common } : null;
@@ -50,7 +51,7 @@ export const getAuthContext = cache(async (): Promise<AuthContext | null> => {
   }
 });
 
-/** Current user profile + effective permissions, from the gateway (or mock DB). */
+/** Current user profile + effective permissions, from the gateway's GET /me (or the mock gateway). */
 export const getMe = cache(async (): Promise<Me | null> => {
   const auth = await getAuthContext();
   if (!auth) return null;
@@ -59,23 +60,7 @@ export const getMe = cache(async (): Promise<Me | null> => {
     return computeMe(getMockDb(), auth.userId, auth.tenantId, auth.viewAs);
   }
   try {
-    const raw = await gatewayJson<GatewayMe | Me>('/me', auth);
-    // Already in web shape (e.g. a future gateway version or a test double)?
-    if ('permissions' in raw && 'tenants' in raw) return raw;
-    const gw = raw as GatewayMe;
-    const tenantIds = [...new Set([...(gw.grants ?? []).map((g) => g.tenant_id).filter((x): x is string => !!x), ...(auth.viewAs ? [auth.viewAs] : [])])].slice(0, 25);
-    const tenantNames: Record<string, TenantRef> = {};
-    await Promise.all(
-      tenantIds.map(async (id) => {
-        try {
-          const t = await gatewayJson<{ id: string; name: string; vertical?: string }>(`/tenants/${encodeURIComponent(id)}`, auth);
-          tenantNames[id] = { id, name: t.name, vertical: t.vertical === 'logistics' ? 'logistics' : 'jewellery' };
-        } catch {
-          /* name unavailable: adapter falls back to a short id */
-        }
-      }),
-    );
-    return adaptGatewayMe(gw, { tenantId: auth.tenantId, viewAs: auth.viewAs, tenantNames });
+    return adaptGatewayMe(await gatewayGet('/me', auth), { tenantId: auth.tenantId });
   } catch (err) {
     log.error('me_fetch_failed', { err: String(err) });
     return null;

@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocale, useTranslations } from 'next-intl';
@@ -7,9 +7,10 @@ import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { ArrowDown, ArrowUp, Eye, FlaskConical, Plus, RotateCcw, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Eye, Plus, RotateCcw, Square, X } from 'lucide-react';
 import { api } from '@/lib/api/client';
-import { AI_TASKS, type AiPolicy, type AiProvider, type FeatureFlag, type Incident } from '@/lib/api/types';
+import { asArray, asNumber, asRecord, asString } from '@/lib/api/json';
+import { AI_PROVIDERS, AI_TASKS, type AiChainStep, type AiProviderConfig, type AiProviderId, type FeatureFlag, type Incident, type IncidentPriority, type IncidentStatus, type Page, type TicketStatus } from '@/lib/api/types';
 import { startViewAs } from '@/app/actions';
 import { PageHeader } from '@/components/common/page-header';
 import { QueryView, EmptyState, useErrorMessage } from '@/components/common/states';
@@ -27,18 +28,28 @@ import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { Time } from '@/components/common/time';
 import { formatPaise, cn } from '@/lib/utils';
 
+/** Tenant id → name for platform screens. */
+function useTenantNames() {
+  const tenants = useQuery({ queryKey: ['admin', 'tenants', 'all'], queryFn: () => api.admin.tenants(), select: (p) => p.items });
+  return useMemo(() => {
+    const m = new Map((tenants.data ?? []).map((x) => [x.id ?? '', x.name ?? '']));
+    return { list: tenants.data ?? [], name: (id: string | null | undefined) => (id ? (m.get(id) ?? id.slice(0, 8)) : '') };
+  }, [tenants.data]);
+}
+
 // ---------------- feature flags ----------------
 export function FlagsAdmin() {
   const t = useTranslations('admin.flags');
   const qc = useQueryClient();
   const errMsg = useErrorMessage();
+  const tenants = useTenantNames();
   const list = useQuery({ queryKey: ['admin', 'flags'], queryFn: api.admin.flags });
   const save = useMutation({
-    mutationFn: (f: Pick<FeatureFlag, 'key' | 'enabled' | 'rollout_pct'>) => api.admin.saveFlag(f.key, { enabled: f.enabled, rollout_pct: f.rollout_pct }),
+    mutationFn: (f: { id: string; enabled: boolean; rollout_percent: number }) => api.admin.updateFlag(f.id, { enabled: f.enabled, rollout_percent: f.rollout_percent }),
     onMutate: async (f) => {
       await qc.cancelQueries({ queryKey: ['admin', 'flags'] });
-      const prev = qc.getQueryData<FeatureFlag[]>(['admin', 'flags']);
-      qc.setQueryData<FeatureFlag[]>(['admin', 'flags'], (xs) => xs?.map((x) => (x.key === f.key ? { ...x, ...f } : x)));
+      const prev = qc.getQueryData<Page<FeatureFlag>>(['admin', 'flags']);
+      if (prev) qc.setQueryData<Page<FeatureFlag>>(['admin', 'flags'], { ...prev, items: prev.items.map((x) => (x.id === f.id ? { ...x, ...f } : x)) });
       return { prev };
     },
     onError: (e, _f, ctx) => {
@@ -52,35 +63,54 @@ export function FlagsAdmin() {
     <>
       <PageHeader title={t('title')} description={t('subtitle')} />
       <QueryView query={list} rows={4}>
-        {(xs) => (
-          <ul className="grid gap-2">
-            {xs.map((f) => (
-              <li key={f.key} className="flex flex-col gap-3 rounded-lg border bg-surface p-3 sm:flex-row sm:items-center">
-                <div className="grid min-w-0 flex-1 gap-0.5">
-                  <span className="font-mono text-sm font-medium">{f.key}</span>
-                  <span className="text-sm text-muted-foreground">{f.description}</span>
-                  {f.tenant_overrides.length ? <span className="text-xs text-muted-foreground">{t('overrides', { list: f.tenant_overrides.map((o) => `${o.tenant_name}: ${o.enabled ? 'on' : 'off'}`).join(', ') })}</span> : null}
-                </div>
-                <div className="flex items-center gap-3">
-                  <Label htmlFor={`ro-${f.key}`} className="text-xs text-muted-foreground">{t('rollout')}</Label>
-                  <Select id={`ro-${f.key}`} value={f.rollout_pct} onChange={(e) => save.mutate({ key: f.key, enabled: f.enabled, rollout_pct: Number(e.target.value) })} className="h-9 w-24">
-                    {[0, 1, 5, 10, 25, 50, 100].map((p) => <option key={p} value={p}>{p}%</option>)}
-                  </Select>
-                  <Switch checked={f.enabled} onCheckedChange={(v) => save.mutate({ key: f.key, enabled: v, rollout_pct: f.rollout_pct })} aria-label={t('toggle', { key: f.key })} />
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
+        {(page) => {
+          const globals = page.items.filter((f) => !f.tenant_id && !f.site_id);
+          const overrides = page.items.filter((f) => f.tenant_id);
+          return (
+            <ul className="grid gap-2">
+              {globals.map((f) => {
+                const id = f.id ?? '';
+                const ov = overrides.filter((o) => o.key === f.key);
+                return (
+                  <li key={id} className="flex flex-col gap-3 rounded-lg border bg-surface p-3 sm:flex-row sm:items-center">
+                    <div className="grid min-w-0 flex-1 gap-0.5">
+                      <span className="font-mono text-sm font-medium">{f.key}{f.is_kill_switch ? <Badge tone="danger" className="ms-2">{t('killSwitch')}</Badge> : null}</span>
+                      <span className="text-sm text-muted-foreground">{f.description}</span>
+                      {ov.length ? <span className="text-xs text-muted-foreground">{t('overrides', { list: ov.map((o) => `${tenants.name(o.tenant_id)}: ${o.enabled ? 'on' : 'off'}`).join(', ') })}</span> : null}
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <Label htmlFor={`ro-${id}`} className="text-xs text-muted-foreground">{t('rollout')}</Label>
+                      <Select id={`ro-${id}`} value={f.rollout_percent ?? 100} onChange={(e) => save.mutate({ id, enabled: Boolean(f.enabled), rollout_percent: Number(e.target.value) })} className="h-9 w-24">
+                        {[0, 1, 5, 10, 25, 50, 100].map((p) => <option key={p} value={p}>{p}%</option>)}
+                      </Select>
+                      <Switch checked={Boolean(f.enabled)} onCheckedChange={(v) => save.mutate({ id, enabled: v, rollout_percent: f.rollout_percent ?? 100 })} aria-label={t('toggle', { key: f.key ?? '' })} />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          );
+        }}
       </QueryView>
     </>
   );
 }
 
 // ---------------- AI providers ----------------
-const PROVIDER_TONE: Record<AiProvider['status'], 'success' | 'warning' | 'danger' | 'neutral'> = { healthy: 'success', degraded: 'warning', down: 'danger', disabled: 'neutral' };
+/** Default model per provider when a provider is added to a chain. */
+const DEFAULT_MODEL: Record<AiProviderId, string> = {
+  vertex_gemini: 'gemini-2.5-flash', anthropic: 'claude-haiku', openai: 'gpt-4.1-mini', azure_openai: 'gpt-4.1-mini', bedrock: 'claude-haiku', vllm: 'qwen2.5-vl-7b', ollama: 'qwen2.5-vl-7b', sarvam: 'saarika-v2',
+};
+const isProvider = (p: unknown): p is AiProviderId => (AI_PROVIDERS as readonly unknown[]).includes(p);
 
-export function moveInChain(chain: readonly string[], index: number, dir: -1 | 1): string[] {
+export function chainOf(c: Pick<AiProviderConfig, 'chain'>): AiChainStep[] {
+  return asArray(c.chain).flatMap((raw) => {
+    const s = asRecord(raw);
+    return isProvider(s.provider) ? [{ provider: s.provider, model: asString(s.model, DEFAULT_MODEL[s.provider]), ...(asNumber(s.timeout_ms) ? { timeout_ms: asNumber(s.timeout_ms)! } : {}), ...(asString(s.region) ? { region: asString(s.region) } : {}) }] : [];
+  });
+}
+
+export function moveInChain<X>(chain: readonly X[], index: number, dir: -1 | 1): X[] {
   const j = index + dir;
   if (j < 0 || j >= chain.length) return [...chain];
   const out = [...chain];
@@ -88,45 +118,58 @@ export function moveInChain(chain: readonly string[], index: number, dir: -1 | 1
   return out;
 }
 
-function PolicyEditor({ policy, providers }: { policy: AiPolicy; providers: AiProvider[] }) {
+interface ProviderStats {
+  provider: AiProviderId;
+  calls: number;
+  errors: number;
+  avgMs: number | null;
+  costPaise: number;
+}
+
+function PolicyEditor({ policy, tenantName, spentPaise }: { policy: AiProviderConfig; tenantName: string; spentPaise: number }) {
   const t = useTranslations('admin.ai');
   const tc = useTranslations('common');
   const locale = useLocale();
   const qc = useQueryClient();
   const errMsg = useErrorMessage();
-  const [chain, setChain] = useState(policy.chain);
-  const [budget, setBudget] = useState(String(policy.daily_budget_paise / 100));
+  const initial = chainOf(policy);
+  const [chain, setChain] = useState(initial);
+  const initialBudget = String((policy.daily_budget_paise ?? 0) / 100);
+  const [budget, setBudget] = useState(initialBudget);
   const [add, setAdd] = useState('');
-  const dirty = chain.join() !== policy.chain.join() || Number(budget) * 100 !== policy.daily_budget_paise;
+  const dirty = JSON.stringify(chain) !== JSON.stringify(initial) || budget !== initialBudget;
   const valid = chain.length > 0 && Number(budget) >= 0;
   const save = useMutation({
-    mutationFn: () => api.admin.saveAiPolicy({ id: policy.id, chain, daily_budget_paise: Math.round(Number(budget) * 100) }),
+    mutationFn: () => api.admin.updateAiConfig(policy.id ?? '', { chain, daily_budget_paise: Math.round(Number(budget) * 100) }, policy.version),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['admin', 'ai-policies'] });
       toast.success(t('policySaved'));
     },
     onError: (e) => toast.error(errMsg(e)),
   });
-  const name = (id: string) => providers.find((p) => p.id === id)?.name ?? id;
-  const spentPct = policy.daily_budget_paise ? policy.spent_today_paise / policy.daily_budget_paise : 0;
+  const name = (p: AiProviderId) => (t.has(`providerNames.${p}`) ? t(`providerNames.${p}`) : p);
+  const daily = policy.daily_budget_paise ?? 0;
+  const spentPct = daily ? spentPaise / daily : 0;
+  const task = policy.task ?? '';
   return (
-    <li className="grid gap-3 rounded-lg border bg-surface p-3" data-testid={`policy-${policy.task}-${policy.tenant_id ?? 'default'}`}>
+    <li className="grid gap-3 rounded-lg border bg-surface p-3" data-testid={`policy-${task}-${policy.tenant_id ?? 'default'}`}>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium">{t(`tasks.${policy.task}`)}</span>
-        <Badge tone={policy.tenant_id ? 'info' : 'neutral'}>{policy.tenant_name ?? t('defaultPolicy')}</Badge>
+        <span className="font-medium">{t.has(`tasks.${task}`) ? t(`tasks.${task}`) : task}</span>
+        <Badge tone={policy.tenant_id ? 'info' : 'neutral'}>{policy.tenant_id ? tenantName : t('defaultPolicy')}</Badge>
+        {!policy.enabled ? <Badge tone="warning">{t('disabled')}</Badge> : null}
         <span className={cn('tabular ms-auto text-xs', spentPct > 0.8 ? 'text-warning' : 'text-muted-foreground')}>
-          {t('spent', { spent: formatPaise(policy.spent_today_paise, locale), pct: Math.round(spentPct * 100) })}
+          {t('spent', { spent: formatPaise(Math.round(spentPaise), locale), pct: Math.round(spentPct * 100) })}
         </span>
       </div>
       <ol className="grid gap-1" aria-label={t('chain')}>
-        {chain.map((id, i) => (
-          <li key={id} className="flex items-center gap-2 rounded-md bg-surface-2 px-2 py-1 text-sm">
+        {chain.map((s, i) => (
+          <li key={s.provider} className="flex items-center gap-2 rounded-md bg-surface-2 px-2 py-1 text-sm">
             <span className="tabular w-5 text-muted-foreground">{i + 1}.</span>
-            <span className="flex-1 truncate">{name(id)}</span>
+            <span className="flex-1 truncate">{name(s.provider)} <span className="font-mono text-xs text-muted-foreground">{s.model}</span></span>
             {i === 0 ? <Badge tone="primary">{t('primary')}</Badge> : <span className="text-xs text-muted-foreground">{t('fallback')}</span>}
-            <Button size="icon" variant="ghost" className="size-8" disabled={i === 0} onClick={() => setChain((c) => moveInChain(c, i, -1))} aria-label={t('moveUp', { name: name(id) })}><ArrowUp aria-hidden /></Button>
-            <Button size="icon" variant="ghost" className="size-8" disabled={i === chain.length - 1} onClick={() => setChain((c) => moveInChain(c, i, 1))} aria-label={t('moveDown', { name: name(id) })}><ArrowDown aria-hidden /></Button>
-            <Button size="icon" variant="ghost" className="size-8" disabled={chain.length === 1} onClick={() => setChain((c) => c.filter((x) => x !== id))} aria-label={t('remove', { name: name(id) })}><X aria-hidden /></Button>
+            <Button size="icon" variant="ghost" className="size-8" disabled={i === 0} onClick={() => setChain((c) => moveInChain(c, i, -1))} aria-label={t('moveUp', { name: name(s.provider) })}><ArrowUp aria-hidden /></Button>
+            <Button size="icon" variant="ghost" className="size-8" disabled={i === chain.length - 1} onClick={() => setChain((c) => moveInChain(c, i, 1))} aria-label={t('moveDown', { name: name(s.provider) })}><ArrowDown aria-hidden /></Button>
+            <Button size="icon" variant="ghost" className="size-8" disabled={chain.length === 1} onClick={() => setChain((c) => c.filter((x) => x.provider !== s.provider))} aria-label={t('remove', { name: name(s.provider) })}><X aria-hidden /></Button>
           </li>
         ))}
       </ol>
@@ -136,9 +179,9 @@ function PolicyEditor({ policy, providers }: { policy: AiPolicy; providers: AiPr
           <div className="flex gap-1">
             <Select id={`add-${policy.id}`} value={add} onChange={(e) => setAdd(e.target.value)} className="h-9">
               <option value="">{tc('choose')}</option>
-              {providers.filter((p) => !chain.includes(p.id) && p.status !== 'disabled').map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              {AI_PROVIDERS.filter((p) => !chain.some((s) => s.provider === p)).map((p) => <option key={p} value={p}>{name(p)}</option>)}
             </Select>
-            <Button size="sm" variant="outline" disabled={!add} onClick={() => { setChain((c) => [...c, add]); setAdd(''); }}><Plus aria-hidden /></Button>
+            <Button size="sm" variant="outline" disabled={!add || chain.length >= 5} onClick={() => { if (isProvider(add)) setChain((c) => [...c, { provider: add, model: DEFAULT_MODEL[add] }]); setAdd(''); }} aria-label={t('addProvider')}><Plus aria-hidden /></Button>
           </div>
         </div>
         <div className="grid gap-1">
@@ -146,11 +189,11 @@ function PolicyEditor({ policy, providers }: { policy: AiPolicy; providers: AiPr
           <Input id={`b-${policy.id}`} type="number" min={0} step="100" value={budget} onChange={(e) => setBudget(e.target.value)} className="h-9 w-32" />
         </div>
         <div className="ms-auto flex gap-2">
-          <Button size="sm" variant="ghost" disabled={!dirty} onClick={() => { setChain(policy.chain); setBudget(String(policy.daily_budget_paise / 100)); }}><RotateCcw aria-hidden /> {tc('reset')}</Button>
+          <Button size="sm" variant="ghost" disabled={!dirty} onClick={() => { setChain(initial); setBudget(initialBudget); }}><RotateCcw aria-hidden /> {tc('reset')}</Button>
           <ConfirmDialog
             trigger={<Button size="sm" disabled={!dirty || !valid} data-testid="save-policy">{tc('save')}</Button>}
-            title={t('confirmSwitch', { task: t(`tasks.${policy.task}`) })}
-            description={t('confirmSwitchHint', { chain: chain.map(name).join(' → ') })}
+            title={t('confirmSwitch', { task: t.has(`tasks.${task}`) ? t(`tasks.${task}`) : task })}
+            description={t('confirmSwitchHint', { chain: chain.map((s) => name(s.provider)).join(' → ') })}
             confirmLabel={t('apply')}
             requireReason
             onConfirm={() => save.mutateAsync()}
@@ -164,39 +207,49 @@ function PolicyEditor({ policy, providers }: { policy: AiPolicy; providers: AiPr
 export function AiAdmin() {
   const t = useTranslations('admin.ai');
   const locale = useLocale();
-  const errMsg = useErrorMessage();
-  const providers = useQuery({ queryKey: ['admin', 'ai-providers'], queryFn: api.admin.aiProviders, refetchInterval: 30_000 });
-  const policies = useQuery({ queryKey: ['admin', 'ai-policies'], queryFn: api.admin.aiPolicies });
+  const tenants = useTenantNames();
+  const usage = useQuery({ queryKey: ['admin', 'ai-usage'], queryFn: () => api.admin.aiUsage(), select: (p) => p.items, refetchInterval: 30_000 });
+  const policies = useQuery({ queryKey: ['admin', 'ai-policies'], queryFn: api.admin.aiConfigs, select: (p) => p.items });
   const [task, setTask] = useState<string>('all');
-  const test = useMutation({
-    mutationFn: api.admin.testAiProvider,
-    onSuccess: (r) => (r.ok ? toast.success(t('testOk', { id: r.provider_id, ms: r.latency_ms })) : toast.error(t('testFail', { id: r.provider_id, error: r.error ?? '' }))),
-    onError: (e) => toast.error(errMsg(e)),
-  });
+  // Provider health is derived from recent ai_usage rows (latency, error rate, cost).
+  const stats = useMemo<ProviderStats[]>(() => {
+    const m = new Map<AiProviderId, ProviderStats>();
+    for (const u of usage.data ?? []) {
+      if (!isProvider(u.provider)) continue;
+      const s = m.get(u.provider) ?? { provider: u.provider, calls: 0, errors: 0, avgMs: null, costPaise: 0 };
+      s.avgMs = u.latency_ms ? ((s.avgMs ?? 0) * s.calls + u.latency_ms) / (s.calls + 1) : s.avgMs;
+      s.calls += 1;
+      if (u.status && u.status !== 'ok') s.errors += 1;
+      s.costPaise += u.cost_paise ?? 0;
+      m.set(u.provider, s);
+    }
+    return [...m.values()].sort((a, b) => b.calls - a.calls);
+  }, [usage.data]);
+  const spentFor = (p: AiProviderConfig) => (usage.data ?? []).filter((u) => u.task === p.task && (!p.tenant_id || u.tenant_id === p.tenant_id) && Date.now() - Date.parse(u.at ?? '') < 86_400_000).reduce((s, u) => s + (u.cost_paise ?? 0), 0);
+  const name = (p: AiProviderId) => (t.has(`providerNames.${p}`) ? t(`providerNames.${p}`) : p);
   return (
     <>
       <PageHeader title={t('title')} description={t('subtitle')} />
       <div className="grid gap-5">
-        <QueryView query={providers} rows={4}>
-          {(ps) => (
+        <QueryView query={usage} rows={4} isEmpty={() => stats.length === 0} empty={<EmptyState title={t('noUsage')} />}>
+          {() => (
             <Table label={t('providers')}>
-              <THead><TR><TH>{t('provider')}</TH><TH>{t('health')}</TH><TH>{t('circuit')}</TH><TH className="text-end">{t('p95')}</TH><TH className="text-end">{t('errors')}</TH><TH className="text-end">{t('costToday')}</TH><TH><span className="sr-only">{t('test')}</span></TH></TR></THead>
+              <THead><TR><TH>{t('provider')}</TH><TH>{t('health')}</TH><TH className="text-end">{t('calls')}</TH><TH className="text-end">{t('avgMs')}</TH><TH className="text-end">{t('errors')}</TH><TH className="text-end">{t('cost')}</TH></TR></THead>
               <TBody>
-                {ps.map((p) => (
-                  <TR key={p.id}>
-                    <TD><span className="font-medium">{p.name}</span><span className="block font-mono text-xs text-muted-foreground">{p.id} · {t(`kinds.${p.kind}`)}</span></TD>
-                    <TD><Badge tone={PROVIDER_TONE[p.status]}>{t(`statuses.${p.status}`)}</Badge></TD>
-                    <TD><Badge tone={p.circuit === 'closed' ? 'success' : p.circuit === 'open' ? 'danger' : 'warning'}>{t(`circuits.${p.circuit}`)}</Badge></TD>
-                    <TD className="tabular text-end">{p.p95_ms ?? '—'}</TD>
-                    <TD className="tabular text-end">{(p.error_rate * 100).toFixed(1)}%</TD>
-                    <TD className="tabular text-end">{formatPaise(p.cost_today_paise, locale)}</TD>
-                    <TD className="text-end">
-                      <Button size="sm" variant="outline" onClick={() => test.mutate(p.id)} loading={test.isPending && test.variables === p.id} disabled={p.status === 'disabled'}>
-                        <FlaskConical aria-hidden /> {t('test')}
-                      </Button>
-                    </TD>
-                  </TR>
-                ))}
+                {stats.map((p) => {
+                  const rate = p.calls ? p.errors / p.calls : 0;
+                  const state = rate >= 0.5 ? 'down' : rate >= 0.05 ? 'degraded' : 'healthy';
+                  return (
+                    <TR key={p.provider}>
+                      <TD><span className="font-medium">{name(p.provider)}</span><span className="block font-mono text-xs text-muted-foreground">{p.provider}</span></TD>
+                      <TD><Badge tone={state === 'healthy' ? 'success' : state === 'degraded' ? 'warning' : 'danger'}>{t(`statuses.${state}`)}</Badge></TD>
+                      <TD className="tabular text-end">{p.calls}</TD>
+                      <TD className="tabular text-end">{p.avgMs === null ? '—' : Math.round(p.avgMs)}</TD>
+                      <TD className="tabular text-end">{(rate * 100).toFixed(1)}%</TD>
+                      <TD className="tabular text-end">{formatPaise(Math.round(p.costPaise), locale)}</TD>
+                    </TR>
+                  );
+                })}
               </TBody>
             </Table>
           )}
@@ -216,7 +269,7 @@ export function AiAdmin() {
             <QueryView query={policies} rows={3}>
               {(pol) => (
                 <ul className="grid gap-3">
-                  {pol.filter((p) => task === 'all' || p.task === task).map((p) => <PolicyEditor key={`${p.id}-${p.chain.join()}`} policy={p} providers={providers.data ?? []} />)}
+                  {pol.filter((p) => task === 'all' || p.task === task).map((p) => <PolicyEditor key={`${p.id}-${p.version}`} policy={p} tenantName={tenants.name(p.tenant_id)} spentPaise={spentFor(p)} />)}
                 </ul>
               )}
             </QueryView>
@@ -228,46 +281,58 @@ export function AiAdmin() {
 }
 
 // ---------------- incidents ----------------
-const incidentSchema = z.object({ title: z.string().trim().min(5, 'min').max(140, 'max'), severity: z.enum(['sev1', 'sev2', 'sev3']) });
+const PRIORITIES: IncidentPriority[] = ['p1', 'p2', 'p3', 'p4'];
+const INCIDENT_STATUSES: IncidentStatus[] = ['open', 'investigating', 'identified', 'monitoring', 'resolved', 'closed'];
+const incidentSchema = z.object({ title: z.string().trim().min(5, 'min').max(140, 'max'), priority: z.enum(['p1', 'p2', 'p3', 'p4']) });
 
 function IncidentRow({ inc }: { inc: Incident }) {
   const t = useTranslations('admin.incidents');
   const tc = useTranslations('common');
   const qc = useQueryClient();
-  const [status, setStatus] = useState(inc.status);
+  const errMsg = useErrorMessage();
+  const id = inc.id ?? '';
+  const current = (INCIDENT_STATUSES as string[]).includes(inc.status ?? '') ? (inc.status as IncidentStatus) : 'open';
+  const [status, setStatus] = useState<IncidentStatus>(current);
   const [note, setNote] = useState('');
+  const timeline = useQuery({ queryKey: ['admin', 'incident-timeline', id], queryFn: () => api.admin.incidentTimeline(id), select: (p) => p.items });
   const m = useMutation({
-    mutationFn: () => api.admin.updateIncident(inc.id, { status, note: note.trim() }),
+    mutationFn: async () => {
+      if (status !== current) await api.admin.updateIncident(id, { status });
+      await api.admin.addIncidentNote({ incident_id: id, kind: status !== current ? 'status_change' : 'note', body: note.trim(), internal: true });
+    },
     onSuccess: () => {
       setNote('');
       void qc.invalidateQueries({ queryKey: ['admin', 'incidents'] });
+      void qc.invalidateQueries({ queryKey: ['admin', 'incident-timeline', id] });
       toast.success(t('updated'));
     },
+    onError: (e) => toast.error(errMsg(e)),
   });
+  const closed = current === 'resolved' || current === 'closed';
   return (
     <li className="grid gap-3 rounded-lg border bg-surface p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <Badge tone={inc.severity === 'sev1' ? 'danger' : inc.severity === 'sev2' ? 'warning' : 'neutral'}>{inc.severity.toUpperCase()}</Badge>
+        <Badge tone={inc.priority === 'p1' ? 'danger' : inc.priority === 'p2' ? 'warning' : 'neutral'}>{(inc.priority ?? 'p3').toUpperCase()}</Badge>
         <span className="font-medium">{inc.title}</span>
-        <Badge tone={inc.status === 'resolved' ? 'success' : 'info'}>{t(`statuses.${inc.status}`)}</Badge>
-        <span className="ms-auto text-xs text-muted-foreground"><Time value={inc.started_at} /> · {t('affected', { n: inc.affected_tenants })}</span>
+        <Badge tone={closed ? 'success' : 'info'}>{t(`statuses.${current}`)}</Badge>
+        <span className="ms-auto text-xs text-muted-foreground"><Time value={inc.started_at ?? null} /> · {t('affected', { n: inc.affected_tenant_ids?.length ?? 0 })}</span>
       </div>
-      {inc.timeline.length ? (
+      {timeline.data?.length ? (
         <ol className="grid gap-1 border-s ps-3 text-sm">
-          {inc.timeline.map((e, i) => <li key={i}><Time value={e.at} mode="time" className="text-xs text-muted-foreground" /> <span className="font-medium">{e.author}</span>: {e.note}</li>)}
+          {timeline.data.map((e) => <li key={e.id}><Time value={e.at ?? null} mode="time" className="text-xs text-muted-foreground" /> {e.body}</li>)}
         </ol>
       ) : null}
-      {inc.status !== 'resolved' ? (
+      {!closed ? (
         <form className="grid gap-2 sm:grid-cols-[10rem_1fr_auto] sm:items-end" onSubmit={(e) => { e.preventDefault(); if (note.trim().length >= 3) m.mutate(); }}>
           <div className="grid gap-1">
-            <Label htmlFor={`is-${inc.id}`} className="text-xs">{tc('status')}</Label>
-            <Select id={`is-${inc.id}`} value={status} onChange={(e) => setStatus(e.target.value as Incident['status'])} className="h-9">
-              {(['investigating', 'identified', 'monitoring', 'resolved'] as const).map((s) => <option key={s} value={s}>{t(`statuses.${s}`)}</option>)}
+            <Label htmlFor={`is-${id}`} className="text-xs">{tc('status')}</Label>
+            <Select id={`is-${id}`} value={status} onChange={(e) => setStatus(e.target.value as IncidentStatus)} className="h-9">
+              {INCIDENT_STATUSES.map((s) => <option key={s} value={s}>{t(`statuses.${s}`)}</option>)}
             </Select>
           </div>
           <div className="grid gap-1">
-            <Label htmlFor={`in-${inc.id}`} className="text-xs">{t('update')}</Label>
-            <Input id={`in-${inc.id}`} value={note} onChange={(e) => setNote(e.target.value)} className="h-9" maxLength={500} />
+            <Label htmlFor={`in-${id}`} className="text-xs">{t('update')}</Label>
+            <Input id={`in-${id}`} value={note} onChange={(e) => setNote(e.target.value)} className="h-9" maxLength={500} />
           </div>
           <Button type="submit" size="sm" disabled={note.trim().length < 3} loading={m.isPending}>{t('post')}</Button>
         </form>
@@ -281,17 +346,19 @@ export function IncidentsAdmin() {
   const tc = useTranslations('common');
   const tv = useTranslations('validation');
   const qc = useQueryClient();
-  const list = useQuery({ queryKey: ['admin', 'incidents'], queryFn: api.admin.incidents });
+  const errMsg = useErrorMessage();
+  const list = useQuery({ queryKey: ['admin', 'incidents'], queryFn: api.admin.incidents, select: (p) => p.items });
   const [open, setOpen] = useState(false);
   type V = z.infer<typeof incidentSchema>;
-  const form = useForm<V>({ resolver: zodResolver(incidentSchema), defaultValues: { title: '', severity: 'sev2' } });
+  const form = useForm<V>({ resolver: zodResolver(incidentSchema), defaultValues: { title: '', priority: 'p2' } });
   const create = useMutation({
-    mutationFn: api.admin.createIncident,
+    mutationFn: (v: V) => api.admin.createIncident({ kind: 'platform', title: v.title, priority: v.priority, status: 'investigating' }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['admin', 'incidents'] });
       form.reset();
       setOpen(false);
     },
+    onError: (e) => toast.error(errMsg(e)),
   });
   return (
     <>
@@ -305,10 +372,8 @@ export function IncidentsAdmin() {
               <form noValidate className="grid gap-4" onSubmit={form.handleSubmit((v) => create.mutate(v))}>
                 <Field label={t('incidentTitle')} required error={form.formState.errors.title ? tv(form.formState.errors.title.message ?? 'required', { n: 5 }) : undefined}><Input {...form.register('title')} /></Field>
                 <Field label={t('severity')}>
-                  <Select {...form.register('severity')}>
-                    <option value="sev1">SEV1</option>
-                    <option value="sev2">SEV2</option>
-                    <option value="sev3">SEV3</option>
+                  <Select {...form.register('priority')}>
+                    {PRIORITIES.map((p) => <option key={p} value={p}>{p.toUpperCase()}</option>)}
                   </Select>
                 </Field>
                 <DialogFooter><Button type="submit" loading={create.isPending}>{tc('create')}</Button></DialogFooter>
@@ -325,15 +390,20 @@ export function IncidentsAdmin() {
 }
 
 // ---------------- support tickets ----------------
+const TICKET_STATUSES: TicketStatus[] = ['open', 'pending_customer', 'pending_internal', 'resolved', 'closed'];
+
 export function SupportAdmin() {
   const t = useTranslations('admin.support');
   const tc = useTranslations('common');
   const qc = useQueryClient();
+  const errMsg = useErrorMessage();
+  const tenants = useTenantNames();
   const [status, setStatus] = useState('');
-  const list = useQuery({ queryKey: ['admin', 'tickets', status], queryFn: () => api.admin.tickets({ status }) });
+  const list = useQuery({ queryKey: ['admin', 'tickets', status], queryFn: () => api.admin.tickets(status ? { status } : {}), select: (p) => p.items });
   const update = useMutation({
-    mutationFn: (v: { id: string; status: 'open' | 'pending' | 'resolved' | 'closed' }) => api.admin.updateTicket(v.id, { status: v.status }),
+    mutationFn: (v: { id: string; status: TicketStatus }) => api.admin.updateTicket(v.id, { status: v.status }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin', 'tickets'] }),
+    onError: (e) => toast.error(errMsg(e)),
   });
   return (
     <>
@@ -342,25 +412,25 @@ export function SupportAdmin() {
         <Label htmlFor="tk-s">{tc('status')}</Label>
         <Select id="tk-s" value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">{tc('all')}</option>
-          {(['open', 'pending', 'resolved', 'closed'] as const).map((s) => <option key={s} value={s}>{t(`statuses.${s}`)}</option>)}
+          {TICKET_STATUSES.map((s) => <option key={s} value={s}>{t(`statuses.${s}`)}</option>)}
         </Select>
       </div>
       <QueryView query={list} rows={4} empty={<EmptyState title={t('empty')} />}>
         {(xs) => (
           <Table label={t('title')}>
-            <THead><TR><TH>#</TH><TH>{t('tenant')}</TH><TH>{t('subject')}</TH><TH>{t('priority')}</TH><TH>{t('assignee')}</TH><TH>{t('opened')}</TH><TH>{tc('status')}</TH></TR></THead>
+            <THead><TR><TH>#</TH><TH>{t('tenant')}</TH><TH>{t('subject')}</TH><TH>{t('priority')}</TH><TH>{t('sla')}</TH><TH>{t('opened')}</TH><TH>{tc('status')}</TH></TR></THead>
             <TBody>
               {xs.map((k) => (
                 <TR key={k.id}>
-                  <TD className="tabular">{k.number}</TD>
-                  <TD>{k.tenant_name}</TD>
+                  <TD className="tabular">WM-{k.number}</TD>
+                  <TD>{tenants.name(k.tenant_id)}</TD>
                   <TD>{k.subject}</TD>
-                  <TD><Badge tone={k.priority === 'urgent' ? 'danger' : k.priority === 'high' ? 'warning' : 'neutral'}>{t(`priorities.${k.priority}`)}</Badge></TD>
-                  <TD>{k.assignee ?? '—'}</TD>
-                  <TD><Time value={k.created_at} mode="relative" /></TD>
+                  <TD><Badge tone={k.priority === 'p1' ? 'danger' : k.priority === 'p2' ? 'warning' : 'neutral'}>{t.has(`priorities.${k.priority}`) ? t(`priorities.${k.priority}`) : k.priority}</Badge></TD>
+                  <TD>{k.sla_due_at ? <Time value={k.sla_due_at} mode="relative" /> : '—'}</TD>
+                  <TD><Time value={k.created_at ?? null} mode="relative" /></TD>
                   <TD>
-                    <Select aria-label={t('statusFor', { n: k.number })} value={k.status} onChange={(e) => update.mutate({ id: k.id, status: e.target.value as 'open' })} className="h-9 w-32">
-                      {(['open', 'pending', 'resolved', 'closed'] as const).map((s) => <option key={s} value={s}>{t(`statuses.${s}`)}</option>)}
+                    <Select aria-label={t('statusFor', { n: k.number ?? 0 })} value={k.status ?? 'open'} onChange={(e) => update.mutate({ id: k.id ?? '', status: e.target.value as TicketStatus })} className="h-9 w-40">
+                      {TICKET_STATUSES.map((s) => <option key={s} value={s}>{t(`statuses.${s}`)}</option>)}
                     </Select>
                   </TD>
                 </TR>
@@ -374,80 +444,84 @@ export function SupportAdmin() {
 }
 
 // ---------------- system health ----------------
+export const dlqReplaySchema = z.object({ origin_prefix: z.string().trim().regex(/^wm\.[a-z.]+$/, 'subject') });
+
 export function HealthAdmin() {
   const t = useTranslations('admin.health');
+  const tv = useTranslations('validation');
   const qc = useQueryClient();
+  const errMsg = useErrorMessage();
+  const [prefix, setPrefix] = useState('wm.alert.raise');
   const q = useQuery({ queryKey: ['admin', 'health'], queryFn: api.admin.health, refetchInterval: 15_000 });
   const replay = useMutation({
-    mutationFn: api.admin.replayDlq,
+    mutationFn: (origin_prefix: string) => api.admin.replayDlq({ origin_prefix }),
     onSuccess: (r) => {
       toast.success(t('replayed', { n: r.replayed }));
       void qc.invalidateQueries({ queryKey: ['admin', 'health'] });
     },
+    onError: (e) => toast.error(errMsg(e)),
   });
+  const validPrefix = dlqReplaySchema.safeParse({ origin_prefix: prefix }).success;
   return (
     <>
       <PageHeader title={t('title')} description={t('subtitle')} />
       <QueryView query={q} rows={6}>
-        {(h) => (
-          <div className="grid gap-5">
-            <Table label={t('services')}>
-              <THead><TR><TH>{t('service')}</TH><TH>{t('state')}</TH><TH>{t('version')}</TH><TH>{t('replicas')}</TH><TH className="text-end">{t('p95')}</TH></TR></THead>
-              <TBody>
-                {h.services.map((s) => (
-                  <TR key={s.name}>
-                    <TD className="font-mono text-sm">{s.name}</TD>
-                    <TD><Badge tone={s.status === 'up' ? 'success' : s.status === 'degraded' ? 'warning' : 'danger'}>{t(`states.${s.status}`)}</Badge></TD>
-                    <TD className="tabular">{s.version}</TD>
-                    <TD className="tabular">{s.replicas}</TD>
-                    <TD className="tabular text-end">{s.p95_ms ?? '—'}</TD>
-                  </TR>
-                ))}
-              </TBody>
-            </Table>
-            <div className="grid gap-5 lg:grid-cols-2">
-              <Table label={t('queues')}>
-                <THead><TR><TH>{t('stream')}</TH><TH className="text-end">{t('pending')}</TH><TH className="text-end">{t('consumers')}</TH><TH className="text-end">{t('redeliveries')}</TH></TR></THead>
+        {(h) => {
+          const streams = Object.entries(h.nats?.streams ?? {});
+          const dlq = h.nats?.streams?.WM_DLQ?.messages ?? 0;
+          return (
+            <div className="grid gap-5">
+              <div className="flex flex-wrap gap-2 text-sm">
+                <Badge tone={h.database.status === 'ok' ? 'success' : 'danger'}>{t('database', { status: h.database.status, ms: h.database.latency_ms ?? 0 })}</Badge>
+                <Badge tone={h.nats?.connected ? 'success' : 'danger'}>{t('nats', { status: h.nats?.status ?? (h.nats?.connected ? 'ok' : 'down') })}</Badge>
+                <span className="text-xs text-muted-foreground">{t('asOf')} <Time value={h.at} mode="relative" /></span>
+              </div>
+              <Table label={t('services')}>
+                <THead><TR><TH>{t('service')}</TH><TH>{t('state')}</TH><TH>{t('version')}</TH><TH>{t('instance')}</TH><TH>{t('lastSeen')}</TH></TR></THead>
                 <TBody>
-                  {h.queues.map((x) => (
-                    <TR key={x.stream}><TD className="font-mono text-xs">{x.stream}</TD><TD className="tabular text-end">{x.pending}</TD><TD className="tabular text-end">{x.consumers}</TD><TD className="tabular text-end">{x.redeliveries_1h}</TD></TR>
+                  {Object.entries(h.services ?? {}).map(([name, s]) => (
+                    <TR key={name}>
+                      <TD className="font-mono text-sm">{name}</TD>
+                      <TD><Badge tone={s.stale ? 'danger' : s.status === 'ok' ? 'success' : 'warning'}>{s.stale ? t('states.down') : s.status === 'ok' ? t('states.up') : t('states.degraded')}</Badge></TD>
+                      <TD className="tabular">{s.version ?? '—'}</TD>
+                      <TD className="font-mono text-xs">{s.instance ?? '—'}</TD>
+                      <TD>{s.at ? <Time value={s.at} mode="relative" /> : '—'}</TD>
+                    </TR>
                   ))}
                 </TBody>
               </Table>
-              <Card>
-                <CardHeader><CardTitle>{t('dlq')}</CardTitle></CardHeader>
-                <CardContent>
-                  {h.dlq.every((d) => d.count === 0) ? <p className="text-sm text-muted-foreground">{t('dlqEmpty')}</p> : (
-                    <ul className="grid gap-2">
-                      {h.dlq.filter((d) => d.count > 0).map((d) => (
-                        <li key={d.subject} className="flex flex-wrap items-center gap-2 text-sm">
-                          <span className="font-mono text-xs">{d.subject}</span>
-                          <Badge tone="warning">{d.count}</Badge>
-                          <span className="text-xs text-muted-foreground">{t('oldest')} <Time value={d.oldest_at} mode="relative" /></span>
-                          <ConfirmDialog trigger={<Button size="sm" variant="outline" className="ms-auto">{t('replay')}</Button>} title={t('replayTitle', { subject: d.subject })} description={t('replayHint')} confirmLabel={t('replay')} requireReason onConfirm={() => replay.mutateAsync(d.subject)} />
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </CardContent>
-              </Card>
+              <div className="grid gap-5 lg:grid-cols-2">
+                <Table label={t('queues')}>
+                  <THead><TR><TH>{t('stream')}</TH><TH className="text-end">{t('messages')}</TH><TH className="text-end">{t('consumers')}</TH></TR></THead>
+                  <TBody>
+                    {streams.map(([name, x]) => (
+                      <TR key={name}><TD className="font-mono text-xs">{name}</TD><TD className="tabular text-end">{x.messages ?? 0}</TD><TD className="tabular text-end">{x.consumers ?? 0}</TD></TR>
+                    ))}
+                  </TBody>
+                </Table>
+                <Card>
+                  <CardHeader><CardTitle>{t('dlq')}</CardTitle></CardHeader>
+                  <CardContent className="grid gap-3">
+                    {dlq === 0 ? <p className="text-sm text-muted-foreground">{t('dlqEmpty')}</p> : <p className="text-sm"><Badge tone="warning">{dlq}</Badge> {t('dlqWaiting')}</p>}
+                    <div className="flex flex-wrap items-end gap-2">
+                      <Field label={t('originPrefix')} error={validPrefix ? undefined : tv('subject')} className="min-w-56 flex-1">
+                        <Input value={prefix} onChange={(e) => setPrefix(e.target.value)} className="font-mono" spellCheck={false} />
+                      </Field>
+                      <ConfirmDialog
+                        trigger={<Button size="sm" variant="outline" disabled={!validPrefix} data-testid="dlq-replay">{t('replay')}</Button>}
+                        title={t('replayTitle', { subject: prefix })}
+                        description={t('replayHint')}
+                        confirmLabel={t('replay')}
+                        requireReason
+                        onConfirm={() => replay.mutateAsync(prefix.trim())}
+                      />
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
             </div>
-            <Table label={t('gpus')}>
-              <THead><TR><TH>{t('node')}</TH><TH className="text-end">{t('util')}</TH><TH className="text-end">{t('memory')}</TH><TH className="text-end">{t('temp')}</TH><TH className="text-end">{t('cameras')}</TH></TR></THead>
-              <TBody>
-                {h.gpus.map((g) => (
-                  <TR key={g.node}>
-                    <TD className="font-mono text-sm">{g.node}</TD>
-                    <TD className="tabular text-end">{g.util_pct}%</TD>
-                    <TD className="tabular text-end">{g.mem_used_gb.toFixed(1)} / {g.mem_total_gb} GB</TD>
-                    <TD className={cn('tabular text-end', g.temp_c > 80 && 'text-destructive')}>{g.temp_c}°C</TD>
-                    <TD className="tabular text-end">{g.cameras}</TD>
-                  </TR>
-                ))}
-              </TBody>
-            </Table>
-          </div>
-        )}
+          );
+        }}
       </QueryView>
     </>
   );
@@ -456,15 +530,15 @@ export function HealthAdmin() {
 // ---------------- maintenance windows ----------------
 export const maintenanceSchema = z
   .object({
-    scope_type: z.enum(['global', 'tenant', 'site']),
-    scope_id: z.string(),
+    tenant_id: z.string().min(1, 'required'),
+    site_id: z.string(),
     starts_at: z.string().min(1, 'required'),
     ends_at: z.string().min(1, 'required'),
     reason: z.string().trim().min(5, 'min').max(200, 'max'),
     suppress_non_critical: z.boolean(),
   })
-  .refine((v) => v.scope_type === 'global' || v.scope_id.length > 0, { path: ['scope_id'], message: 'required' })
-  .refine((v) => !v.starts_at || !v.ends_at || new Date(v.ends_at) > new Date(v.starts_at), { path: ['ends_at'], message: 'range' });
+  .refine((v) => !v.starts_at || !v.ends_at || new Date(v.ends_at) > new Date(v.starts_at), { path: ['ends_at'], message: 'range' })
+  .refine((v) => !v.starts_at || !v.ends_at || new Date(v.ends_at).getTime() - new Date(v.starts_at).getTime() <= 72 * 3_600_000, { path: ['ends_at'], message: 'maxWindow' });
 
 export function MaintenanceAdmin() {
   const t = useTranslations('admin.maintenance');
@@ -472,15 +546,17 @@ export function MaintenanceAdmin() {
   const tv = useTranslations('validation');
   const qc = useQueryClient();
   const errMsg = useErrorMessage();
-  const list = useQuery({ queryKey: ['admin', 'maintenance'], queryFn: api.admin.maintenance });
-  const tenants = useQuery({ queryKey: ['admin', 'tenants', '', ''], queryFn: () => api.admin.tenants({}) });
+  const tenants = useTenantNames();
+  const list = useQuery({ queryKey: ['admin', 'maintenance'], queryFn: api.admin.maintenance, select: (p) => p.items });
   const [open, setOpen] = useState(false);
   type V = z.infer<typeof maintenanceSchema>;
-  const form = useForm<V>({ resolver: zodResolver(maintenanceSchema), defaultValues: { scope_type: 'tenant', scope_id: '', starts_at: '', ends_at: '', reason: '', suppress_non_critical: true } });
+  const form = useForm<V>({ resolver: zodResolver(maintenanceSchema), defaultValues: { tenant_id: '', site_id: '', starts_at: '', ends_at: '', reason: '', suppress_non_critical: true } });
   const e = form.formState.errors;
-  const scope = useWatch({ control: form.control, name: 'scope_type' });
+  const tenantId = useWatch({ control: form.control, name: 'tenant_id' });
+  const sites = useQuery({ queryKey: ['admin', 'sites', tenantId], queryFn: () => api.sites({ tenant_id: tenantId }), enabled: Boolean(tenantId), select: (p) => p.items });
   const create = useMutation({
-    mutationFn: (v: V) => api.admin.createMaintenance({ ...v, scope_id: v.scope_type === 'global' ? null : v.scope_id, starts_at: new Date(v.starts_at).toISOString(), ends_at: new Date(v.ends_at).toISOString() }),
+    mutationFn: (v: V) =>
+      api.admin.createMaintenance({ tenant_id: v.tenant_id, ...(v.site_id ? { site_id: v.site_id } : {}), starts_at: new Date(v.starts_at).toISOString(), ends_at: new Date(v.ends_at).toISOString(), reason: v.reason, allow_critical: true }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['admin', 'maintenance'] });
       form.reset();
@@ -489,7 +565,12 @@ export function MaintenanceAdmin() {
     },
     onError: (err) => toast.error(errMsg(err)),
   });
-  const del = useMutation({ mutationFn: api.admin.deleteMaintenance, onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin', 'maintenance'] }) });
+  // Windows cannot be deleted; ending one sets ends_at to now (kept for the audit trail).
+  const end = useMutation({
+    mutationFn: (id: string) => api.admin.updateMaintenance(id, { ends_at: new Date().toISOString() }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin', 'maintenance'] }),
+    onError: (err) => toast.error(errMsg(err)),
+  });
   return (
     <>
       <PageHeader
@@ -500,23 +581,21 @@ export function MaintenanceAdmin() {
             <DialogTrigger asChild><Button><Plus aria-hidden /> {t('schedule')}</Button></DialogTrigger>
             <DialogContent title={t('schedule')} description={t('scheduleHint')} closeLabel={tc('close')}>
               <form noValidate className="grid gap-4" onSubmit={form.handleSubmit((v) => create.mutate(v))}>
-                <Field label={t('scope')}>
-                  <Select {...form.register('scope_type')}>
-                    <option value="global">{t('scopes.global')}</option>
-                    <option value="tenant">{t('scopes.tenant')}</option>
+                <Field label={t('tenant')} required error={e.tenant_id ? tv('required') : undefined}>
+                  <Select {...form.register('tenant_id')}>
+                    <option value="">{tc('choose')}</option>
+                    {tenants.list.map((x) => <option key={x.id} value={x.id ?? ''}>{x.name}</option>)}
                   </Select>
                 </Field>
-                {scope !== 'global' ? (
-                  <Field label={t('tenant')} required error={e.scope_id ? tv('required') : undefined}>
-                    <Select {...form.register('scope_id')}>
-                      <option value="">{tc('choose')}</option>
-                      {tenants.data?.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-                    </Select>
-                  </Field>
-                ) : null}
+                <Field label={t('site')}>
+                  <Select {...form.register('site_id')} disabled={!tenantId}>
+                    <option value="">{t('allSites')}</option>
+                    {sites.data?.map((x) => <option key={x.id} value={x.id ?? ''}>{x.name}</option>)}
+                  </Select>
+                </Field>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field label={t('starts')} required error={e.starts_at ? tv('required') : undefined}><Input type="datetime-local" {...form.register('starts_at')} /></Field>
-                  <Field label={t('ends')} required error={e.ends_at ? tv(e.ends_at.message === 'range' ? 'range' : 'required') : undefined}><Input type="datetime-local" {...form.register('ends_at')} /></Field>
+                  <Field label={t('ends')} required error={e.ends_at ? tv(e.ends_at.message === 'range' ? 'range' : e.ends_at.message === 'maxWindow' ? 'maxWindow' : 'required') : undefined}><Input type="datetime-local" {...form.register('ends_at')} /></Field>
                 </div>
                 <Field label={t('reason')} required error={e.reason ? tv(e.reason.message ?? 'required', { n: 5 }) : undefined}><Textarea rows={2} {...form.register('reason')} /></Field>
                 <label className="flex items-start gap-2 text-sm">
@@ -534,18 +613,23 @@ export function MaintenanceAdmin() {
           <Table label={t('title')}>
             <THead><TR><TH>{t('scope')}</TH><TH>{t('starts')}</TH><TH>{t('ends')}</TH><TH>{t('reason')}</TH><TH>{t('suppression')}</TH><TH><span className="sr-only">{tc('actions')}</span></TH></TR></THead>
             <TBody>
-              {xs.map((m) => (
-                <TR key={m.id}>
-                  <TD><Badge>{t(`scopes.${m.scope.type}`)}</Badge> {m.scope.name}</TD>
-                  <TD><Time value={m.starts_at} /></TD>
-                  <TD><Time value={m.ends_at} /></TD>
-                  <TD>{m.reason}</TD>
-                  <TD className="text-xs">{m.suppress_non_critical ? t('suppressShort') : t('none')}</TD>
-                  <TD className="text-end">
-                    <ConfirmDialog trigger={<Button size="sm" variant="ghost" aria-label={t('cancelWindow')}><Trash2 aria-hidden /></Button>} title={t('cancelWindow')} confirmLabel={tc('delete')} destructive onConfirm={() => del.mutateAsync(m.id)} />
-                  </TD>
-                </TR>
-              ))}
+              {xs.map((m) => {
+                const over = Date.parse(m.ends_at ?? '') <= Date.now();
+                return (
+                  <TR key={m.id}>
+                    <TD><Badge>{t(`scopes.${m.site_id ? 'site' : 'tenant'}`)}</Badge> {tenants.name(m.tenant_id)}</TD>
+                    <TD><Time value={m.starts_at ?? null} /></TD>
+                    <TD><Time value={m.ends_at ?? null} /></TD>
+                    <TD>{m.reason}</TD>
+                    <TD className="text-xs">{t('suppressShort')}{m.allow_critical ? ` · ${t('criticalAllowed')}` : ''}</TD>
+                    <TD className="text-end">
+                      {!over ? (
+                        <ConfirmDialog trigger={<Button size="sm" variant="ghost" aria-label={t('cancelWindow')}><Square aria-hidden /></Button>} title={t('cancelWindow')} confirmLabel={t('endNow')} destructive onConfirm={() => end.mutateAsync(m.id ?? '')} />
+                      ) : null}
+                    </TD>
+                  </TR>
+                );
+              })}
             </TBody>
           </Table>
         )}
@@ -559,13 +643,16 @@ export function ViewAsAdmin() {
   const t = useTranslations('admin.viewAs');
   const tc = useTranslations('common');
   const tv = useTranslations('validation');
+  const ts = useTranslations('shell');
   const router = useRouter();
   const sp = useSearchParams();
-  const tenants = useQuery({ queryKey: ['admin', 'tenants', '', ''], queryFn: () => api.admin.tenants({}) });
+  const tenants = useTenantNames();
   const [tenantId, setTenantId] = useState(sp.get('tenant') ?? '');
+  const [userId, setUserId] = useState('');
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
+  const members = useQuery({ queryKey: ['admin', 'members', tenantId], queryFn: () => api.admin.tenantMembers(tenantId), enabled: Boolean(tenantId), select: (p) => p.items });
   return (
     <>
       <PageHeader title={t('title')} description={t('subtitle')} />
@@ -576,11 +663,11 @@ export function ViewAsAdmin() {
             className="grid gap-4"
             onSubmit={async (e) => {
               e.preventDefault();
-              if (!tenantId) return setError(tv('required'));
+              if (!tenantId || !userId) return setError(tv('required'));
               if (reason.trim().length < 5) return setError(tv('reasonMin'));
               setError(undefined);
               setPending(true);
-              const r = await startViewAs({ tenantId, reason });
+              const r = await startViewAs({ tenantId, userId, reason });
               setPending(false);
               if (!r.ok) return setError(t(`errors.${r.error ?? 'server'}`));
               toast.success(t('started'));
@@ -589,9 +676,15 @@ export function ViewAsAdmin() {
             }}
           >
             <Field label={t('tenant')} required>
-              <Select value={tenantId} onChange={(e) => setTenantId(e.target.value)}>
+              <Select value={tenantId} onChange={(e) => { setTenantId(e.target.value); setUserId(''); }}>
                 <option value="">{tc('choose')}</option>
-                {tenants.data?.map((x) => <option key={x.id} value={x.id}>{x.name} · {x.city}</option>)}
+                {tenants.list.map((x) => <option key={x.id} value={x.id ?? ''}>{x.name}</option>)}
+              </Select>
+            </Field>
+            <Field label={t('user')} required description={t('userHint')}>
+              <Select value={userId} onChange={(e) => setUserId(e.target.value)} disabled={!tenantId}>
+                <option value="">{tc('choose')}</option>
+                {members.data?.map((m) => <option key={m.membership_id} value={m.user_id}>{m.full_name ?? m.email ?? m.user_id} · {ts.has(`roles.${m.role_key}`) ? ts(`roles.${m.role_key}`) : m.role_key}</option>)}
               </Select>
             </Field>
             <Field label={t('reason')} required description={t('reasonHint')}>

@@ -1,14 +1,15 @@
 'use client';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
 import { FileSignature, Plus, UserMinus } from 'lucide-react';
 import { api } from '@/lib/api/client';
-import type { StaffMember } from '@/lib/api/types';
+import type { StaffConsent, StaffMember } from '@/lib/api/types';
+import { useSites } from '@/lib/api/hooks';
 import { normaliseIndianPhone } from '@/lib/validation/auth';
 import { PageHeader } from '@/components/common/page-header';
 import { QueryView, EmptyState, useErrorMessage } from '@/components/common/states';
@@ -29,8 +30,11 @@ export const staffSchema = z.object({
   phone: z.string().trim().refine((v) => v === '' || normaliseIndianPhone(v) !== null, 'phone'),
   site_id: z.string().min(1, 'required'),
 });
+/** Version of the bilingual face-attendance notice the staff member signs (DPDP). */
+export const CONSENT_NOTICE_VERSION = '2026-01';
+const CONSENT_METHODS = ['signed_paper', 'e_sign', 'in_app', 'whatsapp'] as const;
 export const consentSchema = z.object({
-  method: z.enum(['paper', 'digital']),
+  method: z.enum(CONSENT_METHODS),
   document_ref: z.string().trim().min(3, 'min').max(120, 'max'),
   confirmed: z.literal(true, { error: 'consentConfirm' }),
 });
@@ -42,11 +46,12 @@ function AddStaff() {
   const qc = useQueryClient();
   const errMsg = useErrorMessage();
   const [open, setOpen] = useState(false);
-  const sites = useQuery({ queryKey: ['sites'], queryFn: api.sites });
+  const sites = useSites();
   const form = useForm<z.infer<typeof staffSchema>>({ resolver: zodResolver(staffSchema), defaultValues: { name: '', designation: '', phone: '', site_id: '' } });
   const e = form.formState.errors;
   const m = useMutation({
-    mutationFn: (v: z.infer<typeof staffSchema>) => api.createStaff({ ...v, phone: v.phone ? (normaliseIndianPhone(v.phone) ?? undefined) : undefined }),
+    mutationFn: (v: z.infer<typeof staffSchema>) =>
+      api.createStaff({ full_name: v.name, designation: v.designation, site_id: v.site_id, phone_e164: v.phone ? normaliseIndianPhone(v.phone) : null, attendance_mode: 'manual' }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['staff'] });
       toast.success(t('added'));
@@ -66,7 +71,7 @@ function AddStaff() {
           <Field label={t('site')} required error={e.site_id ? tv('required') : undefined}>
             <Select {...form.register('site_id')}>
               <option value="">{tc('choose')}</option>
-              {sites.data?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              {sites.data?.map((s) => <option key={s.id} value={s.id ?? ''}>{s.name}</option>)}
             </Select>
           </Field>
           <DialogFooter>
@@ -81,17 +86,20 @@ function AddStaff() {
 
 function ConsentDialog({ staff }: { staff: StaffMember }) {
   const t = useTranslations('staff');
+  const locale = useLocale();
   const tc = useTranslations('common');
   const tv = useTranslations('validation');
   const qc = useQueryClient();
   const errMsg = useErrorMessage();
   const [open, setOpen] = useState(false);
-  const form = useForm<{ method: 'paper' | 'digital'; document_ref: string; confirmed: boolean }>({ resolver: zodResolver(consentSchema) as never, defaultValues: { method: 'paper', document_ref: '', confirmed: false } });
+  type ConsentForm = { method: (typeof CONSENT_METHODS)[number]; document_ref: string; confirmed: boolean };
+  const form = useForm<ConsentForm>({ resolver: zodResolver(consentSchema) as never, defaultValues: { method: 'signed_paper', document_ref: '', confirmed: false } });
   const e = form.formState.errors;
   const m = useMutation({
-    mutationFn: (v: { method: 'paper' | 'digital'; document_ref: string }) => api.recordConsent(staff.id, { ...v, confirmed: true }),
+    mutationFn: (v: ConsentForm) =>
+      api.recordConsent({ staff_id: staff.id ?? '', purpose: 'face_attendance', method: v.method, evidence_key: v.document_ref.trim(), notice_version: CONSENT_NOTICE_VERSION, notice_locale: locale === 'ta' ? 'ta' : 'en' }),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['staff'] });
+      void qc.invalidateQueries({ queryKey: ['staff-consents'] });
       toast.success(t('consentRecorded'));
       setOpen(false);
     },
@@ -100,12 +108,11 @@ function ConsentDialog({ staff }: { staff: StaffMember }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild><Button size="sm" variant="outline"><FileSignature aria-hidden /> {t('captureConsent')}</Button></DialogTrigger>
-      <DialogContent title={t('consentTitle', { name: staff.name })} description={t('consentDescription')} closeLabel={tc('close')}>
+      <DialogContent title={t('consentTitle', { name: staff.full_name ?? '' })} description={t('consentDescription')} closeLabel={tc('close')}>
         <form noValidate className="grid gap-4" onSubmit={form.handleSubmit((v) => m.mutate(v))}>
           <Field label={t('consentMethod')}>
             <Select {...form.register('method')}>
-              <option value="paper">{t('methods.paper')}</option>
-              <option value="digital">{t('methods.digital')}</option>
+              {CONSENT_METHODS.map((m) => <option key={m} value={m}>{t(`methods.${m}`)}</option>)}
             </Select>
           </Field>
           <Field label={t('documentRef')} required error={e.document_ref ? tv(e.document_ref.message ?? 'required', { n: 3 }) : undefined} description={t('documentRefHint')}>
@@ -132,11 +139,15 @@ export function StaffView() {
   const t = useTranslations('staff');
   const { can } = useMe();
   const qc = useQueryClient();
-  const staff = useQuery({ queryKey: ['staff'], queryFn: api.staff });
+  const staff = useQuery({ queryKey: ['staff'], queryFn: () => api.staff(), select: (p) => p.items });
+  const consents = useQuery({ queryKey: ['staff-consents'], queryFn: () => api.staffConsents(), enabled: can('consent:manage') || can('staff:read'), select: (p) => p.items });
+  /** Latest face-attendance consent per staff member. */
+  const consentOf = (staffId: string | null | undefined): StaffConsent | undefined =>
+    (consents.data ?? []).filter((c) => c.staff_id === staffId && c.purpose === 'face_attendance').sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''))[0];
   const withdraw = useMutation({
-    mutationFn: ({ id, reason }: { id: string; reason: string }) => api.withdrawConsent(id, { reason }),
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => api.withdrawConsent(id, reason),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['staff'] });
+      void qc.invalidateQueries({ queryKey: ['staff-consents'] });
       toast.success(t('withdrawn'));
     },
   });
@@ -149,30 +160,35 @@ export function StaffView() {
           <Table label={t('title')}>
             <THead><TR><TH>{t('name')}</TH><TH>{t('designation')}</TH><TH>{t('consent')}</TH><TH>{t('face')}</TH><TH><span className="sr-only">{t('actions')}</span></TH></TR></THead>
             <TBody>
-              {list.map((s) => (
+              {list.map((s) => {
+                const c = consentOf(s.id);
+                const status = c?.status === 'granted' ? 'granted' : c?.status === 'withdrawn' ? 'withdrawn' : 'pending';
+                // Face templates are deleted within 24 h of withdrawal (P10).
+                const deleteDue = status === 'withdrawn' && c?.withdrawn_at ? new Date(Date.parse(c.withdrawn_at) + 24 * 3_600_000).toISOString() : null;
+                return (
                 <TR key={s.id}>
-                  <TD className="font-medium">{s.name}{s.phone_last4 ? <span className="tabular block text-xs text-muted-foreground">••••{s.phone_last4}</span> : null}</TD>
+                  <TD className="font-medium">{s.full_name}{s.phone_e164 ? <span className="tabular block text-xs text-muted-foreground">••••{s.phone_e164.slice(-4)}</span> : null}</TD>
                   <TD>{s.designation}</TD>
                   <TD>
-                    <Badge tone={s.consent.status === 'granted' ? 'success' : s.consent.status === 'withdrawn' ? 'danger' : 'warning'}>{t(`consentStatus.${s.consent.status}`)}</Badge>
-                    {s.consent.granted_at && s.consent.status === 'granted' ? <span className="block text-xs text-muted-foreground"><Time value={s.consent.granted_at} mode="date" /></span> : null}
+                    <Badge tone={status === 'granted' ? 'success' : status === 'withdrawn' ? 'danger' : 'warning'}>{t(`consentStatus.${status}`)}</Badge>
+                    {c?.granted_at && status === 'granted' ? <span className="block text-xs text-muted-foreground"><Time value={c.granted_at} mode="date" /></span> : null}
                   </TD>
                   <TD className="text-sm">
-                    {s.face_delete_due_at ? (
-                      <span className="text-warning">{t('deleteDue')} <Time value={s.face_delete_due_at} mode="relative" /></span>
-                    ) : s.face_enrolled ? t('enrolled') : t('notEnrolled')}
+                    {deleteDue && Date.parse(deleteDue) > Date.now() ? (
+                      <span className="text-warning">{t('deleteDue')} <Time value={deleteDue} mode="relative" /></span>
+                    ) : s.attendance_mode === 'face' && status === 'granted' ? t('enrolled') : t('notEnrolled')}
                   </TD>
                   <TD className="text-end">
                     {can('consent:manage') ? (
-                      s.consent.status === 'granted' ? (
+                      status === 'granted' && c?.id ? (
                         <ConfirmDialog
                           trigger={<Button size="sm" variant="outline"><UserMinus aria-hidden /> {t('withdraw')}</Button>}
-                          title={t('withdrawTitle', { name: s.name })}
+                          title={t('withdrawTitle', { name: s.full_name ?? '' })}
                           description={t('withdrawDescription')}
                           confirmLabel={t('withdraw')}
                           destructive
                           requireReason
-                          onConfirm={({ reason }) => withdraw.mutateAsync({ id: s.id, reason })}
+                          onConfirm={({ reason }) => withdraw.mutateAsync({ id: c.id!, reason })}
                         />
                       ) : (
                         <ConsentDialog staff={s} />
@@ -180,7 +196,8 @@ export function StaffView() {
                     ) : null}
                   </TD>
                 </TR>
-              ))}
+                );
+              })}
             </TBody>
           </Table>
         )}

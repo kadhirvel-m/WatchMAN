@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { http, HttpResponse } from 'msw';
-import { api, ApiError, buildUrl, request, resourceUrl } from './client';
+import { api, ApiError, buildUrl, fillPath, request } from './client';
 import { server } from '@/test/msw';
 
 describe('API client', () => {
@@ -8,11 +8,9 @@ describe('API client', () => {
     expect(buildUrl('/alerts', { status: 'open', severity: 'all', q: '', site_id: undefined, limit: 5 })).toBe('/api/v1/alerts?status=open&limit=5');
   });
 
-  it('resourceUrl only serves same-origin BFF paths', () => {
-    expect(resourceUrl('/cameras/x/snapshot.jpg')).toBe('/api/v1/cameras/x/snapshot.jpg');
-    expect(resourceUrl('https://evil.example/x.jpg')).toBeNull();
-    expect(resourceUrl('//evil.example/x.jpg')).toBeNull();
-    expect(resourceUrl(null)).toBeNull();
+  it('fills contract path templates with URI-encoded parameters', () => {
+    expect(fillPath('/cameras/{id}/snapshot', { id: 'a/b c' })).toBe('/cameras/a%2Fb%20c/snapshot');
+    expect(() => fillPath('/sites/{id}', {})).toThrow(/missing path parameter id/);
   });
 
   it('parses RFC 9457 problem+json into ApiError', async () => {

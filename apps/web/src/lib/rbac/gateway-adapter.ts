@@ -7,8 +7,8 @@
  * the only place that knows both vocabularies, so either side can evolve independently.
  * UI permissions that already match are passed through unchanged.
  */
-import type { Me, Membership, TenantRef } from '@/lib/api/types';
-import { ALL_PERMISSIONS, isPermission, requiresMfa, viewAsPermissions, type Permission } from './permissions';
+import type { GatewayMe, Me } from '@/lib/api/types';
+import { ALL_PERMISSIONS, isPermission, isWritePermission, requiresMfa, type Permission } from './permissions';
 
 /** UI permission ← any of these gateway permissions. */
 export const GATEWAY_PERMISSION_MAP: Record<Permission, readonly string[]> = {
@@ -86,62 +86,56 @@ export function mapGatewayPermissions(gateway: readonly string[], roles: readonl
   return [...out];
 }
 
-export interface GatewayGrant {
-  role: string;
-  scope_type: 'global' | 'dealer' | 'tenant' | 'site';
-  tenant_id?: string | null;
-  site_id?: string | null;
-  dealer_id?: string | null;
-  expires_at?: string | null;
-  permissions: string[];
-}
-export interface GatewayMe {
-  user_id: string;
-  is_platform_staff?: boolean;
-  mfa_verified?: boolean;
-  grants?: GatewayGrant[];
-  profile?: { full_name?: string | null; email?: string | null; phone_e164?: string | null; locale?: string | null; mfa_required?: boolean | null } | null;
-}
-
-/** Converts the gateway principal into the web `Me` for the active tenant (and optional read-only view-as). */
-export function adaptGatewayMe(raw: GatewayMe, opts: { tenantId: string | null; viewAs: string | null; tenantNames: Record<string, TenantRef>; now?: Date }): Me {
+/**
+ * Converts the gateway principal (GET /api/v1/me, enriched in contract v1.1) into the web `Me`
+ * for the active tenant. Under a support view-as token the gateway already returns the target
+ * user's principal with `read_only: true` + `impersonated_by`; writes are then hidden as well.
+ */
+export function adaptGatewayMe(raw: GatewayMe, opts: { tenantId: string | null; now?: Date }): Me {
   const now = opts.now ?? new Date();
   const grants = (raw.grants ?? []).filter((g) => !g.expires_at || new Date(g.expires_at) > now);
-  const roles = [...new Set(grants.map((g) => g.role))];
-  const tenantIds = [...new Set(grants.filter((g) => g.tenant_id).map((g) => g.tenant_id!))];
-  let active = tenantIds.includes(opts.tenantId ?? '') ? opts.tenantId : (tenantIds[0] ?? null);
-  const applicable = grants.filter((g) => g.scope_type === 'global' || g.scope_type === 'dealer' || (active !== null && g.tenant_id === active));
-  let permissions = mapGatewayPermissions(applicable.flatMap((g) => g.permissions), roles);
-  const tenants: TenantRef[] = tenantIds.map((id) => opts.tenantNames[id] ?? { id, name: id.slice(0, 8), vertical: 'jewellery' });
+  const roles = [...new Set([...(raw.roles ?? []), ...grants.map((g) => g.role)])];
+  const tenants = (raw.tenants ?? []).map((t) => ({ id: t.id, name: t.name, vertical: t.vertical }));
+  const tenantIds = tenants.map((t) => t.id);
+  const active = raw.tenant_id && tenantIds.includes(raw.tenant_id)
+    ? raw.tenant_id
+    : tenantIds.includes(opts.tenantId ?? '') ? opts.tenantId : (raw.default_tenant_id && tenantIds.includes(raw.default_tenant_id) ? raw.default_tenant_id : (tenantIds[0] ?? null));
+  // Effective permissions: platform/dealer grants + the active tenant's permissions (computed by the gateway per tenant).
+  const tenantPerms = raw.tenants?.find((t) => t.id === active)?.permissions ?? [];
+  const globalPerms = grants.filter((g) => g.scope_type === 'global' || g.scope_type === 'dealer').flatMap((g) => g.permissions);
+  const scopedPerms = grants.filter((g) => (g.scope_type === 'tenant' || g.scope_type === 'site') && g.tenant_id === active).flatMap((g) => g.permissions);
+  const gatewayPerms = active ? [...tenantPerms, ...globalPerms, ...scopedPerms] : [...raw.permissions, ...globalPerms];
+  let permissions = mapGatewayPermissions(gatewayPerms, roles);
+  // The super-admin portal is for WatchMAN staff only: a dealer that may create tenants (tenant:create) is not staff.
+  if (!raw.is_platform_staff) permissions = permissions.filter((p) => !p.startsWith('admin:'));
 
+  const readOnly = Boolean(raw.read_only || raw.impersonated_by);
   let viewAs: Me['view_as'] = null;
-  if (opts.viewAs && permissions.includes('admin:impersonate')) {
-    const t = opts.tenantNames[opts.viewAs] ?? { id: opts.viewAs, name: opts.viewAs.slice(0, 8), vertical: 'jewellery' as const };
-    permissions = viewAsPermissions(permissions);
-    viewAs = { tenant_id: t.id, tenant_name: t.name, started_at: now.toISOString() };
-    active = t.id;
-    if (!tenants.some((x) => x.id === t.id)) tenants.push(t);
+  if (readOnly && active) {
+    permissions = permissions.filter((p) => isPermission(p) && !isWritePermission(p));
+    viewAs = { tenant_id: active, tenant_name: tenants.find((t) => t.id === active)?.name ?? active.slice(0, 8), impersonated_by: raw.impersonated_by ?? null };
   }
 
-  const memberships: Membership[] = grants.map((g) => ({
+  const memberships: Me['memberships'] = grants.map((g) => ({
     role: g.role,
     scope_type: g.scope_type,
     scope_id: g.tenant_id ?? g.dealer_id ?? g.site_id ?? null,
-    scope_name: g.tenant_id ? (opts.tenantNames[g.tenant_id]?.name ?? null) : null,
+    scope_name: g.tenant_id ? (tenants.find((t) => t.id === g.tenant_id)?.name ?? null) : null,
   }));
   const phone = raw.profile?.phone_e164 ?? null;
   return {
     user: {
       id: raw.user_id,
       email: raw.profile?.email ?? null,
-      phone_last4: phone ? phone.slice(-4) : null,
-      full_name: raw.profile?.full_name ?? raw.profile?.email ?? 'WatchMAN user',
-      locale: raw.profile?.locale === 'ta' ? 'ta' : 'en',
+      phone_last4: raw.phone_last4 ?? (phone ? phone.slice(-4) : null),
+      full_name: raw.display_name || raw.profile?.full_name || raw.profile?.email || 'WatchMAN user',
+      locale: raw.locale === 'ta' ? 'ta' : 'en',
     },
     memberships,
     roles,
     permissions,
     tenants,
+    sites: raw.sites ?? [],
     active_tenant_id: active,
     mfa_required: Boolean(raw.profile?.mfa_required) || Boolean(raw.is_platform_staff) || requiresMfa(roles),
     view_as: viewAs,

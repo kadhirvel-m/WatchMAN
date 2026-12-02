@@ -77,7 +77,6 @@ export const NAV: NavGroup[] = [
       { href: '/dealer', key: 'customers', icon: 'store', perm: 'dealer:customers' },
       { href: '/dealer/onboard', key: 'onboard', icon: 'handshake', perm: 'dealer:onboard' },
       { href: '/dealer/commissions', key: 'commissions', icon: 'coins', perm: 'dealer:commissions' },
-      { href: '/dealer/leads', key: 'leads', icon: 'target', perm: 'dealer:leads' },
     ],
   },
   {

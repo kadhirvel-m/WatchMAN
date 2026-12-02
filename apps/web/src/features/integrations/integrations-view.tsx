@@ -7,8 +7,9 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import type { z } from 'zod';
 import { toast } from 'sonner';
 import { Copy, KeyRound, Plus, Trash2, Upload, Webhook as WebhookIcon } from 'lucide-react';
-import { api, type Api } from '@/lib/api/client';
-import type { CsvImportResult } from '@/lib/api/types';
+import { api } from '@/lib/api/client';
+import type { CsvUploadResult, Integration } from '@/lib/api/types';
+import { asArray, asRecord, asString, bodyObject } from '@/lib/api/json';
 import { PageHeader } from '@/components/common/page-header';
 import { QueryView, EmptyState, useErrorMessage } from '@/components/common/states';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -50,17 +51,20 @@ function CsvUpload() {
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string>();
   const [kind, setKind] = useState('bills');
-  const [result, setResult] = useState<CsvImportResult | null>(null);
+  const [result, setResult] = useState<CsvUploadResult | null>(null);
+  const qc = useQueryClient();
   const m = useMutation({
-    mutationFn: (f: File) => {
-      const fd = new FormData();
-      fd.set('file', f);
-      fd.set('kind', kind);
-      return api.uploadErpCsv(fd);
+    mutationFn: async (f: File) => {
+      // One csv_import integration per dataset; created on first upload (POST /integrations).
+      const list = await api.integrations({ kind: 'csv_import' });
+      let target = list.items.find((i) => asString(asRecord(i.config).dataset) === kind) ?? (kind === 'bills' ? list.items.find((i) => !asString(asRecord(i.config).dataset)) : undefined);
+      if (!target) target = await api.createIntegration({ kind: 'csv_import', name: t(`csvKinds.${kind}`), provider: 'csv', config: bodyObject({ dataset: kind }) });
+      return api.uploadIntegrationCsv(target.id ?? '', await f.text());
     },
     onSuccess: (r) => {
       setResult(r);
-      toast.success(t('imported', { n: r.accepted }));
+      void qc.invalidateQueries({ queryKey: ['integrations'] });
+      toast.success(t('imported', { n: r.rows_upserted ?? 0 }));
     },
     onError: (e) => toast.error(errMsg(e)),
   });
@@ -98,10 +102,13 @@ function CsvUpload() {
         </form>
         {result ? (
           <div className="mt-4 grid gap-2 text-sm" role="status">
-            <p>{t('importResult', { accepted: result.accepted, rejected: result.rejected })}</p>
-            {result.errors.length ? (
+            <p>{t('importResult', { accepted: result.rows_upserted ?? 0, rejected: result.rows_rejected ?? 0 })}</p>
+            {result.errors?.length ? (
               <ul className="list-disc ps-5 text-destructive">
-                {result.errors.slice(0, 10).map((er) => <li key={er.row}>{t('rowError', { row: er.row, message: er.message })}</li>)}
+                {result.errors.slice(0, 10).map((raw, i) => {
+                  const er = asRecord(raw);
+                  return <li key={i}>{t('rowError', { row: asString(er.row, String(i + 1)), message: asString(er.message ?? er.error) })}</li>;
+                })}
               </ul>
             ) : null}
           </div>
@@ -117,15 +124,15 @@ function ApiKeys() {
   const tv = useTranslations('validation');
   const qc = useQueryClient();
   const errMsg = useErrorMessage();
-  const keys = useQuery({ queryKey: ['api-keys'], queryFn: api.apiKeys });
+  const keys = useQuery({ queryKey: ['api-keys'], queryFn: api.apiKeys, select: (p) => p.items });
   const [open, setOpen] = useState(false);
   const [secret, setSecret] = useState<string | null>(null);
   type V = z.infer<typeof apiKeySchema>;
-  const form = useForm<V>({ resolver: zodResolver(apiKeySchema), defaultValues: { name: '', scopes: ['events:read'], expires_in_days: '90' } });
+  const form = useForm<V>({ resolver: zodResolver(apiKeySchema), defaultValues: { name: '', scopes: ['event:read'], expires_in_days: '90' } });
   const create = useMutation({
-    mutationFn: (v: V) => api.createApiKey({ name: v.name, scopes: v.scopes, expires_in_days: v.expires_in_days === 'never' ? null : Number(v.expires_in_days) }),
+    mutationFn: (v: V) => api.createApiKey({ name: v.name, scopes: [...v.scopes], ...(v.expires_in_days === 'never' ? {} : { expires_in_days: Number(v.expires_in_days) }) }),
     onSuccess: (k) => {
-      setSecret(k.secret);
+      setSecret(k.key ?? '');
       void qc.invalidateQueries({ queryKey: ['api-keys'] });
       form.reset();
     },
@@ -187,18 +194,18 @@ function ApiKeys() {
                   <TR key={k.id}>
                     <TD className="font-medium">{k.name}</TD>
                     <TD className="font-mono text-xs">{k.prefix}…</TD>
-                    <TD className="font-mono text-xs">{k.scopes.join(', ')}</TD>
-                    <TD><Time value={k.last_used_at} mode="relative" /></TD>
-                    <TD>{k.revoked ? <Badge tone="danger">{t('revoked')}</Badge> : k.expires_at ? <Time value={k.expires_at} mode="date" /> : t('never')}</TD>
+                    <TD className="font-mono text-xs">{(k.scopes ?? []).join(', ')}</TD>
+                    <TD><Time value={k.last_used_at ?? null} mode="relative" /></TD>
+                    <TD>{k.revoked_at ? <Badge tone="danger">{t('revoked')}</Badge> : k.expires_at ? <Time value={k.expires_at} mode="date" /> : t('never')}</TD>
                     <TD className="text-end">
-                      {!k.revoked ? (
+                      {!k.revoked_at ? (
                         <ConfirmDialog
-                          trigger={<Button size="sm" variant="ghost" aria-label={t('revokeKey', { name: k.name })}><Trash2 aria-hidden /></Button>}
-                          title={t('revokeTitle', { name: k.name })}
+                          trigger={<Button size="sm" variant="ghost" aria-label={t('revokeKey', { name: k.name ?? '' })}><Trash2 aria-hidden /></Button>}
+                          title={t('revokeTitle', { name: k.name ?? '' })}
                           description={t('revokeDescription')}
                           confirmLabel={t('revoke')}
                           destructive
-                          onConfirm={() => revoke.mutateAsync(k.id)}
+                          onConfirm={() => revoke.mutateAsync(k.id ?? '')}
                         />
                       ) : null}
                     </TD>
@@ -219,13 +226,22 @@ function Webhooks() {
   const tv = useTranslations('validation');
   const qc = useQueryClient();
   const errMsg = useErrorMessage();
-  const hooks = useQuery({ queryKey: ['webhooks'], queryFn: api.webhooks });
+  // Outbound webhooks are integrations of kind "webhook" (config {url, events}; HMAC secret stored as credentials).
+  const hooks = useQuery({ queryKey: ['integrations', 'webhook'], queryFn: () => api.integrations({ kind: 'webhook' }), select: (p) => p.items });
   const [open, setOpen] = useState(false);
   const [secret, setSecret] = useState<string | null>(null);
   type V = z.infer<typeof webhookSchema>;
   const form = useForm<V>({ resolver: zodResolver(webhookSchema), defaultValues: { url: '', events: ['alert.raised'] } });
-  const create = useMutation({ mutationFn: api.createWebhook, onSuccess: (w) => { setSecret(w.secret); void qc.invalidateQueries({ queryKey: ['webhooks'] }); form.reset(); }, onError: (e) => toast.error(errMsg(e)) });
-  const del = useMutation({ mutationFn: api.deleteWebhook, onSuccess: () => void qc.invalidateQueries({ queryKey: ['webhooks'] }) });
+  const create = useMutation({
+    mutationFn: async (v: V) => {
+      const secretValue = `whsec_${Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, '0')).join('')}`;
+      await api.createIntegration({ kind: 'webhook', name: new URL(v.url).hostname, provider: 'https', config: bodyObject({ url: v.url, events: v.events }), credentials: { webhook_secret: secretValue } });
+      return secretValue;
+    },
+    onSuccess: (sec) => { setSecret(sec); void qc.invalidateQueries({ queryKey: ['integrations'] }); form.reset(); },
+    onError: (e) => toast.error(errMsg(e)),
+  });
+  const del = useMutation({ mutationFn: (id: string) => api.deleteIntegration(id), onSuccess: () => void qc.invalidateQueries({ queryKey: ['integrations'] }) });
   const e = form.formState.errors;
   return (
     <Card>
@@ -267,20 +283,23 @@ function Webhooks() {
         <QueryView query={hooks} rows={2} empty={<EmptyState title={t('noWebhooks')} icon={<WebhookIcon />} />}>
           {(list) => (
             <ul className="grid gap-2">
-              {list.map((w) => (
+              {list.map((w) => {
+                const cfg = asRecord(w.config);
+                return (
                 <li key={w.id} className="flex flex-wrap items-center gap-2 rounded-md border p-3 text-sm">
-                  <span className="min-w-0 flex-1 truncate font-mono text-xs">{w.url}</span>
-                  <span className="text-xs text-muted-foreground">{w.events.join(', ')}</span>
-                  {w.last_delivery_status ? <Badge tone={w.last_delivery_status < 300 ? 'success' : 'danger'}>{w.last_delivery_status}</Badge> : null}
+                  <span className="min-w-0 flex-1 truncate font-mono text-xs">{asString(cfg.url)}</span>
+                  <span className="text-xs text-muted-foreground">{asArray(cfg.events).map((x) => asString(x)).join(', ')}</span>
+                  {w.last_error ? <Badge tone="danger">{t('status.error')}</Badge> : w.last_success_at ? <Badge tone="success">{t('status.connected')}</Badge> : null}
                   <ConfirmDialog
                     trigger={<Button size="sm" variant="ghost" aria-label={t('deleteWebhook')}><Trash2 aria-hidden /></Button>}
                     title={t('deleteWebhook')}
                     confirmLabel={tc('delete')}
                     destructive
-                    onConfirm={() => del.mutateAsync(w.id)}
+                    onConfirm={() => del.mutateAsync(w.id ?? '')}
                   />
                 </li>
-              ))}
+                );
+              })}
             </ul>
           )}
         </QueryView>
@@ -296,9 +315,17 @@ function EwayBill() {
   const errMsg = useErrorMessage();
   const qc = useQueryClient();
   type V = z.infer<typeof ewaySchema>;
-  const form = useForm<V>({ resolver: zodResolver(ewaySchema), defaultValues: { gstin: '', provider: 'gsp_partner', enabled: true } });
+  const existing = useQuery({ queryKey: ['integrations', 'eway_bill'], queryFn: () => api.integrations({ kind: 'eway_bill' }), select: (p) => p.items[0] as Integration | undefined });
+  const form = useForm<V>({
+    resolver: zodResolver(ewaySchema),
+    defaultValues: { gstin: '', provider: 'gsp_partner', enabled: true },
+    values: existing.data ? { gstin: asString(asRecord(existing.data.config).gstin), provider: asString(asRecord(existing.data.config).provider) === 'nic_direct' ? 'nic_direct' : 'gsp_partner', enabled: existing.data.status === 'active' } : undefined,
+  });
   const m = useMutation({
-    mutationFn: (v: V) => (api.saveEwayBill as Api['saveEwayBill'])(v),
+    mutationFn: (v: V) => {
+      const body = { config: bodyObject({ gstin: v.gstin, provider: v.provider }), status: v.enabled ? ('active' as const) : ('disabled' as const) };
+      return existing.data?.id ? api.updateIntegration(existing.data.id, body) : api.createIntegration({ ...body, kind: 'eway_bill', name: t('ewayBill'), provider: v.provider });
+    },
     onSuccess: () => { toast.success(t('ewaySaved')); void qc.invalidateQueries({ queryKey: ['integrations'] }); },
     onError: (e) => toast.error(errMsg(e)),
   });
@@ -328,7 +355,7 @@ function EwayBill() {
 export function IntegrationsView() {
   const t = useTranslations('integrations');
   const { can } = useMe();
-  const list = useQuery({ queryKey: ['integrations'], queryFn: api.integrations });
+  const list = useQuery({ queryKey: ['integrations'], queryFn: () => api.integrations(), select: (p) => p.items.filter((i) => i.kind !== 'webhook') });
   const canWrite = can('integrations:write');
   return (
     <>
@@ -340,9 +367,9 @@ export function IntegrationsView() {
               <li key={i.id} className="flex items-center justify-between gap-2 rounded-lg border bg-surface p-3">
                 <div>
                   <p className="font-medium">{i.name}</p>
-                  <p className="text-xs text-muted-foreground">{i.last_run_at ? <>{t('lastRun')}: <Time value={i.last_run_at} mode="relative" /> · {i.records_last_run ?? 0}</> : t('neverRun')}</p>
+                  <p className="text-xs text-muted-foreground">{i.last_success_at ? <>{t('lastRun')}: <Time value={i.last_success_at} mode="relative" /></> : t('neverRun')}</p>
                 </div>
-                <Badge tone={i.status === 'connected' ? 'success' : i.status === 'error' ? 'danger' : 'neutral'}>{t(`status.${i.status}`)}</Badge>
+                <Badge tone={i.last_error ? 'danger' : i.status === 'active' ? 'success' : 'neutral'}>{t(`status.${i.last_error ? 'error' : i.status === 'active' ? 'connected' : 'disabled'}`)}</Badge>
               </li>
             ))}
           </ul>

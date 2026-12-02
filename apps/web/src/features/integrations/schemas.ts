@@ -2,7 +2,8 @@ import { z } from 'zod';
 
 export const MAX_CSV_BYTES = 10 * 1024 * 1024;
 export const GSTIN_RE = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
-export const API_KEY_SCOPES = ['events:read', 'alerts:read', 'integrations:write', 'reports:read'] as const;
+/** Gateway permission keys an API key may carry (tenant-scoped, read-mostly). */
+export const API_KEY_SCOPES = ['event:read', 'alert:read', 'camera:read', 'report:read', 'integration:write', 'erp_record:read', 'vehicle:read'] as const;
 export const WEBHOOK_EVENTS = ['alert.raised', 'alert.acknowledged', 'camera.offline', 'event.detected', 'report.ready'] as const;
 
 export const apiKeySchema = z.object({

@@ -4,9 +4,10 @@ import { checkI18n, flatten, placeholders } from '../../scripts/check-i18n.mjs';
 import en from '@/messages/en.json';
 import ta from '@/messages/ta.json';
 import { NAV } from '@/lib/nav';
-import { ROLES, PERMISSION_GROUPS } from '@/lib/rbac/permissions';
-import { AI_TASKS, CAMERA_STATUSES, DVR_VENDORS, EMERGENCY_ACTIONS, SEVERITIES, ZONE_KINDS } from '@/lib/api/types';
+import { ROLES } from '@/lib/rbac/permissions';
+import { AI_PROVIDERS, AI_TASKS, CAMERA_STATUSES, EMERGENCY_ACTIONS, RECORDER_VENDORS, SEVERITIES, SITE_CONNECTIONS, ZONE_KINDS } from '@/lib/api/types';
 import { RULE_DEFINITIONS } from '@/mocks/fixtures';
+import { ruleParams } from '@/features/rules/rule-schema';
 
 const EN = flatten(en) as Record<string, string>;
 const TA = flatten(ta) as Record<string, string>;
@@ -32,16 +33,17 @@ describe('i18n: English ↔ Tamil parity', () => {
       ...SEVERITIES.map((s) => `severity.${s}`),
       ...CAMERA_STATUSES.map((s) => `cameraStatus.${s}`),
       ...ZONE_KINDS.map((k) => `zones.kinds.${k}`),
-      ...DVR_VENDORS.map((v) => `dvr.vendors.${v}`),
+      ...RECORDER_VENDORS.map((v) => `dvr.vendors.${v}`),
+      ...SITE_CONNECTIONS.flatMap((c) => [`sites.connections.${c}`, `sites.connectionHint.${c}`]),
+      ...AI_PROVIDERS.map((p) => `admin.ai.providerNames.${p}`),
       ...EMERGENCY_ACTIONS.flatMap((a) => ['label', 'description', 'cta', 'confirm'].map((x) => `emergency.actions.${a}.${x}`).concat(`shell.emergencyAction.${a}`)),
       ...AI_TASKS.map((t) => `admin.ai.tasks.${t}`),
-      ...[...new Set(RULE_DEFINITIONS.map((d) => d.pack))].map((p) => `rules.packs.${p.replace('.', '_')}`),
-      ...RULE_DEFINITIONS.flatMap((d) => Object.values(d.params_schema.properties).flatMap((p) => (p.unit ? [`rules.units.${p.unit}`] : []))),
-      ...PERMISSION_GROUPS.tenant.flatMap((p) => [`permissions.resources.${p.split(':')[0]}`, `permissions.actions.${p.split(':')[1]}`]),
-      ...['open', 'acknowledged', 'false_alarm', 'real_incident', 'escalated', 'resolved'].map((s) => `alertStatus.${s}`),
-      ...['ack', 'false_alarm', 'real_incident', 'escalate'].flatMap((a) => [`alerts.actions.${a}`, `alerts.ackDone.${a}`]),
+      ...[...new Set(RULE_DEFINITIONS.map((d) => d.pack ?? ''))].map((p) => `rules.packs.${p.replace('.', '_')}`),
+      ...RULE_DEFINITIONS.flatMap((d) => ruleParams(d).flatMap(([, p]) => (p.unit ? [`rules.units.${p.unit}`] : []))),
+      ...['open', 'acknowledged', 'false_alarm', 'real_incident', 'escalated', 'resolved', 'suppressed'].map((s) => `alertStatus.${s}`),
+      ...['ack', 'false_alarm', 'real_incident', 'escalate', 'resolve'].flatMap((a) => [`alerts.actions.${a}`, `alerts.ackDone.${a}`]),
       ...['verified', 'rejected', 'skipped', 'pending', 'unverified'].map((s) => `alerts.verificationStatus.${s}`),
-      ...['auth_failed', 'unreachable', 'timeout', 'max_connections', 'unsupported'].flatMap((c) => [`dvr.testErrors.${c}`, `dvr.testHelp.${c}`]),
+      ...['auth_failed', 'unreachable', 'timeout', 'max_connections', 'unsupported', 'other'].flatMap((c) => [`dvr.testErrors.${c}`, `dvr.testHelp.${c}`]),
       ...['tooFewPoints', 'tooManyPoints', 'selfIntersecting', 'tooSmall', 'outOfBounds', 'nameRequired', 'duplicateName'].map((i) => `zones.issues.${i}`),
     ];
     const missing = need.filter((k) => !(k in EN) || !(k in TA));

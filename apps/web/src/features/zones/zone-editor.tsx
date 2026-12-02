@@ -6,7 +6,8 @@ import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { ArrowLeft, Check, History as HistoryIcon, MousePointer2, PenLine, Redo2, Save, Trash2, Undo2, X } from 'lucide-react';
 import { api, ApiError } from '@/lib/api/client';
-import { ZONE_KINDS, type Point, type Zone, type ZoneKind, type ZoneSet } from '@/lib/api/types';
+import { ZONE_KINDS, type Camera, type ConfigVersion, type EditorZone as Zone, type Point, type ZoneKind } from '@/lib/api/types';
+import { asPolygon, asRecord, asString } from '@/lib/api/json';
 import { PageHeader } from '@/components/common/page-header';
 import { QueryView, useErrorMessage } from '@/components/common/states';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -23,16 +24,34 @@ import { distance, MAX_POINTS, movePoint, normalisePoint, toSvgPoints, translate
 import { historyReducer, initHistory } from './history';
 
 const KIND_COLORS: Record<ZoneKind, string> = {
-  counter: '#f59e0b',
-  staff: '#22c55e',
-  customer: '#3b82f6',
-  door: '#a855f7',
+  entrance: '#a855f7',
+  door_line: '#c084fc',
+  counter_staff: '#22c55e',
+  counter_customer: '#3b82f6',
+  counter_surface: '#f59e0b',
   safe: '#ef4444',
-  dock: '#14b8a6',
-  gate: '#eab308',
-  restricted: '#dc2626',
   workshop: '#f97316',
+  restricted: '#dc2626',
+  staff_area: '#16a34a',
+  gate_lane: '#eab308',
+  gate_line: '#facc15',
+  dock: '#14b8a6',
+  dock_door_line: '#2dd4bf',
+  yard: '#84cc16',
+  parking: '#64748b',
+  walkway: '#38bdf8',
+  perimeter: '#f43f5e',
+  custom: '#94a3b8',
 };
+const isZoneKind = (k: unknown): k is ZoneKind => (ZONE_KINDS as readonly unknown[]).includes(k);
+
+/** Gateway `Zones` rows → canvas model. */
+export function toEditorZones(rows: { id?: string | null; name?: string | null; kind?: string | null; polygon?: unknown; shape_type?: string | null }[]): Zone[] {
+  return rows
+    .filter((z) => z.id && (z.shape_type ?? 'polygon') === 'polygon')
+    .map((z) => ({ id: z.id!, name: z.name ?? '', kind: isZoneKind(z.kind) ? z.kind : 'custom', polygon: asPolygon(z.polygon), persisted: true }));
+}
+
 const CLOSE_RADIUS = 0.025;
 
 type Drag = { kind: 'vertex'; zoneId: string; index: number; base: Zone[] } | { kind: 'zone'; zoneId: string; start: Point; base: Zone[]; original: Point[] } | null;
@@ -41,14 +60,15 @@ function newId() {
   return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `z-${Date.now()}`;
 }
 
-function Editor({ cameraId, zoneSet, snapshotPath, canWrite }: { cameraId: string; zoneSet: ZoneSet; snapshotPath: string | null; canWrite: boolean }) {
+function Editor({ camera, initial, canWrite }: { camera: Camera; initial: Zone[]; canWrite: boolean }) {
+  const cameraId = camera.id ?? '';
   const t = useTranslations('zones');
   const tc = useTranslations('common');
   const errMsg = useErrorMessage();
   const qc = useQueryClient();
   const svgRef = useRef<SVGSVGElement>(null);
-  const [hist, dispatch] = useReducer(historyReducer, zoneSet.zones, initHistory);
-  const [baseVersion, setBaseVersion] = useState(zoneSet.version);
+  const [hist, dispatch] = useReducer(historyReducer, initial, initHistory);
+  const [saved, setSaved] = useState(initial);
   const [mode, setMode] = useState<'select' | 'draw'>('select');
   const [drawing, setDrawing] = useState<Point[]>([]);
   const [cursor, setCursor] = useState<Point | null>(null);
@@ -68,13 +88,13 @@ function Editor({ cameraId, zoneSet, snapshotPath, canWrite }: { cameraId: strin
 
   const finishDrawing = useCallback(() => {
     if (drawing.length < 3) return;
-    const kind: ZoneKind = 'counter';
-    const z: Zone = { id: newId(), camera_id: cameraId, name: t('defaultName', { n: zones.length + 1 }), kind, polygon: drawing };
+    const kind: ZoneKind = 'counter_surface';
+    const z: Zone = { id: newId(), name: t('defaultName', { n: zones.length + 1 }), kind, polygon: drawing, persisted: false };
     commit([...zones, z]);
     setDrawing([]);
     setSelected(z.id);
     setMode('select');
-  }, [drawing, zones, cameraId, commit, t]);
+  }, [drawing, zones, commit, t]);
 
   const deleteZone = useCallback(
     (id: string) => {
@@ -148,28 +168,41 @@ function Editor({ cameraId, zoneSet, snapshotPath, canWrite }: { cameraId: strin
 
   const updateZone = (id: string, patch: Partial<Zone>) => commit(zones.map((z) => (z.id === id ? { ...z, ...patch } : z)));
 
+  const reload = async () => {
+    const page = await api.zones(cameraId);
+    const next = toEditorZones(page.items);
+    qc.setQueryData(['zones', cameraId], page);
+    void qc.invalidateQueries({ queryKey: ['zone-versions', cameraId] });
+    setSaved(next);
+    dispatch({ type: 'reset', zones: next });
+  };
   const save = useMutation({
-    mutationFn: () => api.saveZones(cameraId, { base_version: baseVersion, zones }),
-    onSuccess: (zs) => {
-      qc.setQueryData(['zones', cameraId], zs);
-      void qc.invalidateQueries({ queryKey: ['zone-versions', cameraId] });
-      setBaseVersion(zs.version);
-      dispatch({ type: 'reset', zones: zs.zones });
-      toast.success(t('saved', { version: zs.version }));
+    mutationFn: () => api.saveCameraZones(camera, saved, zones),
+    onSuccess: async () => {
+      await reload();
+      toast.success(t('saved'));
     },
-    onError: (e) => toast.error(e instanceof ApiError && e.isConflict ? t('conflict') : errMsg(e)),
+    onError: async (e) => {
+      if (e instanceof ApiError && e.isConflict) {
+        toast.error(t('conflict'));
+        await reload();
+      } else toast.error(errMsg(e));
+    },
   });
 
-  const versions = useQuery({ queryKey: ['zone-versions', cameraId], queryFn: () => api.zoneVersions(cameraId) });
+  // Every zone change is versioned by the gateway in config_versions (entity_type=zones).
+  const versions = useQuery({
+    queryKey: ['zone-versions', cameraId],
+    queryFn: () => api.configVersions({ entity_type: 'zones', site_id: camera.site_id ?? undefined, limit: 100 }),
+    select: (p) => p.items.filter((v) => asString(asRecord(v.snapshot).camera_id) === cameraId).slice(0, 20),
+  });
   const rollback = useMutation({
-    mutationFn: (v: number) => api.rollbackZones(cameraId, v),
-    onSuccess: (zs) => {
-      qc.setQueryData(['zones', cameraId], zs);
-      void qc.invalidateQueries({ queryKey: ['zone-versions', cameraId] });
-      setBaseVersion(zs.version);
-      dispatch({ type: 'reset', zones: zs.zones });
-      toast.success(t('rolledBack', { version: zs.version }));
+    mutationFn: (v: ConfigVersion) => api.rollbackConfig(v.id ?? 0),
+    onSuccess: async (_r, v) => {
+      await reload();
+      toast.success(t('rolledBack', { name: asString(asRecord(v.snapshot).name) }));
     },
+    onError: (e) => toast.error(errMsg(e)),
   });
 
   const issueText = (id: string) => (issues[id] ?? []).map((i) => t(`issues.${i}`)).join(' · ');
@@ -211,7 +244,7 @@ function Editor({ cameraId, zoneSet, snapshotPath, canWrite }: { cameraId: strin
           {mode === 'draw' ? t('drawHint') : t('selectHint')}
         </p>
         <div className="relative select-none overflow-hidden rounded-lg border bg-black">
-          <LiveSnapshot path={snapshotPath} alt={t('snapshotAlt')} intervalMs={60_000} className="rounded-none" />
+          <LiveSnapshot cameraId={cameraId} alt={t('snapshotAlt')} intervalMs={60_000} className="rounded-none" />
           <svg
             ref={svgRef}
             viewBox="0 0 100 100"
@@ -332,25 +365,29 @@ function Editor({ cameraId, zoneSet, snapshotPath, canWrite }: { cameraId: strin
             <QueryView query={versions} rows={2} empty={<p className="text-sm text-muted-foreground">{t('noVersions')}</p>}>
               {(vs) => (
                 <ul className="grid gap-2 text-sm">
-                  {vs.map((v) => (
-                    <li key={v.version} className="flex items-center gap-2">
-                      <span className="tabular font-medium">v{v.version}</span>
-                      <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-                        {v.updated_by} · <Time value={v.updated_at} mode="relative" /> · {v.summary}
-                      </span>
-                      {v.version === baseVersion ? (
-                        <span className="text-xs text-success">{t('current')}</span>
-                      ) : canWrite ? (
-                        <ConfirmDialog
-                          trigger={<Button size="sm" variant="outline">{t('rollback')}</Button>}
-                          title={t('rollbackTitle', { version: v.version })}
-                          description={t('rollbackDescription')}
-                          confirmLabel={t('rollback')}
-                          onConfirm={() => rollback.mutateAsync(v.version)}
-                        />
-                      ) : null}
-                    </li>
-                  ))}
+                  {vs.map((v, i) => {
+                    const snap = asRecord(v.snapshot);
+                    const isCurrent = v.operation !== 'DELETE' && vs.findIndex((x) => x.entity_id === v.entity_id) === i;
+                    return (
+                      <li key={v.id} className="flex items-center gap-2" data-testid="zone-version">
+                        <span className="tabular font-medium">v{asString(snap.version) || '1'}</span>
+                        <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+                          {asString(snap.name)} · {t(`operations.${v.operation === 'INSERT' || v.operation === 'DELETE' ? v.operation : 'UPDATE'}`)} · <Time value={v.created_at ?? null} mode="relative" />
+                        </span>
+                        {isCurrent ? (
+                          <span className="text-xs text-success">{t('current')}</span>
+                        ) : canWrite ? (
+                          <ConfirmDialog
+                            trigger={<Button size="sm" variant="outline">{t('rollback')}</Button>}
+                            title={t('rollbackTitle', { name: asString(snap.name), version: asString(snap.version) || '1' })}
+                            description={t('rollbackDescription')}
+                            confirmLabel={t('rollback')}
+                            onConfirm={() => rollback.mutateAsync(v)}
+                          />
+                        ) : null}
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </QueryView>
@@ -366,6 +403,7 @@ export function ZoneEditorPage({ cameraId }: { cameraId: string }) {
   const { can } = useMe();
   const cam = useQuery({ queryKey: ['cameras', cameraId], queryFn: () => api.camera(cameraId) });
   const zs = useQuery({ queryKey: ['zones', cameraId], queryFn: () => api.zones(cameraId), staleTime: Infinity });
+  const ready = cam.data && zs.data ? { camera: cam.data, zones: toEditorZones(zs.data.items) } : undefined;
   return (
     <>
       <Link href={`/cameras/${cameraId}`} className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
@@ -373,8 +411,8 @@ export function ZoneEditorPage({ cameraId }: { cameraId: string }) {
       </Link>
       <PageHeader title={t('title', { camera: cam.data?.name ?? '…' })} description={t('subtitle')} />
       <ErrorBoundary fallback={(_e, reset) => <Button onClick={reset}>{t('editorCrashed')}</Button>}>
-        <QueryView query={zs} rows={6}>
-          {(set) => <Editor key={set.version} cameraId={cameraId} zoneSet={set} snapshotPath={cam.data?.snapshot_path ?? null} canWrite={can('zones:write')} />}
+        <QueryView query={{ ...zs, data: ready, isPending: zs.isPending || cam.isPending, error: zs.error ?? cam.error }} rows={6}>
+          {(r) => <Editor camera={r.camera} initial={r.zones} canWrite={can('zones:write')} />}
         </QueryView>
       </ErrorBoundary>
     </>

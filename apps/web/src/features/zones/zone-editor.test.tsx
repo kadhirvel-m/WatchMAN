@@ -32,8 +32,8 @@ describe('Zone editor', () => {
     expect(within(screen.getByTestId('zone-list')).getAllByRole('listitem')).toHaveLength(3);
 
     await user.click(screen.getByTestId('save-zones'));
-    await waitFor(() => expect(getTestDb().zones.get(CAM)?.version).toBe(4));
-    expect(getTestDb().zones.get(CAM)?.zones).toHaveLength(3);
+    await waitFor(() => expect(getTestDb().zones.filter((z) => z.camera_id === CAM)).toHaveLength(3));
+    expect(getTestDb().configVersions.some((v) => v.entity_type === 'zones' && v.operation === 'INSERT' && (v.snapshot as { name?: string }).name === 'Zone 3')).toBe(true);
   });
 
   it('blocks saving invalid (self-intersecting) zones and explains why', async () => {

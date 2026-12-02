@@ -6,6 +6,14 @@ import { getSupabaseBrowser } from '@/lib/supabase/browser';
 import { api } from '@/lib/api/client';
 import type { Alert } from '@/lib/api/types';
 
+/** Minimal alert payload for the live toast (camera name is resolved by the caller from camera_id). */
+export interface LiveAlert {
+  id: string;
+  severity: string;
+  title: unknown;
+  camera_id: string | null;
+}
+
 export type LiveStatus = 'connecting' | 'live' | 'polling' | 'offline';
 const POLL_MS = 20_000;
 
@@ -13,7 +21,7 @@ const POLL_MS = 20_000;
  * Live alerts + camera health. Real mode: Supabase Realtime (postgres_changes, RLS-scoped
  * to the user's JWT). Mock mode or Realtime failure: polling fallback so the UI keeps updating.
  */
-export function useLiveUpdates(tenantId: string | null, onAlert: (a: Pick<Alert, 'id' | 'severity' | 'title' | 'camera_name'>) => void, enabled = true): LiveStatus {
+export function useLiveUpdates(tenantId: string | null, onAlert: (a: LiveAlert) => void, enabled = true): LiveStatus {
   const qc = useQueryClient();
   const [status, setStatus] = useState<LiveStatus>('connecting');
   const onAlertRef = useRef(onAlert);
@@ -33,7 +41,8 @@ export function useLiveUpdates(tenantId: string | null, onAlert: (a: Pick<Alert,
         const page = await api.alerts({ status: 'open', limit: 10 });
         if (cancelled) return;
         for (const a of page.items) {
-          if (primed && !seen.has(a.id)) onAlertRef.current(a);
+          if (!a.id) continue;
+          if (primed && !seen.has(a.id)) onAlertRef.current({ id: a.id, severity: a.severity ?? 'info', title: a.title, camera_id: a.camera_id ?? null });
           seen.add(a.id);
         }
         primed = true;
@@ -60,7 +69,7 @@ export function useLiveUpdates(tenantId: string | null, onAlert: (a: Pick<Alert,
       .channel(`tenant:${tenantId}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'alerts', filter: `tenant_id=eq.${tenantId}` }, (payload) => {
         const a = payload.new as Partial<Alert>;
-        if (a.id && a.severity) onAlertRef.current({ id: a.id, severity: a.severity, title: a.title ?? { en: '', ta: '' }, camera_name: a.camera_name ?? '' });
+        if (a.id && a.severity) onAlertRef.current({ id: a.id, severity: a.severity, title: a.title ?? null, camera_id: a.camera_id ?? null });
         void qc.invalidateQueries({ queryKey: ['alerts'] });
         void qc.invalidateQueries({ queryKey: ['dashboard'] });
       })

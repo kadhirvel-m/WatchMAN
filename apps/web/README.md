@@ -24,9 +24,13 @@ Browser ──(same-origin, cookies)──► Next.js (App Router, Node runtime)
    └──(wss, anon key + user JWT)──► Supabase Realtime (alerts, camera_health; RLS-scoped) — polling fallback
 ```
 
-* **Data layer**: TanStack Query on the client (`src/lib/api/client.ts` — one typed function per endpoint;
-  all types in `src/lib/api/types.ts`). Optimistic updates with rollback for alert responses, rule toggles,
-  camera analysis toggle, feature flags, user roles, dealer lead stages, technician checklists, assistant messages.
+* **Data layer**: TanStack Query on the client. API types are **generated** from `contracts/openapi.yaml`
+  (`npm run gen:api` → `src/lib/api/generated.ts`); `src/lib/api/types.ts` only names them
+  (`Site = components['schemas']['Sites']`, `ResponseOf<'/dashboard','get'>`, …). `src/lib/api/client.ts` calls
+  the gateway through `get/post/put/patch/del(route, …)`, whose route must be a path the contract declares for that
+  method and whose query/body/response types come from the generated operation — an off-contract call does not
+  compile. `jsonb` columns are narrowed with `src/lib/api/json.ts`. Optimistic updates with rollback for alert
+  responses, rule toggles, camera analysis toggle, feature flags, user roles and technician checklists.
 * **Auth**: `@supabase/ssr` cookies. Email+password, magic link (PKCE callback `/auth/callback`), phone OTP.
   **TOTP MFA (AAL2) is mandatory** for `super_admin, support_agent, ops_engineer, tenant_owner, tenant_admin,
   dealer_admin` (and anything the gateway flags `mfa_required`) — enforced server-side in `requireSession()`.
@@ -34,15 +38,22 @@ Browser ──(same-origin, cookies)──► Next.js (App Router, Node runtime)
   server** (authoritative, redirects to `/forbidden`). The gateway's singular permission vocabulary
   (`alert:ack`, `camera:live_view`, `platform:ops`…) is translated in `src/lib/rbac/gateway-adapter.ts`, the only
   file that knows both vocabularies; grants are scoped to the active tenant.
-* **Impersonation**: support/ops staff with `platform:impersonate` can start a 30-minute, read-only, audited
-  "view as" session (`/admin/view-as`). Writes are blocked in three places: UI (`useMe().can`), the BFF
-  (403 for any non-GET) and the gateway (`X-WM-View-As`).
+* **Active tenant / impersonation**: the BFF sends the active tenant as `X-WM-Tenant-Id`. Support/ops staff with
+  `platform:impersonate` start a 30-minute read-only "view as" session for a tenant user (`/admin/view-as` →
+  `POST /admin/impersonations`); the returned token is kept in an httpOnly cookie and sent as `X-WM-View-As`
+  (ended with `DELETE /admin/impersonations/{id}`). Writes are blocked in three places: UI (`useMe().can`), the BFF
+  (403 for any non-GET) and the gateway.
+* **Web Push**: with `NEXT_PUBLIC_WM_VAPID_PUBLIC_KEY` set, "Enable on this browser" subscribes via the service
+  worker and registers `POST /push/subscriptions {platform: "webpush", token: endpoint, keys}`.
 * **i18n**: `next-intl` without locale routing (cookie `NEXT_LOCALE`, falls back to `Accept-Language`).
   Times are always rendered in `Asia/Kolkata` (P14). `npm run i18n:check` fails on any missing/extra key,
   empty string, missing placeholder, or literal key used in code that is absent from `en.json`.
 * **Mock mode** (`NEXT_PUBLIC_WM_MOCK=1`): the BFF answers `/api/v1/*` from MSW request handlers
-  (`src/mocks/handlers.ts`) over an in-memory fixture DB (`src/mocks/fixtures.ts`) with the same RBAC,
-  tenant isolation, versioning and validation rules. The same handlers back Vitest via `msw/node`.
+  (`src/mocks/handlers.ts`) over an in-memory fixture DB (`src/mocks/fixtures.ts`, typed with the generated schemas)
+  with gateway-vocabulary RBAC, tenant isolation, `config_versions`, `If-Match` and validation rules. Handlers are
+  registered with `route(method, specPath, …)` (typed against the contract); every mocked response in every Vitest
+  test is validated against the spec's response schema with ajv (`src/test/contract.ts`), and an unmatched
+  `/api/v1` request fails the test.
   A yellow banner is always shown in mock mode.
 
 ### Portals & pages
@@ -50,8 +61,8 @@ Browser ──(same-origin, cookies)──► Next.js (App Router, Node runtime)
 | Portal | Pages |
 |---|---|
 | Super-admin / staff | Global overview (tenants, sites, cameras online %, alerts/hour, SLOs, AI cost) · Tenants (status: shadow/grace/read-only/paused with reason) · Dealers · Plans & pricing · Invoices & payments · Feature flags (rollout %) · AI providers (health, circuit, test, per-task/tenant fallback chain + budget) · Global emergency · Incidents · Support tickets · Audit explorer · System health (services, NATS queues, DLQ replay, GPUs) · Maintenance windows · View as tenant |
-| Tenant | Live dashboard · Alerts inbox (filters, ack / false alarm / real incident / escalate, clip player with snapshot fallback, evidence-pack download) · Event timeline + search (text, plate, waybill, time) · Cameras (live snapshot refresh, health, reconnect) · **Add DVR wizard** (vendor → address → credentials → test → channel discovery → names) · **Zone editor** (SVG polygons on the snapshot, drag/keyboard editing, undo/redo, validation, versions + restore) · Rule packs (schema-driven thresholds, schedules, severity, cooldown, verification, version restore) · AI assistant chat · Reports (jewellery footfall/conversion/staff/attendance; logistics gate log/ANPR, detention, dock turnaround, claims evidence by waybill; CSV export) · Staff & face consent (capture, withdraw → delete within 24 h) · Integrations (ERP CSV upload, API keys shown once, webhooks with HMAC secret, e-way bill) · Notification settings (recipients/channels/language/opt-in, escalation chain, quiet hours, digest) · Users & roles (invite, custom roles via permission matrix) · Billing (plan, retention tier, UPI AutoPay, invoices) · Privacy (DPDP export/delete requests, retention) · Emergency (mute / pause / force-escalate / lockdown / panic with reason, expiry, confirmation) · Audit log |
-| Dealer | Customers · Onboard customer · Commissions · Leads |
+| Tenant | Live dashboard · Alerts inbox (filters, ack / false alarm / real incident / escalate, signed clip player with V10 notice, sealed evidence pack + verification) · Event timeline + search (site, camera, severity, time, plate → gate visits) · Cameras (live snapshot refresh, health) · **Add DVR wizard** (vendor → address/subnet scan → credentials → RTSP test → channels → names) · **Zone editor** (SVG polygons on the snapshot, drag/keyboard editing, undo/redo, validation, versions + restore) · Rule packs (schema-driven thresholds, schedules, severity, cooldown, verification, version restore) · AI assistant chat · Reports (daily/weekly/monthly summary; jewellery & logistics alert/detection reports; gate log + dwell; claims evidence packs; CSV export) · Staff & face consent (capture, withdraw → delete within 24 h) · Integrations (ERP CSV upload, API keys shown once, webhook integrations with HMAC secret, e-way bill) · Notification settings (my + business channels/language/quiet hours/push/digest, escalation chain, push devices) · Users & roles (invite, custom roles via permission matrix) · Billing (plan, retention tier, UPI AutoPay, invoices) · Privacy (DPDP export/delete requests, retention) · Emergency (mute / pause / force-escalate / lockdown / panic with reason, expiry, confirmation) · Audit log |
+| Dealer | Customers · Onboard customer · Commissions |
 | Technician | Assigned site surveys · camera health checklist · connector install steps · upload test results (bandwidth check 0.6 Mbps/camera) |
 
 ## Configuration
@@ -92,7 +103,7 @@ Mock accounts (password `WatchMAN@demo1`; TOTP / SMS OTP `123456`):
 npm run lint            # eslint (next core-web-vitals + typescript), zero warnings
 npm run typecheck       # tsc --noEmit (strict, noUncheckedIndexedAccess)
 npm run i18n:check      # en/ta parity + key usage
-npm test                # vitest + Testing Library + MSW (113 tests)
+npm test                # vitest + Testing Library + MSW + contract checks (128 tests)
 npm run e2e             # Playwright against a mock-mode production build (42 tests, desktop + 360 px)
 npm run gen:api         # openapi-typescript → src/lib/api/generated.ts from contracts/openapi.yaml
 ```
@@ -154,19 +165,17 @@ Multi-stage build → `gcr.io/distroless/nodejs22-debian12:nonroot` running the 
 
 ## Contract alignment & known limitations
 
-* The gateway OpenAPI landed while this app was being built. Aligned today: `/me` (via
-  `gateway-adapter.ts`), `/sites`, `/cameras`, `/alerts`, `/alerts/{id}/{ack|false-alarm|real-incident|escalate}`,
-  `/rule-definitions`, `/rule-configs`, `/roles`, `/api-keys`, `/integrations`, `/staff`, `/emergency`; list calls
-  get `tenant_id` from the BFF. The remaining client calls use BFF-friendly paths that the mock implements but
-  the gateway exposes differently (e.g. `/admin/feature-flags`→`/feature-flags`, `/privacy/requests`→`/data-requests`,
-  `/technician/surveys`→`/site-surveys`, `/dvrs`→`/recorders`, zone versions→`/config-versions`, evidence pack→
-  `/evidence-packs`) or not yet at all (`/dashboard`, `/admin/overview`, `/dvrs/test`, `/dvrs/discover`,
-  `/assistant/query`, `/notification-settings`, `/reports/{jewellery,logistics,claims}`, `/admin/dlq/replay`,
-  `/admin/impersonations`, `/push/subscriptions`). Re-pointing is local to `src/lib/api/client.ts` +
-  `types.ts` (`npm run gen:api` already generates `generated.ts`).
-* Response shapes of generic gateway `Object` responses are assumed to match `types.ts`; verify against the
-  running gateway before go-live.
-* Live view is periodic JPEG snapshots (2–8 s), not continuous video; clips play as MP4 from signed BFF paths.
+* **Contract conformance** (`src/mocks/contract.test.ts`): all 146 gateway call sites (136 distinct operations) in
+  the app exist in `contracts/openapi.yaml`; all 134 MSW routes exist in the spec; every GET route and a sweep of
+  ~50 representative writes return bodies that validate against the response schemas; no code calls `/api/v1`
+  outside the typed helpers.
+* Features with **no gateway endpoint** were removed from the UI rather than faked: camera "reconnect"
+  (stream-gateway internal only), assistant conversation history (session-local now), dealer leads, AI provider
+  "test" (health is derived from `/ai-usage`), manual "mark invoice paid" (payments come from Razorpay; drafts can be
+  issued), changing a tenant's status (billing-driven, shown read-only), downloading invoice / DSR-certificate /
+  evidence PDFs (only storage keys / SHA-256 are exposed), alert snapshot images (only `snapshot_key`), outbound
+  webhook delivery status, GPU/queue-depth panels (`/admin/health` has services, DB and NATS streams only).
+* Live view is periodic snapshots from `GET /cameras/{id}/snapshot` (2-minute signed URLs), not continuous video; clips play from `GET /clips/{id}/url` signed URLs.
 * The in-process login limiter is per instance; the gateway / Supabase / Cloudflare WAF are authoritative.
 * Tamil copy was written by the build agent and should be reviewed by a native speaker (legal/consent text first).
 * Realtime needs Supabase `postgres_changes` publication on `alerts` and `camera_health` with RLS; without it

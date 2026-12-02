@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DVR_VENDORS } from '@/lib/api/types';
+import { RECORDER_VENDORS, type RecorderVendor } from '@/lib/api/types';
 
 const HOSTNAME = /^(?=.{1,253}$)(?!-)[a-zA-Z0-9-]{1,63}(?<!-)(\.(?!-)[a-zA-Z0-9-]{1,63}(?<!-))*$/;
 const IPV4 = /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/;
@@ -10,9 +10,9 @@ export function isValidHost(v: string): boolean {
   return HOSTNAME.test(v);
 }
 
-export const DEFAULT_PORTS: Record<(typeof DVR_VENDORS)[number], number> = { xmeye: 554, dahua: 554, hikvision: 554, cpplus: 554, onvif: 80, other: 554 };
+export const DEFAULT_PORTS: Record<RecorderVendor, number> = { xmeye: 554, dahua: 554, hikvision: 554, cpplus: 554, prama: 554, uniview: 554, onvif: 554, generic: 554 };
 
-export const vendorStep = z.object({ vendor: z.enum(DVR_VENDORS as unknown as [string, ...string[]]) });
+export const vendorStep = z.object({ vendor: z.enum(RECORDER_VENDORS) });
 export const hostStep = z.object({
   site_id: z.string().uuid('site'),
   host: z.string().trim().min(1, 'required').max(253, 'host').refine(isValidHost, 'host'),
@@ -22,6 +22,12 @@ export const credentialsStep = z.object({
   username: z.string().trim().min(1, 'required').max(64, 'max'),
   password: z.string().min(1, 'required').max(128, 'max'),
 });
+/** Private IPv4 subnet no larger than /24 for POST /recorders/discover. */
+export const subnetSchema = z
+  .string()
+  .trim()
+  .regex(/^(10\.\d{1,3}|172\.(1[6-9]|2\d|3[01])|192\.168)\.\d{1,3}\.\d{1,3}\/(2[4-9]|3[0-2])$/, 'subnet');
+export const channelCountSchema = z.coerce.number().int().min(1).max(64);
 export const cameraNameSchema = z.string().trim().min(1, 'required').max(80, 'max');
 export const namingStep = z
   .object({

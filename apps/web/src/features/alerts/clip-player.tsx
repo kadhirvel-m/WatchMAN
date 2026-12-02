@@ -1,45 +1,39 @@
 'use client';
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { ImageOff } from 'lucide-react';
-import { resourceUrl } from '@/lib/api/client';
+import { api } from '@/lib/api/client';
 
-/** Plays the event clip; if it is unavailable (V10) falls back to the snapshot with a notice. */
-export function ClipPlayer({ clipPath, snapshotPath, label }: { clipPath: string | null; snapshotPath: string | null; label: string }) {
+/**
+ * Plays the event clip from a short-lived signed URL (GET /clips/{id}/url, audited). If the clip is
+ * missing, purged or not in the DVR buffer (V10), shows a notice instead.
+ */
+export function ClipPlayer({ clipId, label }: { clipId: string | null | undefined; label: string }) {
   const t = useTranslations('alerts');
-  const clip = resourceUrl(clipPath);
-  const snap = resourceUrl(snapshotPath);
-  const [clipFailed, setClipFailed] = useState(!clip);
-  const [snapFailed, setSnapFailed] = useState(!snap);
+  const [failed, setFailed] = useState(false);
+  const clip = useQuery({ queryKey: ['clip-url', clipId], queryFn: () => api.clipUrl(clipId!), enabled: Boolean(clipId), retry: false, staleTime: 60_000 });
+  let src: string | null = null;
+  try {
+    src = clip.data && new URL(clip.data.url).protocol === 'https:' ? clip.data.url : null;
+  } catch {
+    src = null;
+  }
 
-  if (!clipFailed && clip) {
+  if (src && !failed) {
     return (
-      <video
-        src={clip}
-        poster={snap ?? undefined}
-        controls
-        playsInline
-        preload="metadata"
-        className="aspect-video w-full rounded-md bg-black"
-        aria-label={t('clipOf', { title: label })}
-        onError={() => setClipFailed(true)}
-      >
+      <video src={src} controls playsInline preload="metadata" className="aspect-video w-full rounded-md bg-black" aria-label={t('clipOf', { title: label })} onError={() => setFailed(true)}>
         <track kind="captions" />
       </video>
     );
   }
   return (
     <figure className="grid gap-2">
-      {!snapFailed && snap ? (
-        // eslint-disable-next-line @next/next/no-img-element -- authenticated, dynamic snapshot from the BFF
-        <img src={snap} alt={t('snapshotOf', { title: label })} className="media aspect-video w-full rounded-md bg-black object-contain" onError={() => setSnapFailed(true)} />
-      ) : (
-        <div className="grid aspect-video w-full place-items-center rounded-md bg-surface-2 text-muted-foreground">
-          <ImageOff className="size-8" aria-hidden />
-        </div>
-      )}
+      <div className="grid aspect-video w-full place-items-center rounded-md bg-surface-2 text-muted-foreground">
+        <ImageOff className="size-8" aria-hidden />
+      </div>
       <figcaption className="px-1 text-xs text-muted-foreground" role="status">
-        {t('clipUnavailable')}
+        {clipId && clip.isPending ? t('clipLoading') : t('clipUnavailable')}
       </figcaption>
     </figure>
   );

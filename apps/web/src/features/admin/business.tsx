@@ -9,7 +9,9 @@ import { z } from 'zod';
 import { toast } from 'sonner';
 import { Eye, Pencil, Plus } from 'lucide-react';
 import { api } from '@/lib/api/client';
-import type { AdminTenant, Dealer, Plan } from '@/lib/api/types';
+import type { Dealer, Plan } from '@/lib/api/types';
+import { asRecord, asString, pickLocale } from '@/lib/api/json';
+import { InvoiceStatus } from '@/features/billing/billing-view';
 import { PageHeader } from '@/components/common/page-header';
 import { QueryView, EmptyState, useErrorMessage } from '@/components/common/states';
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
@@ -21,31 +23,27 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog';
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
+import { normaliseIndianPhone } from '@/lib/validation/auth';
 import { Time } from '@/components/common/time';
 import { useMe } from '@/components/common/me-context';
 import { formatPaise } from '@/lib/utils';
 
-const TENANT_STATUSES: AdminTenant['status'][] = ['active', 'shadow', 'grace', 'read_only', 'paused'];
-const STATUS_TONE: Record<AdminTenant['status'], 'success' | 'info' | 'warning' | 'danger' | 'neutral'> = { active: 'success', shadow: 'info', grace: 'warning', read_only: 'warning', paused: 'danger' };
+const TENANT_STATUSES = ['active', 'shadow', 'grace', 'read_only', 'paused'] as const;
+const STATUS_TONE: Record<string, 'success' | 'info' | 'warning' | 'danger' | 'neutral'> = { active: 'success', shadow: 'info', grace: 'warning', read_only: 'warning', paused: 'danger' };
 
+/** Tenants list. Status is driven by billing (grace → read-only → paused) and shown read-only here. */
 export function TenantsAdmin() {
   const t = useTranslations('admin.tenants');
   const tc = useTranslations('common');
   const locale = useLocale();
   const { can } = useMe();
-  const qc = useQueryClient();
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
-  const [pending, setPending] = useState<{ tenant: AdminTenant; status: AdminTenant['status'] } | null>(null);
   const dq = useDeferredValue(q);
-  const list = useQuery({ queryKey: ['admin', 'tenants', dq, status], queryFn: () => api.admin.tenants({ q: dq, status }) });
-  const change = useMutation({
-    mutationFn: (v: { id: string; status: AdminTenant['status']; reason: string }) => api.admin.updateTenantStatus(v.id, { status: v.status, reason: v.reason }),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['admin', 'tenants'] });
-      toast.success(t('statusChanged'));
-    },
-  });
+  const list = useQuery({ queryKey: ['admin', 'tenants', dq, status], queryFn: () => api.admin.tenants({ ...(dq ? { q: dq } : {}), ...(status ? { status } : {}) }), select: (p) => p.items });
+  const subs = useQuery({ queryKey: ['admin', 'subscriptions'], queryFn: api.subscriptions, select: (p) => p.items });
+  const plans = useQuery({ queryKey: ['admin', 'plans'], queryFn: api.admin.plans, select: (p) => p.items });
+  const subOf = (tenantId: string | null | undefined) => subs.data?.find((x) => x.tenant_id === tenantId && x.status !== 'cancelled');
   return (
     <>
       <PageHeader title={t('title')} description={t('subtitle')} />
@@ -65,65 +63,48 @@ export function TenantsAdmin() {
       <QueryView query={list} rows={5} empty={<EmptyState title={t('empty')} />}>
         {(xs) => (
           <Table label={t('title')}>
-            <THead><TR><TH>{t('name')}</TH><TH>{t('vertical')}</TH><TH>{t('dealer')}</TH><TH>{t('plan')}</TH><TH className="text-end">{t('cameras')}</TH><TH className="text-end">{t('mrr')}</TH><TH>{tc('status')}</TH><TH><span className="sr-only">{tc('actions')}</span></TH></TR></THead>
+            <THead><TR><TH>{t('name')}</TH><TH>{t('vertical')}</TH><TH>{t('plan')}</TH><TH className="text-end">{t('cameras')}</TH><TH className="text-end">{t('mrr')}</TH><TH>{tc('status')}</TH><TH><span className="sr-only">{tc('actions')}</span></TH></TR></THead>
             <TBody>
-              {xs.map((x) => (
-                <TR key={x.id}>
-                  <TD><span className="font-medium">{x.name}</span><span className="block text-xs text-muted-foreground">{x.city} · <Time value={x.created_at} mode="date" /></span></TD>
-                  <TD>{t(`verticals.${x.vertical}`)}</TD>
-                  <TD>{x.dealer_name ?? '—'}</TD>
-                  <TD>{x.plan_id}</TD>
-                  <TD className="tabular text-end">{x.cameras_online}/{x.cameras}</TD>
-                  <TD className="tabular text-end">{formatPaise(x.mrr_paise, locale)}</TD>
-                  <TD><Badge tone={STATUS_TONE[x.status]}>{t(`statuses.${x.status}`)}</Badge></TD>
-                  <TD>
-                    <div className="flex justify-end gap-1">
-                      {can('admin:impersonate') ? (
-                        <Button size="sm" variant="ghost" asChild>
-                          <Link href={`/admin/view-as?tenant=${x.id}`} aria-label={t('viewAsTenant', { name: x.name })}><Eye aria-hidden /></Link>
-                        </Button>
-                      ) : null}
-                      <Select
-                        aria-label={t('changeStatusFor', { name: x.name })}
-                        className="h-9 w-36"
-                        value=""
-                        onChange={(e) => {
-                          const next = e.target.value as AdminTenant['status'] | '';
-                          if (next) setPending({ tenant: x, status: next });
-                        }}
-                      >
-                        <option value="">{t('changeStatus')}</option>
-                        {TENANT_STATUSES.filter((s) => s !== x.status).map((s) => <option key={s} value={s}>{t(`statuses.${s}`)}</option>)}
-                      </Select>
-                    </div>
-                  </TD>
-                </TR>
-              ))}
+              {xs.map((x) => {
+                const sub = subOf(x.id);
+                const plan = plans.data?.find((p) => p.id === sub?.plan_id);
+                const st = x.status ?? 'active';
+                return (
+                  <TR key={x.id}>
+                    <TD><span className="font-medium">{x.name}</span><span className="block text-xs text-muted-foreground">{asString(asRecord(x.settings).city) || x.slug} · <Time value={x.created_at ?? null} mode="date" /></span></TD>
+                    <TD>{t.has(`verticals.${x.vertical}`) ? t(`verticals.${x.vertical}`) : x.vertical}</TD>
+                    <TD>{plan ? pickLocale(plan.name, locale) : '—'}</TD>
+                    <TD className="tabular text-end">{sub?.quantity ?? '—'}</TD>
+                    <TD className="tabular text-end">{plan && sub ? formatPaise((plan.price_paise ?? 0) * (sub.quantity ?? 0), locale) : '—'}</TD>
+                    <TD>
+                      <Badge tone={STATUS_TONE[st] ?? 'neutral'}>{t.has(`statuses.${st}`) ? t(`statuses.${st}`) : st}</Badge>
+                      {x.grace_until ? <span className="block text-xs text-muted-foreground"><Time value={x.grace_until} mode="date" /></span> : null}
+                    </TD>
+                    <TD>
+                      <div className="flex justify-end gap-1">
+                        {can('admin:impersonate') ? (
+                          <Button size="sm" variant="ghost" asChild>
+                            <Link href={`/admin/view-as?tenant=${x.id}`} aria-label={t('viewAsTenant', { name: x.name ?? '' })}><Eye aria-hidden /></Link>
+                          </Button>
+                        ) : null}
+                      </div>
+                    </TD>
+                  </TR>
+                );
+              })}
             </TBody>
           </Table>
         )}
       </QueryView>
-      {pending ? (
-        <ConfirmDialog
-          open
-          onOpenChange={(o) => !o && setPending(null)}
-          trigger={<span hidden />}
-          title={t('confirmStatus', { name: pending.tenant.name, status: t(`statuses.${pending.status}`) })}
-          description={t(`statusEffects.${pending.status}`)}
-          confirmLabel={t('apply')}
-          destructive={pending.status === 'paused' || pending.status === 'read_only'}
-          requireReason
-          onConfirm={({ reason }) => change.mutateAsync({ id: pending.tenant.id, status: pending.status, reason })}
-        />
-      ) : null}
     </>
   );
 }
 
 const dealerSchema = z.object({
   name: z.string().trim().min(2, 'min').max(80, 'max'),
-  city: z.string().trim().min(2, 'min').max(60, 'max'),
+  phone: z.string().trim().refine((v) => v === '' || normaliseIndianPhone(v) !== null, 'phone'),
   commission_pct: z.coerce.number().min(0, 'min').max(40, 'max'),
+  status: z.enum(['active', 'suspended', 'terminated']),
 });
 
 function DealerDialog({ dealer, onClose }: { dealer: Dealer | null; onClose: () => void }) {
@@ -133,10 +114,17 @@ function DealerDialog({ dealer, onClose }: { dealer: Dealer | null; onClose: () 
   const qc = useQueryClient();
   const errMsg = useErrorMessage();
   type V = z.infer<typeof dealerSchema>;
-  const form = useForm<V>({ resolver: zodResolver(dealerSchema) as never, defaultValues: dealer ? { name: dealer.name, city: dealer.city, commission_pct: dealer.commission_pct } : { name: '', city: '', commission_pct: 12 } });
+  const status = dealer?.status === 'suspended' || dealer?.status === 'terminated' ? dealer.status : 'active';
+  const form = useForm<V>({
+    resolver: zodResolver(dealerSchema) as never,
+    defaultValues: dealer ? { name: dealer.name ?? '', phone: dealer.contact_phone_e164 ?? '', commission_pct: (dealer.default_commission_bps ?? 0) / 100, status } : { name: '', phone: '', commission_pct: 12, status: 'active' },
+  });
   const e = form.formState.errors;
   const m = useMutation({
-    mutationFn: (v: V) => api.admin.saveDealer({ ...(dealer ? { id: dealer.id } : {}), ...v }),
+    mutationFn: (v: V) => {
+      const body = { name: v.name, default_commission_bps: Math.round(v.commission_pct * 100), status: v.status, ...(v.phone ? { contact_phone_e164: normaliseIndianPhone(v.phone) ?? undefined } : {}) };
+      return dealer?.id ? api.admin.updateDealer(dealer.id, body) : api.admin.createDealer(body);
+    },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['admin', 'dealers'] });
       toast.success(t('saved'));
@@ -149,8 +137,13 @@ function DealerDialog({ dealer, onClose }: { dealer: Dealer | null; onClose: () 
       <DialogContent title={dealer ? t('edit') : t('add')} closeLabel={tc('close')}>
         <form noValidate className="grid gap-4" onSubmit={form.handleSubmit((v) => m.mutate(v))}>
           <Field label={t('name')} required error={e.name ? tv(e.name.message ?? 'required', { n: 2 }) : undefined}><Input {...form.register('name')} /></Field>
-          <Field label={t('city')} required error={e.city ? tv(e.city.message ?? 'required', { n: 2 }) : undefined}><Input {...form.register('city')} /></Field>
+          <Field label={t('phone')} error={e.phone ? tv('phone') : undefined}><Input type="tel" {...form.register('phone')} /></Field>
           <Field label={t('commission')} required error={e.commission_pct ? tv(e.commission_pct.message ?? 'number', { n: 0, max: 40 }) : undefined}><Input type="number" step="0.5" {...form.register('commission_pct')} /></Field>
+          <Field label={tc('status')}>
+            <Select {...form.register('status')}>
+              {(['active', 'suspended', 'terminated'] as const).map((s) => <option key={s} value={s}>{t(`statuses.${s}`)}</option>)}
+            </Select>
+          </Field>
           <DialogFooter>
             <Button variant="outline" onClick={onClose}>{tc('cancel')}</Button>
             <Button type="submit" loading={m.isPending}>{tc('save')}</Button>
@@ -164,7 +157,7 @@ function DealerDialog({ dealer, onClose }: { dealer: Dealer | null; onClose: () 
 export function DealersAdmin() {
   const t = useTranslations('admin.dealers');
   const tc = useTranslations('common');
-  const list = useQuery({ queryKey: ['admin', 'dealers'], queryFn: api.admin.dealers });
+  const list = useQuery({ queryKey: ['admin', 'dealers'], queryFn: api.admin.dealers, select: (p) => p.items });
   const [editing, setEditing] = useState<Dealer | null | 'new'>(null);
   return (
     <>
@@ -172,15 +165,15 @@ export function DealersAdmin() {
       <QueryView query={list} rows={4} empty={<EmptyState title={t('empty')} />}>
         {(xs) => (
           <Table label={t('title')}>
-            <THead><TR><TH>{t('name')}</TH><TH>{t('city')}</TH><TH className="text-end">{t('customers')}</TH><TH className="text-end">{t('commission')}</TH><TH>{tc('status')}</TH><TH><span className="sr-only">{tc('actions')}</span></TH></TR></THead>
+            <THead><TR><TH>{t('name')}</TH><TH>{t('city')}</TH><TH>{t('phone')}</TH><TH className="text-end">{t('commission')}</TH><TH>{tc('status')}</TH><TH><span className="sr-only">{tc('actions')}</span></TH></TR></THead>
             <TBody>
               {xs.map((d) => (
                 <TR key={d.id}>
                   <TD className="font-medium">{d.name}</TD>
-                  <TD>{d.city}</TD>
-                  <TD className="tabular text-end">{d.tenants}</TD>
-                  <TD className="tabular text-end">{d.commission_pct}%</TD>
-                  <TD><Badge tone={d.status === 'active' ? 'success' : 'danger'}>{t(`statuses.${d.status}`)}</Badge></TD>
+                  <TD>{asString(asRecord(d.metadata).city) || '—'}</TD>
+                  <TD className="tabular">{d.contact_phone_e164 ? `••••${d.contact_phone_e164.slice(-4)}` : '—'}</TD>
+                  <TD className="tabular text-end">{(d.default_commission_bps ?? 0) / 100}%</TD>
+                  <TD><Badge tone={d.status === 'active' ? 'success' : 'danger'}>{t.has(`statuses.${d.status}`) ? t(`statuses.${d.status}`) : d.status}</Badge></TD>
                   <TD className="text-end"><Button size="sm" variant="ghost" onClick={() => setEditing(d)}><Pencil aria-hidden /> {tc('edit')}</Button></TD>
                 </TR>
               ))}
@@ -196,33 +189,32 @@ export function DealersAdmin() {
 function PlanRow({ plan }: { plan: Plan }) {
   const t = useTranslations('admin.plans');
   const tc = useTranslations('common');
+  const locale = useLocale();
   const qc = useQueryClient();
   const errMsg = useErrorMessage();
-  const [price, setPrice] = useState(String(plan.price_paise_per_camera_month / 100));
-  const [retention, setRetention] = useState(String(plan.retention_days));
-  const [active, setActive] = useState(plan.active);
-  const valid = Number(price) > 0 && Number(price) < 100_000 && [7, 15, 30, 60, 90, 180].includes(Number(retention));
-  const dirty = price !== String(plan.price_paise_per_camera_month / 100) || retention !== String(plan.retention_days) || active !== plan.active;
+  const name = pickLocale(plan.name, locale) || plan.code || '';
+  const initialPrice = String((plan.price_paise ?? 0) / 100);
+  const [price, setPrice] = useState(initialPrice);
+  const [active, setActive] = useState(Boolean(plan.active));
+  const valid = Number(price) > 0 && Number(price) < 100_000;
+  const dirty = price !== initialPrice || active !== Boolean(plan.active);
+  const features = Object.entries(asRecord(plan.features)).filter(([, v]) => v === true).map(([k]) => k);
   const m = useMutation({
-    mutationFn: () => api.admin.savePlan({ ...plan, price_paise_per_camera_month: Math.round(Number(price) * 100), retention_days: Number(retention), active }),
+    mutationFn: () => api.admin.updatePlan(plan.id ?? '', { price_paise: Math.round(Number(price) * 100), active }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['admin', 'plans'] });
-      toast.success(t('saved', { name: plan.name }));
+      toast.success(t('saved', { name }));
     },
     onError: (e) => toast.error(errMsg(e)),
   });
   return (
     <TR>
-      <TD className="font-medium">{plan.name}<span className="block text-xs text-muted-foreground">{plan.features.join(', ')}</span></TD>
-      <TD><Input aria-label={t('priceFor', { name: plan.name })} type="number" min={1} step="1" value={price} onChange={(e) => setPrice(e.target.value)} className="h-9 w-28" aria-invalid={!valid || undefined} /></TD>
-      <TD>
-        <Select aria-label={t('retentionFor', { name: plan.name })} value={retention} onChange={(e) => setRetention(e.target.value)} className="h-9 w-28">
-          {[7, 15, 30, 60, 90, 180].map((d) => <option key={d} value={d}>{t('days', { n: d })}</option>)}
-        </Select>
-      </TD>
-      <TD><Switch checked={active} onCheckedChange={setActive} aria-label={t('activeFor', { name: plan.name })} /></TD>
+      <TD className="font-medium">{name}<span className="block text-xs text-muted-foreground">{features.join(', ')}</span></TD>
+      <TD><Input aria-label={t('priceFor', { name })} type="number" min={1} step="1" value={price} onChange={(e) => setPrice(e.target.value)} className="h-9 w-28" aria-invalid={!valid || undefined} /></TD>
+      <TD className="tabular">{t('days', { n: plan.retention_days ?? 0 })}</TD>
+      <TD><Switch checked={active} onCheckedChange={setActive} aria-label={t('activeFor', { name })} /></TD>
       <TD className="text-end">
-        <ConfirmDialog trigger={<Button size="sm" disabled={!dirty || !valid}>{tc('save')}</Button>} title={t('confirmTitle', { name: plan.name })} description={t('confirmDescription')} confirmLabel={tc('save')} requireReason onConfirm={() => m.mutateAsync()} />
+        <ConfirmDialog trigger={<Button size="sm" disabled={!dirty || !valid}>{tc('save')}</Button>} title={t('confirmTitle', { name })} description={t('confirmDescription')} confirmLabel={tc('save')} requireReason onConfirm={() => m.mutateAsync()} />
       </TD>
     </TR>
   );
@@ -230,7 +222,7 @@ function PlanRow({ plan }: { plan: Plan }) {
 
 export function PlansAdmin() {
   const t = useTranslations('admin.plans');
-  const list = useQuery({ queryKey: ['admin', 'plans'], queryFn: api.admin.plans });
+  const list = useQuery({ queryKey: ['admin', 'plans'], queryFn: api.admin.plans, select: (p) => p.items });
   return (
     <>
       <PageHeader title={t('title')} description={t('subtitle')} />
@@ -252,14 +244,17 @@ export function InvoicesAdmin() {
   const tc = useTranslations('common');
   const locale = useLocale();
   const qc = useQueryClient();
+  const errMsg = useErrorMessage();
   const [status, setStatus] = useState('');
-  const list = useQuery({ queryKey: ['admin', 'invoices', status], queryFn: () => api.admin.invoices({ status }) });
-  const pay = useMutation({
-    mutationFn: (v: { id: string; reference: string }) => api.admin.markInvoicePaid(v.id, { reference: v.reference }),
+  const list = useQuery({ queryKey: ['admin', 'invoices', status], queryFn: () => api.admin.invoices(status ? { status } : {}), select: (p) => p.items });
+  const tenants = useQuery({ queryKey: ['admin', 'tenants', 'all'], queryFn: () => api.admin.tenants(), select: (p) => p.items });
+  const issue = useMutation({
+    mutationFn: (id: string) => api.admin.issueInvoice(id),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['admin', 'invoices'] });
-      toast.success(t('markedPaid'));
+      toast.success(t('issued'));
     },
+    onError: (e) => toast.error(errMsg(e)),
   });
   return (
     <>
@@ -268,7 +263,7 @@ export function InvoicesAdmin() {
         <Label htmlFor="inv-s">{tc('status')}</Label>
         <Select id="inv-s" value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">{tc('all')}</option>
-          {(['due', 'overdue', 'paid', 'void'] as const).map((s) => <option key={s} value={s}>{tb(`invoiceStatus.${s}`)}</option>)}
+          {(['draft', 'issued', 'overdue', 'paid', 'void'] as const).map((s) => <option key={s} value={s}>{tb(`invoiceStatus.${s}`)}</option>)}
         </Select>
       </div>
       <QueryView query={list} rows={4} empty={<EmptyState title={t('empty')} />}>
@@ -278,14 +273,14 @@ export function InvoicesAdmin() {
             <TBody>
               {xs.map((i) => (
                 <TR key={i.id}>
-                  <TD className="tabular">{i.number}</TD>
-                  <TD>{i.tenant_name}</TD>
-                  <TD className="tabular">{i.period}</TD>
-                  <TD className="tabular text-end">{formatPaise(i.amount_paise + i.gst_paise, locale)}</TD>
-                  <TD><Badge tone={i.status === 'paid' ? 'success' : i.status === 'overdue' ? 'danger' : 'warning'}>{tb(`invoiceStatus.${i.status}`)}</Badge></TD>
+                  <TD className="tabular">{i.number ?? '—'}</TD>
+                  <TD>{tenants.data?.find((x) => x.id === i.tenant_id)?.name ?? i.customer_legal_name ?? '—'}</TD>
+                  <TD className="tabular">{i.period_start?.slice(0, 7) ?? '—'}</TD>
+                  <TD className="tabular text-end">{formatPaise(i.total_paise ?? 0, locale)}</TD>
+                  <TD><InvoiceStatus status={i.status} /></TD>
                   <TD className="text-end">
-                    {i.status !== 'paid' && i.status !== 'void' ? (
-                      <ConfirmDialog trigger={<Button size="sm" variant="outline">{t('markPaid')}</Button>} title={t('markPaidTitle', { n: i.number })} description={t('markPaidHint')} confirmLabel={t('markPaid')} requireReason onConfirm={({ reason }) => pay.mutateAsync({ id: i.id, reference: reason })} />
+                    {i.status === 'draft' ? (
+                      <ConfirmDialog trigger={<Button size="sm" variant="outline">{t('issue')}</Button>} title={t('issueTitle', { n: i.number ?? '' })} description={t('issueHint')} confirmLabel={t('issue')} onConfirm={() => issue.mutateAsync(i.id ?? '')} />
                     ) : null}
                   </TD>
                 </TR>
