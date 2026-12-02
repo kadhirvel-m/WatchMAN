@@ -1196,6 +1196,10 @@ components:
           type:
             - string
             - "null"
+        subject_phone_masked:
+          type:
+            - string
+            - "null"
         subject_profile_id:
           format: uuid
           type:
@@ -2538,6 +2542,10 @@ components:
           type:
             - integer
             - "null"
+        min_push_severity:
+          type:
+            - string
+            - "null"
         quiet_hours:
           description: JSON value
           type:
@@ -3244,6 +3252,10 @@ components:
           type:
             - string
             - "null"
+        internal:
+          type:
+            - boolean
+            - "null"
         logic:
           type:
             - string
@@ -3745,6 +3757,10 @@ components:
             - string
             - "null"
         phone_e164:
+          type:
+            - string
+            - "null"
+        phone_masked:
           type:
             - string
             - "null"
@@ -12507,6 +12523,11 @@ paths:
                               - status
                             type: object
                           type: array
+                        camera_id:
+                          format: uuid
+                          type:
+                            - string
+                            - "null"
                         clips_requested:
                           type: integer
                         created_at:
@@ -12535,6 +12556,11 @@ paths:
                         scope:
                           additionalProperties: false
                           properties:
+                            camera_id:
+                              format: uuid
+                              type:
+                                - string
+                                - "null"
                             site_id:
                               format: uuid
                               type:
@@ -12546,6 +12572,11 @@ paths:
                                 - string
                                 - "null"
                             type:
+                              enum:
+                                - global
+                                - tenant
+                                - site
+                                - camera
                               type: string
                           required:
                             - type
@@ -12684,6 +12715,10 @@ paths:
                     - lockdown
                     - panic
                   type: string
+                camera_id:
+                  format: uuid
+                  pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+                  type: string
                 duration_minutes:
                   maximum: 4320
                   minimum: 1
@@ -12697,6 +12732,7 @@ paths:
                     - global
                     - tenant
                     - site
+                    - camera
                   type: string
                 site_id:
                   format: uuid
@@ -12764,6 +12800,11 @@ paths:
                         - status
                       type: object
                     type: array
+                  camera_id:
+                    format: uuid
+                    type:
+                      - string
+                      - "null"
                   clips_requested:
                     type: integer
                   created_at:
@@ -12792,6 +12833,11 @@ paths:
                   scope:
                     additionalProperties: false
                     properties:
+                      camera_id:
+                        format: uuid
+                        type:
+                          - string
+                          - "null"
                       site_id:
                         format: uuid
                         type:
@@ -12803,6 +12849,11 @@ paths:
                           - string
                           - "null"
                       type:
+                        enum:
+                          - global
+                          - tenant
+                          - site
+                          - camera
                         type: string
                     required:
                       - type
@@ -12984,6 +13035,11 @@ paths:
                         - status
                       type: object
                     type: array
+                  camera_id:
+                    format: uuid
+                    type:
+                      - string
+                      - "null"
                   clips_requested:
                     type: integer
                   created_at:
@@ -13012,6 +13068,11 @@ paths:
                   scope:
                     additionalProperties: false
                     properties:
+                      camera_id:
+                        format: uuid
+                        type:
+                          - string
+                          - "null"
                       site_id:
                         format: uuid
                         type:
@@ -13023,6 +13084,11 @@ paths:
                           - string
                           - "null"
                       type:
+                        enum:
+                          - global
+                          - tenant
+                          - site
+                          - camera
                         type: string
                     required:
                       - type
@@ -28336,6 +28402,10 @@ paths:
                 site_id:
                   format: uuid
                   type: string
+                survey_id:
+                  description: defaults to the caller's (else the site's) latest open survey
+                  format: uuid
+                  type: string
               required:
                 - site_id
                 - photo
@@ -28349,6 +28419,8 @@ paths:
                 additionalProperties: false
                 properties:
                   bucket:
+                    enum:
+                      - surveys
                     type: string
                   content_type:
                     type: string
@@ -28358,8 +28430,13 @@ paths:
                     type: integer
                   storage_key:
                     type: string
+                  survey_id:
+                    format: uuid
+                    type: string
                 required:
                   - storage_key
+                  - bucket
+                  - survey_id
                   - sha256
                 type: object
           description: Success
@@ -28423,7 +28500,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Dependency unavailable
-      summary: 'Upload a site survey photo (multipart: site_id, photo; ≤ 5 MB JPEG/PNG/WebP)'
+      summary: 'Upload a site survey photo (multipart: site_id, survey_id?, photo; ≤ 5 MB JPEG/PNG/WebP) → surveys/<tenant>/<site>/<survey_id>/<uuid>.<ext>'
       tags:
         - site_surveys
       x-permission: survey:write

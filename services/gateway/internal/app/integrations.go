@@ -388,13 +388,25 @@ func (a *App) RecordVehicle(ctx context.Context, ev contracts.EventDetected) (Vi
 	}
 	tq := []string{ev.TenantID}
 	at := ev.StartedAt.UTC()
-	def, err := a.ruleDefinition(ctx, RuleANPR)
-	if err != nil {
-		return out, err
-	}
-	cfg, err := a.effectiveRuleConfig(ctx, ev.TenantID, ev.SiteID, ev.CameraID, RuleANPR)
-	if err != nil {
-		return out, err
+	// Ledger thresholds (pairing window, min plate confidence) come from the
+	// rule the sighting is stored under; tenants' existing ANPR configs still
+	// apply when no plate_seen config/definition exists.
+	var def, cfg ports.Row
+	var err error
+	for _, rid := range []string{ev.RuleID, RuleANPR} {
+		if !IsPlateRule(rid) {
+			continue
+		}
+		if def == nil {
+			if def, err = a.ruleDefinition(ctx, rid); err != nil {
+				return out, err
+			}
+		}
+		if cfg == nil {
+			if cfg, err = a.effectiveRuleConfig(ctx, ev.TenantID, ev.SiteID, ev.CameraID, rid); err != nil {
+				return out, err
+			}
+		}
 	}
 	conf, hasConf := ev.Attributes["plate_confidence"].(float64)
 	if !hasConf {

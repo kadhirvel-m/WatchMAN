@@ -604,6 +604,26 @@ mod tests {
         assert!(!token_matches("secret", &h));
     }
 
+    /// Contract §2: the gateway's snapshot proxy (services/gateway
+    /// internal/adapters/streamgw) reads `X-WM-Frame-Ts` as RFC 3339 with
+    /// milliseconds in UTC and expects `image/jpeg`.
+    #[test]
+    fn snapshot_response_contract() {
+        let ts = chrono::DateTime::parse_from_rfc3339("2026-12-02T09:15:30.123456Z")
+            .unwrap()
+            .with_timezone(&Utc);
+        let r = jpeg_response(
+            Bytes::from_static(b"\xFF\xD8\xFF\xD9"),
+            ts,
+            StreamQuality::Sub,
+        );
+        let h = r.headers();
+        assert_eq!(h.get(header::CONTENT_TYPE).unwrap(), "image/jpeg");
+        assert_eq!(h.get("X-WM-Frame-Ts").unwrap(), "2026-12-02T09:15:30.123Z");
+        assert_eq!(h.get("x-wm-quality").unwrap(), "sub");
+        assert_eq!(h.get(header::CACHE_CONTROL).unwrap(), "no-store");
+    }
+
     #[test]
     fn mjpeg_part_format() {
         let ts = Utc::now();

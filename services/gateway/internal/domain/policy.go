@@ -116,12 +116,13 @@ type EmergencyState struct {
 	Action   string // mute | pause_analysis | force_escalate | lockdown | panic
 	TenantID string // "" = global
 	SiteID   string // "" = whole tenant
+	CameraID string // "" = whole site/tenant (scope "camera" sets it)
 	Until    *time.Time
 	Reason   string
 }
 
-// Applies reports whether the state is active for tenant/site at now.
-func (e EmergencyState) Applies(tenantID, siteID string, now time.Time) bool {
+// Applies reports whether the state is active for tenant/site/camera at now.
+func (e EmergencyState) Applies(tenantID, siteID, cameraID string, now time.Time) bool {
 	if e.Until != nil && !now.Before(*e.Until) {
 		return false
 	}
@@ -129,6 +130,9 @@ func (e EmergencyState) Applies(tenantID, siteID string, now time.Time) bool {
 		return false
 	}
 	if e.SiteID != "" && e.SiteID != siteID {
+		return false
+	}
+	if e.CameraID != "" && e.CameraID != cameraID {
 		return false
 	}
 	return true
@@ -238,7 +242,7 @@ func EvaluateAlertPolicy(in PolicyInput, stormThreshold int) PolicyDecision {
 		return suppress("subscription_" + string(in.Subscription))
 	}
 	for _, e := range in.Emergencies {
-		if !e.Applies(in.TenantID, in.SiteID, in.Now) {
+		if !e.Applies(in.TenantID, in.SiteID, in.CameraID, in.Now) {
 			continue
 		}
 		switch e.Action {

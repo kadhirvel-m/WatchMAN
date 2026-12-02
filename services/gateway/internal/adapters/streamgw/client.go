@@ -46,14 +46,32 @@ func (c *Client) BaseURL(cameraID string) string {
 	return strings.ReplaceAll(c.URLTemplate, "{shard}", strconv.Itoa(Shard(cameraID, c.Shards)))
 }
 
-// Snapshot implements ports.SnapshotSource.
-func (c *Client) Snapshot(ctx context.Context, cameraID, quality string) ([]byte, time.Time, error) {
-	u := c.BaseURL(cameraID) + "/v1/cameras/" + url.PathEscape(cameraID) + "/snapshot.jpg?quality=" + url.QueryEscape(quality)
+// Contract §2 (stream-gateway internal HTTP): the snapshot route and the
+// frame-timestamp header. Pinned by TestStreamGatewayContract against
+// services/stream-gateway/src/http.rs.
+const (
+	SnapshotPathFmt = "/v1/cameras/%s/snapshot.jpg"
+	FrameTsHeader   = "X-WM-Frame-Ts"
+	TenantHeader    = "X-WM-Tenant-Id"
+)
+
+// Snapshot implements ports.SnapshotSource:
+// GET /v1/cameras/{camera_id}/snapshot.jpg?quality=sub|main on the owning
+// shard; the frame capture time comes from X-WM-Frame-Ts (RFC 3339, ms).
+func (c *Client) Snapshot(ctx context.Context, tenantID, cameraID, quality string) ([]byte, time.Time, error) {
+	if quality != "main" {
+		quality = "sub"
+	}
+	u := c.BaseURL(cameraID) + fmt.Sprintf(SnapshotPathFmt, url.PathEscape(cameraID)) + "?quality=" + quality
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
 		return nil, time.Time{}, err
 	}
 	req.Header.Set("Authorization", "Bearer "+c.Token)
+	req.Header.Set("Accept", "image/jpeg")
+	if tenantID != "" {
+		req.Header.Set(TenantHeader, tenantID)
+	}
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
 		return nil, time.Time{}, fmt.Errorf("stream-gateway: %w", err)
@@ -61,6 +79,9 @@ func (c *Client) Snapshot(ctx context.Context, cameraID, quality string) ([]byte
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		return nil, time.Time{}, fmt.Errorf("stream-gateway snapshot: status %d", resp.StatusCode)
+	}
+	if ct := resp.Header.Get("Content-Type"); ct != "" && !strings.HasPrefix(ct, "image/jpeg") {
+		return nil, time.Time{}, fmt.Errorf("stream-gateway snapshot: unexpected content type %q", ct)
 	}
 	b, err := io.ReadAll(io.LimitReader(resp.Body, c.MaxBytes+1))
 	if err != nil {
@@ -70,7 +91,7 @@ func (c *Client) Snapshot(ctx context.Context, cameraID, quality string) ([]byte
 		return nil, time.Time{}, fmt.Errorf("stream-gateway snapshot too large")
 	}
 	at := time.Now().UTC()
-	if ts := resp.Header.Get("X-WM-Frame-Ts"); ts != "" {
+	if ts := resp.Header.Get(FrameTsHeader); ts != "" {
 		if t, err := time.Parse(time.RFC3339Nano, ts); err == nil {
 			at = t.UTC()
 		}

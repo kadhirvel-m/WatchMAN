@@ -70,7 +70,8 @@ Publishing failures surface to JetStream; redelivery republishes the persisted a
 | `WM_CORS_ORIGINS` | – | explicit list (no `*`) |
 | `WM_TRUSTED_PROXIES`, `WM_CLIENT_IP_HEADER` | `127.0.0.1/32,::1/128,10.0.0.0/8`, `CF-Connecting-IP` | header honoured only from trusted peers |
 | `WM_MAX_BODY_BYTES`, `WM_MAX_UPLOAD_BYTES` | 1 MiB, 20 MiB | |
-| `WM_RATE_IP_RPS`/`_BURST`, `WM_RATE_PRINCIPAL_RPS`/`_BURST` | 20/60, 10/40 | per replica |
+| `WM_RATE_IP_RPS`/`_BURST`, `WM_RATE_PRINCIPAL_RPS`/`_BURST` | 20/60, 10/40 | per replica unless `WM_RATE_LIMIT_BACKEND=nats` |
+| `WM_RATE_LIMIT_BACKEND`, `WM_RATE_LIMIT_KV_BUCKET` | `local`, `WM_RATELIMIT` | `nats`: one token bucket per key across all replicas (GCRA state in JetStream KV, CAS on revision); KV error or > 50 ms falls back to the local limiter for 10 s (`wm_gateway_rate_limit_shared_fallbacks_total`) |
 | `WM_AUTH_FAIL_LIMIT`, `WM_AUTH_FAIL_WINDOW`, `WM_AUTH_LOCKOUT` | 10, 5m, 15m | P07 |
 | `WM_STORM_THRESHOLD`, `WM_STORM_WINDOW` | 6, 2m | A05 |
 | `WM_SUPPORT_USER_IDS` | – | WatchMAN support desk profiles (escalation, shadow mode, V02) |

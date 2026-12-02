@@ -2,6 +2,7 @@
 package config
 
 import (
+	"strings"
 	"time"
 
 	"github.com/watchman/notifier/internal/platform/envcfg"
@@ -22,6 +23,9 @@ type Config struct {
 	TwilioBase, TwilioSID, TwilioToken, TwilioFrom, TwilioMsgService                                                               string
 	ExpoURL, ExpoToken                                                                                                             string
 	FCMServiceAccountJSON                                                                                                          string
+	// APNs token auth (.p8) and Web Push VAPID (RFC 8292).
+	APNsKeyP8, APNsKeyID, APNsTeamID, APNsTopic, APNsEnv string
+	VAPIDPrivateKey, VAPIDPublicKey, VAPIDSubject        string
 
 	TickInterval    time.Duration
 	LeaseTTL        time.Duration
@@ -56,7 +60,10 @@ func Load(r *envcfg.Reader) (Config, error) {
 		TwilioFrom: r.String("WM_TWILIO_FROM", ""), TwilioMsgService: r.String("WM_TWILIO_MESSAGING_SERVICE_SID", ""),
 		ExpoURL: r.String("WM_EXPO_PUSH_URL", "https://exp.host/--/api/v2/push/send"), ExpoToken: r.String("WM_EXPO_ACCESS_TOKEN", ""),
 		FCMServiceAccountJSON: r.String("WM_FCM_SERVICE_ACCOUNT_JSON", ""),
-		TickInterval:          r.Duration("WM_TICK_INTERVAL", time.Second), LeaseTTL: r.Duration("WM_JOB_LEASE_TTL", time.Minute), Workers: r.Int("WM_WORKERS", 16),
+		APNsKeyP8:             r.String("WM_APNS_KEY_P8", ""), APNsKeyID: r.String("WM_APNS_KEY_ID", ""), APNsTeamID: r.String("WM_APNS_TEAM_ID", ""),
+		APNsTopic: r.String("WM_APNS_TOPIC", ""), APNsEnv: r.String("WM_APNS_ENV", "production"),
+		VAPIDPrivateKey: r.String("WM_VAPID_PRIVATE_KEY", ""), VAPIDPublicKey: r.String("WM_VAPID_PUBLIC_KEY", ""), VAPIDSubject: r.String("WM_VAPID_SUBJECT", ""),
+		TickInterval: r.Duration("WM_TICK_INTERVAL", time.Second), LeaseTTL: r.Duration("WM_JOB_LEASE_TTL", time.Minute), Workers: r.Int("WM_WORKERS", 16),
 		OTLPEndpoint: r.String("WM_OTEL_EXPORTER_OTLP_ENDPOINT", ""), TraceSample: r.Float("WM_TRACE_SAMPLE_RATIO", 0.1),
 		ShutdownTimeout: r.Duration("WM_SHUTDOWN_TIMEOUT", 25*time.Second),
 		NATSAutoCreate:  r.Bool("WM_NATS_AUTO_CREATE", false), InternalAPIToken: r.String("WM_INTERNAL_API_TOKEN", ""),
@@ -133,6 +140,15 @@ func Load(r *envcfg.Reader) (Config, error) {
 		}
 	default:
 		r.Fail("WM_PUSH_PROVIDER must be expo, fcm or none")
+	}
+	if c.APNsKeyP8 != "" && (c.APNsKeyID == "" || c.APNsTeamID == "" || c.APNsTopic == "") {
+		r.Fail("WM_APNS_KEY_P8 needs WM_APNS_KEY_ID, WM_APNS_TEAM_ID and WM_APNS_TOPIC")
+	}
+	if c.APNsEnv != "production" && c.APNsEnv != "sandbox" {
+		r.Fail("WM_APNS_ENV must be production or sandbox")
+	}
+	if c.VAPIDPrivateKey != "" && !(strings.HasPrefix(c.VAPIDSubject, "mailto:") || strings.HasPrefix(c.VAPIDSubject, "https://")) {
+		r.Fail("WM_VAPID_SUBJECT must be a mailto: or https: contact URI (RFC 8292) when WM_VAPID_PRIVATE_KEY is set")
 	}
 	if c.TickInterval < 100*time.Millisecond || c.TickInterval > 10*time.Second {
 		r.Fail("WM_TICK_INTERVAL must be within [100ms, 10s]")

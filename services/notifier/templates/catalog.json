@@ -657,6 +657,30 @@
         "en": "{{site}} today: {{alerts}} alerts, {{acked}} acknowledged, {{false_alarms}} false alarms, uptime {{uptime}}%.",
         "ta": "{{site}} இன்று: {{alerts}} எச்சரிக்கைகள், {{acked}} ஒப்புக்கொள்ளப்பட்டது, {{false_alarms}} தவறான எச்சரிக்கைகள், இயக்க நேரம் {{uptime}}%."
       }
+    },
+    "logistics.gate.plate_seen": {
+      "default_severity": "info",
+      "emits_alert": false,
+      "title": {
+        "en": "Vehicle number plate seen",
+        "ta": "வாகன எண் பலகை பதிவானது"
+      },
+      "body": {
+        "en": "Vehicle {{plate}} {{direction}} at {{camera}}, {{site}} ({{time}}).",
+        "ta": "வாகனம் {{plate}} {{time}} மணிக்கு {{site}}, {{camera}} இல் {{direction}}."
+      }
+    },
+    "logistics.gate.vehicle_movement": {
+      "default_severity": "info",
+      "emits_alert": false,
+      "title": {
+        "en": "Vehicle number plate seen",
+        "ta": "வாகன எண் பலகை பதிவானது"
+      },
+      "body": {
+        "en": "Vehicle {{plate}} {{direction}} at {{camera}}, {{site}} ({{time}}).",
+        "ta": "வாகனம் {{plate}} {{time}} மணிக்கு {{site}}, {{camera}} இல் {{direction}}."
+      }
     }
   }
 }

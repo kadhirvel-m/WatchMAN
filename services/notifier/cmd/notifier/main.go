@@ -129,6 +129,24 @@ func run() error {
 		}
 		e.PushBy["fcm"] = f
 	}
+	if cfg.APNsKeyP8 != "" {
+		base := push.APNsProduction
+		if cfg.APNsEnv == "sandbox" {
+			base = push.APNsSandbox
+		}
+		a, err := push.NewAPNs(cfg.APNsKeyP8, cfg.APNsKeyID, cfg.APNsTeamID, cfg.APNsTopic, base)
+		if err != nil {
+			return err
+		}
+		e.PushBy["apns"] = a
+	}
+	if cfg.VAPIDPrivateKey != "" {
+		k, err := push.ParseVAPIDKey(cfg.VAPIDPrivateKey, cfg.VAPIDPublicKey)
+		if err != nil {
+			return err
+		}
+		e.PushBy["webpush"] = &push.WebPush{Key: k, Subject: cfg.VAPIDSubject, HTTP: &http.Client{Timeout: 10 * time.Second}}
+	}
 	switch cfg.PushProvider {
 	case "expo":
 		e.Push = expo

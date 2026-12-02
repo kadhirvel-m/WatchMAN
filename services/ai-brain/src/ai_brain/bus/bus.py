@@ -236,6 +236,11 @@ class NatsBus:
     def connected(self) -> bool:
         return bool(self._nc is not None and self._nc.is_connected)
 
+    @property
+    def jetstream(self) -> Any:
+        """JetStream context (None before connect); used by the shared rate limiter's KV."""
+        return self._js
+
     async def connect(self) -> None:
         import nats
 

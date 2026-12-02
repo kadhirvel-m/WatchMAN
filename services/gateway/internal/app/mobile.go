@@ -76,7 +76,7 @@ func (a *App) CameraSnapshot(ctx context.Context, cameraID, quality string) (map
 	if a.Snapshots == nil || a.Uploader == nil || a.Signer == nil {
 		return nil, problem.Unavailable("live snapshots are not configured", nil)
 	}
-	data, captured, err := a.Snapshots.Snapshot(ctx, cam.Str("id"), quality)
+	data, captured, err := a.Snapshots.Snapshot(ctx, cam.Str("tenant_id"), cam.Str("id"), quality)
 	if err != nil {
 		return nil, problem.Unavailable("camera snapshot unavailable", err)
 	}
@@ -342,12 +342,23 @@ func sniffImage(b []byte) string {
 	return ""
 }
 
+// SurveyBucket is the private storage bucket for site survey photos.
+const SurveyBucket = "surveys"
+
 // UploadSurveyPhoto stores a site survey photo (POST /site-surveys/photos,
-// multipart) under snapshots/<tenant>/<site>/survey/<yyyy>/<mm>/<dd>/<id>.<ext>.
-func (a *App) UploadSurveyPhoto(ctx context.Context, siteID string, data []byte) (map[string]any, error) {
+// multipart) in the surveys bucket under
+// <tenant>/<site>/<survey_id>/<uuid>.<jpg|png|webp> and records the key on the
+// survey. survey_id is optional: without it the caller's (else the site's)
+// latest open survey is used.
+func (a *App) UploadSurveyPhoto(ctx context.Context, siteID, surveyID string, data []byte) (map[string]any, error) {
 	n, err := ids.Normalize(siteID)
 	if err != nil {
 		return nil, problem.Validation("site_id", "site_id must be a UUID")
+	}
+	if surveyID != "" {
+		if surveyID, err = ids.Normalize(surveyID); err != nil {
+			return nil, problem.Validation("survey_id", "survey_id must be a UUID")
+		}
 	}
 	q, err := a.ScopeQuery(ctx, domain.PermSurveyWrite, "")
 	if err != nil {
@@ -375,16 +386,63 @@ func (a *App) UploadSurveyPhoto(ctx context.Context, siteID string, data []byte)
 	if a.Uploader == nil {
 		return nil, problem.Unavailable("storage is not configured", nil)
 	}
+	survey, err := a.surveyFor(ctx, tenantID, n, surveyID)
+	if err != nil {
+		return nil, err
+	}
 	sum := sha256.Sum256(data)
-	now := a.Now().UTC()
 	ext := map[string]string{"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}[ct]
-	key := fmt.Sprintf("%s/%s/survey/%04d/%02d/%02d/%s.%s", tenantID, n, now.Year(), now.Month(), now.Day(), ids.NewV7(), ext)
-	if err := a.Uploader.Upload(ctx, "snapshots", key, ct, data); err != nil {
+	key := fmt.Sprintf("%s/%s/%s/%s.%s", tenantID, n, survey.Str("id"), ids.NewV4(), ext)
+	if err := a.Uploader.Upload(ctx, SurveyBucket, key, ct, data); err != nil {
 		return nil, problem.Unavailable("storage unavailable", err)
 	}
-	_ = a.Audit(ctx, AuditEntry{TenantID: tenantID, SiteID: n, Action: "survey.photo_uploaded", ResourceType: "sites", ResourceID: n,
-		Details: map[string]any{"storage_key": key, "bytes": len(data)}})
-	return map[string]any{"storage_key": key, "bucket": "snapshots", "sha256": hex.EncodeToString(sum[:]), "size_bytes": len(data), "content_type": ct}, nil
+	keys := append(survey.Strings("photo_keys"), key)
+	if _, err := a.Store.Update(ctx, tables.SiteSurveys, ports.Query{TenantIDs: []string{tenantID}, Filters: []ports.Filter{{Col: "id", Op: ports.OpEq, Val: survey.Str("id")}}},
+		ports.Row{"photo_keys": keys}); err != nil {
+		a.Log.WarnContext(ctx, "survey photo key not recorded", "survey_id", survey.Str("id"), "err", err)
+	}
+	_ = a.Audit(ctx, AuditEntry{TenantID: tenantID, SiteID: n, Action: "survey.photo_uploaded", ResourceType: "site_surveys", ResourceID: survey.Str("id"),
+		Details: map[string]any{"bucket": SurveyBucket, "storage_key": key, "bytes": len(data)}})
+	return map[string]any{"storage_key": key, "bucket": SurveyBucket, "survey_id": survey.Str("id"), "sha256": hex.EncodeToString(sum[:]), "size_bytes": len(data), "content_type": ct}, nil
+}
+
+// surveyFor resolves the survey a photo belongs to (same tenant and site).
+func (a *App) surveyFor(ctx context.Context, tenantID, siteID, surveyID string) (ports.Row, error) {
+	q := ports.Query{TenantIDs: []string{tenantID}, Filters: []ports.Filter{{Col: "site_id", Op: ports.OpEq, Val: siteID}},
+		OrderBy: []ports.Order{{Col: "created_at", Desc: true}}, Limit: 50}
+	if surveyID != "" {
+		q.Filters = append(q.Filters, ports.Filter{Col: "id", Op: ports.OpEq, Val: surveyID})
+	}
+	rows, err := a.Store.Find(ctx, tables.SiteSurveys, q)
+	if err != nil {
+		return nil, a.StoreErr(err, "site survey")
+	}
+	if surveyID != "" {
+		if len(rows) == 0 {
+			return nil, problem.NotFound("site survey")
+		}
+		return rows[0], nil
+	}
+	var open ports.Row
+	me := ""
+	if p := PrincipalFrom(ctx); p != nil {
+		me = p.UserID
+	}
+	for _, r := range rows {
+		if r.Str("status") == "completed" || r["completed_at"] != nil {
+			continue
+		}
+		if me != "" && r.Str("technician_id") == me {
+			return r, nil
+		}
+		if open == nil {
+			open = r
+		}
+	}
+	if open == nil {
+		return nil, problem.Validation("survey_id", "survey_id is required: the site has no open survey", problem.FieldError{Field: "survey_id", Message: "required"})
+	}
+	return open, nil
 }
 
 // RequireFieldTech checks the caller can do field work in some tenant.
@@ -620,8 +678,8 @@ func (a *App) EmergencyView(ctx context.Context, r ports.Row) map[string]any {
 	case r.Time("expires_at") != nil && !now.Before(*r.Time("expires_at")):
 		status = "expired"
 	}
-	out := map[string]any{"id": r.Str("id"), "emergency_id": r.Str("id"), "action": r.Str("action"), "tenant_id": r["tenant_id"], "site_id": r["site_id"],
-		"scope": map[string]any{"type": r.Str("scope"), "tenant_id": r["tenant_id"], "site_id": r["site_id"]}, "reason": r.Str("reason"), "source": r.Str("source"),
+	out := map[string]any{"id": r.Str("id"), "emergency_id": r.Str("id"), "action": r.Str("action"), "tenant_id": r["tenant_id"], "site_id": r["site_id"], "camera_id": r["camera_id"],
+		"scope": map[string]any{"type": r.Str("scope"), "tenant_id": r["tenant_id"], "site_id": r["site_id"], "camera_id": r["camera_id"]}, "reason": r.Str("reason"), "source": r.Str("source"),
 		"actor_id": r["actor_id"], "started_at": r["started_at"], "created_at": r["started_at"], "until": r["expires_at"], "expires_at": r["expires_at"],
 		"ended_at": r["ended_at"], "status": status, "callees": []map[string]any{}, "clips_requested": 0}
 	if a := r.Str("action"); a != "panic" && a != "lockdown" {

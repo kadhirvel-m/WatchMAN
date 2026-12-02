@@ -52,7 +52,7 @@ alters = []
 for f in sorted(glob.glob(os.path.join(mig, "*.sql"))):
     sql = open(f, encoding="utf-8").read()
     sql = re.sub(r"--[^\n]*", "", sql)
-    for m in re.finditer(r"create table (public\.[a-z_0-9]+)\s*\((.*?)\n\)\s*(partition by[^;]*)?;", sql, re.S):
+    for m in re.finditer(r"create table (?:if not exists )?(public\.[a-z_0-9]+)\s*\((.*?)\n\)\s*(partition by[^;]*)?;", sql, re.S):
         name, body = m.group(1), m.group(2)
         cols = []
         depth = 0
@@ -86,11 +86,13 @@ for f in sorted(glob.glob(os.path.join(mig, "*.sql"))):
                 inline_pk[name] = col
             parsed.append((col, typ, generated, parse_default(c)))
         tables[name] = parsed
-    for m in re.finditer(r"alter table (public\.[a-z_0-9]+) add column (if not exists )?([a-z_0-9]+) ([a-z_.0-9\[\]]+)", sql):
-        alters.append((m.group(1), m.group(3), m.group(4).lower()))
-for t, col, typ in alters:
+    for m in re.finditer(r"alter table (?:only )?(public\.[a-z_0-9]+)\s+add column\s+(if not exists\s+)?([a-z_0-9]+)\s+([a-z_.0-9\[\]]+)([^;,]*)", sql):
+        rest = " ".join((m.group(4) + m.group(5)).split())
+        gen = " generated always as " in rest.lower()
+        alters.append((m.group(1), m.group(3), m.group(4).lower(), gen, parse_default(rest)))
+for t, col, typ, gen, dflt in alters:
     if t in tables and col not in [c[0] for c in tables[t]]:
-        tables[t].append((col, typ, False, None))
+        tables[t].append((col, typ, gen, dflt))
 
 def gotype(typ):
     arr = typ.endswith("[]")

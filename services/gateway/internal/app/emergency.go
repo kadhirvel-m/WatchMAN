@@ -18,7 +18,7 @@ import (
 // EmergencySchema validates POST /emergency.
 var EmergencySchema = schema.Obj(schema.S{
 	"action": schema.Enum("mute", "pause_analysis", "force_escalate", "lockdown", "panic"),
-	"scope":  schema.Enum("global", "tenant", "site"), "tenant_id": schema.UUID(), "site_id": schema.UUID(),
+	"scope":  schema.Enum("global", "tenant", "site", "camera"), "tenant_id": schema.UUID(), "site_id": schema.UUID(), "camera_id": schema.UUID(),
 	"reason": schema.StrMin(3, 1000), "duration_minutes": schema.Int(1, 72*60),
 }, "action", "scope", "reason")
 
@@ -30,8 +30,8 @@ var defaultDuration = map[string]time.Duration{"mute": 2 * time.Hour, "pause_ana
 
 // EmergencyRequest is the parsed trigger.
 type EmergencyRequest struct {
-	Action, Scope, TenantID, SiteID, Reason, Source string
-	Duration                                        time.Duration
+	Action, Scope, TenantID, SiteID, CameraID, Reason, Source string
+	Duration                                                  time.Duration
 }
 
 // TriggerEmergencyJSON handles POST /emergency.
@@ -47,6 +47,9 @@ func (a *App) TriggerEmergencyJSON(ctx context.Context, raw []byte, source strin
 	if s, ok := body["site_id"].(string); ok {
 		r.SiteID = strings.ToLower(s)
 	}
+	if s, ok := body["camera_id"].(string); ok {
+		r.CameraID = strings.ToLower(s)
+	}
 	if d, ok := body["duration_minutes"].(float64); ok {
 		r.Duration = time.Duration(d) * time.Minute
 	}
@@ -56,6 +59,9 @@ func (a *App) TriggerEmergencyJSON(ctx context.Context, raw []byte, source strin
 // TriggerEmergency activates an emergency control: audited, published on
 // wm.cmd.emergency.<tenant|global>, auto-expiring (max 72 h).
 func (a *App) TriggerEmergency(ctx context.Context, r EmergencyRequest) (ports.Row, error) {
+	if r.Scope != "camera" && r.CameraID != "" {
+		return nil, problem.Validation("emergency.scope", "camera_id is only valid with scope camera")
+	}
 	switch r.Scope {
 	case "global":
 		if r.TenantID != "" || r.SiteID != "" {
@@ -72,6 +78,21 @@ func (a *App) TriggerEmergency(ctx context.Context, r EmergencyRequest) (ports.R
 		if r.TenantID == "" || r.SiteID == "" {
 			return nil, problem.Validation("emergency.scope", "site scope needs tenant_id and site_id", problem.FieldError{Field: "site_id", Message: "required"})
 		}
+	case "camera":
+		if r.TenantID == "" || r.CameraID == "" {
+			return nil, problem.Validation("emergency.scope", "camera scope needs tenant_id and camera_id", problem.FieldError{Field: "camera_id", Message: "required"})
+		}
+		if !tables.EmergencyStates.Has("camera_id") {
+			return nil, problem.Validation("emergency.scope", "camera scope is not available until the database is migrated")
+		}
+		cams, err := a.Store.Find(ctx, tables.Cameras, ports.Query{TenantIDs: []string{r.TenantID}, Filters: []ports.Filter{{Col: "id", Op: ports.OpEq, Val: r.CameraID}}, Limit: 1})
+		if err != nil {
+			return nil, a.StoreErr(err, "camera")
+		}
+		if len(cams) == 0 || (r.SiteID != "" && cams[0].Str("site_id") != r.SiteID) {
+			return nil, problem.NotFound("camera")
+		}
+		r.SiteID = cams[0].Str("site_id") // camera scope always records its site (RBAC + display)
 	}
 	if err := a.Require(ctx, domain.PermEmergencyTrigger, domain.Target{TenantID: r.TenantID, SiteID: r.SiteID}); err != nil {
 		return nil, err
@@ -102,6 +123,9 @@ func (a *App) TriggerEmergency(ctx context.Context, r EmergencyRequest) (ports.R
 	if r.SiteID != "" {
 		row["site_id"] = r.SiteID
 	}
+	if r.CameraID != "" {
+		row["camera_id"] = r.CameraID
+	}
 	if p != nil && p.UserID != "" {
 		row["actor_id"] = p.UserID
 	}
@@ -113,7 +137,7 @@ func (a *App) TriggerEmergency(ctx context.Context, r EmergencyRequest) (ports.R
 			return a.StoreErr(err, "emergency")
 		}
 		if err := a.Audit(ctx, AuditEntry{TenantID: r.TenantID, SiteID: r.SiteID, Action: "emergency." + r.Action, ResourceType: "emergency_states",
-			ResourceID: row.Str("id"), Details: map[string]any{"scope": r.Scope, "reason": r.Reason, "expires_at": now.Add(d), "source": r.Source}}); err != nil {
+			ResourceID: row.Str("id"), Details: map[string]any{"scope": r.Scope, "camera_id": nilIfEmpty(r.CameraID), "reason": r.Reason, "expires_at": now.Add(d), "source": r.Source}}); err != nil {
 			return err
 		}
 		if r.Action == "panic" || r.Action == "lockdown" {
@@ -147,7 +171,11 @@ func (a *App) TriggerEmergency(ctx context.Context, r EmergencyRequest) (ports.R
 				publishes = append(publishes, pub)
 				if r.Action == "panic" {
 					// 2-minute clips from every camera of the site (contract max 120 s)
-					cams, err := a.Store.Find(ctx, tables.Cameras, ports.Query{TenantIDs: []string{r.TenantID}, Filters: []ports.Filter{{Col: "site_id", Op: ports.OpEq, Val: sid}}, Limit: 256})
+					camFilter := []ports.Filter{{Col: "site_id", Op: ports.OpEq, Val: sid}}
+					if r.CameraID != "" {
+						camFilter = append(camFilter, ports.Filter{Col: "id", Op: ports.OpEq, Val: r.CameraID})
+					}
+					cams, err := a.Store.Find(ctx, tables.Cameras, ports.Query{TenantIDs: []string{r.TenantID}, Filters: camFilter, Limit: 256})
 					if err != nil {
 						return err
 					}
@@ -192,6 +220,9 @@ func (a *App) publishEmergency(ctx context.Context, st ports.Row, action string)
 		actor = "system"
 	}
 	scope := map[string]any{"type": st.Str("scope"), "tenant_id": nilIfEmpty(tenant), "site_id": nilIfEmpty(st.Str("site_id"))}
+	if c := st.Str("camera_id"); c != "" {
+		scope["camera_id"] = c
+	}
 	payload := map[string]any{"schema_version": 1, "emergency_id": st.Str("id"), "tenant_id": nilIfEmpty(tenant), "action": action, "scope": scope,
 		"reason": st.Str("reason"), "actor_id": actor, "source": st.Str("source"), "at": a.Now().Format(time.RFC3339Nano), "trace_id": telemetry.TraceID(ctx)}
 	if exp := st.Time("expires_at"); exp != nil && action == st.Str("action") {

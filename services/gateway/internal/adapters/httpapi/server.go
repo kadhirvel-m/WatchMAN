@@ -37,6 +37,8 @@ import (
 
 // Options configures the HTTP adapter.
 type Options struct {
+	// RateStore shares rate limits across replicas (nil = per replica).
+	RateStore           RateStore
 	CORSOrigins         []string
 	TrustedProxies      []*net.IPNet
 	ClientIPHeader      string
@@ -69,9 +71,9 @@ type Server struct {
 	Opt     Options
 	Log     *slog.Logger
 	Ready   func(ctx context.Context) error
-	ipLim   *Limiter
-	prinLim *Limiter
-	webLim  *Limiter
+	ipLim   keyedLimiter
+	prinLim keyedLimiter
+	webLim  keyedLimiter
 	lockout *Lockout
 	router  chi.Router
 }
@@ -102,11 +104,28 @@ func New(a *app.App, reg *app.Registry, v *JWTVerifier, opt Options, log *slog.L
 	if opt.RatePrincipalPerSec <= 0 {
 		opt.RatePrincipalPerSec, opt.RatePrincipalBurst = 10, 40
 	}
-	s := &Server{App: a, Reg: reg, JWT: v, Opt: opt, Log: log,
-		ipLim: NewLimiter(opt.RateIPPerSec, opt.RateIPBurst), prinLim: NewLimiter(opt.RatePrincipalPerSec, opt.RatePrincipalBurst),
-		webLim: NewLimiter(50, 200), lockout: NewLockout(opt.AuthFailLimit, opt.AuthFailWindow, opt.AuthLockout)}
+	s := &Server{App: a, Reg: reg, JWT: v, Opt: opt, Log: log, lockout: NewLockout(opt.AuthFailLimit, opt.AuthFailWindow, opt.AuthLockout)}
+	s.ipLim = s.limiter("ip", opt.RateIPPerSec, opt.RateIPBurst)
+	s.prinLim = s.limiter("principal", opt.RatePrincipalPerSec, opt.RatePrincipalBurst)
+	s.webLim = s.limiter("webhook", 50, 200)
 	s.router = s.routes()
 	return s
+}
+
+// limiter returns a per-replica limiter, or one shared across replicas when
+// Options.RateStore is set (WM_RATE_LIMIT_BACKEND=nats) with local fallback.
+func (s *Server) limiter(scope string, rps float64, burst int) keyedLimiter {
+	if s.Opt.RateStore == nil {
+		return NewLimiter(rps, burst)
+	}
+	sl := NewSharedLimiter(s.Opt.RateStore, scope, rps, burst)
+	sl.OnFallback = func(scope string, err error) {
+		if s.App != nil && s.App.Metrics != nil {
+			s.App.Metrics.RateFallbacks.WithLabelValues(scope).Inc()
+		}
+		s.Log.Warn("shared rate limit unavailable; using local limits", "scope", scope, "err", err)
+	}
+	return sl
 }
 
 // Handler returns the root handler.
@@ -316,11 +335,11 @@ func (s *Server) cors(next http.Handler) http.Handler {
 	})
 }
 
-func (s *Server) ipRateLimit(l *Limiter, scope string) func(http.Handler) http.Handler {
+func (s *Server) ipRateLimit(l keyedLimiter, scope string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			ip := ClientIP(r.Context())
-			if !l.Allow(scope + ":" + ip) {
+			if !l.AllowCtx(r.Context(), scope+":"+ip) {
 				s.App.Metrics.RateLimited.WithLabelValues(scope).Inc()
 				s.fail(w, r, &problem.Error{Kind: problem.KindRateLimited, Code: "rate_limited", Detail: "too many requests"})
 				return
@@ -435,7 +454,7 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 		if p.Method == domain.AuthAPIKey {
 			key = "k:" + p.APIKeyID
 		}
-		if !s.prinLim.Allow(key) {
+		if !s.prinLim.AllowCtx(ctx, key) {
 			s.App.Metrics.RateLimited.WithLabelValues("principal").Inc()
 			s.fail(w, r, &problem.Error{Kind: problem.KindRateLimited, Code: "rate_limited", Detail: "too many requests"})
 			return

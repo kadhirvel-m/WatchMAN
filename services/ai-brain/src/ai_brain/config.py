@@ -87,6 +87,9 @@ class Settings(BaseSettings):
     agent_timeout_s: float = Field(default=40.0, gt=1, le=120)
     user_rate_per_min: int = Field(default=8, ge=1)
     user_rate_per_day: int = Field(default=150, ge=1)
+    # local = per replica; nats = shared across replicas in a JetStream KV bucket (falls back to local)
+    rate_limit_backend: Literal["local", "nats"] = "local"
+    rate_limit_kv_bucket: str = Field(default="WM_RATELIMIT", pattern=r"^[A-Za-z0-9_-]{1,64}$")
     voice_max_seconds: float = Field(default=120.0, gt=0, le=600)
     voice_max_bytes: int = Field(default=5_000_000, gt=0)
     tts_reply_for_voice: bool = True

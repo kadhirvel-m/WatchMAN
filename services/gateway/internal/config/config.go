@@ -71,11 +71,14 @@ type Config struct {
 	RateIPBurst         int
 	RatePrincipalPerSec float64
 	RatePrincipalBurst  int
-	AuthFailLimit       int
-	AuthFailWindow      time.Duration
-	AuthLockout         time.Duration
-	RequestTimeout      time.Duration
-	ShutdownTimeout     time.Duration
+	// RateLimitBackend is local (per replica) or nats (shared JetStream KV, local fallback).
+	RateLimitBackend  string
+	RateLimitKVBucket string
+	AuthFailLimit     int
+	AuthFailWindow    time.Duration
+	AuthLockout       time.Duration
+	RequestTimeout    time.Duration
+	ShutdownTimeout   time.Duration
 
 	OTLPEndpoint string
 	TraceSample  float64
@@ -153,6 +156,8 @@ func Load(r *envcfg.Reader) (Config, error) {
 		RateIPBurst:            r.Int("WM_RATE_IP_BURST", 60),
 		RatePrincipalPerSec:    r.Float("WM_RATE_PRINCIPAL_RPS", 10),
 		RatePrincipalBurst:     r.Int("WM_RATE_PRINCIPAL_BURST", 40),
+		RateLimitBackend:       r.String("WM_RATE_LIMIT_BACKEND", "local"),
+		RateLimitKVBucket:      r.String("WM_RATE_LIMIT_KV_BUCKET", "WM_RATELIMIT"),
 		AuthFailLimit:          r.Int("WM_AUTH_FAIL_LIMIT", 10),
 		AuthFailWindow:         r.Duration("WM_AUTH_FAIL_WINDOW", 5*time.Minute),
 		AuthLockout:            r.Duration("WM_AUTH_LOCKOUT", 15*time.Minute),
@@ -179,6 +184,15 @@ func Load(r *envcfg.Reader) (Config, error) {
 	case "dev", "staging", "prod":
 	default:
 		r.Fail("WM_ENV must be dev, staging or prod")
+	}
+	switch c.RateLimitBackend {
+	case "local":
+	case "nats":
+		if c.NATSURL == "" {
+			r.Fail("WM_RATE_LIMIT_BACKEND=nats needs WM_NATS_URL")
+		}
+	default:
+		r.Fail("WM_RATE_LIMIT_BACKEND must be local or nats")
 	}
 	switch c.Store {
 	case "postgres":

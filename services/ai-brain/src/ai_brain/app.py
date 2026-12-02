@@ -27,6 +27,7 @@ from ai_brain.media.media import HttpMediaFetcher, MediaFetcher, Storage, Supaba
 from ai_brain.observability import Metrics, configure_logging, configure_tracing, get_logger
 from ai_brain.rag.captioner import Captioner
 from ai_brain.rag.retrieval import HybridRetriever
+from ai_brain.ratelimit import NatsKVCounter, SharedRateLimiter
 from ai_brain.repo.memory import InMemoryStore
 from ai_brain.repo.models import Store
 from ai_brain.router.budget import BudgetManager
@@ -129,6 +130,7 @@ class Services:
     auth: Authenticator
     mcp: McpGateway
     rate: RateLimiter
+    storage: Storage | None = None
     closers: list[Any] = field(default_factory=list)
     tasks: list[asyncio.Task[Any]] = field(default_factory=list)
     instance: str = field(default_factory=lambda: f"{socket.gethostname()}-{os.getpid()}")
@@ -189,7 +191,7 @@ def build_services(
         clips=clips,
         retriever=retriever,
     )
-    rate = RateLimiter(s.user_rate_per_min, s.user_rate_per_day)
+    rate = _rate_limiter(s, bus, metrics)
     chat = ChatService(
         store,
         agent,
@@ -250,7 +252,23 @@ def build_services(
         auth,
         mcp,
         rate,
+        storage=storage,
     )
+
+
+def _rate_limiter(s: Settings, bus: Bus, metrics: Metrics) -> RateLimiter:
+    """Per-user limiter: shared across replicas via JetStream KV when configured (local fallback)."""
+    if s.rate_limit_backend == "nats":
+        js = getattr(bus, "jetstream", None)
+        if js is not None:
+            return SharedRateLimiter(
+                s.user_rate_per_min,
+                s.user_rate_per_day,
+                store=NatsKVCounter(js, s.rate_limit_kv_bucket, auto_create=s.nats_auto_create),
+                on_fallback=lambda reason: metrics.rate_limit_fallbacks.labels(reason).inc(),
+            )
+        log.warning("rate_limit_backend_nats_without_nats_using_local")
+    return RateLimiter(s.user_rate_per_min, s.user_rate_per_day)
 
 
 async def start_consumers(svc: Services) -> None:

@@ -55,7 +55,7 @@ flowchart LR
 |---|---|---|
 | `GET /healthz`, `GET /readyz`, `GET /metrics` | – | Readiness requires DB and NATS (P03). Checks use the `health.service` shape. |
 | `POST /v1/verify` | `Bearer WM_INTERNAL_API_TOKEN` | `{event, frames[≤8 base64 JPEG], policy{min_score,reject_below,timeout_ms}}` → `{status: verified\|rejected\|unverified\|skipped, score, raw_score, reason, provider, model, latency_ms, cost_paise}` |
-| `POST /v1/assistant/query` | internal token with `tenant_id` + `user_id` (the gateway's `POST /assistant/query` proxies end users, R5/R7); membership and permissions are re-loaded from the DB | `{text, locale?, channel: web\|mobile}` → `{answer, parts[], citations[{event_id, ref, at}], refused, locale}` |
+| `POST /v1/assistant/query` | internal token with `tenant_id` + `user_id` (the gateway's `POST /assistant/query` proxies end users, R5/R7); membership and permissions are re-loaded from the DB | `{text?, locale?, channel: web\|mobile, audio_storage_key?, audio_mime?, audio_duration_s?}` (text or a voice note in the `assistant` bucket under `<tenant_id>/`: byte-capped download, ≤ 120 s, STT via the router) → `{answer, parts[], citations[{event_id, ref, at}], refused, locale, conversation_id, transcript}`; 403 foreign key, 404 missing object, 413 too long/large, 422 unclear, 503 STT down |
 | `GET /v1/providers` | `Bearer WM_ADMIN_API_TOKEN` (the only non-internal token accepted on `/v1/*`) | Provider health and circuit state, plus the effective chain per task (`?tenant_id=`). |
 | `POST /v1/providers/test` | admin | `{provider, capability, model?}` |
 | `POST /v1/providers/default` | admin | `{task, provider, model, tenant_id?}`: moves the provider to the head of the chain and persists it to `ai_provider_configs`. |
@@ -110,6 +110,7 @@ Consumers use explicit ack, `max_deliver=8`, and backoff of 1, 5, 15, 30 and 60 
 | `WM_TENANT_DAILY_BUDGET_PAISE`, `WM_BUDGET_WARN_RATIO`, `WM_USD_INR` | 50000, 0.8, 88 | A02. Per-tenant values come from `ai_provider_configs.daily_budget_paise`. |
 | `WM_AGENT_MAX_STEPS`, `WM_AGENT_MAX_COST_PAISE`, `WM_AGENT_TIMEOUT_S` | 6, 300, 40 | |
 | `WM_USER_RATE_PER_MIN`, `WM_USER_RATE_PER_DAY` | 8, 150 | |
+| `WM_RATE_LIMIT_BACKEND`, `WM_RATE_LIMIT_KV_BUCKET` | `local`, `WM_RATELIMIT` | `nats` shares the per-user limits across replicas (JetStream KV fixed windows, CAS); any KV error/timeout (250 ms) falls back to the local limiter for 10 s (`wm_rate_limit_shared_fallbacks_total`) |
 | `WM_VOICE_MAX_SECONDS`, `WM_VOICE_MAX_BYTES`, `WM_TTS_REPLY_FOR_VOICE` | 120, 5 MB, true | A10. |
 | `WM_VERIFY_LATENCY_BUDGET_MS`, `WM_VERIFY_MAX_FRAMES` | 8000, 8 | |
 | `WM_CLIP_WAIT_TIMEOUT_S`, `WM_CLIP_MAX_SECONDS` | 45, 60 | |

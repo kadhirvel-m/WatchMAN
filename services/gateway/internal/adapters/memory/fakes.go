@@ -157,7 +157,7 @@ type Snapshots struct {
 var TinyJPEG = []byte{0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 'J', 'F', 'I', 'F', 0x00, 0x01, 0xFF, 0xD9}
 
 // Snapshot implements ports.SnapshotSource.
-func (s *Snapshots) Snapshot(_ context.Context, _, _ string) ([]byte, time.Time, error) {
+func (s *Snapshots) Snapshot(_ context.Context, _, _, _ string) ([]byte, time.Time, error) {
 	s.mu.Lock()
 	s.Calls++
 	s.mu.Unlock()

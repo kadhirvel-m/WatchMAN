@@ -144,7 +144,7 @@ func (e *Engine) sendAlert(ctx context.Context, j ports.Job, pol ports.NotifyPol
 		}
 		return e.Voice.Call(ctx, j.Phone, title+". "+stripURLs(body), j.Locale)
 	case "push":
-		if e.Push == nil {
+		if e.Push == nil && len(e.PushBy) == 0 {
 			return "", errNoChannel
 		}
 		// R3: push targets come from push_subscriptions (never from alert.raise).
@@ -159,7 +159,18 @@ func (e *Engine) sendAlert(ctx context.Context, j ports.Job, pol ports.NotifyPol
 			if alt, ok := e.PushBy[t.Platform]; ok && alt != nil {
 				p = alt
 			}
-			id, err := p.Send(ctx, t.Token, title, body, map[string]string{"alert_id": a.AlertID, "severity": a.Severity, "site_id": a.SiteID})
+			if p == nil {
+				lastErr = &ports.ProviderError{Provider: "push", Code: "no_provider", Message: "no push provider configured for platform " + t.Platform, Permanent: true}
+				continue
+			}
+			data := map[string]string{"alert_id": a.AlertID, "severity": a.Severity, "site_id": a.SiteID}
+			var id string
+			var err error
+			if tp, ok := p.(ports.TargetPush); ok {
+				id, err = tp.SendTarget(ctx, t, title, body, data)
+			} else {
+				id, err = p.Send(ctx, t.Token, title, body, data)
+			}
 			if err == nil {
 				if sent == "" {
 					sent = id

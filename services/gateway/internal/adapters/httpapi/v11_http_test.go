@@ -9,6 +9,7 @@ import (
 	"io"
 	"mime/multipart"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -399,8 +400,25 @@ func TestMobile_FieldEndpoints(t *testing.T) {
 	_ = mw.Close()
 	rec := doRaw(e, "POST", "/api/v1/site-surveys/photos", tech, mw.FormDataContentType(), buf.Bytes())
 	up := conforms(t, rec, 201, httpapi.RespUpload)
-	if !strings.HasPrefix(up["storage_key"].(string), e.w.TenantA+"/"+e.w.SiteA1+"/survey/") {
+	// surveys bucket: <tenant>/<site>/<survey_id>/<uuid>.jpg
+	if up["bucket"] != "surveys" || up["survey_id"] != jobID || !regexp.MustCompile("^"+e.w.TenantA+"/"+e.w.SiteA1+"/"+jobID+"/[0-9a-f-]{36}\\.jpg$").MatchString(up["storage_key"].(string)) {
 		t.Fatalf("photo key: %v", up)
+	}
+	for _, sv := range e.w.Store.Rows("public.site_surveys") {
+		if sv.Str("id") == jobID && !containsString(sv.Strings("photo_keys"), up["storage_key"].(string)) {
+			t.Fatalf("photo key not recorded on the survey: %v", sv["photo_keys"])
+		}
+	}
+	// explicit survey_id of another tenant/site is not found
+	buf.Reset()
+	mw = multipart.NewWriter(&buf)
+	_ = mw.WriteField("site_id", e.w.SiteA1)
+	_ = mw.WriteField("survey_id", "00000000-0000-4000-8000-0000000000ee")
+	fw, _ = mw.CreateFormFile("photo", "dvr.jpg")
+	_, _ = fw.Write(append(memory.TinyJPEG, make([]byte, 600)...))
+	_ = mw.Close()
+	if rec := doRaw(e, "POST", "/api/v1/site-surveys/photos", tech, mw.FormDataContentType(), buf.Bytes()); rec.Code != 404 {
+		t.Fatalf("foreign survey: %d", rec.Code)
 	}
 	buf.Reset()
 	mw = multipart.NewWriter(&buf)
@@ -513,4 +531,13 @@ func TestR7_RecorderProbeAndDLQReplay(t *testing.T) {
 	if rec := e.do(t, "POST", "/api/v1/admin/dlq/replay", token(t, e.w.OwnerA), `{"origin_prefix":"wm.event.>"}`); rec.Code != 403 {
 		t.Fatalf("dlq replay is platform-only: %d", rec.Code)
 	}
+}
+
+func containsString(xs []string, x string) bool {
+	for _, v := range xs {
+		if v == x {
+			return true
+		}
+	}
+	return false
 }

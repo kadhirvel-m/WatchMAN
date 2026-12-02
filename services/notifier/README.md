@@ -53,6 +53,10 @@ alert is logged + counted (`wm_notify_dlq_total`). Each attempt publishes `wm.al
 | `WM_EXOTEL_CALLER_ID`, `WM_EXOTEL_FLOW_URL` | – | ExoPhone + ExoML applet reading `CustomField` |
 | `WM_TWILIO_BASE_URL`, `WM_TWILIO_ACCOUNT_SID`, `WM_TWILIO_AUTH_TOKEN`, `WM_TWILIO_FROM`, `WM_TWILIO_MESSAGING_SERVICE_SID` | | |
 | `WM_PUSH_PROVIDER`, `WM_EXPO_PUSH_URL`, `WM_EXPO_ACCESS_TOKEN`, `WM_FCM_SERVICE_ACCOUNT_JSON` | `expo` | `expo`, `fcm`, `none` |
+| `WM_APNS_KEY_P8`, `WM_APNS_KEY_ID`, `WM_APNS_TEAM_ID`, `WM_APNS_TOPIC`, `WM_APNS_ENV` | unset, `production` | APNs token auth (ES256 JWT from the .p8 key, cached 50 min, refreshed once on `ExpiredProviderToken`) over HTTP/2 for `platform=apns`; 410 `Unregistered` / `BadDeviceToken` revoke the subscription |
+| `WM_VAPID_PRIVATE_KEY`, `WM_VAPID_PUBLIC_KEY`, `WM_VAPID_SUBJECT` | unset | Web Push (RFC 8030) for `platform=webpush`: VAPID (RFC 8292) + aes128gcm payload encryption (RFC 8291, Go stdlib `crypto/ecdh` + `crypto/hkdf`, tested against the RFC 8291 §5 vectors); 404/410 revoke the subscription. Private key = raw 32-byte P-256 scalar, base64url |
+
+Push honours `notification_policies.min_push_severity`: push jobs below it are dropped with a `suppressed` receipt (`below_min_push_severity`); other channels are unaffected; panic/lockdown bypass it.
 | `WM_TICK_INTERVAL`, `WM_JOB_LEASE_TTL`, `WM_WORKERS` | 1s, 60s, 16 | |
 | `WM_OTEL_EXPORTER_OTLP_ENDPOINT`, `WM_TRACE_SAMPLE_RATIO`, `WM_SHUTDOWN_TIMEOUT` | –, 0.1, 25s | |
 

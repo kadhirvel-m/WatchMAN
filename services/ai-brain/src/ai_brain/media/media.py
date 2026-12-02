@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import struct
 from typing import Protocol
+from urllib.parse import quote
 
 import httpx
 
@@ -26,6 +27,8 @@ class MediaFetcher(Protocol):
 
 class Storage(Protocol):
     async def upload(self, bucket: str, key: str, data: bytes, mime: str) -> str: ...
+
+    async def download(self, bucket: str, key: str, max_bytes: int) -> tuple[bytes, str]: ...
 
 
 class HttpMediaFetcher:
@@ -88,6 +91,27 @@ class SupabaseStorage:
             raise MediaUnavailable(f"storage upload http {resp.status_code}")
         return key
 
+    async def download(self, bucket: str, key: str, max_bytes: int) -> tuple[bytes, str]:
+        """Streams a private object (service role) with a byte cap."""
+        url = f"{self._base}/storage/v1/object/authenticated/{bucket}/{quote(key, safe='/')}"
+        headers = {"Authorization": f"Bearer {self._key}", "apikey": self._key}
+        try:
+            async with self._client.stream("GET", url, headers=headers) as resp:
+                if resp.status_code != 200:
+                    raise MediaUnavailable(f"storage download http {resp.status_code}")
+                declared = int(resp.headers.get("content-length") or 0)
+                if declared > max_bytes:
+                    raise MediaTooLarge(str(declared))
+                buf = bytearray()
+                async for chunk in resp.aiter_bytes():
+                    buf.extend(chunk)
+                    if len(buf) > max_bytes:
+                        raise MediaTooLarge(str(len(buf)))
+                mime = resp.headers.get("content-type", "application/octet-stream").split(";")[0].strip()
+                return bytes(buf), mime
+        except httpx.HTTPError as exc:
+            raise MediaUnavailable(type(exc).__name__) from exc
+
     async def aclose(self) -> None:
         await self._client.aclose()
 
@@ -99,6 +123,14 @@ class MemoryStorage:
     async def upload(self, bucket: str, key: str, data: bytes, mime: str) -> str:
         self.objects[f"{bucket}/{key}"] = (data, mime)
         return key
+
+    async def download(self, bucket: str, key: str, max_bytes: int) -> tuple[bytes, str]:
+        obj = self.objects.get(f"{bucket}/{key}")
+        if obj is None:
+            raise MediaUnavailable("not found")
+        if len(obj[0]) > max_bytes:
+            raise MediaTooLarge(str(len(obj[0])))
+        return obj
 
 
 class MemoryMediaFetcher:

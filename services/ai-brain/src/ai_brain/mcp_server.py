@@ -93,7 +93,7 @@ class McpGateway:
             principal = await self._principal_from_ctx(ctx)
         except AuthError as exc:
             return _error(f"unauthorized: {exc}")
-        if not self._rate.allow(f"mcp:{principal.tenant_id}:{principal.user_id}"):
+        if not await self._rate.allow_async(f"mcp:{principal.tenant_id}:{principal.user_id}"):
             return _error("rate limited; retry in a minute")
         args = params.arguments or {}
         if not isinstance(args, dict):

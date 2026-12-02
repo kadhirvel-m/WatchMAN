@@ -387,5 +387,7 @@ type ObjectUploader interface {
 
 // SnapshotSource fetches a live JPEG from the owning stream-gateway shard.
 type SnapshotSource interface {
-	Snapshot(ctx context.Context, cameraID, quality string) (data []byte, capturedAt time.Time, err error)
+	// tenantID is sent as X-WM-Tenant-Id: stream-gateway answers 404 for a
+	// camera of another tenant (defence in depth on top of the gateway's RBAC).
+	Snapshot(ctx context.Context, tenantID, cameraID, quality string) (data []byte, capturedAt time.Time, err error)
 }

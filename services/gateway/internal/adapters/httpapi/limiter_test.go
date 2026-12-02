@@ -1,6 +1,9 @@
 package httpapi
 
 import (
+	"context"
+	"errors"
+	"sync"
 	"testing"
 	"time"
 )
@@ -31,4 +34,71 @@ func TestLimiter(t *testing.T) {
 		t.Fatal("token bucket")
 	}
 	l.Evict()
+}
+
+type memRateStore struct {
+	mu   sync.Mutex
+	tat  map[string]time.Time
+	err  error
+	slow time.Duration
+	hits int
+}
+
+func (m *memRateStore) TakeGCRA(ctx context.Context, key string, interval time.Duration, burst int, now time.Time) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.hits++
+	if m.slow > 0 {
+		select {
+		case <-ctx.Done():
+			return false, ctx.Err()
+		case <-time.After(m.slow):
+		}
+	}
+	if m.err != nil {
+		return false, m.err
+	}
+	t := m.tat[key]
+	if t.Before(now) {
+		t = now
+	}
+	if t.Add(interval).Sub(now) > time.Duration(burst)*interval {
+		return false, nil
+	}
+	m.tat[key] = t.Add(interval)
+	return true, nil
+}
+
+func TestSharedLimiterFallbackAndRecovery(t *testing.T) {
+	st := &memRateStore{tat: map[string]time.Time{}}
+	now := time.Now()
+	l := NewSharedLimiter(st, "ip", 0.0001, 2)
+	l.Now = func() time.Time { return now }
+	falls := 0
+	l.OnFallback = func(string, error) { falls++ }
+	ctx := context.Background()
+	if !l.AllowCtx(ctx, "a") || !l.AllowCtx(ctx, "a") || l.AllowCtx(ctx, "a") {
+		t.Fatal("shared bucket")
+	}
+	st.err = errors.New("nats: no responders")
+	if !l.AllowCtx(ctx, "b") || !l.AllowCtx(ctx, "b") || l.AllowCtx(ctx, "b") {
+		t.Fatal("local fallback must keep limiting")
+	}
+	if falls != 1 || st.hits != 4 {
+		t.Fatalf("store must be skipped during the cool-down: falls=%d hits=%d", falls, st.hits)
+	}
+	st.err = nil
+	now = now.Add(11 * time.Second)
+	if !l.AllowCtx(ctx, "c") || st.hits != 5 {
+		t.Fatal("store used again after the cool-down")
+	}
+}
+
+func TestSharedLimiterTimeoutFallsBack(t *testing.T) {
+	st := &memRateStore{tat: map[string]time.Time{}, slow: time.Second}
+	l := NewSharedLimiter(st, "ip", 1, 1)
+	t0 := time.Now()
+	if !l.AllowCtx(context.Background(), "k") || time.Since(t0) > 500*time.Millisecond {
+		t.Fatal("slow store must fall back within the timeout")
+	}
 }

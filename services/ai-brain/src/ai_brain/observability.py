@@ -176,6 +176,12 @@ class Metrics:
         self.guardrail_blocks = Counter(
             "wm_guardrail_blocks_total", "Guardrail interventions", ["kind"], registry=r
         )
+        self.rate_limit_fallbacks = Counter(
+            "wm_rate_limit_shared_fallbacks_total",
+            "Shared (NATS KV) rate-limit checks that fell back to the local limiter",
+            ["reason"],
+            registry=r,
+        )
         self.bus_messages = Counter(
             "wm_bus_messages_total", "Bus messages processed", ["subject", "outcome"], registry=r
         )

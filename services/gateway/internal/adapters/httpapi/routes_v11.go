@@ -220,7 +220,7 @@ func (s *Server) V11Routes() []Route {
 		Resp: RespConnectorEnrollment, Perm: "connector:write"}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		return A.ConnectorEnrollment(r.Context(), id(r), ConnectorEndpointHost)
 	})
-	add(Route{Method: "POST", Path: "/site-surveys/photos", OpID: "upload_survey_photo", Summary: "Upload a site survey photo (multipart: site_id, photo; ≤ 5 MB JPEG/PNG/WebP)", Tag: "site_surveys",
+	add(Route{Method: "POST", Path: "/site-surveys/photos", OpID: "upload_survey_photo", Summary: "Upload a site survey photo (multipart: site_id, survey_id?, photo; ≤ 5 MB JPEG/PNG/WebP) → surveys/<tenant>/<site>/<survey_id>/<uuid>.<ext>", Tag: "site_surveys",
 		Multipart: RespPhotoForm, Status: 201, Resp: RespUpload, Perm: "survey:write"}, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		if !isMultipart(r) {
 			return nil, problem.Validation("unsupported_media_type", "Content-Type must be multipart/form-data")
@@ -232,7 +232,7 @@ func (s *Server) V11Routes() []Route {
 		if err != nil {
 			return nil, err
 		}
-		return A.UploadSurveyPhoto(r.Context(), r.FormValue("site_id"), data)
+		return A.UploadSurveyPhoto(r.Context(), r.FormValue("site_id"), r.FormValue("survey_id"), data)
 	})
 	add(Route{Method: "POST", Path: "/technician/speed-test", OpID: "speed_test_upload", Summary: "Upload speed test (JSON {payload} or octet-stream, ≤ 10 MB)", Tag: "technician",
 		Request: speedTestSchema, Resp: RespSpeedTest, Perm: "survey:write"}, func(w http.ResponseWriter, r *http.Request) (any, error) {

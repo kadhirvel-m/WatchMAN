@@ -157,8 +157,8 @@ func TestR9_PlateSightingsPairedIntoVisits(t *testing.T) {
 		t.Fatalf("visit not closed: %+v", v)
 	}
 	ev := w.Store.Rows("public.events")
-	if ev[0].Str("rule_id") != app.RuleANPR || ev[0].Map("attributes")["source_rule_id"] != app.RulePlateSeen {
-		t.Fatalf("plate_seen must persist under the ANPR catalog rule: %+v", ev[0])
+	if ev[0].Str("rule_id") != app.RulePlateSeen || ev[0].Map("attributes")["source_rule_id"] != app.RulePlateSeen {
+		t.Fatalf("plate_seen must persist under logistics.gate.plate_seen: %+v", ev[0])
 	}
 	// exit without entry (alias rule id logistics.gate.vehicle_movement)
 	mv := plate(w, "KA05XY9999", "exit", testkit.Now.Add(2*time.Hour))
@@ -329,4 +329,93 @@ type stubMedia struct{}
 
 func (stubMedia) FetchMedia(context.Context, string) (io.ReadCloser, string, int64, error) {
 	return io.NopCloser(strings.NewReader("x")), "audio/ogg", 1, nil
+}
+
+// A catalog without logistics.gate.plate_seen (database not yet migrated)
+// still stores sightings under the legacy ANPR rule and pairs them.
+func TestR9_PlateSeenFallsBackToLegacyANPRRule(t *testing.T) {
+	w := testkit.New(t)
+	if _, err := w.Store.Delete(context.Background(), tables.RuleDefinitions, ports.Query{AllTenants: true, Filters: []ports.Filter{{Col: "id", Op: ports.OpEq, Val: app.RulePlateSeen}}}, false); err != nil {
+		t.Fatal(err)
+	}
+	mv := plate(w, "TN07AA0007", "entry", testkit.Now)
+	mv["rule_id"] = app.RuleVehicleMovement
+	ingestT(t, w, w.TenantB, mv)
+	ev := w.Store.Rows("public.events")
+	if len(ev) != 1 || ev[0].Str("rule_id") != app.RuleANPR || ev[0].Map("attributes")["source_rule_id"] != app.RuleVehicleMovement {
+		t.Fatalf("%+v", ev)
+	}
+	if n := len(w.Store.Rows("public.vehicles_seen")); n != 1 {
+		t.Fatalf("visit expected, got %d", n)
+	}
+}
+
+// Emergency scope "camera": persisted with camera_id (+ its site), published
+// as scope {type:"camera", camera_id}, and only that camera is muted.
+func TestEmergencyCameraScope(t *testing.T) {
+	if !tables.EmergencyStates.Has("camera_id") {
+		t.Skip("emergency_states.camera_id not in the migrated schema yet (run make gen-tables)")
+	}
+	w := testkit.New(t)
+	ctx := w.Ctx(w.OwnerA)
+	st, err := w.App.TriggerEmergencyJSON(ctx, []byte(`{"action":"mute","scope":"camera","tenant_id":"`+w.TenantA+`","camera_id":"`+w.CamA1+`","reason":"lens cleaning"}`), "mobile")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Str("camera_id") != w.CamA1 || st.Str("site_id") != w.SiteA1 || st.Str("scope") != "camera" {
+		t.Fatalf("row %+v", st)
+	}
+	m := w.Bus.BySubjectPrefix("wm.cmd.emergency." + w.TenantA)
+	sc := m[len(m)-1].Payload["scope"].(map[string]any)
+	if sc["type"] != "camera" || sc["camera_id"] != w.CamA1 || sc["site_id"] != w.SiteA1 {
+		t.Fatalf("scope %+v", sc)
+	}
+	if out := ingest(t, w, w.EventJSON(w.TenantA, w.SiteA1, w.CamA1, testkit.RuleTray, "medium", testkit.Now, nil)); out.Decision.Reason != "emergency_mute" {
+		t.Fatalf("camera must be muted: %+v", out.Decision)
+	}
+	if out := ingest(t, w, w.EventJSON(w.TenantA, w.SiteA1, w.CamA2, testkit.RuleTray, "medium", testkit.Now, nil)); out.Decision.Reason == "emergency_mute" {
+		t.Fatal("other cameras of the site must not be muted")
+	}
+	view := w.App.EmergencyView(ctx, st)
+	if view["camera_id"] != w.CamA1 || view["scope"].(map[string]any)["camera_id"] != w.CamA1 {
+		t.Fatalf("view %+v", view)
+	}
+	// validation: camera of another tenant, missing camera_id, camera_id on site scope
+	for _, body := range []string{
+		`{"action":"mute","scope":"camera","tenant_id":"` + w.TenantA + `","camera_id":"` + w.CamB1 + `","reason":"cross tenant"}`,
+		`{"action":"mute","scope":"camera","tenant_id":"` + w.TenantA + `","reason":"no camera"}`,
+		`{"action":"mute","scope":"site","tenant_id":"` + w.TenantA + `","site_id":"` + w.SiteA1 + `","camera_id":"` + w.CamA1 + `","reason":"mixed"}`,
+	} {
+		if _, err := w.App.TriggerEmergencyJSON(ctx, []byte(body), "web"); err == nil {
+			t.Fatalf("must be rejected: %s", body)
+		}
+	}
+}
+
+// PUT /notification-settings persists notification_policies.min_push_severity.
+func TestMinPushSeverityPersisted(t *testing.T) {
+	if !tables.NotificationPolicies.Has("min_push_severity") {
+		t.Skip("notification_policies.min_push_severity not in the migrated schema yet (run make gen-tables)")
+	}
+	w := testkit.New(t)
+	ctx := w.Ctx(w.ViewerA)
+	out, err := w.App.UpdateNotificationSettings(ctx, w.TenantA, []byte(`{"min_push_severity":"high"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out["min_push_severity"] != "high" {
+		t.Fatalf("%v", out["min_push_severity"])
+	}
+	found := false
+	for _, r := range w.Store.Rows("public.notification_policies") {
+		if r.Str("user_id") == w.ViewerA && r.Str("min_push_severity") == "high" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("min_push_severity not stored on the user's policy")
+	}
+	if _, err := w.App.UpdateNotificationSettings(ctx, w.TenantA, []byte(`{"min_push_severity":"urgent"}`)); err == nil {
+		t.Fatal("unknown severity must be rejected")
+	}
 }

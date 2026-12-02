@@ -71,6 +71,7 @@ type Metrics struct {
 	AlertsSuppressed *prometheus.CounterVec
 	Published        *prometheus.CounterVec
 	RateLimited      *prometheus.CounterVec
+	RateFallbacks    *prometheus.CounterVec
 	AuthFailures     *prometheus.CounterVec
 	// Contract v1.1 R8 (fixed names, no namespace).
 	AlertDeliveryLatency *prometheus.HistogramVec
@@ -91,6 +92,7 @@ func NewMetrics(namespace string) *Metrics {
 		AlertsSuppressed: prometheus.NewCounterVec(prometheus.CounterOpts{Namespace: namespace, Name: "alerts_suppressed_total", Help: "Alerts suppressed by reason."}, []string{"reason"}),
 		Published:        prometheus.NewCounterVec(prometheus.CounterOpts{Namespace: namespace, Name: "nats_published_total", Help: "Messages published by subject prefix and outcome."}, []string{"subject", "outcome"}),
 		RateLimited:      prometheus.NewCounterVec(prometheus.CounterOpts{Namespace: namespace, Name: "rate_limited_total", Help: "Requests rejected by rate limiter."}, []string{"scope"}),
+		RateFallbacks:    prometheus.NewCounterVec(prometheus.CounterOpts{Namespace: namespace, Name: "rate_limit_shared_fallbacks_total", Help: "Shared (NATS KV) rate-limit checks answered by the local limiter."}, []string{"scope"}),
 		AuthFailures:     prometheus.NewCounterVec(prometheus.CounterOpts{Namespace: namespace, Name: "auth_failures_total", Help: "Authentication failures by reason."}, []string{"reason"}),
 	}
 	m.AlertDeliveryLatency = prometheus.NewHistogramVec(prometheus.HistogramOpts{Name: "wm_alert_delivery_latency_seconds",
@@ -99,7 +101,7 @@ func NewMetrics(namespace string) *Metrics {
 	m.AlertFeedback = prometheus.NewCounterVec(prometheus.CounterOpts{Name: "wm_alert_feedback_total",
 		Help: "Alert feedback actions (ack, false_alarm, real_incident, escalate, resolve) by channel."}, []string{"action", "via"})
 	r.MustRegister(m.AlertDeliveryLatency, m.AlertFeedback)
-	r.MustRegister(m.HTTPRequests, m.HTTPDuration, m.ConsumerMsgs, m.ConsumerLatency, m.AlertsRaised, m.AlertsSuppressed, m.Published, m.RateLimited, m.AuthFailures)
+	r.MustRegister(m.HTTPRequests, m.HTTPDuration, m.ConsumerMsgs, m.ConsumerLatency, m.AlertsRaised, m.AlertsSuppressed, m.Published, m.RateLimited, m.RateFallbacks, m.AuthFailures)
 	return m
 }
 

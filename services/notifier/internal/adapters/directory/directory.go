@@ -45,7 +45,8 @@ func Open(ctx context.Context, dsn string) (*Postgres, error) {
 
 const policySQL = `
 select coalesce(pr.timezone, 'Asia/Kolkata'), pr.whatsapp_opted_out_at is not null, pr.phone_invalid_at is not null,
-       np.quiet_hours, np.quiet_min_severity_passthrough::text, np.digest_enabled, to_char(np.digest_time_local, 'HH24:MI'), np.max_alerts_per_hour
+       np.quiet_hours, np.quiet_min_severity_passthrough::text, np.digest_enabled, to_char(np.digest_time_local, 'HH24:MI'), np.max_alerts_per_hour,
+       np.min_push_severity::text
   from public.profiles pr
   left join lateral (
     select n.* from public.notification_policies n
@@ -70,11 +71,12 @@ func (d *Postgres) Policy(ctx context.Context, tenantID, siteID, userID string) 
 	var pass, digestAt *string
 	var digest *bool
 	var maxPerHour *int32
+	var minPush *string
 	var site any
 	if siteID != "" {
 		site = siteID
 	}
-	err := d.Pool.QueryRow(ctx, policySQL, tenantID, site, userID).Scan(&p.Timezone, &p.OptedOut, &p.PhoneInvalid, &quiet, &pass, &digest, &digestAt, &maxPerHour)
+	err := d.Pool.QueryRow(ctx, policySQL, tenantID, site, userID).Scan(&p.Timezone, &p.OptedOut, &p.PhoneInvalid, &quiet, &pass, &digest, &digestAt, &maxPerHour, &minPush)
 	if err != nil {
 		return p, fmt.Errorf("directory: %w", err)
 	}
@@ -92,6 +94,9 @@ func (d *Postgres) Policy(ctx context.Context, tenantID, siteID, userID string) 
 	}
 	if maxPerHour != nil {
 		p.MaxAlertsPerHour = int(*maxPerHour)
+	}
+	if minPush != nil && *minPush != "info" {
+		p.MinPushSeverity = *minPush
 	}
 	if p.PushTargets, err = d.pushTargets(ctx, tenantID, userID); err != nil {
 		return p, fmt.Errorf("directory: %w", err)

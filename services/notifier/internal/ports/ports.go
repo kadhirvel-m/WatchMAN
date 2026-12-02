@@ -90,6 +90,9 @@ type NotifyPolicy struct {
 	OptedOut         bool
 	PhoneInvalid     bool
 	PushTargets      []PushTarget
+	// MinPushSeverity is notification_policies.min_push_severity: push is
+	// skipped (status suppressed) for alerts below it. "" = info (all).
+	MinPushSeverity string
 }
 
 // PushTarget is one active row of public.push_subscriptions.
@@ -147,9 +150,15 @@ type Voice interface {
 	Call(ctx context.Context, to, message, locale string) (string, error)
 }
 
-// Push sends mobile push notifications (FCM / Expo).
+// Push sends mobile push notifications (Expo / FCM / APNs / Web Push).
 type Push interface {
 	Send(ctx context.Context, token, title, body string, data map[string]string) (string, error)
+}
+
+// TargetPush is implemented by providers that need the whole subscription
+// row (Web Push needs the p256dh/auth keys); the engine prefers it.
+type TargetPush interface {
+	SendTarget(ctx context.Context, t PushTarget, title, body string, data map[string]string) (string, error)
 }
 
 // Media downloads alert snapshots/clips (signed URLs) and signs storage keys.

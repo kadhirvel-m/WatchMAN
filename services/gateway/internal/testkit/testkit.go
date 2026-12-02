@@ -211,6 +211,7 @@ func (w *World) seed() {
 	rule(RuleFire, "critical", true, map[string]any{"type": "object"}, map[string]any{}, nil)
 	rule(RuleFoot, "info", false, map[string]any{"type": "object"}, map[string]any{}, nil)
 	rule("logistics.gate.anpr_entry_exit", "info", false, map[string]any{"type": "object"}, map[string]any{}, nil)
+	rule("logistics.gate.plate_seen", "info", false, map[string]any{"type": "object"}, map[string]any{}, nil)
 	rule("logistics.gate.unknown_vehicle", "high", true, map[string]any{"type": "object"}, map[string]any{}, nil)
 	rule("logistics.gate.detention_exceeded", "medium", true, map[string]any{"type": "object"}, map[string]any{"max_hours": 4}, nil)
 	for _, r := range []string{domain.RuleSiteOffline, domain.RuleCameraOffline, domain.RuleAuthFailed, domain.RuleTamper, domain.RuleAlertStorm, domain.RulePanic, domain.RuleDegraded, domain.RuleFrozen} {

@@ -1,6 +1,9 @@
 package httpapi
 
 import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"sync"
 	"time"
 
@@ -117,3 +120,78 @@ func (l *Lockout) Success(key string) {
 	delete(l.fails, key)
 	l.mu.Unlock()
 }
+
+// RateStore is cluster-wide token-bucket state (natsbus.KVRateStore).
+type RateStore interface {
+	TakeGCRA(ctx context.Context, key string, interval time.Duration, burst int, now time.Time) (bool, error)
+}
+
+// keyedLimiter is what the rate-limit middlewares use.
+type keyedLimiter interface {
+	AllowCtx(ctx context.Context, key string) bool
+	Evict()
+}
+
+// AllowCtx implements keyedLimiter (local only).
+func (l *Limiter) AllowCtx(_ context.Context, key string) bool { return l.Allow(key) }
+
+// SharedLimiter enforces the same token bucket across every gateway replica
+// through a RateStore. Any store error or a check slower than Timeout falls
+// back to the local per-replica limiter, and the store is skipped for
+// Cooldown so an outage does not add latency to every request.
+type SharedLimiter struct {
+	Local    *Limiter
+	Store    RateStore
+	Scope    string
+	Interval time.Duration
+	Burst    int
+	Timeout  time.Duration
+	Cooldown time.Duration
+	// OnFallback observes fallbacks (metrics); optional.
+	OnFallback func(scope string, err error)
+	Now        func() time.Time
+
+	mu        sync.Mutex
+	skipUntil time.Time
+}
+
+// NewSharedLimiter shares rps/burst per key across replicas.
+func NewSharedLimiter(store RateStore, scope string, rps float64, burst int) *SharedLimiter {
+	if burst < 1 {
+		burst = 1
+	}
+	return &SharedLimiter{Local: NewLimiter(rps, burst), Store: store, Scope: scope, Interval: time.Duration(float64(time.Second) / rps), Burst: burst,
+		Timeout: 50 * time.Millisecond, Cooldown: 10 * time.Second, Now: time.Now}
+}
+
+// AllowCtx implements keyedLimiter.
+func (s *SharedLimiter) AllowCtx(ctx context.Context, key string) bool {
+	now := s.Now()
+	s.mu.Lock()
+	skip := now.Before(s.skipUntil)
+	s.mu.Unlock()
+	if s.Store == nil || skip {
+		return s.Local.Allow(key)
+	}
+	sum := sha256.Sum256([]byte(key))
+	kvKey := "rl." + s.Scope + "." + hex.EncodeToString(sum[:16]) // KV-safe, bounded, no raw IPs/ids
+	cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.Timeout)
+	defer cancel()
+	ok, err := s.Store.TakeGCRA(cctx, kvKey, s.Interval, s.Burst, now)
+	if err != nil {
+		s.mu.Lock()
+		s.skipUntil = now.Add(s.Cooldown)
+		s.mu.Unlock()
+		if s.OnFallback != nil {
+			s.OnFallback(s.Scope, err)
+		}
+		return s.Local.Allow(key)
+	}
+	if ok {
+		s.Local.Allow(key) // mirror so a later fallback starts with this replica's history
+	}
+	return ok
+}
+
+// Evict implements keyedLimiter.
+func (s *SharedLimiter) Evict() { s.Local.Evict() }

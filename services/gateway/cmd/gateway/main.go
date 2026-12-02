@@ -130,7 +130,12 @@ func run() error {
 	}
 	reg := app.NewRegistry()
 	jwtv := &httpapi.JWTVerifier{Secret: cfg.JWTSecret, JWKSURL: cfg.JWKSURL, Issuer: cfg.JWTIssuer, Audience: cfg.JWTAudience, MaxTTL: cfg.JWTMaxTTL, Leeway: 30 * time.Second}
+	var rateStore httpapi.RateStore
+	if cfg.RateLimitBackend == "nats" && bus != nil {
+		rateStore = natsbus.NewKVRateStore(bus.JS, cfg.RateLimitKVBucket, cfg.NATSAutoCreate)
+	}
 	srv := httpapi.New(a, reg, jwtv, httpapi.Options{
+		RateStore:   rateStore,
 		CORSOrigins: cfg.CORSOrigins, TrustedProxies: cfg.TrustedProxies, ClientIPHeader: cfg.ClientIPHeader, MaxBodyBytes: cfg.MaxBodyBytes,
 		MaxUploadBytes: cfg.MaxUploadBytes, RateIPPerSec: cfg.RateIPPerSec, RateIPBurst: cfg.RateIPBurst, RatePrincipalPerSec: cfg.RatePrincipalPerSec,
 		RatePrincipalBurst: cfg.RatePrincipalBurst, AuthFailLimit: cfg.AuthFailLimit, AuthFailWindow: cfg.AuthFailWindow, AuthLockout: cfg.AuthLockout,

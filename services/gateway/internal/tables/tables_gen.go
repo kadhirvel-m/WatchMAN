@@ -104,6 +104,7 @@ var AlertRecipients = &ports.Table{
 		{Name: "escalation_level", Type: ports.TInt, Default: int64(0)},
 		{Name: "is_watchman_support", Type: ports.TBool, Default: false},
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "phone_masked", Type: ports.TText},
 	},
 }
 
@@ -410,6 +411,7 @@ var Conversations = &ports.Table{
 		{Name: "summary", Type: ports.TText},
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
 		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+		{Name: "phone_masked", Type: ports.TText},
 	},
 }
 
@@ -442,6 +444,7 @@ var DataRequests = &ports.Table{
 		{Name: "export_storage_key", Type: ports.TText},
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
 		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+		{Name: "subject_phone_masked", Type: ports.TText},
 	},
 }
 
@@ -502,6 +505,7 @@ var EmergencyStates = &ports.Table{
 		{Name: "ended_by", Type: ports.TUUID},
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
 		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+		{Name: "camera_id", Type: ports.TUUID},
 	},
 }
 
@@ -903,6 +907,7 @@ var NotificationPolicies = &ports.Table{
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
 		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
 		{Name: "deleted_at", Type: ports.TTime},
+		{Name: "min_push_severity", Type: ports.TEnum, PGType: "public.severity", Default: "info"},
 	},
 }
 
@@ -1017,6 +1022,7 @@ var Profiles = &ports.Table{
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
 		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
 		{Name: "deleted_at", Type: ports.TTime},
+		{Name: "phone_masked", Type: ports.TText},
 	},
 }
 
@@ -1150,6 +1156,18 @@ var Roles = &ports.Table{
 	},
 }
 
+// RuleAliases is public.rule_aliases.
+var RuleAliases = &ports.Table{
+	Name: "public.rule_aliases", PK: "alias", TenantCol: "", SiteCol: "", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "alias", Type: ports.TText},
+		{Name: "rule_id", Type: ports.TText},
+		{Name: "note", Type: ports.TText},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+	},
+}
+
 // RuleConfigs is public.rule_configs.
 var RuleConfigs = &ports.Table{
 	Name: "public.rule_configs", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: true,
@@ -1206,6 +1224,7 @@ var RuleDefinitions = &ports.Table{
 		{Name: "version", Type: ports.TInt, Default: int64(1)},
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
 		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+		{Name: "internal", Type: ports.TBool, Default: false},
 	},
 }
 
@@ -1322,6 +1341,7 @@ var Staff = &ports.Table{
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
 		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
 		{Name: "deleted_at", Type: ports.TTime},
+		{Name: "phone_masked", Type: ports.TText},
 	},
 }
 
@@ -1623,6 +1643,7 @@ var All = map[string]*ports.Table{
 	"public.retention_runs":          RetentionRuns,
 	"public.role_permissions":        RolePermissions,
 	"public.roles":                   Roles,
+	"public.rule_aliases":            RuleAliases,
 	"public.rule_configs":            RuleConfigs,
 	"public.rule_definitions":        RuleDefinitions,
 	"public.schedules":               Schedules,
@@ -1647,14 +1668,19 @@ var All = map[string]*ports.Table{
 var Generated = map[string][]string{
 	"public.ai_usage":              {"id"},
 	"public.alert_deliveries":      {"id"},
+	"public.alert_recipients":      {"phone_masked"},
 	"public.camera_status_changes": {"id"},
 	"public.config_versions":       {"id"},
+	"public.conversations":         {"phone_masked"},
+	"public.data_requests":         {"subject_phone_masked"},
 	"public.idempotency_keys":      {"id"},
 	"public.incident_timeline":     {"id"},
 	"public.invoice_lines":         {"amount_paise"},
 	"public.permissions":           {"resource", "action"},
 	"public.plans":                 {"annual_price_paise"},
+	"public.profiles":              {"phone_masked"},
 	"public.retention_runs":        {"id"},
+	"public.staff":                 {"phone_masked"},
 	"public.storage_purge_queue":   {"id"},
 	"public.support_tickets":       {"number"},
 	"public.vehicles_seen":         {"dwell_seconds"},

@@ -55,18 +55,27 @@ func (a *App) IngestEvent(ctx context.Context, subjectTenant string, raw []byte)
 	if len(cams) == 0 {
 		return out, Permanent(fmt.Errorf("camera %s not found in tenant/site", ev.CameraID))
 	}
-	// R9: raw gate sightings are persisted under the ANPR catalog rule and
-	// paired into vehicles_seen visits here (the ledger moved from vision-worker).
+	// R9: raw gate sightings are persisted under logistics.gate.plate_seen
+	// (catalog rule since migration 2026120200xx; the vehicle_movement alias
+	// folds into it) and paired into vehicles_seen visits here (the ledger
+	// moved from vision-worker). A database whose catalog predates plate_seen
+	// still stores them under the legacy ANPR rule.
 	if ev.RuleID == RulePlateSeen || ev.RuleID == RuleVehicleMovement {
 		if ev.Attributes == nil {
 			ev.Attributes = map[string]any{}
 		}
 		ev.Attributes["source_rule_id"] = ev.RuleID
-		ev.RuleID, ev.Pack = RuleANPR, "logistics.gate"
+		ev.RuleID, ev.Pack = RulePlateSeen, "logistics.gate"
 	}
 	def, err := a.ruleDefinition(ctx, ev.RuleID)
 	if err != nil {
 		return out, err
+	}
+	if def == nil && ev.RuleID == RulePlateSeen {
+		ev.RuleID = RuleANPR
+		if def, err = a.ruleDefinition(ctx, ev.RuleID); err != nil {
+			return out, err
+		}
 	}
 	if def == nil {
 		return out, Permanent(fmt.Errorf("unknown rule %s", ev.RuleID))
@@ -134,7 +143,7 @@ func (a *App) IngestEvent(ctx context.Context, subjectTenant string, raw []byte)
 			return nil
 		}
 		var pubs []func(context.Context) error
-		if ev.RuleID == RuleANPR {
+		if IsPlateRule(ev.RuleID) {
 			visit, err := a.RecordVehicle(ctx, ev)
 			if err != nil {
 				return err
@@ -220,6 +229,9 @@ const (
 	RuleUnknownVehicle  = "logistics.gate.unknown_vehicle"
 	RuleDetention       = "logistics.gate.detention_exceeded"
 )
+
+// IsPlateRule reports whether events of ruleID feed the gate visit ledger.
+func IsPlateRule(ruleID string) bool { return ruleID == RulePlateSeen || ruleID == RuleANPR }
 
 // alertForEvent applies the alert policy to one event and raises/suppresses.
 func (a *App) alertForEvent(ctx context.Context, ev contracts.EventDetected, tenant, def ports.Row, vstatus, dedupe string) (IngestOutcome, func(context.Context) error, error) {
@@ -347,7 +359,7 @@ func (a *App) activeEmergencies(ctx context.Context, tenantID string) ([]domain.
 		if st := r.Time("started_at"); st != nil && st.After(now) {
 			continue
 		}
-		out = append(out, domain.EmergencyState{ID: r.Str("id"), Action: r.Str("action"), TenantID: r.Str("tenant_id"), SiteID: r.Str("site_id"), Until: r.Time("expires_at"), Reason: r.Str("reason")})
+		out = append(out, domain.EmergencyState{ID: r.Str("id"), Action: r.Str("action"), TenantID: r.Str("tenant_id"), SiteID: r.Str("site_id"), CameraID: r.Str("camera_id"), Until: r.Time("expires_at"), Reason: r.Str("reason")})
 	}
 	return out, nil
 }

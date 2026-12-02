@@ -94,6 +94,10 @@ class RateLimiter:
         q.append(now)
         return True
 
+    async def allow_async(self, key: str) -> bool:
+        """Async entry point (overridden by the cluster-wide SharedRateLimiter)."""
+        return self.allow(key)
+
 
 @dataclass
 class VoiceConfig:
@@ -176,7 +180,7 @@ class ChatService:
         profile_loc = "ta" if (principal.locale or hint_loc) == "ta" else "en"
         typed = (msg.text or "").strip()
         loc = detect_reply_locale(typed, profile_loc) if typed else profile_loc
-        if not self._rate.allow(f"{msg.tenant_id}:{principal.user_id}"):
+        if not await self._rate.allow_async(f"{msg.tenant_id}:{principal.user_id}"):
             self._metrics.guardrail_blocks.labels("rate_limit").inc()
             self._done.add(key)
             return await self._send(

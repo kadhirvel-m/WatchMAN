@@ -144,7 +144,8 @@ var (
 		"audio_mime": tStr, "conversation_id": tUUID}, "audio", "audio_duration_s")
 
 	// RespPhotoForm documents the survey photo upload.
-	RespPhotoForm = obj(S{"site_id": tUUID, "photo": S{"type": "string", "format": "binary", "description": "JPEG/PNG/WebP ≤ 5 MB"}}, "site_id", "photo")
+	RespPhotoForm = obj(S{"site_id": tUUID, "survey_id": S{"type": "string", "format": "uuid", "description": "defaults to the caller's (else the site's) latest open survey"},
+		"photo": S{"type": "string", "format": "binary", "description": "JPEG/PNG/WebP ≤ 5 MB"}}, "site_id", "photo")
 
 	respPolicy = S{"oneOf": []any{S{"type": "null"}, obj(S{"id": tUUID, "site_id": tUUIDN, "user_id": tUUIDN, "updated_at": tTimeN, "quiet_hours": tJSON,
 		"quiet_min_severity_passthrough": tStrN, "digest_enabled": nul("boolean"), "digest_time_local": tStrN, "daily_summary": nul("boolean"),
@@ -222,7 +223,7 @@ var (
 	RespConnectorEnrolled = obj(S{"connector_id": tUUID, "site_id": tUUID, "tenant_id": tUUID, "status": tStr}, "connector_id", "site_id", "tenant_id", "status")
 
 	// RespUpload is POST /site-surveys/photos.
-	RespUpload = obj(S{"storage_key": tStr, "bucket": tStr, "sha256": tStr, "size_bytes": tInt, "content_type": tStr}, "storage_key", "sha256")
+	RespUpload = obj(S{"storage_key": tStr, "bucket": S{"type": "string", "enum": []any{"surveys"}}, "survey_id": tUUID, "sha256": tStr, "size_bytes": tInt, "content_type": tStr}, "storage_key", "bucket", "survey_id", "sha256")
 
 	// RespSpeedTest is POST /technician/speed-test.
 	RespSpeedTest = obj(S{"received_bytes": tInt, "server_duration_ms": tNum, "server_mbps": tNum}, "received_bytes", "server_duration_ms")
@@ -232,8 +233,8 @@ var (
 		"status":  S{"type": "string", "enum": []any{"queued", "calling", "answered", "sent", "delivered", "failed", "no_answer"}}}, "name", "channel", "status")
 
 	// RespEmergency is one emergency control with panic call-chain state.
-	RespEmergency = obj(S{"id": tUUID, "emergency_id": tUUID, "action": tStr, "tenant_id": tUUIDN, "site_id": tUUIDN,
-		"scope":  obj(S{"type": tStr, "tenant_id": tUUIDN, "site_id": tUUIDN}, "type"),
+	RespEmergency = obj(S{"id": tUUID, "emergency_id": tUUID, "action": tStr, "tenant_id": tUUIDN, "site_id": tUUIDN, "camera_id": tUUIDN,
+		"scope":  obj(S{"type": S{"type": "string", "enum": []any{"global", "tenant", "site", "camera"}}, "tenant_id": tUUIDN, "site_id": tUUIDN, "camera_id": tUUIDN}, "type"),
 		"reason": tStr, "source": tStr, "actor_id": tUUIDN, "started_at": tTimeN, "created_at": tTimeN, "until": tTimeN, "expires_at": tTimeN, "ended_at": tTimeN,
 		"status":  S{"type": "string", "enum": []any{"active", "calling", "acknowledged", "ended", "cancelled", "expired"}},
 		"callees": arr(respCallee), "clips_requested": tInt}, "id", "emergency_id", "action", "scope", "status", "callees", "clips_requested")

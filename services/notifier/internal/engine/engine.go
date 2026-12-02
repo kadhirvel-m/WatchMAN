@@ -370,6 +370,13 @@ func (e *Engine) processAlert(ctx context.Context, j ports.Job) error {
 			return e.holdForDigest(ctx, j, pol, reason, until)
 		}
 	}
+	if j.Channel == "push" && pol.MinPushSeverity != "" && !domain.SeverityAtLeast(a.Severity, pol.MinPushSeverity) && !a.Flags.Panic && !a.Flags.Lockdown {
+		// The recipient opted out of push below this severity; other channels
+		// of the alert are unaffected, so no fallback.
+		e.Metrics.Suppressed.WithLabelValues("below_min_push_severity").Inc()
+		e.receipt(ctx, j, "suppressed", "", "below_min_push_severity")
+		return e.Jobs.Delete(ctx, j.ID)
+	}
 	start := time.Now()
 	msgID, err := e.sendAlert(ctx, j, pol)
 	e.Metrics.SendLatency.WithLabelValues(j.Channel).Observe(time.Since(start).Seconds())

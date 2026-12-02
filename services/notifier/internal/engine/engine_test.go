@@ -488,3 +488,90 @@ func TestR3_PushFromSubscriptionsAndResolveStops(t *testing.T) {
 		}
 	}
 }
+
+type targetPushFake struct {
+	sent []ports.PushTarget
+	gone map[string]bool
+}
+
+func (f *targetPushFake) Send(context.Context, string, string, string, map[string]string) (string, error) {
+	return "", errors.New("SendTarget must be preferred")
+}
+
+func (f *targetPushFake) SendTarget(_ context.Context, t ports.PushTarget, _, _ string, _ map[string]string) (string, error) {
+	if f.gone[t.Token] {
+		return "", &ports.ProviderError{Provider: "webpush", Code: "410", Permanent: true, Invalid: true}
+	}
+	f.sent = append(f.sent, t)
+	return "loc-" + t.ID, nil
+}
+
+// Web Push / APNs targets are routed by platform; providers that need the
+// subscription keys get the whole row; 404/410 revokes the subscription.
+func TestPushRoutesByPlatformWithKeysAndRevokes(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	wp := &targetPushFake{gone: map[string]bool{"https://push.example/gone": true}}
+	r.e.Push = nil
+	r.e.PushBy = map[string]ports.Push{"webpush": wp, "apns": memory.PushPort{P: r.prov}}
+	r.dir.Set(owner, ports.NotifyPolicy{PushTargets: []ports.PushTarget{
+		{ID: "w1", Platform: "webpush", Token: "https://push.example/ok", Keys: map[string]string{"p256dh": "k", "auth": "a"}},
+		{ID: "w2", Platform: "webpush", Token: "https://push.example/gone", Keys: map[string]string{"p256dh": "k", "auth": "a"}},
+		{ID: "i1", Platform: "apns", Token: "abcd"},
+		{ID: "x1", Platform: "fcm", Token: "no-provider"},
+	}})
+	raise := alert(a1, "high", func(m map[string]any) {
+		m["recipients"] = []any{map[string]any{"user_id": owner, "channel": "push", "locale": "en", "escalation_level": 0}}
+	})
+	if err := r.e.HandleRaise(ctx, raise); err != nil {
+		t.Fatal(err)
+	}
+	r.tick(t)
+	if len(wp.sent) != 1 || wp.sent[0].Keys["auth"] != "a" {
+		t.Fatalf("webpush: %+v", wp.sent)
+	}
+	if p := r.prov.ByChannel("push"); len(p) != 1 || p[0].To != "abcd" {
+		t.Fatalf("apns: %+v", p)
+	}
+	if len(r.dir.Revoked) != 1 || r.dir.Revoked[0] != "w2" {
+		t.Fatalf("revoked %v", r.dir.Revoked)
+	}
+}
+
+// notification_policies.min_push_severity: push below the threshold is
+// suppressed (receipt status suppressed), other channels still deliver.
+func TestMinPushSeverity(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	r.dir.Set(owner, ports.NotifyPolicy{MinPushSeverity: "high", PushTargets: []ports.PushTarget{{ID: "s1", Platform: "expo", Token: "ExponentPushToken[good]"}}})
+	recips := func(m map[string]any) {
+		m["recipients"] = []any{map[string]any{"user_id": owner, "channel": "push", "locale": "en", "escalation_level": 0},
+			map[string]any{"user_id": owner, "phone_e164": "+919800000010", "channel": "whatsapp", "locale": "en", "escalation_level": 0}}
+	}
+	if err := r.e.HandleRaise(ctx, alert(a1, "medium", recips)); err != nil {
+		t.Fatal(err)
+	}
+	r.tick(t)
+	if n := len(r.prov.ByChannel("push")); n != 0 {
+		t.Fatalf("medium alert must not be pushed with min_push_severity=high (%d)", n)
+	}
+	if n := len(r.prov.ByChannel("whatsapp")); n != 1 {
+		t.Fatalf("whatsapp must be unaffected (%d)", n)
+	}
+	suppressed := false
+	for _, m := range r.bus.Prefix("wm.alert.delivery.") {
+		if m["channel"] == "push" && m["status"] == "suppressed" && m["error"] == "below_min_push_severity" {
+			suppressed = true
+		}
+	}
+	if !suppressed {
+		t.Fatal("suppressed receipt expected for push")
+	}
+	if err := r.e.HandleRaise(ctx, alert("01938c4e-0000-7000-8000-000000000002", "high", recips)); err != nil {
+		t.Fatal(err)
+	}
+	r.tick(t)
+	if n := len(r.prov.ByChannel("push")); n != 1 {
+		t.Fatalf("high alert must be pushed (%d)", n)
+	}
+}

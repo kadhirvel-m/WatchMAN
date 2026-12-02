@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import time
 import uuid
 from dataclasses import replace
@@ -11,13 +12,14 @@ from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.routing import Match, Route
 
 from ai_brain.app import Services, readiness
+from ai_brain.media.media import MediaTooLarge, MediaUnavailable, estimate_duration_s
 from ai_brain.repo.models import Principal
-from ai_brain.router.types import Capability, Task
+from ai_brain.router.types import AllProvidersFailed, BudgetExceeded, Capability, Task
 from ai_brain.verify.service import VerifyRequest, VerifyResponse
 
 MAX_BODY_VERIFY = 20 * 1024 * 1024
@@ -93,12 +95,107 @@ class HttpMetrics(BaseHTTPMiddleware):
             m.http_latency.labels(tmpl, request.method).observe(time.perf_counter() - t0)
 
 
+AUDIO_MIMES = frozenset(
+    {
+        "audio/ogg",
+        "audio/opus",
+        "audio/mpeg",
+        "audio/mp3",
+        "audio/mp4",
+        "audio/m4a",
+        "audio/x-m4a",
+        "audio/aac",
+        "audio/amr",
+        "audio/wav",
+        "audio/x-wav",
+        "audio/wave",
+        "audio/webm",
+        "audio/3gpp",
+    }
+)
+_KEY_RE = re.compile(r"^[0-9a-fA-F-]{36}/[A-Za-z0-9._/-]{1,400}$")
+
+
 class AssistantQuery(BaseModel):
+    """Contract §3: text, or a voice note the gateway stored in the ``assistant`` bucket."""
+
     tenant_id: str | None = None
     user_id: str | None = None
-    text: str = Field(min_length=1, max_length=2000)
+    text: str | None = Field(default=None, min_length=1, max_length=2000)
     locale: Literal["en", "ta"] | None = None
     channel: Literal["web", "mobile"] = "web"
+    conversation_id: str | None = Field(default=None, max_length=64)
+    site_id: str | None = Field(default=None, max_length=64)
+    audio_storage_key: str | None = Field(default=None, max_length=512)
+    audio_mime: str | None = Field(default=None, max_length=100)
+    audio_duration_s: float | None = Field(default=None, ge=0, le=3600)
+
+    @model_validator(mode="after")
+    def _text_or_audio(self) -> AssistantQuery:
+        if not self.text and not self.audio_storage_key:
+            raise ValueError("text or audio_storage_key is required")
+        if self.audio_storage_key is not None:
+            k = self.audio_storage_key
+            if not _KEY_RE.fullmatch(k) or ".." in k or "//" in k:
+                raise ValueError("audio_storage_key must be <tenant_id>/<path>")
+        if self.audio_mime is not None:
+            self.audio_mime = self.audio_mime.split(";")[0].strip().lower()
+            if self.audio_mime not in AUDIO_MIMES:
+                raise ValueError("unsupported audio_mime")
+        return self
+
+
+class _AudioError(Exception):
+    def __init__(self, status: int, title: str, detail: str) -> None:
+        super().__init__(detail)
+        self.status, self.title, self.detail = status, title, detail
+
+
+async def transcribe_voice_note(
+    svc: Services, tenant_id: str, body: AssistantQuery, request_id: str
+) -> tuple[str, float]:
+    """Downloads the stored voice note (tenant-prefixed key, byte cap) and runs STT through the router."""
+    key = body.audio_storage_key or ""
+    if not key.lower().startswith(tenant_id.lower() + "/"):
+        # tenant isolation: never read another tenant's object, even with the service role
+        raise _AudioError(403, "Forbidden", "audio_storage_key belongs to another tenant")
+    if svc.storage is None:
+        raise _AudioError(503, "Storage unavailable", "voice notes need storage to be configured")
+    max_s = svc.settings.voice_max_seconds
+    if body.audio_duration_s is not None and body.audio_duration_s > max_s:
+        svc.metrics.guardrail_blocks.labels("voice_too_long").inc()
+        raise _AudioError(413, "Voice note too long", f"voice notes are limited to {int(max_s)} s")
+    try:
+        data, stored_mime = await svc.storage.download(
+            svc.settings.storage_bucket_assistant, key, svc.settings.voice_max_bytes
+        )
+    except MediaTooLarge as exc:
+        svc.metrics.guardrail_blocks.labels("voice_too_long").inc()
+        raise _AudioError(413, "Voice note too large", "voice note exceeds the size limit") from exc
+    except MediaUnavailable as exc:
+        raise _AudioError(404, "Voice note not found", "audio_storage_key could not be read") from exc
+    mime = body.audio_mime or stored_mime
+    if mime not in AUDIO_MIMES:
+        mime = "audio/ogg" if data.startswith(b"OggS") else mime
+    duration = estimate_duration_s(data, mime, body.audio_duration_s)
+    if duration > max_s:
+        svc.metrics.guardrail_blocks.labels("voice_too_long").inc()
+        raise _AudioError(413, "Voice note too long", f"voice notes are limited to {int(max_s)} s")
+    if duration < 0.3 or len(data) < 200:
+        raise _AudioError(422, "Voice note unclear", "the voice note is empty or too short")
+    language = body.locale  # hint only; Sarvam auto-detects Tamil/English when None
+    try:
+        stt = await svc.router.stt(tenant_id, data, mime, language, duration, request_id=request_id)
+    except BudgetExceeded as exc:
+        raise _AudioError(429, "AI budget exceeded", "the tenant's daily AI budget is exhausted") from exc
+    except AllProvidersFailed as exc:
+        raise _AudioError(
+            503, "Transcription unavailable", "speech-to-text providers are unavailable"
+        ) from exc
+    text = stt.text.strip()
+    if len(text) < 2:
+        raise _AudioError(422, "Voice note unclear", "no speech recognised in the voice note")
+    return text[:2000], duration
 
 
 class ProviderTest(BaseModel):
@@ -172,18 +269,25 @@ def install_routes(app: FastAPI) -> None:
         if principal is None:
             return problem(403, "User is not a member of this tenant")
         principal = replace(principal, channel=body.channel)
-        if not svc.rate.allow(f"{principal.tenant_id}:{principal.user_id}"):
+        if not await svc.rate.allow_async(f"{principal.tenant_id}:{principal.user_id}"):
             return problem(429, "Too many requests")
+        rid = request.headers.get("x-request-id") or uuid.uuid4().hex
+        transcript: str | None = None
+        if body.audio_storage_key:
+            try:
+                transcript, _ = await transcribe_voice_note(svc, principal.tenant_id, body, rid)
+            except _AudioError as exc:
+                return problem(exc.status, exc.title, exc.detail)
+        question = transcript or body.text or ""
         conv = await svc.store.get_or_create_conversation(
             principal.tenant_id, principal.user_id, None, body.channel, body.locale or principal.locale
         )
         history = await svc.store.recent_chat_turns(principal.tenant_id, conv, svc.settings.history_turns * 2)
-        rid = request.headers.get("x-request-id") or uuid.uuid4().hex
         ans = await svc.agent.answer(
-            principal, body.text, history=history, language_hint=body.locale, request_id=rid
+            principal, question, history=history, language_hint=body.locale, request_id=rid
         )
         await svc.store.append_chat_message(
-            principal.tenant_id, conv, "user", body.text[:2000], locale=ans.locale
+            principal.tenant_id, conv, "user", question[:2000], locale=ans.locale
         )
         await svc.store.append_chat_message(
             principal.tenant_id,
@@ -204,6 +308,8 @@ def install_routes(app: FastAPI) -> None:
             "citations": [{"event_id": c.event_id, "ref": c.ref, "at": c.at_local} for c in ans.citations],
             "refused": ans.refused,
             "cost_paise": ans.cost_paise,
+            "conversation_id": conv,
+            "transcript": transcript,
         }
 
     def _admin(request: Request, authorization: str | None) -> Services:
