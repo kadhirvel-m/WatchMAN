@@ -17,8 +17,8 @@ Tools: `k -n nats exec -it sts/nats -c nats -- sh` or a nats-box with the admin 
 ## Dead letters
 1. `nats stream view WM_DLQ --last 20` — each has original subject + `{error, attempts}`.
 2. Fix the cause (bad payload → bug ticket; downstream outage → wait).
-3. Replay: `nats stream get WM_DLQ <seq>` → republish the original payload to its subject with the
-   same `Nats-Msg-Id` (idempotent). Ack/purge replayed DLQ entries (`ops-dlq` consumer).
+3. Replay: gateway `POST /api/v1/admin/dlq/replay` for subjects the gateway may publish; anything
+   else with the break-glass `ops` NATS user — see [dlq-replay.md](dlq-replay.md).
 
 ## Producers spooling (NATS unreachable, P04)
 vision-worker and stream-gateway spool to their PVC and replay on reconnect. Check NATS pods, PVC
@@ -33,7 +33,8 @@ gateway consumer is down for days, fix the consumer first; only then consider ra
 2. Delete the broken consumer/stream (admin only): `nats consumer rm` / `nats stream rm`.
 3. Recreate declaratively: re-run the bootstrap job
    (`k -n watchman delete job nats-bootstrap; argocd app sync watchman-prod`) — it creates anything missing
-   from `infra/nats/streams|consumers`.
+   from `infra/nats/streams|consumers|kv` (incl. the notifier KV buckets `KV_WM_NOTIFIER_JOBS|LEASES|STATE`;
+   losing them drops pending escalation timers — notifier re-arms from open alerts, dedupe state restarts).
 4. Restore data if needed: `nats stream restore /tmp/wm_events.bak`.
 5. Consumers restart from their durable positions; duplicates are harmless (idempotent upserts).
 

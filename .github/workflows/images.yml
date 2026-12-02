@@ -36,7 +36,7 @@ jobs:
           - { image: gateway, context: services/gateway, dockerfile: services/gateway/Dockerfile }
           - { image: notifier, context: services/notifier, dockerfile: services/notifier/Dockerfile }
           - { image: stream-gateway, context: services/stream-gateway, dockerfile: services/stream-gateway/Dockerfile }
-          - { image: vision-worker, context: services/vision-worker, dockerfile: services/vision-worker/Dockerfile }
+          - { image: vision-worker, context: ., dockerfile: services/vision-worker/Dockerfile }   # needs ml/ + contracts/
           - { image: ai-brain, context: services/ai-brain, dockerfile: services/ai-brain/Dockerfile }
           - { image: web, context: apps/web, dockerfile: apps/web/Dockerfile }
           - { image: postgres, context: infra/k8s/images/postgres, dockerfile: infra/k8s/images/postgres/Dockerfile }

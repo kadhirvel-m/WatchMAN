@@ -37,13 +37,18 @@ supabase/
                               assistant bucket, tenant hard-delete fix, operational-column filtering, evidence HMAC
                               signature check, wm_ops.heartbeat + wm_metrics role, realtime re-assertion
     …20261202000300_reference_v1_1 rule ids site_back_online / lockdown / panic / notify.digest, R6 permission assertion
+    …20261202000400_v1_1_integration notification_policies.min_push_severity, emergency_states scope 'camera' (+ camera_id,
+                              FK to the camera of that tenant/site, wm.active_emergencies(tenant, site, camera)),
+                              emergency_action decision (no end_* values: end = ended_at), rule_aliases + canonicalising
+                              triggers on events/rule_configs, rule_definitions.internal, storage bucket 'surveys' + RLS
+    …20261202000500_reference_v1_1_gate logistics.gate.plate_seen (info, internal, no alert) + alias logistics.gate.vehicle_movement
   seed.sql                    dev-only demo tenants (jewellery + logistics, shadow mode)
   scripts/schema_md.sql       generator for SCHEMA.md
   scripts/rbac_matrix.sql     generator for the rbac.md matrix
   tests/
     shim.sql                  TEST ONLY: emulates Supabase roles, auth.*, storage.*, default grants
     helpers.sql, fixtures.sql two-tenant fixture touching every tenant table
-    NN_*.test.sql             pgTAP suites (12_contract_v1_1_R6 covers every R6 item)
+    NN_*.test.sql             pgTAP suites (12_contract_v1_1_R6 covers every R6 item, 13_v1_1_integration the 0019/0020 gaps)
     run.sh                    throw-away PG16 cluster → shim → migrations → seed → tests
 ```
 
@@ -63,7 +68,7 @@ supabase db reset --linked                                     # dev only: migra
 for f in supabase/migrations/*.sql; do psql "$WM_DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f "$f"; done
 ```
 
-Latest result: **12 suites, 533 assertions, 0 failures** (PG 16, pgvector 0.6, pgTAP).
+Latest result: **13 suites, 571 assertions, 0 failures** (PG 16, pgvector 0.6, pgTAP).
 
 ## Configuration used by the database
 
@@ -89,7 +94,7 @@ Latest result: **12 suites, 533 assertions, 0 failures** (PG 16, pgvector 0.6, p
 * **Clips**: `sha256` and `storage_key` are immutable once set (P08). Status `ok`/`partial` requires both.
 * **Storage purges**: retention and erasure only enqueue `storage_purge_queue`. The gateway worker must delete through the Storage API and set `done_at`.
 * **DPDP**: `data_requests` workflow is `received → verifying (verified_at set) → wm.execute_erasure(id)`, which produces `completed` with `certificate` and `certificate_sha256`, or `on_hold_legal` if a hold applies.
-* **Maintenance / emergency**: `wm.in_maintenance(tenant, site, camera, at)` and `wm.active_emergencies(tenant, site)` (service_role). `rule_definitions.verification_default.bypass_maintenance` marks fire/smoke and panic (N06).
+* **Maintenance / emergency**: `wm.in_maintenance(tenant, site, camera, at)` and `wm.active_emergencies(tenant, site, camera)` (service_role; camera-scoped rows only when the camera matches). `rule_definitions.verification_default.bypass_maintenance` marks fire/smoke and panic (N06).
 * **Budgets**: `wm.ai_spend_today_paise(tenant)` versus `ai_provider_configs.daily_budget_paise` (A02).
 * **Semantic search**: `public.search_events(tenant_id, vector(768), limit, from, to, site_ids, camera_ids, min_similarity)` runs as SECURITY INVOKER, so the caller's RLS applies.
 * **Contract v1.1 (R6) objects**
@@ -103,8 +108,14 @@ Latest result: **12 suites, 533 assertions, 0 failures** (PG 16, pgvector 0.6, p
   * `recorders.clock_offset_ms`: the gateway health consumer writes stream-gateway `pts_drift_ms` here (service_role). Operational columns (`status`, `status_reason`, `last_seen_at`, `last_frame_at`, `auth_failures`, `clock_offset_ms`) on cameras and recorders no longer bump `config_version`, snapshot `config_versions` or write audit rows.
   * `evidence_packs.signature` must be `hmac-sha256:<64 hex>` (HMAC-SHA256 over the canonical manifest, key `signing_key_id`, which is required). Ed25519 (`ed25519:<b64>`) is on the roadmap and already passes the check.
   * **Tenant hard delete** (`delete from tenants`) now cascades. It is blocked only by an active legal hold, or by GST records (`invoices`, `payments`, `commissions` keep ON DELETE RESTRICT on purpose: retain 72 months, offboard with status `cancelled`). Purge the tenant's storage prefix through the Storage API first.
-  * `wm_ops.heartbeat` (single row; pg_cron job `wm-ops-heartbeat` upserts it every minute) and the `wm_metrics` LOGIN role (pg_monitor, SELECT on the heartbeat only, `statement_timeout` 10 s) are created by migration. **The `wm_metrics` password is still set by the infra bootstrap** from the secret store.
+  * `wm_ops.heartbeat` (single row; pg_cron job `wm-ops-heartbeat` upserts it every minute) and the `wm_metrics` LOGIN role (pg_monitor, SELECT on the heartbeat only, `statement_timeout` 10 s) are created by migration. **The `wm_metrics` password is still set by the infra init SQL** (`infra/compose/supabase/watchman.sql`, from `WM_METRICS_PASSWORD`), which only creates the role if missing and sets its password.
   * Realtime: `supabase_realtime` publishes `alerts`, `camera_health`, `events`, `emergency_states` and `notifications_inbox` with `publish_via_partition_root = true`. alerts and camera_health are plain tables, and the flag is needed for the partitioned `events`.
+* **v1.1 integration (0019/0020)**
+  * `notification_policies.min_push_severity` (enum `severity`, default `info`): push only for alerts at or above it (user row, else site/tenant default). Other channels ignore it.
+  * `emergency_states.scope = 'camera'`: `tenant_id`, `site_id` (the camera's site) and `camera_id` are all required; FK `(tenant_id, site_id, camera_id) → cameras`. Existing site RLS applies.
+  * `emergency_action` has **no** `end_*` values: an end action (`unmute`, `resume_analysis`, `end_force_escalate`, `lift_lockdown`, `end_panic`) sets `ended_at`/`ended_by` on the active row and is published on `wm.cmd.emergency.*`; the audit log records both transitions.
+  * `logistics.gate.plate_seen` is a catalog rule (`info`, `emits_alert = false`, `internal = true`, verification `none`). `rule_aliases` maps `logistics.gate.vehicle_movement → plate_seen`; triggers canonicalise `events.rule_id` (+ `pack`, original id in `attributes.source_rule_id`) and `rule_configs.rule_id`. `wm.canonical_rule_id(text)` resolves aliases. UIs hide `internal` rules.
+  * Storage bucket `surveys` (private, 5 MiB, JPEG/PNG/WebP): `<tenant>/<site>/<survey_id>/<file>`; the path must name an existing survey of that tenant/site. Read: `survey:read` on the tenant/site or the assigned technician. Write/delete: `survey:write` holders or the assigned technician, only while the survey is `draft`/`rejected`. The gateway uploads with the service role.
 * Clients must **select explicit columns** on tables with hidden columns (`cameras`, `recorders`, `integrations`, `ai_provider_configs`, `staff_face_templates`, `api_keys`, `profiles`, `staff`, `alert_recipients`, `conversations`, `data_requests`). Otherwise use `*_directory` views or `phone_masked`.
 
 ## Failure-mode coverage

@@ -2,8 +2,10 @@
 # Requires the NVIDIA Container Toolkit on the host.
 services:
   vision-worker:
+    build: { context: ../.., dockerfile: services/vision-worker/Dockerfile }
+    image: watchman/vision-worker:gpu
     environment:
-      WM_DEVICE: cuda
+      WM_ONNX_PROVIDERS: TensorrtExecutionProvider,CUDAExecutionProvider,CPUExecutionProvider
       NVIDIA_VISIBLE_DEVICES: all
       NVIDIA_DRIVER_CAPABILITIES: compute,utility,video
     deploy:

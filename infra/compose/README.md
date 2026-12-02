@@ -27,8 +27,8 @@ make dev-down     # stop (keep volumes)   |   make dev-clean  # stop + delete vo
 
 | Service | Image | Notes |
 |---|---|---|
-| `nats` + `nats-bootstrap` | nats:2.10.22, nats-box | `infra/nats/nats.conf` (per-service users, least privilege); bootstrap creates contract streams/consumers idempotently |
-| `db` + `db-migrate` | supabase/postgres:15.8.1.020 | init SQL in `supabase/` (role passwords, JWT GUCs, `_realtime`, `wm_metrics`, ops heartbeat); `migrate.sh` applies `supabase/migrations` + `seed.sql`, tracked in `supabase_migrations.schema_migrations` |
+| `nats` + `nats-bootstrap` | nats:2.10.22, nats-box | `infra/nats/nats.conf` (per-service users, least privilege); bootstrap creates contract streams/consumers + notifier KV buckets (`WM_NOTIFIER_JOBS/LEASES/STATE`) idempotently; break-glass `ops` user for DLQ replay ([runbook](../../docs/runbooks/dlq-replay.md)) |
+| `db` + `db-migrate` | supabase/postgres:15.8.1.020 | init SQL in `supabase/` (role passwords, JWT GUCs, `_realtime`, `wm_metrics` login password only — heartbeat/grants live in migrations); `migrate.sh` applies `supabase/migrations` + `seed.sql`, tracked in `supabase_migrations.schema_migrations` |
 | `auth`, `rest`, `realtime`, `storage`, `meta`, `studio`, `kong`, `mailpit` | pinned Supabase images | GoTrue: signup disabled, 15-min JWT, refresh rotation, TOTP MFA; storage = local file backend (`STORAGE_BACKEND=s3` + `--profile objstore` for MinIO) |
 | `mediamtx` + `dvr-xmeye` / `dvr-dahua` | mediamtx 1.9.3-ffmpeg + `dvr-sim` | see below |
 | `stream-gateway`, `vision-worker`, `ai-brain`, `gateway`, `notifier`, `web` | built from `services/*`, `apps/web` | `WM_*` env per contracts §0; NATS URL carries the per-service user |

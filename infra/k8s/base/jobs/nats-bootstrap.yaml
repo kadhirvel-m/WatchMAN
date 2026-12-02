@@ -1,4 +1,4 @@
-# Creates/updates JetStream streams and durable consumers (contracts §1). Argo CD runs it on
+# Creates/updates JetStream streams, durable consumers and the notifier KV buckets (contracts §1). Argo CD runs it on
 # every sync (hook) so stream config is declarative and idempotent.
 apiVersion: batch/v1
 kind: Job
@@ -30,11 +30,12 @@ spec:
           command: [sh, -c]
           args:
             - |
-              set -e; mkdir -p /work/streams /work/consumers
+              set -e; mkdir -p /work/streams /work/consumers /work/kv
               for f in /cm/*; do n=$(basename "$f")
                 case "$n" in
                   streams__*) cp "$f" "/work/streams/${n#streams__}";;
                   consumers__*) cp "$f" "/work/consumers/${n#consumers__}";;
+                  kv__*) cp "$f" "/work/kv/${n#kv__}";;
                   *) cp "$f" "/work/$n";;
                 esac
               done
@@ -56,7 +57,10 @@ spec:
             - { name: HOME, value: /tmp }
             # R9: one WM_CMD shard durable per stream-gateway replica; keep equal to the
             # stream-gateway StatefulSet replicas / WM_WORKER_COUNT (overlays patch all three).
-            - { name: WM_STREAM_GATEWAY_SHARDS, value: "2" }
+            - name: WM_STREAM_GATEWAY_SHARDS
+              valueFrom: { configMapKeyRef: { name: wm-common, key: WM_STREAM_GATEWAY_SHARDS } }
+            # TTL of KV WM_NOTIFIER_LEASES; keep equal to the notifier WM_JOB_LEASE_TTL (60s).
+            - { name: WM_NOTIFIER_LEASE_TTL_S, value: "60" }
           resources:
             requests: { cpu: 10m, memory: 32Mi }
             limits: { cpu: 200m, memory: 128Mi }

@@ -6,7 +6,7 @@ Generates (commit the output; CI fails if it is stale: `make obs-gen && git diff
   infra/observability/grafana/dashboards/*.json            provisioned dashboards
   infra/k8s/base/generated/prometheusrules.yaml            PrometheusRule CRs (kube-prometheus-stack)
   infra/k8s/base/generated/grafana-dashboards.yaml         dashboard ConfigMaps (grafana sidecar)
-  infra/k8s/base/generated/nats-bootstrap.yaml             ConfigMap with infra/nats stream/consumer JSON
+  infra/k8s/base/generated/nats-bootstrap.yaml             ConfigMap with infra/nats stream/consumer/KV JSON
   infra/k8s/base/generated/supabase-db-init.yaml           ConfigMap with infra/compose/supabase/*.sql init scripts
 
 Metric names are the WatchMAN metrics contract (infra/observability/README.md); change
@@ -548,6 +548,8 @@ def k8s_nats_bootstrap() -> dict:
         data[f"streams__{f.name}"] = f.read_text()
     for f in sorted([*(nats / "consumers").glob("*.json"), *(nats / "consumers").glob("*.json.tmpl")]):
         data[f"consumers__{f.name}"] = f.read_text()
+    for f in sorted([*(nats / "kv").glob("*.json"), *(nats / "kv").glob("*.json.tmpl")]):
+        data[f"kv__{f.name}"] = f.read_text()
     return {"apiVersion": "v1", "kind": "ConfigMap",
             "metadata": {"name": "nats-bootstrap", "namespace": "watchman", "labels": {"app.kubernetes.io/part-of": "watchman"}}, "data": data}
 

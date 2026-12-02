@@ -53,6 +53,9 @@ spec:
           env:
             - { name: WM_HTTP_ADDR, value: "0.0.0.0:8081" }
             - { name: WM_LOG_LEVEL, value: info }
+            # = TTL of KV WM_NOTIFIER_LEASES (nats-bootstrap WM_NOTIFIER_LEASE_TTL_S)
+            - { name: WM_JOB_LEASE_TTL, value: 60s }
+            - { name: WM_APNS_ENV, value: production }            # staging overlay: sandbox
             - name: OTEL_RESOURCE_ATTRIBUTES
               value: service.name=notifier,deployment.environment=$(WM_ENV)
           resources:

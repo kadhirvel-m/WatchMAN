@@ -21,22 +21,21 @@ x-hardening: &hardening
   logging: *logging
   security_opt: ["no-new-privileges:true"]
 
+# Env names follow each service's README config table (contracts §0/§1.1). Shared values
+# only; per-service secrets/config are set on the service below.
 x-wm-common-env: &wm-env
   WM_ENV: ${WM_ENV:-dev}
-  WM_ENVIRONMENT: ${WM_ENV:-dev}
+  WM_ENVIRONMENT: ${WM_ENV:-dev}            # stream-gateway reads WM_ENVIRONMENT
   WM_LOG_LEVEL: ${WM_LOG_LEVEL:-info}
   WM_SUPABASE_URL: http://kong:8000
   WM_SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
-  WM_JWT_SECRET: ${JWT_SECRET}
   WM_DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@db:5432/postgres?sslmode=disable
   WM_OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
   OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
-  WM_INTERNAL_TOKEN: ${WM_INTERNAL_TOKEN}
-  WM_INTERNAL_API_TOKEN: ${WM_INTERNAL_TOKEN}
-  WM_MEDIA_FETCH_TOKEN: ${WM_MEDIA_FETCH_TOKEN:-${WM_INTERNAL_TOKEN}}   # R4 gateway media endpoint (gateway + ai-brain)
-  WM_STREAM_GATEWAY_URL: http://stream-gateway:8090
-  WM_AI_BRAIN_URL: http://ai-brain:8070
-  WM_GATEWAY_URL: http://gateway:8080
+  # R5 / contracts §1.1: one internal bearer (>= 32 chars) for every internal HTTP API.
+  WM_INTERNAL_API_TOKEN: ${WM_INTERNAL_API_TOKEN}
+  # R9: stream-gateway shard count (= stream-gateway WM_WORKER_COUNT = bootstrap WM_STREAM_GATEWAY_SHARDS)
+  WM_STREAM_GATEWAY_SHARDS: "1"
   TZ: UTC
 
 services:
@@ -54,6 +53,7 @@ services:
       NATS_STREAM_GATEWAY_PASSWORD: ${NATS_STREAM_GATEWAY_PASSWORD}
       NATS_VISION_WORKER_PASSWORD: ${NATS_VISION_WORKER_PASSWORD}
       NATS_AI_BRAIN_PASSWORD: ${NATS_AI_BRAIN_PASSWORD}
+      NATS_OPS_PASSWORD: ${NATS_OPS_PASSWORD}       # DLQ replay credential (docs/runbooks/dlq-replay.md)
     volumes:
       - ../nats/nats.conf:/etc/nats/nats.conf:ro
       - nats-data:/data
@@ -75,6 +75,7 @@ services:
       NATS_PASSWORD: ${NATS_ADMIN_PASSWORD}
       WM_NATS_REPLICAS: "1"
       WM_STREAM_GATEWAY_SHARDS: "1"   # = stream-gateway WM_WORKER_COUNT (R9)
+      WM_NOTIFIER_LEASE_TTL_S: "60"   # = notifier WM_JOB_LEASE_TTL (KV WM_NOTIFIER_LEASES TTL)
       BOOTSTRAP_DIR: /bootstrap
     volumes:
       - ../nats:/bootstrap:ro
@@ -109,6 +110,7 @@ services:
       POSTGRES_DB: postgres
       JWT_SECRET: ${JWT_SECRET}
       JWT_EXP: ${JWT_EXPIRY:-900}
+      WM_METRICS_PASSWORD: ${WM_METRICS_PASSWORD}   # read by 99-watchman.sql (postgres-exporter role)
     volumes:
       - db-data:/var/lib/postgresql/data
       - ./supabase/realtime.sql:/docker-entrypoint-initdb.d/migrations/99-realtime.sql:ro
@@ -319,7 +321,7 @@ services:
     <<: *hardening
     image: quay.io/prometheuscommunity/postgres-exporter:v0.16.0
     environment:
-      DATA_SOURCE_NAME: postgresql://wm_metrics:${POSTGRES_PASSWORD}@db:5432/postgres?sslmode=disable
+      DATA_SOURCE_NAME: postgresql://wm_metrics:${WM_METRICS_PASSWORD}@db:5432/postgres?sslmode=disable
     depends_on:
       db: { condition: service_healthy }
 
@@ -368,10 +370,12 @@ services:
       <<: *wm-env
       WM_HTTP_ADDR: 0.0.0.0:8090
       WM_NATS_URL: nats://stream-gateway:${NATS_STREAM_GATEWAY_PASSWORD}@nats:4222
-      WM_CREDENTIALS_KEY: ${WM_CREDENTIALS_KEY}
-      WM_SEGMENT_DIR: /var/lib/wm/segments
+      WM_SECRETS_KEK: ${WM_SECRETS_KEK}          # pgcrypto secret backend KEK (>= 32 chars)
+      WM_WORKER_INDEX: "0"
+      WM_WORKER_COUNT: "1"                       # = WM_STREAM_GATEWAY_SHARDS
+      WM_DATA_DIR: /var/lib/wm
       WM_CAMERA_QUOTA_MB: "512"
-    volumes: [segments:/var/lib/wm/segments]
+    volumes: [segments:/var/lib/wm]
     depends_on:
       nats-bootstrap: { condition: service_completed_successfully }
       db-migrate: { condition: service_completed_successfully }
@@ -379,16 +383,23 @@ services:
 
   vision-worker:
     <<: *hardening
-    build: { context: ../../services/vision-worker }
+    build: { context: ../.., dockerfile: services/vision-worker/Dockerfile.cpu }   # GPU: docker-compose.gpu.yml
     image: watchman/vision-worker:dev
     environment:
       <<: *wm-env
       WM_NATS_URL: nats://vision-worker:${NATS_VISION_WORKER_PASSWORD}@nats:4222
       WM_LOG_LEVEL: INFO
-      WM_DEVICE: ${WM_DEVICE:-cpu}
+      WM_ONNX_PROVIDERS: ${WM_ONNX_PROVIDERS:-CPUExecutionProvider}
+      WM_STREAM_GATEWAY_URL: http://stream-gateway:8090
+      WM_AI_BRAIN_URL: http://ai-brain:8070
+      WM_FACE_TEMPLATE_KEYS: ${WM_FACE_TEMPLATE_KEYS}
       WM_WORKER_INDEX: "0"
       WM_WORKER_COUNT: "1"
       WM_METRICS_PORT: "9100"
+      WM_SPOOL_DIR: /var/lib/wm/spool
+      WM_STATE_DIR: /var/lib/wm/state
+      WM_TRT_CACHE_DIR: /var/lib/wm/trt-cache
+    volumes: [vision-state:/var/lib/wm]
     depends_on:
       nats-bootstrap: { condition: service_completed_successfully }
       stream-gateway: { condition: service_started }
@@ -399,14 +410,21 @@ services:
     image: watchman/ai-brain:dev
     environment:
       <<: *wm-env
-      WM_HTTP_ADDR: 0.0.0.0:8070
+      WM_HTTP_PORT: "8070"
       WM_NATS_URL: nats://ai-brain:${NATS_AI_BRAIN_PASSWORD}@nats:4222
-      WM_AI_DEFAULT_PROVIDER: ${WM_AI_DEFAULT_PROVIDER:-stub}
+      WM_GATEWAY_URL: http://gateway:8080
+      WM_JWT_SECRET: ${JWT_SECRET}
+      WM_ADMIN_API_TOKEN: ${WM_ADMIN_API_TOKEN}
+      WM_API_KEY_PEPPER: ${WM_API_KEY_PEPPER}    # shared with gateway (api_keys.key_hash)
+      WM_MEDIA_FETCH_TOKEN: ${WM_MEDIA_FETCH_TOKEN}   # R4 gateway media endpoint
       WM_ENABLE_FAKE_PROVIDER: "true"
+      WM_RATE_LIMIT_BACKEND: nats                # shared per-user limits in KV WM_RATELIMIT (bootstrap)
+      WM_RATE_LIMIT_KV_BUCKET: WM_RATELIMIT
       WM_VERTEX_PROJECT: ${WM_VERTEX_PROJECT:-}
-      WM_VERTEX_LOCATION: ${WM_VERTEX_LOCATION:-asia-south1}
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      WM_VERTEX_REGION: ${WM_VERTEX_REGION:-asia-south1}
+      WM_ANTHROPIC_API_KEY: ${WM_ANTHROPIC_API_KEY:-}
+      WM_OPENAI_API_KEY: ${WM_OPENAI_API_KEY:-}
+      WM_SARVAM_API_KEY: ${WM_SARVAM_API_KEY:-}
     depends_on:
       nats-bootstrap: { condition: service_completed_successfully }
       db-migrate: { condition: service_completed_successfully }
@@ -420,6 +438,19 @@ services:
       <<: *wm-env
       WM_HTTP_ADDR: 0.0.0.0:8080
       WM_NATS_URL: nats://gateway:${NATS_GATEWAY_PASSWORD}@nats:4222
+      WM_SUPABASE_JWT_SECRET: ${JWT_SECRET}
+      WM_API_KEY_PEPPER: ${WM_API_KEY_PEPPER}    # shared with ai-brain
+      WM_EVIDENCE_SIGNING_KEY: ${WM_EVIDENCE_SIGNING_KEY}
+      WM_MEDIA_FETCH_TOKEN: ${WM_MEDIA_FETCH_TOKEN}
+      WM_AI_BRAIN_URL: http://ai-brain:8070
+      # single shard in compose; k8s uses the per-shard template with {shard}
+      WM_STREAM_GATEWAY_URL: http://stream-gateway:8090
+      WM_STREAM_GATEWAY_REPLICAS: "1"            # gateway name for WM_STREAM_GATEWAY_SHARDS
+      WM_PUBLIC_BASE_URL: http://localhost:8080
+      WM_CORS_ORIGINS: http://localhost:3000
+      WM_RATE_LIMIT_BACKEND: nats                # shared token buckets in KV WM_RATELIMIT (bootstrap)
+      WM_RATE_LIMIT_KV_BUCKET: WM_RATELIMIT
+      WM_WHATSAPP_TOKEN: ${WM_WHATSAPP_TOKEN:-}
       WM_WHATSAPP_APP_SECRET: ${WM_WHATSAPP_APP_SECRET:-}
       WM_WHATSAPP_VERIFY_TOKEN: ${WM_WHATSAPP_VERIFY_TOKEN:-}
     depends_on:
@@ -435,8 +466,22 @@ services:
       <<: *wm-env
       WM_HTTP_ADDR: 0.0.0.0:8081
       WM_NATS_URL: nats://notifier:${NATS_NOTIFIER_PASSWORD}@nats:4222
+      WM_JOB_LEASE_TTL: 60s                      # = nats-bootstrap WM_NOTIFIER_LEASE_TTL_S
+      WM_OPS_ONCALL_PHONES: ${WM_OPS_ONCALL_PHONES:-}   # Alertmanager -> /internal/v1/ops-alerts (R8)
+      WM_MEDIA_ALLOWED_HOSTS: kong
       WM_WHATSAPP_PHONE_NUMBER_ID: ${WM_WHATSAPP_PHONE_NUMBER_ID:-}
-      WM_WHATSAPP_ACCESS_TOKEN: ${WM_WHATSAPP_ACCESS_TOKEN:-}
+      WM_WHATSAPP_TOKEN: ${WM_WHATSAPP_TOKEN:-}
+      WM_SMS_PROVIDER: ${WM_SMS_PROVIDER:-log}
+      WM_VOICE_PROVIDER: ${WM_VOICE_PROVIDER:-log}
+      WM_PUSH_PROVIDER: ${WM_PUSH_PROVIDER:-none}
+      WM_APNS_KEY_P8: ${WM_APNS_KEY_P8:-}          # APNs token auth (platform=apns); empty = disabled
+      WM_APNS_KEY_ID: ${WM_APNS_KEY_ID:-}
+      WM_APNS_TEAM_ID: ${WM_APNS_TEAM_ID:-}
+      WM_APNS_TOPIC: ${WM_APNS_TOPIC:-}
+      WM_APNS_ENV: ${WM_APNS_ENV:-sandbox}         # production | sandbox
+      WM_VAPID_PRIVATE_KEY: ${WM_VAPID_PRIVATE_KEY:-}   # Web Push (platform=webpush); empty = disabled
+      WM_VAPID_PUBLIC_KEY: ${WM_VAPID_PUBLIC_KEY:-}
+      WM_VAPID_SUBJECT: ${WM_VAPID_SUBJECT:-mailto:ops@watchman.local}
     depends_on:
       nats-bootstrap: { condition: service_completed_successfully }
       db-migrate: { condition: service_completed_successfully }
@@ -444,14 +489,18 @@ services:
 
   web:
     <<: *hardening
-    build: { context: ../../apps/web }
+    build:
+      context: ../../apps/web
+      args:                                      # NEXT_PUBLIC_* are inlined at build time
+        NEXT_PUBLIC_SUPABASE_URL: ${API_EXTERNAL_URL}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${ANON_KEY}
+        NEXT_PUBLIC_WM_APP_URL: ${SITE_URL}
+        NEXT_PUBLIC_WM_VAPID_PUBLIC_KEY: ${WM_VAPID_PUBLIC_KEY:-}   # = notifier WM_VAPID_PUBLIC_KEY
     image: watchman/web:dev
     environment:
-      NEXT_PUBLIC_SUPABASE_URL: ${API_EXTERNAL_URL}
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${ANON_KEY}
-      NEXT_PUBLIC_API_BASE_URL: http://localhost:8080/api/v1
       WM_GATEWAY_URL: http://gateway:8080
       WM_LOG_LEVEL: ${WM_LOG_LEVEL:-info}
+      NEXT_PUBLIC_WM_VAPID_PUBLIC_KEY: ${WM_VAPID_PUBLIC_KEY:-}
     depends_on: [gateway, kong]
     ports: ["127.0.0.1:3000:3000"]
 
@@ -474,12 +523,15 @@ services:
     <<: *hardening
     image: prom/alertmanager:v0.27.0
     command: ["--config.file=/etc/alertmanager/alertmanager.yml", "--storage.path=/alertmanager"]
+    # Webhook receiver oncall-page -> notifier POST /internal/v1/ops-alerts with
+    # Authorization: Bearer $WM_INTERNAL_API_TOKEN (credentials_file written at start, tmpfs).
     environment:
-      WM_INTERNAL_TOKEN: ${WM_INTERNAL_TOKEN}
+      WM_INTERNAL_API_TOKEN: ${WM_INTERNAL_API_TOKEN}
+    tmpfs: ["/etc/alertmanager/secrets:mode=0700,uid=65534"]
     entrypoint:
       - /bin/sh
       - -c
-      - mkdir -p /etc/alertmanager/secrets && printf '%s' "$$WM_INTERNAL_TOKEN" > /etc/alertmanager/secrets/internal_token && exec /bin/alertmanager "$$@"
+      - umask 077 && printf '%s' "$$WM_INTERNAL_API_TOKEN" > /etc/alertmanager/secrets/internal_token && exec /bin/alertmanager "$$@"
       - --
     volumes:
       - ../observability/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
@@ -543,6 +595,7 @@ volumes:
   storage-data:
   minio-data:
   segments:
+  vision-state:
   prometheus-data:
   loki-data:
   tempo-data:

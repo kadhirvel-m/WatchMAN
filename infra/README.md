@@ -32,7 +32,7 @@ Everything needed to run WatchMAN on a laptop, in the office k3s cluster, and at
 | P02 office power failure | NUT upsmon/upssched, early GPU shed, graceful drain script (NATS lame-duck, Postgres checkpoint), auto restart; JetStream durable consumers resume | shellcheck; runbook power-cut drill |
 | P03 database down | JetStream 7-day buffers, readiness gating, WAL-G PITR, nightly restore test | promtool RPO test; `restore-verify.sh` |
 | P04 NATS down | producer spool PVCs (vision-worker/stream-gateway), `ProducerSpoolActive` alert | rule check |
-| P05 cross-tenant | default-deny NetworkPolicies, per-service NATS subject permissions, per-service DB roles, CI asserts RLS on every table | `infra/k8s/tests` (default-deny/PSS), nats permission test (manual, see below), ci-supabase |
+| P05 cross-tenant | default-deny NetworkPolicies, per-service NATS subject permissions, per-service DB roles, CI asserts RLS on every table | `infra/k8s/tests` (default-deny/PSS), `infra/nats/test.sh` (per-service subject permissions, KV isolation, `ops` DLQ user; `NATS_SERVER_BIN`/`NATS_BIN` override binaries), ci-supabase |
 | P07 brute force | Cloudflare login rate limit, Turnstile, geo challenge | terraform validate |
 | P12 secrets leak | gitleaks (full history), SealedSecrets + SOPS/age, `.gitignore`, rotation runbook | security.yml |
 | V02/V03 DVR lockout / session limit | fake DVRs reproduce both (dvr-sim) for stream-gateway integration tests | `infra/compose/dvr-sim/test_dvr_sim.py` (`test_V02_*`, `test_V03_*`) |

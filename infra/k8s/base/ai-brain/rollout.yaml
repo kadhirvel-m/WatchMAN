@@ -69,7 +69,10 @@ spec:
             - configMapRef: { name: wm-common }
             - secretRef: { name: wm-ai-brain-env }
           env:
-            - { name: WM_HTTP_ADDR, value: "0.0.0.0:8070" }
+            - { name: WM_HTTP_PORT, value: "8070" }
+            - { name: WM_RATE_LIMIT_BACKEND, value: nats }        # KV WM_RATELIMIT (nats-bootstrap)
+            - { name: WM_RATE_LIMIT_KV_BUCKET, value: WM_RATELIMIT }
+            - { name: WM_GOOGLE_APPLICATION_CREDENTIALS, value: /var/run/secrets/gcp/key.json }
             - { name: WM_LOG_LEVEL, value: info }
             - name: OTEL_RESOURCE_ATTRIBUTES
               value: service.name=ai-brain,deployment.environment=$(WM_ENV)
@@ -99,9 +102,12 @@ spec:
             capabilities: { drop: [ALL] }
           volumeMounts:
             - { name: tmp, mountPath: /tmp }
+            - { name: gcp-sa, mountPath: /var/run/secrets/gcp, readOnly: true }
       volumes:
         - name: tmp
           emptyDir: { sizeLimit: 64Mi }
+        - name: gcp-sa                                   # SA ai-brain-vertex (terraform/gcp)
+          secret: { secretName: ai-brain-gcp-sa, defaultMode: 0400, optional: true }
 ---
 apiVersion: v1
 kind: Service

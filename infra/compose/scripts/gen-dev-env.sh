@@ -41,8 +41,15 @@ values = {
     "NATS_STREAM_GATEWAY_PASSWORD": rnd(),
     "NATS_VISION_WORKER_PASSWORD": rnd(),
     "NATS_AI_BRAIN_PASSWORD": rnd(),
-    "WM_INTERNAL_TOKEN": rnd(48),
-    "WM_CREDENTIALS_KEY": base64.b64encode(secrets.token_bytes(32)).decode(),
+    "NATS_OPS_PASSWORD": rnd(),
+    "WM_INTERNAL_API_TOKEN": rnd(48),
+    "WM_MEDIA_FETCH_TOKEN": rnd(48),
+    "WM_ADMIN_API_TOKEN": rnd(48),
+    "WM_API_KEY_PEPPER": rnd(48),
+    "WM_EVIDENCE_SIGNING_KEY": rnd(48),
+    "WM_SECRETS_KEK": rnd(48),
+    "WM_FACE_TEMPLATE_KEYS": json.dumps({"dev1": base64.b64encode(secrets.token_bytes(32)).decode()}, separators=(",", ":")),
+    "WM_METRICS_PASSWORD": rnd(),
     "DVR_PASSWORD": rnd(12),
 }
 lines = []

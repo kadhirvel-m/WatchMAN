@@ -17,15 +17,34 @@ patches:
   - target: { kind: HorizontalPodAutoscaler, name: gateway }
     patch: |-
       - { op: replace, path: /spec/minReplicas, value: 3 }
+  # Env patches are strategic merges keyed by env name (no index-based paths).
+  # Shard count: wm-common WM_STREAM_GATEWAY_SHARDS (= stream-gateway replicas, base 2) feeds
+  # stream-gateway WM_WORKER_COUNT, vision-worker and the nats-bootstrap Job.
   - target: { kind: StatefulSet, name: vision-worker }
     patch: |-
-      - { op: replace, path: /spec/replicas, value: 2 }
-      - { op: replace, path: /spec/template/spec/containers/0/env/3/value, value: "2" }
-      - { op: replace, path: /spec/template/spec/containers/0/env/9/value, value: "2" }   # WM_STREAM_GATEWAY_SHARDS
+      apiVersion: apps/v1
+      kind: StatefulSet
+      metadata: { name: vision-worker, namespace: watchman }
+      spec:
+        replicas: 2
+        template:
+          spec:
+            containers:
+              - name: vision-worker
+                env:
+                  - { name: WM_WORKER_COUNT, value: "2" }
   - target: { kind: Job, name: nats-bootstrap }
     patch: |-
-      - { op: replace, path: /spec/template/spec/containers/0/env/3/value, value: "3" }
-      - { op: replace, path: /spec/template/spec/containers/0/env/6/value, value: "2" }
+      apiVersion: batch/v1
+      kind: Job
+      metadata: { name: nats-bootstrap, namespace: watchman }
+      spec:
+        template:
+          spec:
+            containers:
+              - name: bootstrap
+                env:
+                  - { name: WM_NATS_REPLICAS, value: "3" }
 images:
   - { name: ghcr.io/watchman-ai/gateway, newTag: v0.0.0 }
   - { name: ghcr.io/watchman-ai/notifier, newTag: v0.0.0 }

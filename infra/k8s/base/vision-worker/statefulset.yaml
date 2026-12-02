@@ -52,19 +52,20 @@ spec:
             - secretRef: { name: wm-vision-worker-env }
           env:
             - { name: WM_LOG_LEVEL, value: INFO }
-            - { name: WM_DEVICE, value: cuda }
+            - { name: WM_ONNX_PROVIDERS, value: "TensorrtExecutionProvider,CUDAExecutionProvider,CPUExecutionProvider" }
             - name: WM_WORKER_INDEX
               valueFrom: { fieldRef: { fieldPath: "metadata.labels['apps.kubernetes.io/pod-index']" } }
             - { name: WM_WORKER_COUNT, value: "1" }   # keep equal to spec.replicas (overlays patch both)
             - { name: WM_METRICS_PORT, value: "9100" }
-            - { name: WM_MODEL_DIR, value: /models }
+            - { name: WM_MODELS_DIR, value: /models }
             - { name: WM_SPOOL_DIR, value: /var/lib/wm/spool }
+            - { name: WM_STATE_DIR, value: /var/lib/wm/state }
+            - { name: WM_TRT_CACHE_DIR, value: /var/lib/wm/trt-cache }
             - { name: NVIDIA_DRIVER_CAPABILITIES, value: "compute,utility,video" }
             - name: OTEL_RESOURCE_ATTRIBUTES
               value: service.name=vision-worker,deployment.environment=$(WM_ENV)
             # R9: reach stream-gateway-<fnv1a(camera_id) % N>.$(WM_STREAM_GATEWAY_HEADLESS):8090;
-            # keep equal to the stream-gateway replicas (overlays patch it).
-            - { name: WM_STREAM_GATEWAY_SHARDS, value: "2" }
+            # N = WM_STREAM_GATEWAY_SHARDS from ConfigMap wm-common (envFrom).
           resources:
             requests: { cpu: "2", memory: 8Gi, nvidia.com/gpu: 1 }
             limits: { cpu: "6", memory: 16Gi, nvidia.com/gpu: 1 }

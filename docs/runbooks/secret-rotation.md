@@ -11,10 +11,14 @@ use in audit logs, staff departure. Emergency rotation = SEV2 (SEV1 if actively 
 | Supabase JWT secret (+ anon/service keys) | `supabase-jwt`, `wm-*-env` | 180 d / on leak | new secret → regenerate keys → seal → rolling restart all; invalidates sessions (users re-login) |
 | Service DB passwords (`wm_gateway`, …) | `wm-*-env` | 90 d | `ALTER ROLE ... PASSWORD` with overlap: create new role password, update secret, restart, verify |
 | NATS user passwords | `nats-users`, `wm-*-env` | 90 d | update both secrets; NATS reloads auth on config reload (`nats-server --signal reload`) |
+| NATS `ops` (DLQ replay) password | `nats-users` (`NATS_OPS_PASSWORD`) | after each use / 90 d | break-glass only ([dlq-replay.md](dlq-replay.md)); not in any `wm-*-env` |
+| Internal API token `WM_INTERNAL_API_TOKEN` | every `wm-*-env` + `alertmanager-wm-internal-token/token` | 90 d | same value everywhere (>= 32 chars); seal all, restart services, then Alertmanager (ops-alerts bearer) |
+| `WM_MEDIA_FETCH_TOKEN`, `WM_API_KEY_PEPPER` | `wm-gateway-env` + `wm-ai-brain-env` | 180 d / on leak | identical in both; pepper rotation invalidates all tenant API keys (re-issue) |
+| `WM_FACE_TEMPLATE_KEYS` | `wm-vision-worker-env` | yearly | add new `key_id` first, re-encrypt templates, then drop the old id |
 | WhatsApp system-user token | `wm-notifier-env` | 60 d | Meta Business Manager → generate → seal → restart notifier |
 | WhatsApp app secret (webhook HMAC) | `wm-gateway-env` | 180 d | rotate in Meta app; gateway accepts old+new during a 10-min overlap |
 | AI provider keys (Anthropic/OpenAI/Azure/Sarvam) | `wm-ai-brain-env` | 90 d | provider console → seal → restart |
-| GCP SA key `ai-brain-vertex` | `wm-ai-brain-env` | 90 d | `gcloud iam service-accounts keys create` → seal → restart → delete old key |
+| GCP SA key `ai-brain-vertex` | `ai-brain-gcp-sa` | 90 d | `gcloud iam service-accounts keys create` → seal → restart → delete old key |
 | WAL-G GCS key + libsodium key | `walg-gcs`, `supabase-db-env` | key 90 d; libsodium **never** without a new full backup | new SA key; libsodium change requires immediate `backup-push` and keeping the old key until old backups expire |
 | Cloudflare tunnel token | `cloudflared-tunnel` | on leak | `terraform taint random_id.tunnel_secret` → apply → seal → restart cloudflared |
 | Cloudflare/Supabase API tokens (CI) | GitHub environment secrets | 90 d | dashboard → update environment secret |

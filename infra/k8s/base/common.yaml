@@ -13,6 +13,11 @@ data:
   OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.monitoring.svc.cluster.local:4317
   WM_STREAM_GATEWAY_URL: http://stream-gateway.watchman.svc.cluster.local:8090
   WM_STREAM_GATEWAY_HEADLESS: stream-gateway-headless.watchman.svc.cluster.local
+  # R9 single source for the stream-gateway shard count: read by vision-worker, the
+  # stream-gateway WM_WORKER_COUNT and the nats-bootstrap Job (configMapKeyRef). MUST equal
+  # the stream-gateway StatefulSet replicas (overlays patch both; infra/k8s/tests checks it).
+  WM_STREAM_GATEWAY_SHARDS: "2"
+  WM_STREAM_GATEWAY_REPLICAS: "2"   # same value; the gateway's name for the shard count
   WM_AI_BRAIN_URL: http://ai-brain.watchman.svc.cluster.local:8070
   WM_GATEWAY_URL: http://gateway.watchman.svc.cluster.local:8080
   TZ: UTC

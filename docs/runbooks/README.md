@@ -11,6 +11,7 @@ Diagnose → Recover → Verify → Communicate → Follow up**. Severity defini
 | [power-cut.md](power-cut.md) | UPS on battery, graceful shutdown, restart | P02 |
 | [db-restore-pitr.md](db-restore-pitr.md) | Postgres down/corrupt, point-in-time restore | P03 |
 | [nats-rebuild.md](nats-rebuild.md) | JetStream unhealthy, lag, DLQ, rebuild streams | P03, P04, A06 |
+| [dlq-replay.md](dlq-replay.md) | inspect/replay WM_DLQ, `ops` NATS credential | A06, P04, N01 |
 | [gpu-node-failure.md](gpu-node-failure.md) | GPU/driver/XID failure, OOM, overflow pool | A07 |
 | [ai-provider-outage.md](ai-provider-outage.md) | LLM/VLM provider down, cost runaway | A01, A02 |
 | [whatsapp-number-ban.md](whatsapp-number-ban.md) | WhatsApp failures, quality drop, ban | N01, N02 |

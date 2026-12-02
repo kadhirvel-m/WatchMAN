@@ -50,8 +50,11 @@ alertmanager:
         email_configs: [{ to: ops@watchman.example.in, from: alerts@watchman.example.in, smarthost: "smtp-relay.gmail.com:587", send_resolved: true }]
       - name: oncall-page
         webhook_configs:
+          # notifier POST /internal/v1/ops-alerts (contracts §4.3): Bearer = WM_INTERNAL_API_TOKEN,
+          # 503 when no on-call was reached -> Alertmanager retries.
           - url: http://notifier.watchman.svc.cluster.local:8081/internal/v1/ops-alerts
             send_resolved: true
+            max_alerts: 20
             http_config: { authorization: { type: Bearer, credentials_file: /etc/alertmanager/secrets/alertmanager-wm-internal-token/token } }
         email_configs: [{ to: oncall@watchman.example.in, from: alerts@watchman.example.in, smarthost: "smtp-relay.gmail.com:587", send_resolved: true }]
       # Dead man's switch: the always-firing Watchdog alert pings the external Cloudflare

@@ -14,7 +14,7 @@ with SMS/voice fallback working; SEV3 YELLOW.
    `131031` account locked, `368` temporarily blocked for policy violations).
 3. If the product number is restricted: switch notifier to the **standby number** (pre-registered,
    templates pre-approved, warmed with low volume): update `WM_WHATSAPP_PHONE_NUMBER_ID` /
-   `WM_WHATSAPP_ACCESS_TOKEN` in the sealed secret ([secret-rotation.md](secret-rotation.md)), sync,
+   `WM_WHATSAPP_TOKEN` in the sealed secret ([secret-rotation.md](secret-rotation.md)), sync,
    restart notifier. The watchdog uses a third number and is unaffected.
 
 ## Quality drop (YELLOW/RED)

@@ -472,17 +472,18 @@ Channel partners / resellers (white-label). Commission in basis points (2000 = 2
 | `id` | uuid | no | gen_random_uuid() | PK |
 | `scope` | text | no |  |  |
 | `tenant_id` | uuid | yes |  | FK→tenants |
-| `site_id` | uuid | yes |  | FK→sites |
+| `site_id` | uuid | yes |  | FK→sites,FK→cameras |
 | `action` | emergency_action | no |  |  |
 | `reason` | text | no |  |  |
 | `actor_id` | uuid | yes |  | FK→profiles |
 | `source` | text | no | 'web'::text |  |
 | `started_at` | timestamp with time zone | no | now() |  |
 | `expires_at` | timestamp with time zone | no |  |  |
-| `ended_at` | timestamp with time zone | yes |  |  |
+| `ended_at` | timestamp with time zone | yes |  | Set by the end action of cmd.emergency (unmute / resume_analysis / end_force_escalate / lift_lockdown / end_panic) or by the expiry sweeper; null = active until expires_at. |
 | `ended_by` | uuid | yes |  | FK→profiles |
 | `created_at` | timestamp with time zone | no | now() |  |
 | `updated_at` | timestamp with time zone | no | now() |  |
+| `camera_id` | uuid | yes |  | FK→cameras Set only for scope = camera (site_id is then the camera's site). cmd.emergency scope {type:"camera", tenant_id, site_id, camera_id}. |
 
 ### `erp_records`
 
@@ -836,6 +837,7 @@ Detected events, monthly range partitions on started_at. Idempotent upsert key: 
 | `created_at` | timestamp with time zone | no | now() |  |
 | `updated_at` | timestamp with time zone | no | now() |  |
 | `deleted_at` | timestamp with time zone | yes |  |  |
+| `min_push_severity` | severity | no | 'info'::severity | Mobile/web push is sent only for alerts with severity >= this value (contracts §4.1 notification-settings). Other channels ignore it; quiet hours still apply (critical passthrough). |
 
 ### `notifications_inbox`
 
@@ -1052,6 +1054,17 @@ R6: device push targets. token = Expo push token, FCM registration token, APNs d
 | `updated_at` | timestamp with time zone | no | now() |  |
 | `deleted_at` | timestamp with time zone | yes |  |  |
 
+### `rule_aliases`
+
+Legacy / alternative rule ids folded into a canonical rule_definitions id on write (events, rule_configs). The original id is kept in events.attributes.source_rule_id.
+
+| column | type | null | default | notes |
+|---|---|---|---|---|
+| `alias` | text | no |  | PK |
+| `rule_id` | text | no |  | FK→rule_definitions |
+| `note` | text | yes |  |  |
+| `created_at` | timestamp with time zone | no | now() |  |
+
 ### `rule_configs`
 
 | column | type | null | default | notes |
@@ -1104,6 +1117,7 @@ R6: device push targets. token = Expo push token, FCM registration token, APNs d
 | `version` | integer | no | 1 |  |
 | `created_at` | timestamp with time zone | no | now() |  |
 | `updated_at` | timestamp with time zone | no | now() |  |
+| `internal` | boolean | no | false | Platform-internal rule (e.g. raw ANPR sightings logistics.gate.plate_seen): produced/consumed by services, never offered in the tenant rule picker and never raises an alert by itself. |
 
 ### `schedules`
 
@@ -1434,12 +1448,14 @@ Customer organisations. status drives P11 (grace -> read_only -> paused); data i
 | `public.reveal_phone(p_kind text, p_id uuid)` | text | definer | authenticated, service_role |
 | `public.search_events(p_tenant_id uuid, p_query extensions.vector, p_limit integer, p_from timestamp with time zone, p_to timestamp with time zone, p_site_ids uuid[], p_camera_ids uuid[], p_min_similarity real)` | TABLE(event_id uuid, event_started_at timestamp with time zone, site_id uuid, camera_id uuid, rule_id text, caption text, similarity real) | invoker | authenticated, service_role |
 | `public.vision_staff_face_templates(p_tenant_id uuid)` | TABLE(staff_id uuid, embedding text, consent_active boolean, template_id uuid, model text, key_id text, nonce text, algo text, encrypted boolean, quality_score real, enrolled_at timestamp with time zone) | definer | service_role |
-| `wm.active_emergencies(p_tenant_id uuid, p_site_id uuid)` | SETOF emergency_states | definer | service_role |
+| `wm.active_emergencies(p_tenant_id uuid, p_site_id uuid, p_camera_id uuid)` | SETOF emergency_states | definer | service_role |
 | `wm.add_updated_at_trigger(p_table regclass)` | void | invoker |  |
 | `wm.ai_spend_today_paise(p_tenant_id uuid)` | numeric | definer | service_role |
 | `wm.apply_retention(p_now timestamp with time zone, p_batch integer)` | TABLE(tenant_id uuid, data_class text, affected bigint) | definer | service_role |
+| `wm.can_access_survey_object(p_perm text, p_name text, p_write boolean)` | boolean | definer | authenticated, service_role |
 | `wm.can_read_assistant_object(p_name text)` | boolean | definer | authenticated, service_role |
 | `wm.can_read_tenant_site_path(p_perm text, p_name text)` | boolean | definer | authenticated, service_role |
+| `wm.canonical_rule_id(p_rule_id text)` | text | definer | authenticated, service_role |
 | `wm.dealers_with(p_perm text)` | uuid[] | definer | authenticated, service_role |
 | `wm.drop_old_partitions(p_parent regclass, p_keep_months integer)` | integer | definer | service_role |
 | `wm.ensure_monthly_partitions(p_parent regclass, p_months_back integer, p_months_ahead integer)` | integer | definer | service_role |
@@ -1490,6 +1506,7 @@ Customer organisations. status drives P11 (grace -> read_only -> paused); data i
 * `exports` (private, max 500 MiB): text/csv, application/pdf, application/zip, application/json, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
 * `imports` (private, max 50 MiB): text/csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel, application/json
 * `snapshots` (private, max 5 MiB): image/jpeg, image/png, image/webp
+* `surveys` (private, max 5 MiB): image/jpeg, image/png, image/webp
 
 ## Realtime publication `supabase_realtime`
 

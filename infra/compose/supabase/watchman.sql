@@ -1,23 +1,15 @@
--- WatchMAN infra-level bootstrap (not schema; schema lives in supabase/migrations).
--- Least-privilege read-only role for postgres-exporter.
+-- WatchMAN infra-level DB init (NOT schema). Runs from docker-entrypoint-initdb.d
+-- (compose) / the supabase-db-init ConfigMap (k8s) on first cluster start, i.e.
+-- BEFORE supabase/migrations. Everything else (wm_ops.heartbeat, pg_cron job,
+-- GRANT pg_monitor, extensions) is owned by supabase/migrations
+-- (20261202000200_v1_1_schema.sql §9) so there is exactly one source of truth.
+--
+-- Only job here: make sure the postgres-exporter login role exists and carries the
+-- password from the environment (migrations never see secrets).
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'wm_metrics') THEN
     CREATE ROLE wm_metrics LOGIN;
   END IF;
 END $$;
-GRANT pg_monitor TO wm_metrics;
-\set pgpass `echo "$POSTGRES_PASSWORD"`
-ALTER ROLE wm_metrics WITH PASSWORD :'pgpass';
-CREATE EXTENSION IF NOT EXISTS vector;
-CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
-
--- Ops heartbeat: one row updated every minute by pg_cron. The nightly restore test reads it
--- to prove the restored database is within the 15-minute RPO (infra/k8s/images/postgres/restore-verify.sh).
-CREATE SCHEMA IF NOT EXISTS wm_ops;
-CREATE TABLE IF NOT EXISTS wm_ops.heartbeat (id int PRIMARY KEY DEFAULT 1 CHECK (id = 1), beat_at timestamptz NOT NULL);
-REVOKE ALL ON SCHEMA wm_ops FROM PUBLIC;
-GRANT USAGE ON SCHEMA wm_ops TO wm_metrics;
-GRANT SELECT ON wm_ops.heartbeat TO wm_metrics;
-CREATE EXTENSION IF NOT EXISTS pg_cron;
-SELECT cron.schedule('wm-ops-heartbeat', '* * * * *',
-  $$INSERT INTO wm_ops.heartbeat (id, beat_at) VALUES (1, now()) ON CONFLICT (id) DO UPDATE SET beat_at = excluded.beat_at$$);
+\set pgpass `echo "${WM_METRICS_PASSWORD:-$POSTGRES_PASSWORD}"`
+ALTER ROLE wm_metrics WITH LOGIN PASSWORD :'pgpass';
