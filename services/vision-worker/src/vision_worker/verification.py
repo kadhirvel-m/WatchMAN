@@ -18,6 +18,7 @@ Policy
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import time
 from dataclasses import dataclass
@@ -180,6 +181,13 @@ async def verify_candidate(
     except VerifierUnavailable as e:
         log.warning("verifier_unavailable", rule_id=cand.rule_id, severity=cand.severity.value, error=str(e))
         return _unavailable(cand, "verifier_unavailable", on_unavailable)
+    except asyncio.CancelledError:
+        raise
+    except Exception:
+        # Silent-failure hunt SF-05: an unexpected verifier bug must not drop a
+        # high/critical candidate (A01: unverified but delivered). Logged with traceback.
+        log.exception("verifier_crashed", rule_id=cand.rule_id, severity=cand.severity.value)
+        return _unavailable(cand, "verifier_error", on_unavailable)
     if res.status is VerificationStatus.UNVERIFIED:
         log.warning("all_verifiers_failed", rule_id=cand.rule_id, severity=cand.severity.value)
         return _unavailable(cand, res.reason or "all_verifiers_failed", on_unavailable, res.provider)

@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -41,6 +42,16 @@ func New(service, level string, w io.Writer) *slog.Logger {
 		if isSensitiveKey(a.Key) {
 			return slog.String(a.Key, "[REDACTED]")
 		}
+		if a.Value.Kind() == slog.KindString {
+			v := a.Value.String()
+			if isPhoneKey(a.Key) {
+				return slog.String(a.Key, MaskPhone(v))
+			}
+			if phoneRe.MatchString(v) {
+				// Provider errors and free text can echo recipients (contracts §0: last 4 only).
+				return slog.String(a.Key, ScrubPhones(v))
+			}
+		}
 		return a
 	}})
 	return slog.New(h).With("service", service)
@@ -54,6 +65,20 @@ func isSensitiveKey(k string) bool {
 		}
 	}
 	return false
+}
+
+func isPhoneKey(k string) bool {
+	k = strings.ToLower(k)
+	return strings.Contains(k, "phone") || strings.Contains(k, "msisdn") || k == "wa_id"
+}
+
+// phoneRe matches E.164-like numbers (+ and 10–15 digits, or a bare Indian
+// mobile number with country code).
+var phoneRe = regexp.MustCompile(`\+[1-9][0-9]{9,14}|\b91[6-9][0-9]{9}\b`)
+
+// ScrubPhones masks every phone-number-like sequence in s to its last 4 digits.
+func ScrubPhones(s string) string {
+	return phoneRe.ReplaceAllStringFunc(s, MaskPhone)
 }
 
 // MaskPhone masks an E.164 number to its last 4 digits (contracts §0).

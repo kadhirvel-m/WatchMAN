@@ -125,7 +125,10 @@ func (e *Engine) HandleRaise(ctx context.Context, raw []byte) error {
 	}
 	for _, r := range a.Recipients {
 		if r.PhoneE164 != "" {
-			_ = e.State.RememberPhone(ctx, r.UserID, r.PhoneE164)
+			if err := e.State.RememberPhone(ctx, r.UserID, r.PhoneE164); err != nil {
+				// SF-03: degrades session-window detection (falls back to templates), not delivery.
+				e.Log.WarnContext(ctx, "could not remember recipient phone", "alert_id", a.AlertID, "user_id", r.UserID, "err", err)
+			}
 		}
 	}
 	jobs := domain.PlanAlert(&a, e.now())
@@ -154,7 +157,9 @@ func (e *Engine) HandleAck(ctx context.Context, raw []byte) error {
 	}
 	if a.Via == "whatsapp" {
 		if p, ok, _ := e.State.PhoneOf(ctx, a.UserID); ok {
-			_ = e.State.TouchSession(ctx, p, a.At) // button replies open the 24 h window
+			if err := e.State.TouchSession(ctx, p, a.At); err != nil { // button replies open the 24 h window
+				e.Log.WarnContext(ctx, "could not record WhatsApp session window", "alert_id", a.AlertID, "err", err)
+			}
 		}
 	}
 	jobs, err := e.Jobs.List(ctx)

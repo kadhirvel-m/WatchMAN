@@ -1,5 +1,11 @@
 # Pending contract changes (apply at integration)
 
+> **Status: RESOLVED (2026-12-02).** Every item below has been folded into the contract of record,
+> [`contracts/README.md`](../../contracts/README.md) **v1.1** (decisions R1–R9 are logged in
+> [`contracts/RESOLUTIONS-v1.1.md`](../../contracts/RESOLUTIONS-v1.1.md)), the JSON schemas in `contracts/schemas/`,
+> `contracts/openapi.yaml`, `infra/nats` and `supabase/migrations`. This file is kept only as history; do not add new
+> items here — propose contract changes against `contracts/README.md` instead.
+
 ## From database
 - Gateway upserts events ON CONFLICT (id, started_at); clamp started_at to [received_at-30d, +5min] (no default partition).
 - alerts.dedupe_key unique per tenant; include cooldown bucket.

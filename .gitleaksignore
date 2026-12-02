@@ -1,0 +1,11 @@
+# Reviewed false positives (security audit 2026-12, docs/enterprise/security-audit-2026-12.md §Secrets).
+# All are test fixtures (fake keys generated for unit tests, RFC 8291 test vectors, a deliberately
+# malformed PEM) or the public API-key alphabet constant. Do NOT add real findings here — rotate instead.
+2beb00287d8ae807615fb3c8107f550bf02b11c4:services/notifier/internal/adapters/push/webpush_test.go:generic-api-key:40
+2beb00287d8ae807615fb3c8107f550bf02b11c4:services/notifier/internal/adapters/push/apns_test.go:private-key:169
+31a73fcc7b91eddb7093035402e32356eb127cad:services/gateway/internal/adapters/httpapi/v11_http_test.go:generic-api-key:382
+5f44c89e469ce0cff862241f0a1fb81b367136f9:services/gateway/internal/app/auth.go:generic-api-key:126
+5f44c89e469ce0cff862241f0a1fb81b367136f9:services/gateway/internal/app/features_test.go:generic-api-key:713
+8c8288f2fd373817c5d45d4c70f0208227ef3d2d:services/ai-brain/tests/test_api.py:generic-api-key:27
+8c8288f2fd373817c5d45d4c70f0208227ef3d2d:services/ai-brain/tests/test_api.py:generic-api-key:215
+8c8288f2fd373817c5d45d4c70f0208227ef3d2d:services/ai-brain/tests/conftest.py:generic-api-key:22

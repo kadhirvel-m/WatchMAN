@@ -71,7 +71,7 @@ spec:
           env:
             - { name: WM_HTTP_ADDR, value: "0.0.0.0:8080" }
             - { name: WM_LOG_LEVEL, value: info }
-            # live snapshots go to the owning shard: {shard} = fnv1a32(camera_id) % WM_STREAM_GATEWAY_REPLICAS
+            # live snapshots go to the owning shard: {shard} = fnv1a32(camera_id) % WM_STREAM_GATEWAY_SHARDS (wm-common; legacy alias WM_STREAM_GATEWAY_REPLICAS)
             # shared rate limiting across replicas (KV WM_RATELIMIT provisioned by nats-bootstrap)
             - { name: WM_RATE_LIMIT_BACKEND, value: nats }
             - { name: WM_RATE_LIMIT_KV_BUCKET, value: WM_RATELIMIT }

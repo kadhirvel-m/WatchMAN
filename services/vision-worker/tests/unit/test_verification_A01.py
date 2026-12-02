@@ -152,3 +152,20 @@ async def test_A01_http_verifier_malformed_and_timeout_are_unavailable():
         on_unavailable=None,
     )
     assert out.publish and out.result.status is VerificationStatus.UNVERIFIED
+
+
+class Crashes:
+    async def verify(self, event, frames, policy):
+        raise RuntimeError("bug in provider adapter")
+
+
+@pytest.mark.parametrize("sev", [Severity.HIGH, Severity.CRITICAL])
+async def test_A01_SF05_unexpected_verifier_crash_still_publishes_high(sev):
+    out = await kw(cand(sev), Crashes())
+    assert out.publish is True
+    assert out.result.status is VerificationStatus.UNVERIFIED and out.result.reason == "verifier_error"
+
+
+async def test_A01_SF05_unexpected_verifier_crash_medium_follows_policy():
+    assert (await kw(cand(Severity.MEDIUM), Crashes())).publish is False
+    assert (await kw(cand(Severity.MEDIUM), Crashes(), on_unavailable="publish")).publish is True

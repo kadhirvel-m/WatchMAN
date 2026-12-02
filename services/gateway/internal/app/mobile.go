@@ -635,11 +635,18 @@ func (a *App) AssistantVoice(ctx context.Context, v VoiceNote) (ports.AssistantR
 		return out, problem.Unavailable("assistant unavailable", err)
 	}
 	logx.From(ctx).InfoContext(ctx, "assistant voice query", "tenant_id", tenantID, "duration_s", v.DurationS, "bytes", len(v.Audio))
-	return a.signParts(ctx, res), nil
+	return a.signParts(ctx, tenantID, res), nil
 }
 
+// assistantBuckets are the only buckets assistant answers may reference.
+var assistantBuckets = map[string]bool{"clips": true, "snapshots": true, "assistant": true}
+
 // signParts turns ai-brain storage_key parts into short-lived signed URLs for clients.
-func (a *App) signParts(ctx context.Context, res ports.AssistantResponse) ports.AssistantResponse {
+// ai-brain output is model-influenced, so every key is re-validated at this
+// boundary (security audit SA-03): it must live in an assistant bucket under the
+// caller's tenant prefix, otherwise the part is dropped instead of signed with
+// the service role.
+func (a *App) signParts(ctx context.Context, tenantID string, res ports.AssistantResponse) ports.AssistantResponse {
 	if res.Parts == nil {
 		res.Parts = []map[string]any{}
 	}
@@ -652,8 +659,13 @@ func (a *App) signParts(ctx context.Context, res ports.AssistantResponse) ports.
 		if bucket == "" {
 			bucket = map[string]string{"video": "clips", "image": "snapshots", "audio": "assistant"}[fmt.Sprint(part["type"])]
 		}
-		if u, err := a.Signer.SignedURL(ctx, bucket, key, 15*time.Minute); err == nil {
+		if !assistantBuckets[bucket] || !strings.HasPrefix(strings.ToLower(key), strings.ToLower(tenantID)+"/") || strings.Contains(key, "..") {
+			logx.From(ctx).WarnContext(ctx, "assistant part references a foreign or invalid object; dropped", "tenant_id", tenantID, "bucket", bucket)
+			a.Metrics.AuthFailures.WithLabelValues("assistant_part_scope").Inc()
+		} else if u, err := a.Signer.SignedURL(ctx, bucket, key, 15*time.Minute); err == nil {
 			part["url"] = u
+		} else {
+			logx.From(ctx).WarnContext(ctx, "assistant part could not be signed", "tenant_id", tenantID, "bucket", bucket, "error", err)
 		}
 		delete(part, "storage_key")
 		delete(part, "storage_bucket")

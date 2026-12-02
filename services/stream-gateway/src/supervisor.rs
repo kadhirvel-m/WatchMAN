@@ -32,6 +32,12 @@ pub trait InputFactory: Send + Sync {
         q: StreamQuality,
         cfg: &Config,
     ) -> Result<InputSource, String>;
+
+    /// Whether inputs dial tenant-supplied network destinations and must pass
+    /// the SSRF guard (`dest_guard`). Test factories reading local files do not.
+    fn dials_network(&self) -> bool {
+        false
+    }
 }
 
 pub struct RtspInputFactory;
@@ -49,6 +55,10 @@ impl InputFactory for RtspInputFactory {
             transport: cam.transport,
             timeout: cfg.rtsp_timeout,
         })
+    }
+
+    fn dials_network(&self) -> bool {
+        true
     }
 }
 
@@ -101,6 +111,25 @@ pub struct SupervisorCtx {
 }
 
 impl SupervisorCtx {
+    /// Build the ffmpeg input for `q` and, for network inputs, enforce the
+    /// destination policy (SSRF guard, security audit SA-02) and pin the
+    /// resolved address.
+    async fn guarded_input(
+        &self,
+        cam: &CameraConfig,
+        q: StreamQuality,
+        cfg: &Config,
+    ) -> Result<InputSource, String> {
+        let input = self.inputs.input(cam, q, cfg)?;
+        if !self.inputs.dials_network() {
+            return Ok(input);
+        }
+        cfg.dest_policy.guard_input(input).await.inspect_err(|e| {
+            self.metrics.dest_blocked.inc();
+            tracing::warn!(error = %e, "camera destination refused by SSRF policy");
+        })
+    }
+
     fn decode_spec(&self, cam: &CameraConfig, level: u8) -> DecodeSpec {
         let fps = cam.analysis_fps.clamp(5, 15);
         DecodeSpec {
@@ -304,7 +333,7 @@ impl Supervisor {
     ) -> AttemptOutcome {
         let cfg = self.cfg.clone();
         let app = self.ctx.cfg.clone();
-        let sub_input = match self.ctx.inputs.input(&cfg, StreamQuality::Sub, &app) {
+        let sub_input = match self.ctx.guarded_input(&cfg, StreamQuality::Sub, &app).await {
             Ok(i) => i,
             Err(e) => {
                 return AttemptOutcome::Failed {
@@ -462,7 +491,7 @@ impl Supervisor {
                     }
                     if want_main && up && main_task.is_none() && now >= main_retry_at {
                         match self.ctx.sessions.try_acquire(&cfg) {
-                            Ok(permit) => match self.ctx.inputs.input(&cfg, StreamQuality::Main, &app) {
+                            Ok(permit) => match self.ctx.guarded_input(&cfg, StreamQuality::Main, &app).await {
                                 Ok(input) => {
                                     main_permit = permit;
                                     let spec = PipelineSpec {

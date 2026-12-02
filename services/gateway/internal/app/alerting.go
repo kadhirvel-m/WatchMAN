@@ -362,7 +362,11 @@ func (a *App) RaiseAlert(ctx context.Context, spec AlertSpec) (ports.Row, func(c
 		vars["count"] = fmt.Sprint(spec.CollapsedCount)
 	}
 	var ruleName *alerttext.I18n
-	if def, _ := a.ruleDefinition(ctx, spec.RuleID); def != nil {
+	def, derr := a.ruleDefinition(ctx, spec.RuleID)
+	if derr != nil {
+		a.Log.WarnContext(ctx, "rule definition lookup failed; alert text falls back to the rule id", "rule_id", spec.RuleID, "err", derr)
+	}
+	if def != nil {
 		if n := def.Map("name"); n != nil {
 			ruleName = &alerttext.I18n{En: fmt.Sprint(n["en"]), Ta: fmt.Sprint(n["ta"])}
 		}

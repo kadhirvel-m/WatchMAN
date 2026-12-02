@@ -269,7 +269,10 @@ async fn handle_clip_message(
         keepalive.cancel();
         match res {
             Ok(_) => {
-                let _ = msg.ack().await;
+                if let Err(e) = msg.ack().await {
+                    // SF-06: the clip is uploaded; a lost ack only means one idempotent redelivery.
+                    tracing::warn!(error = %e, "clip request ack failed; expect an idempotent redelivery");
+                }
             }
             Err(ClipError::InProgress) => {
                 // another delivery is being processed by us; drop this copy

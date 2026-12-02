@@ -79,8 +79,10 @@ Sharding (R9): this replica supervises only cameras with `fnv1a32(camera_id) % W
 | Variable | Default | Notes |
 |---|---|---|
 | `WM_INTERNAL_API_TOKEN` (or `WM_INTERNAL_TOKEN`) | **required** | At least 32 characters (R5) |
-| `WM_WORKER_INDEX` / `WM_WORKER_COUNT` | from pod hostname ordinal / `1` | Shard ownership (R9). `WM_WORKER_COUNT` must equal the StatefulSet replicas and the bootstrap `WM_STREAM_GATEWAY_SHARDS` |
+| `WM_WORKER_INDEX` / `WM_WORKER_COUNT` (alias `WM_STREAM_GATEWAY_SHARDS`) | from pod hostname ordinal / `1` | Shard ownership (R9). The shard count must equal the StatefulSet replicas and the NATS bootstrap `WM_STREAM_GATEWAY_SHARDS` (ConfigMap `wm-common`). Either name may be set; startup fails if both are set and disagree |
 | `WM_NATS_CLIP_CONSUMER` | `stream-gateway-clip-request` | Durable prefix; the shard durable is `<prefix>-<index>` |
+| `WM_DEST_DENY_CIDRS` | `10.42.0.0/16,10.43.0.0/16,10.10.10.0/24,10.10.30.0/24,10.10.99.0/24,10.199.0.0/16` | SSRF guard: camera/recorder destinations in these ranges (k3s pods/services, office server/staff/mgmt VLANs, WireGuard tunnel /32s) are refused. Loopback, link-local/metadata (`169.254.0.0/16`, `fe80::/10`, `fd00:ec2::254`), unspecified, multicast and broadcast are always refused. Every resolved address must pass; plain `rtsp://` is pinned to the checked IP (anti DNS-rebinding). Refusals count in `wm_sg_dest_blocked_total` |
+| `WM_DEST_ALLOW_CIDRS` | `10.200.0.0/16` | Overrides the deny list (WireGuard per-site routed ranges); never overrides the always-refused set |
 | `WM_NATS_AUTO_CREATE` | `false` | Dev only: create `WM_CMD`/`WM_CTRL` and the shard durable if missing |
 | `WM_HTTP_ADDR` | `0.0.0.0:8090` | |
 | `WM_CAMERA_SOURCE` | `postgres` | `postgres` or `file` |
@@ -89,7 +91,6 @@ Sharding (R9): this replica supervises only cameras with `fnv1a32(camera_id) % W
 | `WM_CAMERAS_FILE` | – | JSON array of camera configs (see `examples/cameras.example.json`) |
 | `WM_REGISTRY_REFRESH_SECS` | `300` | Safety-net full reload. Retries every 10 s until the first load succeeds |
 | `WM_NATS_URL`, `WM_NATS_CREDS_FILE`, `WM_NATS_TOKEN` | – | Without NATS, messages go to the spool only |
-| `WM_NATS_CLIP_CONSUMER` | `stream-gateway-clips` | Durable consumer name |
 | `WM_SUPABASE_URL`, `WM_SUPABASE_SERVICE_ROLE_KEY` | – | Clip upload. `https` is required in production. Without them, clips are written to `$WM_DATA_DIR/objects` |
 | `WM_STORAGE_BUCKET` | `clips` | |
 | `WM_DATA_DIR` | `/var/lib/wm-stream-gateway` | Holds the segment buffers, the spool and tmp files. Use a dedicated volume |

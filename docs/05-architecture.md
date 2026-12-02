@@ -1,5 +1,13 @@
 # 05 — System Architecture (central processing in the office)
 
+> **Superseded in part (Dec 2026).** This is the original MVP planning document and is kept as history. The built
+> platform follows [`docs/enterprise/00-blueprint.md`](enterprise/00-blueprint.md) and [`contracts/README.md`](../contracts/README.md).
+> Where they differ, the blueprint wins. In particular: the backend is **not** all Python/FastAPI — it is a Rust
+> stream-gateway, Python vision-worker and ai-brain, and Go gateway and notifier; the bus is **NATS JetStream** (no Redis
+> Streams); storage is **Supabase** (Postgres + pgvector, Auth, Storage with RLS) rather than standalone Postgres + MinIO;
+> production runs on **k3s with Argo CD** behind Cloudflare Tunnel; and the repository layout in §5 "Services (repo layout, to scaffold)" below is
+> replaced by `services/`, `apps/`, `supabase/`, `infra/`, `ml/` (see the root README).
+
 **Founder decision:** no AI box at customer sites. All processing runs on GPU servers in the WatchMAN office first, with Indian cloud as overflow later.
 
 ## 1. End-to-end flow

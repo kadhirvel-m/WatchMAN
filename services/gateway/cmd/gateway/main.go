@@ -29,6 +29,7 @@ import (
 	"github.com/watchman/gateway/internal/platform/envcfg"
 	"github.com/watchman/gateway/internal/platform/ids"
 	"github.com/watchman/gateway/internal/platform/logx"
+	"github.com/watchman/gateway/internal/platform/netguard"
 	"github.com/watchman/gateway/internal/platform/telemetry"
 	"github.com/watchman/gateway/internal/ports"
 )
@@ -110,6 +111,11 @@ func run() error {
 	})
 	a.IdP = idp
 	a.Prober = netprobe.New()
+	guard, err := netguard.New(cfg.DestDenyCIDRs, cfg.DestAllowCIDRs)
+	if err != nil {
+		return err
+	}
+	a.NetGuard = guard
 	if up, ok := signer.(ports.ObjectUploader); ok {
 		a.Uploader = up
 	} else if cfg.Env == "dev" {

@@ -9,6 +9,7 @@ pub mod camera;
 pub mod circuit;
 pub mod clips;
 pub mod config;
+pub mod dest_guard;
 pub mod disk;
 pub mod emergency;
 pub mod http;

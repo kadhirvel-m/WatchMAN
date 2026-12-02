@@ -2,14 +2,72 @@
 
 **AI video analytics for Indian jewellery shops and logistics companies. It runs on the CCTV cameras customers already have, processes video centrally in the WatchMAN office, and sends alerts on WhatsApp.**
 
-> Status: planning complete (Dec 2026). Next step is scaffolding the MVP code after the founder approves the plan.
+> Status (Dec 2026): enterprise platform code-complete and verified in CI-equivalent runs (see
+> [docs/enterprise/RELEASE-READINESS.md](docs/enterprise/RELEASE-READINESS.md)); go-live depends on the credentials,
+> hardware and reviews listed in its GO-LIVE checklist. WatchMAN is **not an ERP** — it integrates with the customer's
+> billing / logistics ERP, DVR/NVR and WhatsApp.
 > HQ: Tamil Nadu. Founder: solo, full-time, software, AI/CV and sales background. Budget: ₹10–50 lakh for the first 12 months.
 
 ## The idea in one paragraph
 
 Most Indian jewellery shops and logistics companies already have CCTV, but nobody watches it until something goes wrong. WatchMAN connects to the shop's existing DVR or NVR (no AI box at the customer site) and analyses the video on GPU servers in the WatchMAN office. It sends **verified alerts with a 10-second clip on WhatsApp, in Tamil and English**: a masked person at the door, a tray out too long, a customer left alone with jewellery, a truck stuck at the dock, smoke in the godown, or a parcel needed for a damage claim. The first two customers are the founder's own jewellery shop and logistics company.
 
-## Read in this order
+## Platform architecture
+
+Cameras stay on the customer's existing DVR/NVR. The **stream-gateway** in the WatchMAN office k3s cluster is the single
+owner of every RTSP connection (directly, or through an optional WireGuard connector); **vision-worker** pulls frames,
+runs GPU detection + rule packs and verifies candidates through the **ai-brain** multi-provider AI router; events flow over
+**NATS JetStream** to the **gateway** (system-of-record writes, alert policy, public API) and the **notifier** (WhatsApp /
+SMS / voice / push with escalation). **Supabase** (Postgres + pgvector, Auth, Storage, Realtime, RLS on every table) is
+the system of record. All ingress goes through Cloudflare Tunnel; nothing listens on a public port.
+
+```
+DVR/NVR --RTSP--> stream-gateway --frames--> vision-worker --event.detected--> NATS --> gateway --alert.raise--> notifier --> WhatsApp/SMS/voice/push
+                       |  clips -> Supabase Storage              |  verify -> ai-brain (Vertex Gemini · Claude · OpenAI · Azure · Bedrock · local Qwen-VL · Sarvam)
+web (Next.js) / mobile (Expo) --HTTPS via Cloudflare Tunnel--> gateway --> Supabase (RLS)     WhatsApp inbound --> gateway --> ai-brain assistant
+```
+
+Full design: [docs/enterprise/00-blueprint.md](docs/enterprise/00-blueprint.md) · service contracts:
+[contracts/README.md](contracts/README.md).
+
+| Component | Language / stack | Role |
+|---|---|---|
+| [`services/stream-gateway`](services/stream-gateway) | Rust (tokio, axum, FFmpeg) | DVR connection owner, pre-event ring buffer, MJPEG/JPEG frames, clip cutting + upload, camera health, sharded per camera |
+| [`services/vision-worker`](services/vision-worker) | Python (GPU, ONNX/TensorRT) | Detection, tracking, pose, ANPR, consented faces, jewellery + logistics rule packs, two-stage verification |
+| [`services/ai-brain`](services/ai-brain) | Python (FastAPI) | AI router with budgets/fallback/PII redaction, WhatsApp assistant (Tamil + English, voice notes), captions + pgvector RAG, summaries, MCP server |
+| [`services/gateway`](services/gateway) | Go | Public REST API (OpenAPI 3.1), JWT/API-key auth, RBAC, tenant isolation, alert policy, ERP + WhatsApp webhooks, emergency controls, admin |
+| [`services/notifier`](services/notifier) | Go | Alert fan-out, escalation chains, quiet hours, dedupe, SMS/voice fallback, Expo/FCM/APNs/Web Push, DLQ |
+| [`apps/web`](apps/web) | Next.js (TypeScript) | Role-scoped control panel (super-admin, tenant, site, technician, dealer), PWA, Tamil + English |
+| [`apps/mobile`](apps/mobile) | Expo React Native | Customer mode (alerts, clips, SOS, assistant) and technician mode (surveys, offline queue) |
+| [`supabase`](supabase) | SQL + pgTAP | Migrations, RLS, storage buckets, seed, database tests |
+| [`infra`](infra) | YAML / HCL / shell | Docker Compose (dev), k3s + Argo CD (prod), NATS bootstrap, observability, Terraform (Cloudflare, GCP, Supabase), office watchdog |
+| [`ml`](ml) | Python | Model registry, training/export/eval scripts, licence check |
+
+## Quick start
+
+```bash
+make dev-up        # generate infra/compose/.env with random secrets, start the full local stack (CPU inference)
+                   # web :3000 · api :8080 · supabase :8000 · grafana :3001 · mailpit :8025
+make test-all      # Go, Rust, Python, Node, pgTAP and infra test suites
+make lint-all      # every linter / formatter / type checker
+make security-scan # gitleaks, trivy, semgrep, govulncheck, cargo audit, pip-audit, npm audit (whichever are installed)
+make help          # all targets
+```
+
+Each component's README has its configuration table, run/test commands and failure-mode coverage.
+
+## Documentation map
+
+| Where | What |
+|---|---|
+| [docs/enterprise/](docs/enterprise) | Enterprise blueprint, failure modes, RBAC, security, operations, [security audit](docs/enterprise/security-audit-2026-12.md), [release readiness + go-live checklist](docs/enterprise/RELEASE-READINESS.md) |
+| [docs/adr/](docs/adr) | Architecture decision records (central processing, NATS, Supabase, AI router, licences, zero inbound ports, GitOps, backups) |
+| [docs/runbooks/](docs/runbooks) | Incident runbooks (office down, power cut, ISP failover, GPU node failure, DLQ replay, secret rotation, WhatsApp ban, …) |
+| [contracts/](contracts) | Service contracts of record (NATS subjects, payload schemas, OpenAPI) |
+| [SECURITY.md](SECURITY.md), [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) | Vulnerability disclosure, dependency licences |
+| `docs/00`–`13` below | The original business plan (market, pricing, MVP spec, roadmap, legal, budget, risks) |
+
+## Business plan: read in this order
 
 | # | Document | What it answers |
 |---|----------|-----------------|
