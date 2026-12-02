@@ -172,7 +172,7 @@ async def test_pipeline_night_intrusion_published_with_clip_and_verified(tmp_pat
     cands = await feed(w, ist(23), 8)
     assert [c.rule_id for c in cands] == ["jewellery.security.after_hours_intrusion"]
     subjects = bus.subjects()
-    assert "wm.cmd.clip.request" in subjects and f"wm.event.detected.{TENANT}" in subjects
+    assert f"wm.cmd.clip.request.{TENANT}.{CAM}" in subjects and f"wm.event.detected.{TENANT}" in subjects
     ev = json.loads(next(d for s, d, _ in bus.published if s.startswith("wm.event")))
     assert ev["verification"]["status"] == "verified" and ev["severity"] == "critical"
     assert ev["clip_request_id"] and ev["objects"][0]["class"] == "person"
@@ -184,7 +184,7 @@ async def test_A01_pipeline_verifier_down_critical_still_published_unverified(tm
     w, bus, sched = make_worker(tmp_path, StubVerifier(None))
     await feed(w, ist(23), 8)
     ev = json.loads(next(d for s, d, _ in bus.published if s.startswith("wm.event")))
-    assert ev["verification"]["status"] == "skipped"
+    assert ev["verification"]["status"] == "unverified"  # R3
     await sched.stop()
 
 

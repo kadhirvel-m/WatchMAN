@@ -31,6 +31,8 @@ pub enum LogFormat {
 struct Raw {
     http_addr: String,
     internal_token: Option<String>,
+    /// Contract v1.1 R5 name; preferred over `internal_token` when both are set.
+    internal_api_token: Option<String>,
     metrics_require_auth: bool,
     camera_source: CameraSourceKind,
     database_url: Option<String>,
@@ -42,6 +44,9 @@ struct Raw {
     nats_creds_file: Option<PathBuf>,
     nats_token: Option<String>,
     nats_clip_consumer: String,
+    nats_auto_create: bool,
+    worker_index: Option<u32>,
+    worker_count: u32,
     supabase_url: Option<String>,
     supabase_service_role_key: Option<String>,
     storage_bucket: String,
@@ -83,6 +88,7 @@ impl Default for Raw {
         Self {
             http_addr: "0.0.0.0:8090".into(),
             internal_token: None,
+            internal_api_token: None,
             metrics_require_auth: false,
             camera_source: CameraSourceKind::Postgres,
             database_url: None,
@@ -93,7 +99,10 @@ impl Default for Raw {
             nats_url: None,
             nats_creds_file: None,
             nats_token: None,
-            nats_clip_consumer: "stream-gateway-clips".into(),
+            nats_clip_consumer: "stream-gateway-clip-request".into(),
+            nats_auto_create: false,
+            worker_index: None,
+            worker_count: 1,
             supabase_url: None,
             supabase_service_role_key: None,
             storage_bucket: "clips".into(),
@@ -148,7 +157,13 @@ pub struct Config {
     pub nats_url: Option<String>,
     pub nats_creds_file: Option<PathBuf>,
     pub nats_token: Option<Secret>,
+    /// Durable prefix; the shard durable is `<prefix>-<worker_index>` (bootstrap-created).
     pub nats_clip_consumer: String,
+    /// Dev only (`WM_NATS_AUTO_CREATE=true`): create WM_CMD/WM_CTRL and the shard durable
+    /// with the infra/nats definitions if missing. Never in production (R1).
+    pub nats_auto_create: bool,
+    /// Camera ownership (R9): this replica owns `fnv1a(camera_id) % count == index`.
+    pub shard: crate::shard::Shard,
     pub supabase_url: Option<String>,
     pub supabase_service_role_key: Option<Secret>,
     pub storage_bucket: String,
@@ -204,9 +219,18 @@ fn non_empty(v: Option<String>) -> Option<String> {
 impl Config {
     /// Load from process environment (`WM_*`).
     pub fn from_env() -> Result<Self, ConfigError> {
-        Self::from_figment(
-            Figment::from(Serialized::defaults(Raw::default())).merge(Env::prefixed("WM_")),
-        )
+        let mut fig =
+            Figment::from(Serialized::defaults(Raw::default())).merge(Env::prefixed("WM_"));
+        // StatefulSet fallback: derive the ordinal from the pod hostname.
+        if std::env::var_os("WM_WORKER_INDEX").is_none()
+            && let Some(n) = std::env::var("HOSTNAME")
+                .ok()
+                .as_deref()
+                .and_then(crate::shard::ordinal_from_hostname)
+        {
+            fig = fig.merge(Serialized::default("worker_index", n));
+        }
+        Self::from_figment(fig)
     }
 
     /// Load from explicit key/value pairs (tests, tooling).
@@ -234,10 +258,34 @@ impl Config {
             .http_addr
             .parse()
             .map_err(|_| invalid("WM_HTTP_ADDR must be host:port"))?;
-        let token = non_empty(raw.internal_token)
-            .ok_or_else(|| invalid("WM_INTERNAL_TOKEN is required"))?;
+        let token = non_empty(raw.internal_api_token)
+            .or_else(|| non_empty(raw.internal_token))
+            .ok_or_else(|| invalid("WM_INTERNAL_API_TOKEN (or WM_INTERNAL_TOKEN) is required"))?;
         if token.len() < 32 {
-            return Err(invalid("WM_INTERNAL_TOKEN must be at least 32 characters"));
+            return Err(invalid(
+                "WM_INTERNAL_API_TOKEN / WM_INTERNAL_TOKEN must be at least 32 characters",
+            ));
+        }
+        if !(1..=64).contains(&raw.worker_count) {
+            return Err(invalid("WM_WORKER_COUNT must be 1..=64"));
+        }
+        let worker_index = match raw.worker_index {
+            Some(i) if i < raw.worker_count => i,
+            Some(_) => return Err(invalid("WM_WORKER_INDEX must be < WM_WORKER_COUNT")),
+            None if raw.worker_count == 1 => 0,
+            None => {
+                return Err(invalid(
+                    "WM_WORKER_INDEX is required when WM_WORKER_COUNT > 1",
+                ));
+            }
+        };
+        if raw.nats_clip_consumer.is_empty()
+            || !raw
+                .nats_clip_consumer
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+        {
+            return Err(invalid("WM_NATS_CLIP_CONSUMER has invalid characters"));
         }
         let database_url = non_empty(raw.database_url).map(Secret::new);
         match raw.camera_source {
@@ -349,6 +397,11 @@ impl Config {
             nats_creds_file: raw.nats_creds_file,
             nats_token: non_empty(raw.nats_token).map(Secret::new),
             nats_clip_consumer: raw.nats_clip_consumer,
+            nats_auto_create: raw.nats_auto_create,
+            shard: crate::shard::Shard {
+                index: worker_index,
+                count: raw.worker_count,
+            },
             supabase_url,
             supabase_service_role_key: supabase_key,
             storage_bucket: raw.storage_bucket,
@@ -405,6 +458,31 @@ mod tests {
         assert_eq!(c.segment_seconds, 2);
         assert_eq!(c.max_clip, Duration::from_secs(120));
         assert_eq!(c.camera_quota_bytes, 1024 * 1024 * 1024);
+    }
+
+    #[test]
+    fn test_R9_shard_config() {
+        let base = [
+            ("WM_INTERNAL_API_TOKEN", TOKEN),
+            ("WM_CAMERA_SOURCE", "file"),
+            ("WM_CAMERAS_FILE", "/etc/cams.json"),
+        ];
+        let c = Config::from_pairs(base).unwrap();
+        assert_eq!(c.shard, crate::shard::Shard::SINGLE);
+        let c = Config::from_pairs(
+            base.into_iter()
+                .chain([("WM_WORKER_COUNT", "3"), ("WM_WORKER_INDEX", "2")]),
+        )
+        .unwrap();
+        assert_eq!((c.shard.index, c.shard.count), (2, 3));
+        assert!(Config::from_pairs(base.into_iter().chain([("WM_WORKER_COUNT", "3")])).is_err());
+        assert!(
+            Config::from_pairs(
+                base.into_iter()
+                    .chain([("WM_WORKER_COUNT", "2"), ("WM_WORKER_INDEX", "2")])
+            )
+            .is_err()
+        );
     }
 
     #[test]

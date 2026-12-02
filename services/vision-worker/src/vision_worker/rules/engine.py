@@ -7,7 +7,7 @@ from collections.abc import Callable
 import structlog
 
 from vision_worker.domain import FrameObservation
-from vision_worker.rules.base import RULES, CameraContext, Rule, RuleConfig, RuleConfigError
+from vision_worker.rules.base import RULE_ALIASES, RULES, CameraContext, Rule, RuleConfig, RuleConfigError
 from vision_worker.rules.platform import CameraTamper
 from vision_worker.suppression import Decision, SuppressionConfig, Suppressor
 
@@ -20,7 +20,12 @@ DEFAULT_RULES = (CameraTamper.rule_id,)
 def build_rules(ctx: CameraContext, configs: list[RuleConfig]) -> list[Rule]:
     """Instantiate rules; raises :class:`RuleConfigError` on any invalid config (P13: the caller keeps
     the previous, known-good configuration)."""
-    by_id = {c.rule_id: c for c in configs}
+    by_id = {
+        RULE_ALIASES.get(c.rule_id, c.rule_id): c.model_copy(
+            update={"rule_id": RULE_ALIASES.get(c.rule_id, c.rule_id)}
+        )
+        for c in configs
+    }
     for rid in DEFAULT_RULES:
         by_id.setdefault(rid, RuleConfig(rule_id=rid))
     rules: list[Rule] = []
@@ -43,8 +48,8 @@ def build_rules(ctx: CameraContext, configs: list[RuleConfig]) -> list[Rule]:
         rules.append(rule)
     if errors:
         raise RuleConfigError("; ".join(errors))
-    # deterministic order: gate movement must run before rules that read the gate ledger
-    rules.sort(key=lambda r: (0 if r.rule_id == "logistics.gate.vehicle_movement" else 1, r.rule_id))
+    # deterministic order: plate sightings must run before rules that read them (unknown_vehicle)
+    rules.sort(key=lambda r: (0 if r.rule_id == "logistics.gate.plate_seen" else 1, r.rule_id))
     return rules
 
 

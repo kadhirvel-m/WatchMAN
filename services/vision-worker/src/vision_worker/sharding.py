@@ -6,8 +6,13 @@
 - ``dynamic`` membership: workers heartbeat on ``wm.health.service.vision-worker``; members not
   heard from within ``ttl`` leave the ring and their cameras move to survivors (A07). Consistent
   hashing keeps the movement minimal (~1/N of cameras) when a member joins or leaves.
-- Shard key is the camera id, except cameras that share site-level state (gate entry/exit pairing)
-  which hash on the site id so the whole gate ledger lives on one worker.
+- Shard key is the camera id. (Contract v1.1 R9 moved the gate entry/exit ledger to the gateway, so
+  no site-level state forces co-location any more.)
+
+stream-gateway addressing (contract v1.1 R9): the stream-gateway StatefulSet owns camera
+``fnv1a32(camera_id) % N``; :func:`stream_gateway_url` returns
+``http://stream-gateway-<n>.<headless>:<port>`` for that shard. The function is byte-identical to
+stream-gateway's ``shard.rs`` and to the NATS ``partition()`` subject transform on ``WM_CMD``.
 """
 
 from __future__ import annotations
@@ -81,6 +86,35 @@ class Membership:
 
 
 def shard_key(camera_id: str, site_id: str, rule_ids: Iterable[str]) -> str:
-    if any(r.startswith("logistics.gate.") for r in rule_ids):
-        return f"site:{site_id}"
+    """Vision-worker ring key (``site_id``/``rule_ids`` kept for call-site compatibility)."""
+    del site_id, rule_ids
     return f"camera:{camera_id}"
+
+
+_FNV_OFFSET = 0x811C9DC5
+_FNV_PRIME = 0x01000193
+
+
+def fnv1a32(data: bytes) -> int:
+    h = _FNV_OFFSET
+    for b in data:
+        h = ((h ^ b) * _FNV_PRIME) & 0xFFFFFFFF
+    return h
+
+
+def stream_gateway_shard(camera_id: str, shards: int) -> int:
+    """Owning stream-gateway ordinal for a camera (canonical lowercase UUID string)."""
+    return fnv1a32(camera_id.strip().lower().encode()) % max(1, shards)
+
+
+def stream_gateway_url(
+    camera_id: str, *, base_url: str, shards: int, headless: str | None, port: int = 8090
+) -> str:
+    """Base URL of the stream-gateway replica that owns ``camera_id``.
+
+    With one shard (or no headless service configured, e.g. compose) this is ``base_url``.
+    """
+    if shards <= 1 or not headless:
+        return base_url.rstrip("/")
+    n = stream_gateway_shard(camera_id, shards)
+    return f"http://stream-gateway-{n}.{headless.strip('.')}:{port}"

@@ -132,8 +132,22 @@ class Metrics:
             buckets=(0.1, 0.25, 0.5, 1, 2, 4, 8, 15, 30, 60),
             registry=r,
         )
+        # R8: tenant_id is a UUID (bounded by tenant count); "platform" for untenanted calls.
         self.ai_cost_paise = Counter(
-            "wm_ai_cost_paise_total", "AI cost in paise", ["provider", "task"], registry=r
+            "wm_ai_cost_paise_total", "AI cost in paise", ["tenant_id", "provider", "task"], registry=r
+        )
+        self.http_requests = Counter(
+            "wm_ai_brain_http_requests_total",
+            "HTTP requests (R8)",
+            ["route", "method", "status"],
+            registry=r,
+        )
+        self.http_latency = Histogram(
+            "wm_ai_brain_http_request_duration_seconds",
+            "HTTP request duration (R8)",
+            ["route", "method"],
+            buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60),
+            registry=r,
         )
         self.ai_fallbacks = Counter(
             "wm_ai_fallbacks_total", "Fallbacks to next provider", ["task"], registry=r

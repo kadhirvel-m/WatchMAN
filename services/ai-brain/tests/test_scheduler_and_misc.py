@@ -94,7 +94,12 @@ def test_prod_refuses_fake_provider_and_weak_tokens() -> None:
         internal_api_token="a" * 20,
         admin_api_token="b" * 20,
         jwt_secret="c" * 20,
+        media_fetch_token="d" * 20,
     )
+    with pytest.raises(ValidationError, match="MEDIA_FETCH_TOKEN"):
+        Settings(**{k: v for k, v in full.items() if k != "media_fetch_token"})
+    with pytest.raises(ValidationError, match="AUTO_CREATE"):
+        Settings(**full, nats_auto_create=True)
     with pytest.raises(ValidationError, match="FAKE"):
         Settings(**full, enable_fake_provider=True)
     with pytest.raises(ValidationError, match="16 characters"):

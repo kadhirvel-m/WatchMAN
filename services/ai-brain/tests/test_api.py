@@ -100,7 +100,7 @@ def test_body_size_limit(env: tuple[TestClient, Services, InMemoryStore]) -> Non
     assert r.status_code == 413
 
 
-def test_assistant_query_internal_and_jwt(env: tuple[TestClient, Services, InMemoryStore]) -> None:
+def test_R5_assistant_query_requires_internal_bearer(env: tuple[TestClient, Services, InMemoryStore]) -> None:
     client, _, store = env
     owner = fx.owner_a(store)
     r = client.post(
@@ -109,25 +109,21 @@ def test_assistant_query_internal_and_jwt(env: tuple[TestClient, Services, InMem
         json={"tenant_id": fx.TENANT_A, "user_id": owner.user_id, "text": "show open alerts"},
     )
     assert r.status_code == 200 and "alert" in r.json()["answer"].lower()
+    # R5: end-user JWTs / API keys are not accepted on /v1/* (the gateway proxies POST /assistant/query)
     tok = jwt(owner.user_id or "", fx.TENANT_A)
     r = client.post(
         "/v1/assistant/query", headers={"authorization": f"Bearer {tok}"}, json={"text": "show open alerts"}
     )
-    assert r.status_code == 200
-    # A03: body tenant can never widen scope
+    assert r.status_code == 401 and r.headers["www-authenticate"] == "Bearer"
+    r = client.post("/v1/assistant/query", json={"text": "hi"})
+    assert r.status_code == 401
+    # missing user context on a service call
     r = client.post(
         "/v1/assistant/query",
-        headers={"authorization": f"Bearer {tok}"},
-        json={"tenant_id": fx.TENANT_C, "text": "show open alerts"},
+        headers={"authorization": f"Bearer {INTERNAL}"},
+        json={"tenant_id": fx.TENANT_A, "text": "hi"},
     )
-    assert r.status_code == 403
-    # JWT for a tenant the user is not a member of
-    r = client.post(
-        "/v1/assistant/query",
-        headers={"authorization": f"Bearer {jwt(owner.user_id or '', fx.TENANT_C)}"},
-        json={"text": "hi"},
-    )
-    assert r.status_code == 403
+    assert r.status_code == 422
     # internal call for a user outside the tenant
     r = client.post(
         "/v1/assistant/query",

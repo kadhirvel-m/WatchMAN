@@ -265,8 +265,10 @@ async def start_consumers(svc: Services) -> None:
             svc.policies.invalidate(cc.tenant_id)
             log.info("ai_policy_reloaded", tenant_id=cc.tenant_id)
 
-    await bus.subscribe("wm.event.detected.*", "ai-brain-caption", svc.captioner.handle)
-    await bus.subscribe("wm.chat.inbound.*", "ai-brain-chat", svc.chat.handle)
+    # R1: durables are created by infra/nats bootstrap (names must match infra/nats/consumers).
+    await bus.subscribe("wm.event.detected.>", "ai-brain-events", svc.captioner.handle)
+    await bus.subscribe("wm.chat.inbound.>", "ai-brain-chat-inbound", svc.chat.handle)
+    # Per-replica fan-out via an ephemeral ordered consumer on WM_CTRL.
     await bus.subscribe("wm.cmd.config.changed.*", "ai-brain-config", on_config, ephemeral=True)
     await svc.clips.start()
 
@@ -369,7 +371,7 @@ async def _production_services(s: Settings) -> Services:
         store = InMemoryStore()
     bus: Bus
     if s.nats_url:
-        nb = NatsBus(s.nats_url, metrics)
+        nb = NatsBus(s.nats_url, metrics, auto_create=s.nats_auto_create)
         await nb.connect()
         bus = nb
     else:
@@ -382,11 +384,10 @@ async def _production_services(s: Settings) -> Services:
     )
     closers.append(client.aclose)
     providers = build_providers(s, client)
-    media = (
-        HttpMediaFetcher(s.media_fetch_url_template, _secret(s.media_fetch_token))
-        if s.media_fetch_url_template
-        else None
-    )
+    # R4: GET <gateway>/internal/v1/whatsapp/media/{media_id}, Bearer WM_MEDIA_FETCH_TOKEN + X-WM-Tenant-Id
+    media: MediaFetcher | None = HttpMediaFetcher(s.media_url_template, _secret(s.media_fetch_token))
+    if s.media_fetch_token is None:
+        log.warning("media_fetch_token_missing_voice_notes_will_fail_auth")
     storage = (
         SupabaseStorage(s.supabase_url, _secret(s.supabase_service_role_key) or "")
         if s.supabase_url and s.supabase_service_role_key

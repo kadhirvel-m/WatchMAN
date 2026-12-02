@@ -54,7 +54,7 @@ class WireObject(BaseModel):
 
 class WireVerification(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    status: Literal["verified", "rejected", "skipped", "pending"]
+    status: Literal["verified", "rejected", "skipped", "pending", "unverified"]
     provider: str | None = None
     model: str | None = None
     score: float | None = Field(default=None, ge=0, le=1)
@@ -183,6 +183,13 @@ def clip_window(cand: Candidate, pre_s: float, post_s: float) -> tuple[datetime,
     return frm, to
 
 
+def clip_request_subject(tenant_id: str, camera_id: str) -> str:
+    """``wm.cmd.clip.request.<tenant_id>.<camera_id>`` with canonical lowercase UUIDs (the NATS
+    partition hash must see the same bytes as stream-gateway's ownership function)."""
+    t, c = str(uuid.UUID(tenant_id)), str(uuid.UUID(camera_id))
+    return f"wm.cmd.clip.request.{t}.{c}"
+
+
 def wants_clip(cand: Candidate) -> bool:
     return cand.severity >= Severity.LOW or cand.rule_id in CLIP_ALWAYS
 
@@ -284,6 +291,7 @@ class EventPublisher:
         request_id = str(uuid.uuid4())
         frm, to = clip_window(cand, self.clip_pre_s, self.clip_post_s)
         payload = {
+            "schema_version": SCHEMA_VERSION,
             "request_id": request_id,
             "tenant_id": tenant_id,
             "site_id": site_id,
@@ -295,8 +303,14 @@ class EventPublisher:
             "event_id": event_id,
             "requested_by": "vision-worker",
         }
+        # R1/R9: the camera id in the subject lets WM_CMD partition the work queue per
+        # stream-gateway shard (fnv1a(camera_id) % N).
         await self.send(
-            "wm.cmd.clip.request", payload, request_id, cand.severity >= Severity.HIGH, traceparent
+            clip_request_subject(tenant_id, camera_id),
+            payload,
+            request_id,
+            cand.severity >= Severity.HIGH,
+            traceparent,
         )
         return request_id
 

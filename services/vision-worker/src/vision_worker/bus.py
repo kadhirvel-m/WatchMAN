@@ -1,4 +1,10 @@
-"""Message bus abstraction over NATS JetStream (publish with ack) and core NATS (fan-out commands)."""
+"""Message bus abstraction over NATS JetStream: publish with ack, and per-replica fan-out of commands.
+
+Contract v1.1 R1: ``wm.cmd.config.changed.>`` / ``wm.cmd.emergency.>`` live in the ``WM_CTRL``
+limits stream; every replica reads them through an *ephemeral ordered consumer* (DeliverNew), which
+survives reconnects without gaps. If JetStream is unavailable the bus falls back to a core NATS
+subscription (same subjects, live delivery only) so hot reload and emergencies keep working.
+"""
 
 from __future__ import annotations
 
@@ -27,8 +33,9 @@ class Bus(Protocol):
         """Durable publish (JetStream ack). Raises :class:`BusUnavailable` on failure."""
         ...
 
-    async def subscribe(self, subject: str, handler: Handler) -> None:
-        """Fan-out subscription (every worker replica receives every message)."""
+    async def subscribe(self, subject: str, handler: Handler, stream: str | None = None) -> None:
+        """Fan-out subscription (every worker replica receives every message); ``stream`` selects an
+        ephemeral ordered JetStream consumer on that stream."""
         ...
 
     async def close(self) -> None: ...
@@ -52,7 +59,7 @@ class NatsBus:
         self._on_reconnect = on_reconnect
         self._nc: Any = None
         self._js: Any = None
-        self._subs_wanted: list[tuple[str, Handler]] = []
+        self._subs_wanted: list[tuple[str, Handler, str | None]] = []
         self._retry_task: asyncio.Task[None] | None = None
         self._connect_budget_s = 8.0
 
@@ -110,8 +117,8 @@ class NatsBus:
             return False
         self._nc = nc
         self._js = nc.jetstream(timeout=self._timeout)
-        for subject, handler in list(self._subs_wanted):
-            await self._do_subscribe(subject, handler)
+        for subject, handler, stream in list(self._subs_wanted):
+            await self._do_subscribe(subject, handler, stream)
         return True
 
     async def _retry_loop(self) -> None:
@@ -135,18 +142,39 @@ class NatsBus:
         if getattr(ack, "duplicate", False):
             log.debug("nats_duplicate_ack", subject=subject)
 
-    async def subscribe(self, subject: str, handler: Handler) -> None:
-        self._subs_wanted.append((subject, handler))
+    async def subscribe(self, subject: str, handler: Handler, stream: str | None = None) -> None:
+        self._subs_wanted.append((subject, handler, stream))
         if self._nc is not None:
-            await self._do_subscribe(subject, handler)
+            await self._do_subscribe(subject, handler, stream)
 
-    async def _do_subscribe(self, subject: str, handler: Handler) -> None:
+    async def _do_subscribe(self, subject: str, handler: Handler, stream: str | None = None) -> None:
         async def _cb(msg: Any) -> None:
             try:
                 await handler(msg.subject, msg.data, dict(msg.headers or {}))
             except Exception:
                 log.exception("subscription_handler_failed", subject=msg.subject)
 
+        if stream is not None and self._js is not None:
+            from nats.js.api import DeliverPolicy
+
+            try:
+                await self._js.subscribe(
+                    subject,
+                    stream=stream,
+                    cb=_cb,
+                    ordered_consumer=True,
+                    deliver_policy=DeliverPolicy.NEW,
+                    idle_heartbeat=5.0,
+                )
+                log.info("ordered_consumer_started", subject=subject, stream=stream)
+                return
+            except Exception as e:
+                log.warning(
+                    "ordered_consumer_unavailable_falling_back_to_core",
+                    subject=subject,
+                    stream=stream,
+                    error=str(e) or type(e).__name__,
+                )
         await self._nc.subscribe(subject, cb=_cb)
 
     async def close(self) -> None:
@@ -167,6 +195,7 @@ class InMemoryBus:
     up: bool = True
     _subs: list[tuple[str, Handler]] = field(default_factory=list)
     _seen_ids: set[str] = field(default_factory=set)
+    streams: dict[str, str] = field(default_factory=dict)
 
     @property
     def connected(self) -> bool:
@@ -189,8 +218,10 @@ class InMemoryBus:
             if subject_matches(pattern, subject):
                 await h(subject, data, dict(headers or {}))
 
-    async def subscribe(self, subject: str, handler: Handler) -> None:
+    async def subscribe(self, subject: str, handler: Handler, stream: str | None = None) -> None:
         self._subs.append((subject, handler))
+        if stream is not None:
+            self.streams[subject] = stream
 
     async def close(self) -> None:
         self.up = False

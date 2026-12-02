@@ -46,7 +46,7 @@ Publisher ──▶ JetStream (ack) ──fallback──▶ disk spool (FIFO rep
 
 ## HTTP API (port 8090, cluster-only)
 
-All `/v1/*` routes require `Authorization: Bearer $WM_INTERNAL_TOKEN`; the comparison is constant-time.
+All `/v1/*` routes require `Authorization: Bearer $WM_INTERNAL_API_TOKEN` (contract v1.1 R5; `WM_INTERNAL_TOKEN` is accepted as the legacy name); the comparison is constant-time.
 The optional `X-WM-Tenant-Id: <uuid>` header scopes a request to one tenant. A camera that belongs to another tenant returns **404**, so ids of other tenants are never disclosed.
 
 | Route | Notes |
@@ -56,7 +56,8 @@ The optional `X-WM-Tenant-Id: <uuid>` header scopes a request to one tenant. A c
 | `POST /v1/clips` | Body is `cmd.clip.request`. Returns 202, or 200 with the cached result for a duplicate `request_id`. The result is published asynchronously on `wm.cmd.clip.ready.<tenant>`. Returns 422 for an invalid window and 404 for an unknown camera or tenant mismatch |
 | `GET /v1/cameras[?tenant_id=]` | Status list: state, reason, fps_in, bitrate, buffer range and bytes, media info, degrade level, PTS drift |
 | `POST /v1/cameras/{id}/reconnect` | 202. Operator reset, which also clears a V02 auth stop |
-| `GET /healthz` · `GET /readyz` · `GET /metrics` | Liveness, readiness, and Prometheus metrics (`/metrics` needs no auth unless `WM_METRICS_REQUIRE_AUTH=true`) |
+| `GET /v1/emergency` | Active emergency commands seen on `WM_CTRL` (R2), with this replica's shard index/count; `X-WM-Tenant-Id` limits it to global + that tenant |
+| `GET /healthz` · `GET /readyz` · `GET /metrics` | Liveness, readiness, and Prometheus metrics, including `wm_stream_gateway_http_requests_total{route,method,status}` and `wm_stream_gateway_http_request_duration_seconds` (R8) (`/metrics` needs no auth unless `WM_METRICS_REQUIRE_AUTH=true`) |
 
 **Deployment security:** run only behind a NetworkPolicy that allows the vision-worker, gateway, ai-brain and Prometheus pods, or behind an mTLS mesh such as Linkerd or Istio. The service binds plain HTTP inside the pod. The bearer token is the second layer of defence.
 
@@ -66,15 +67,21 @@ The optional `X-WM-Tenant-Id: <uuid>` header scopes a request to one tenant. A c
 |---|---|---|
 | `wm.health.camera.<tenant>` | publish | Sent on every state or reason change and every `WM_HEALTH_INTERVAL_SECS` (30 s). Each message has a UUIDv7 `Nats-Msg-Id` and a `traceparent` header |
 | `wm.health.service.stream-gateway` | publish | Every 30 s. Checks: disk (V11 alert at 85 %), nats (spool depth), cameras online |
-| `wm.cmd.clip.request` | consume | JetStream durable pull consumer `stream-gateway-clips` on `WM_CMD`: explicit ack, `max_deliver=8`, NAK delays 1/5/15/30/60 s, `+WPI` progress acks while it works. A malformed message is terminated and sent to `wm.dlq.wm.cmd.clip.request` |
+| `wm.cmd.clip.request.<tenant>.<camera>` | consume | `WM_CMD` is a work-queue (R1). The stream's subject transform appends `fnv1a32(camera_id) % WM_STREAM_GATEWAY_SHARDS`, and each replica pulls only from its own bootstrap-created durable `stream-gateway-clip-request-<WM_WORKER_INDEX>` (filter `wm.cmd.clip.request.*.*.<n>`). Explicit ack, `max_deliver=8`, NAK delays 5/15/30/60/120/300/600 s, `+WPI` progress acks every 2 s (the server normalises `ack_wait` to `backoff[0]` = 5 s). Each delivery is checked: subject tenant/camera must equal the payload (else DLQ + term, tenant isolation) and the camera must be owned by this shard (else NAK; DLQ on the last delivery). `panic`/`evidence` clips and clips for cameras under an active panic/lockdown use a separate priority lane. Malformed messages go to `wm.dlq.wm.cmd.clip.request.<tenant>.<camera>` |
 | `wm.cmd.clip.ready.<tenant>` | publish | Status `ok`, `partial` or `failed`. `Nats-Msg-Id = clip-ready-<request_id>`, which makes it idempotent |
-| `wm.cmd.config.changed.<tenant>` | subscribe (core) | Kinds `camera`, `subscription` and `flags` trigger a debounced (500 ms) reload of that tenant |
+| `wm.cmd.config.changed.<tenant>` | `WM_CTRL` ordered consumer | Per-replica ephemeral ordered consumer (DeliverNew, R1). Kinds `camera`, `subscription` and `flags` trigger a debounced (500 ms) reload of that tenant |
+| `wm.cmd.emergency.<tenant\|global>` | `WM_CTRL` ordered consumer | R2 payload (legacy `{type,id}` / `"type:id"` scopes tolerated). A tenant subject can never carry a global or foreign-tenant scope. Recording and frame fan-out never stop; active panic/lockdown raises clip priority. Gauge `wm_sg_emergency_active{action}` |
+
+Sharding (R9): this replica supervises only cameras with `fnv1a32(camera_id) % WM_WORKER_COUNT == WM_WORKER_INDEX` (canonical lowercase UUID bytes, identical to the NATS `partition()` transform and to vision-worker's addressing of `stream-gateway-<n>.stream-gateway-headless:8090`). Streams and durables are defined only by `infra/nats` (dev: `WM_NATS_AUTO_CREATE=true` creates the identical definitions).
 
 ## Configuration (`WM_*`)
 
 | Variable | Default | Notes |
 |---|---|---|
-| `WM_INTERNAL_TOKEN` | **required** | At least 32 characters |
+| `WM_INTERNAL_API_TOKEN` (or `WM_INTERNAL_TOKEN`) | **required** | At least 32 characters (R5) |
+| `WM_WORKER_INDEX` / `WM_WORKER_COUNT` | from pod hostname ordinal / `1` | Shard ownership (R9). `WM_WORKER_COUNT` must equal the StatefulSet replicas and the bootstrap `WM_STREAM_GATEWAY_SHARDS` |
+| `WM_NATS_CLIP_CONSUMER` | `stream-gateway-clip-request` | Durable prefix; the shard durable is `<prefix>-<index>` |
+| `WM_NATS_AUTO_CREATE` | `false` | Dev only: create `WM_CMD`/`WM_CTRL` and the shard durable if missing |
 | `WM_HTTP_ADDR` | `0.0.0.0:8090` | |
 | `WM_CAMERA_SOURCE` | `postgres` | `postgres` or `file` |
 | `WM_DATABASE_URL` | required for postgres | Service role. Reads `public.cameras/recorders/sites/tenants` and calls `wm.get_camera_credentials()` |
@@ -158,9 +165,10 @@ All Rust dependencies use permissive licences: MIT, Apache-2.0, BSD, ISC, Zlib, 
 
 ## Known limitations
 
-- **Sharding:** one replica owns all cameras. Horizontal sharding needs a camera-addressable clip subject (see contract notes) and a shard assignment.
+- **Resharding:** changing the replica count requires re-running the NATS bootstrap with the same `WM_STREAM_GATEWAY_SHARDS` (new per-shard durables, new partition count). Requests already partitioned for the old count are NAKed by non-owners and dead-lettered after 8 deliveries; ring buffers of moved cameras start empty on the new owner.
+- **Emergency effects:** stream-gateway only prioritises clips during panic/lockdown; it does not cut clips on its own (the gateway owns the panic flow and requests clips).
 - **DVR clock offset:** the service does not read the DVR's wall clock. Only PTS-versus-gateway drift is measured (`pts_drift_ms` in status and health). Persisting it to `recorders.clock_offset_ms` is up to the gateway.
 - **Clip trim accuracy:** the start of a clip is aligned to the keyframe before `from`, because there is no re-encode. The cut can start up to one GOP early. `duration_s` is measured with ffprobe.
 - **Bandwidth adaptation:** RTSP cannot ask a DVR to lower its bitrate. V09 stops the main stream and reduces decode work, but the substream bitrate is set on the DVR.
 - **Audio:** audio is not recorded, by design (privacy, and G.711 does not fit in MP4).
-- **Unverified in this sandbox:** the JetStream consumer and publisher were not run against a real NATS server, because no `nats-server` binary was available. That logic is covered by unit tests and a `MemoryBus` fake. The Docker image was not built, because the daemon was down and GitHub was unreachable.
+- **Unverified in this sandbox:** the Rust JetStream consumer was not run against a real NATS server (the shard partitioning, durables and permissions are exercised by `infra/nats/test.sh` with a real `nats-server`). That logic is covered by unit tests and a `MemoryBus` fake. The Docker image was not built, because the daemon was down and GitHub was unreachable.

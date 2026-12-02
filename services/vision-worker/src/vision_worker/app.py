@@ -5,12 +5,10 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
-import os
 import random
 import time
 from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any, Protocol
 
 import httpx
@@ -29,15 +27,15 @@ from vision_worker.config_store import (
     TenantConfig,
 )
 from vision_worker.emergency import EmergencyState
+from vision_worker.face_crypto import parse_keyring
 from vision_worker.health import HealthServer
 from vision_worker.intake.mjpeg import JpegFrame, MjpegSource
 from vision_worker.model_hub import FakeModels, ModelHub
 from vision_worker.models.faces import StaffGallery
 from vision_worker.models.registry import ModelRegistry
 from vision_worker.publisher import EventPublisher, SchemaValidator, SnapshotStore
-from vision_worker.rules.base import GateLedger
 from vision_worker.scheduler import BatchScheduler, SchedulerUnhealthy
-from vision_worker.sharding import Membership, shard_key
+from vision_worker.sharding import Membership, shard_key, stream_gateway_url
 from vision_worker.spool import DiskSpool
 from vision_worker.suppression import SuppressionConfig
 from vision_worker.verification import CircuitBreaker, HttpVerifier, Verifier
@@ -106,6 +104,7 @@ class Service:
             settings.verify_timeout_s,
             CircuitBreaker(settings.verifier_breaker_failures, settings.verifier_breaker_reset_s),
             client=self._http,
+            headers=settings.internal_headers(),  # R5: ai-brain /v1/* requires the internal bearer
         )
         self.scheduler = BatchScheduler(
             self.hub.detector_for,
@@ -124,7 +123,6 @@ class Service:
         self.tenants: dict[str, TenantConfig] = {}
         self.workers: dict[str, CameraWorker] = {}
         self.tasks: dict[str, asyncio.Task[None]] = {}
-        self.ledgers: dict[tuple[str, str], GateLedger] = {}
         self._bg: list[asyncio.Task[Any]] = []
         self._reload_pending: dict[str, asyncio.Task[None]] = {}
         self._rebalance_lock = asyncio.Lock()
@@ -149,9 +147,7 @@ class Service:
             verify_max_frames=settings.verify_max_frames,
             tamper_interval_s=settings.tamper_check_interval_s,
             frame_ring_size=settings.frame_ring_size,
-            ledger_for=self._ledger,
         )
-        self._load_ledgers()
 
     # ------------------------------------------------------------------ factories
     def _make_source(self) -> ConfigSource:
@@ -161,7 +157,13 @@ class Service:
             return FileConfigSource(s.config_file)
         assert s.supabase_url and s.supabase_service_role_key
         return SupabaseConfigSource(
-            s.supabase_url, s.supabase_service_role_key.get_secret_value(), self._http, s.tenant_ids
+            s.supabase_url,
+            s.supabase_service_role_key.get_secret_value(),
+            self._http,
+            s.tenant_ids,
+            face_keys=parse_keyring(
+                s.face_template_keys.get_secret_value() if s.face_template_keys else None
+            ),
         )
 
     def _make_hub(self) -> ModelHub:
@@ -177,7 +179,13 @@ class Service:
         s = self.s
         return MjpegSource(
             self._http,
-            s.stream_gateway_url,
+            stream_gateway_url(
+                cam.id,
+                base_url=s.stream_gateway_url,
+                shards=s.stream_gateway_shards,
+                headless=s.stream_gateway_headless,
+                port=s.stream_gateway_port,
+            ),
             cam.id,
             fps,
             s.mjpeg_width,
@@ -186,10 +194,8 @@ class Service:
             backoff_initial_s=s.intake_backoff_initial_s,
             backoff_max_s=s.intake_backoff_max_s,
             max_frame_bytes=s.max_frame_bytes,
+            headers=s.internal_headers(),
         )
-
-    def _ledger(self, tenant_id: str, site_id: str) -> GateLedger:
-        return self.ledgers.setdefault((tenant_id, site_id), GateLedger())
 
     def fps_for(self, cam: CameraConfig) -> float:
         if cam.fps:
@@ -207,8 +213,9 @@ class Service:
         await self.health.start()
         if isinstance(self.bus, NatsBus):
             await self.bus.connect()
-        await self.bus.subscribe("wm.cmd.config.changed.*", self._on_config_changed)
-        await self.bus.subscribe("wm.cmd.emergency.*", self._on_emergency)
+        # R1: per-replica fan-out through ephemeral ordered consumers on WM_CTRL.
+        await self.bus.subscribe("wm.cmd.config.changed.*", self._on_config_changed, stream="WM_CTRL")
+        await self.bus.subscribe("wm.cmd.emergency.*", self._on_emergency, stream="WM_CTRL")
         if self.membership.dynamic:
             await self.bus.subscribe("wm.health.service.vision-worker", self._on_heartbeat)
         self.scheduler.start()
@@ -223,7 +230,6 @@ class Service:
                 self._periodic(self.s.heartbeat_interval_s, self._heartbeat), name="heartbeat"
             ),
             asyncio.create_task(self._periodic(60.0, self._refresh_faces), name="face-templates"),
-            asyncio.create_task(self._periodic(30.0, self._persist_ledgers), name="ledger-persist"),
         ]
         if self.membership.dynamic:
             self._bg.append(
@@ -243,7 +249,6 @@ class Service:
         await asyncio.gather(*(w.drain(deadline) for w in self.workers.values()), return_exceptions=True)
         await self.scheduler.stop()
         await self.publisher.stop()
-        self._persist_ledgers_sync()
         with contextlib.suppress(Exception):
             await self.publisher.replay_now()
         await self.bus.close()
@@ -491,32 +496,3 @@ class Service:
                 continue
             self.gallery.set(tid, templates)
             log.info("staff_templates_loaded", tenant_id=tid, count=len(templates))
-
-    # ------------------------------------------------------------------ gate ledger persistence
-    def _ledger_path(self) -> Path:
-        return self.s.state_dir / f"gate-ledgers-{self.s.index}.json"
-
-    def _load_ledgers(self) -> None:
-        p = self._ledger_path()
-        try:
-            data = json.loads(p.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return
-        for key, val in data.items():
-            tenant, _, site = key.partition("/")
-            led = GateLedger()
-            led.restore(val)
-            self.ledgers[(tenant, site)] = led
-
-    def _persist_ledgers_sync(self) -> None:
-        p = self._ledger_path()
-        try:
-            p.parent.mkdir(parents=True, exist_ok=True)
-            tmp = p.with_suffix(".tmp")
-            tmp.write_text(json.dumps({f"{t}/{s}": led.snapshot() for (t, s), led in self.ledgers.items()}))
-            os.replace(tmp, p)
-        except OSError as e:
-            log.error("ledger_persist_failed", error=str(e))
-
-    async def _persist_ledgers(self) -> None:
-        await asyncio.to_thread(self._persist_ledgers_sync)

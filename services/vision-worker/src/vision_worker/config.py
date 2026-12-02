@@ -9,7 +9,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Annotated, Any
 
-from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 from vision_worker.domain import Severity
@@ -52,6 +52,16 @@ class Settings(BaseSettings):
     nats_creds_file: Path | None = None
     nats_publish_timeout_s: float = Field(default=2.0, gt=0, le=30)
     stream_gateway_url: str = "http://stream-gateway:8090"
+    # R9: stream-gateway StatefulSet shards; with >1 shard and a headless service the worker reaches
+    # stream-gateway-<fnv1a(camera_id) % N>.<headless>:<port> for each camera.
+    stream_gateway_shards: int = Field(default=1, ge=1, le=64)
+    stream_gateway_headless: str | None = Field(default=None, pattern=r"^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$")
+    stream_gateway_port: int = Field(default=8090, ge=1, le=65535)
+    # R5: bearer for internal HTTP (stream-gateway, ai-brain /v1/verify).
+    internal_api_token: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices("internal_api_token", "WM_INTERNAL_API_TOKEN", "WM_INTERNAL_TOKEN"),
+    )
     ai_brain_url: str = "http://ai-brain:8070"
     supabase_url: str | None = None
     supabase_service_role_key: SecretStr | None = None
@@ -127,6 +137,8 @@ class Settings(BaseSettings):
     # --- misc ------------------------------------------------------------------------------
     tamper_check_interval_s: float = Field(default=5.0, gt=0)
     face_template_ttl_s: float = Field(default=3600.0, ge=60, le=86400)
+    # JSON map {key_id: base64(32-byte AES-256 key)} for app-encrypted staff face templates.
+    face_template_keys: SecretStr | None = None
     default_timezone: str = "Asia/Kolkata"
     shutdown_grace_s: float = Field(default=20.0, gt=0)
     feature_flags: dict[str, bool] = Field(default_factory=dict)
@@ -167,6 +179,10 @@ class Settings(BaseSettings):
             raise ValueError(
                 "WM_SUPABASE_URL and WM_SUPABASE_SERVICE_ROLE_KEY are required for supabase config"
             )
+        if self.env in ("staging", "prod") and (
+            self.internal_api_token is None or len(self.internal_api_token.get_secret_value()) < 32
+        ):
+            raise ValueError("WM_INTERNAL_API_TOKEN (>= 32 chars) is required in staging/prod (R5)")
         if self.intake_backoff_initial_s > self.intake_backoff_max_s:
             raise ValueError("intake_backoff_initial_s must be <= intake_backoff_max_s")
         return self
@@ -175,6 +191,11 @@ class Settings(BaseSettings):
     def index(self) -> int:
         assert self.worker_index is not None
         return self.worker_index
+
+    def internal_headers(self) -> dict[str, str]:
+        if self.internal_api_token is None or not self.internal_api_token.get_secret_value():
+            return {}
+        return {"Authorization": f"Bearer {self.internal_api_token.get_secret_value()}"}
 
     def flag(self, name: str, default: bool = False) -> bool:
         return self.feature_flags.get(name, default)

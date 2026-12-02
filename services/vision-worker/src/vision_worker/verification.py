@@ -3,13 +3,17 @@
 Policy
 - Verification is requested for severity >= ``verify_min_severity`` (default medium) unless the rule
   forces it on/off. At most 8 JPEG frames are sent.
-- Verifier unavailable (timeout, 5xx, breaker open, malformed reply):
-  * severity >= high  -> publish with ``verification.status = "skipped"`` (never drop critical, A01)
+- Verification not required -> ``verification.status = "skipped"``.
+- All verifiers failed (timeout, 5xx, breaker open, malformed reply, or ai-brain itself answering
+  ``unverified``) -> ``verification.status = "unverified"`` (contract v1.1 R3):
+  * severity >= high  -> always published; the gateway alerts with an "Unverified" title prefix
+    (never drop critical, A01)
   * lower severities  -> rule policy ``on_verifier_unavailable`` (default: drop, protects the
-    <= 2 false alerts / camera / day target)
-- ``rejected`` events are still published (status=rejected) when ``publish_rejected`` so they feed
-  the false-alert training set; the gateway does not raise alerts for them. Critical events are
-  always published.
+    <= 2 false alerts / camera / day target); if published, the gateway does not alert on them.
+- ``rejected`` events are still published (status=rejected) when ``publish_rejected`` (default) so
+  they feed the false-alert training set; the gateway NEVER raises alerts for them (R3). Critical
+  events are always published.
+- Requests carry ``Authorization: Bearer <WM_INTERNAL_API_TOKEN>`` (R5).
 """
 
 from __future__ import annotations
@@ -108,11 +112,21 @@ class HttpVerifier:
             m.VERIFY_LATENCY.observe(time.perf_counter() - t0)
             if r.status_code >= 500 or r.status_code == 429:
                 raise VerifierUnavailable(f"HTTP {r.status_code}")
+            if r.status_code in (401, 403):
+                raise VerifierUnavailable(f"HTTP {r.status_code}: check WM_INTERNAL_API_TOKEN (R5)")
             if r.status_code >= 400:
                 # our request was rejected (bad payload): not an outage, but cannot verify
                 raise VerifierUnavailable(f"HTTP {r.status_code} (client error)")
             data = r.json()
             status = VerificationStatus(data["status"])
+            if status in (VerificationStatus.UNVERIFIED, VerificationStatus.SKIPPED):
+                # ai-brain is up but all of its providers failed: not a breaker failure.
+                self.breaker.success()
+                return VerificationResult(
+                    VerificationStatus.UNVERIFIED,
+                    provider=data.get("provider"),
+                    reason=str(data.get("reason") or "all_verifiers_failed")[:500],
+                )
             if status not in (VerificationStatus.VERIFIED, VerificationStatus.REJECTED):
                 raise VerifierUnavailable(f"verifier returned {status.value}")
             score = data.get("score")
@@ -166,6 +180,9 @@ async def verify_candidate(
     except VerifierUnavailable as e:
         log.warning("verifier_unavailable", rule_id=cand.rule_id, severity=cand.severity.value, error=str(e))
         return _unavailable(cand, "verifier_unavailable", on_unavailable)
+    if res.status is VerificationStatus.UNVERIFIED:
+        log.warning("all_verifiers_failed", rule_id=cand.rule_id, severity=cand.severity.value)
+        return _unavailable(cand, res.reason or "all_verifiers_failed", on_unavailable, res.provider)
     m.VERIFY_RESULTS.labels(status=res.status.value).inc()
     if (
         res.status is VerificationStatus.REJECTED
@@ -176,9 +193,11 @@ async def verify_candidate(
     return VerificationOutcome(res, True)
 
 
-def _unavailable(cand: Candidate, reason: str, on_unavailable: str | None) -> VerificationOutcome:
-    m.VERIFY_RESULTS.labels(status="unavailable").inc()
-    res = VerificationResult(VerificationStatus.SKIPPED, reason=reason)
+def _unavailable(
+    cand: Candidate, reason: str, on_unavailable: str | None, provider: str | None = None
+) -> VerificationOutcome:
+    m.VERIFY_RESULTS.labels(status="unverified").inc()
+    res = VerificationResult(VerificationStatus.UNVERIFIED, provider=provider, reason=reason)
     if cand.severity >= Severity.HIGH:
         return VerificationOutcome(res, True)  # A01: unverified but delivered
     if (on_unavailable or "drop") == "publish":

@@ -33,6 +33,12 @@ RULE_ERRORS = Counter("wm_vw_rule_errors_total", "Exceptions raised by rules (is
 SUPPRESSED = Counter("wm_vw_events_suppressed_total", "Events suppressed (A05)", ["rule_id", "reason"])
 STORMS = Counter("wm_vw_alert_storms_total", "Alert storms detected (A05)")
 
+FACE_TEMPLATES_REJECTED = Counter(
+    "wm_vw_face_templates_rejected_total",
+    "Staff face templates skipped because they failed decryption/validation (P10)",
+    ["reason"],
+)
+
 VERIFY_RESULTS = Counter("wm_vw_verify_total", "Verification outcomes", ["status"])
 VERIFY_LATENCY = Histogram(
     "wm_vw_verify_seconds", "ai-brain /v1/verify latency", buckets=(0.25, 0.5, 1, 2, 4, 8, 16)

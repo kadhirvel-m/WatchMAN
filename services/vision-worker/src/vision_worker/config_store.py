@@ -4,6 +4,7 @@ and validation. A config that fails validation never replaces the last known-goo
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -14,6 +15,8 @@ import structlog
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
+from vision_worker import metrics as m
+from vision_worker.face_crypto import TemplateDecryptError, decrypt_template
 from vision_worker.geometry import Zone
 from vision_worker.models.faces import StaffTemplate
 from vision_worker.plates import parse_plate
@@ -106,7 +109,7 @@ class TenantConfig(BaseModel):
                 raise ValueError(f"camera {c.id}: unknown site {c.site_id}")
         return self
 
-    def context_for(self, cam: CameraConfig, ledger: Any | None = None) -> CameraContext:
+    def context_for(self, cam: CameraConfig, sightings: Any | None = None) -> CameraContext:
         site = self.sites[cam.site_id]
         ctx = CameraContext(
             tenant_id=self.tenant_id,
@@ -120,8 +123,8 @@ class TenantConfig(BaseModel):
             flags=dict(self.flags),
             expected_plates=frozenset(site.expected_plates) if site.expected_plates is not None else None,
         )
-        if ledger is not None:
-            ctx.gate_ledger = ledger
+        if sightings is not None:
+            ctx.gate_sightings = sightings
         return ctx
 
 
@@ -195,14 +198,23 @@ class SupabaseConfigSource:
     zones(id,tenant_id,camera_id,name,kind,group_key,polygon jsonb,in_direction) ·
     rule_configs(tenant_id,camera_id,rule_id,enabled,zone_ids,schedule_id,schedule_mode,severity,
     cooldown_s,thresholds jsonb,profile_thresholds jsonb,verification,on_verifier_unavailable,version) ·
-    feature_flags(tenant_id,key,enabled) · model_pins via feature_flags key ``model_pin:<name>`` ·
-    erp_records(tenant_id,site_id,kind,vehicle_number,expected_at) · RPC
-    ``vision_staff_face_templates(p_tenant_id)`` -> [{staff_id, embedding, consent_active}].
+    feature_flags(tenant_id,key,enabled,value) · model pins via feature_flags key
+    ``model_pin:<name>`` with ``value = {"version": "..."}`` (R6) ·
+    erp_records(tenant_id,site_id,kind,vehicle_number,expected_at) · RPC (service role only, R6)
+    ``vision_staff_face_templates(p_tenant_id)`` -> [{staff_id, embedding (base64 AES-256-GCM
+    ciphertext), consent_active, key_id, nonce, algo, encrypted, model, template_id}], decrypted with
+    ``WM_FACE_TEMPLATE_KEYS`` (see :mod:`vision_worker.face_crypto`).
     """
 
     def __init__(
-        self, base_url: str, service_key: str, client: httpx.AsyncClient, allow: list[str] | None
+        self,
+        base_url: str,
+        service_key: str,
+        client: httpx.AsyncClient,
+        allow: list[str] | None,
+        face_keys: dict[str, bytes] | None = None,
     ) -> None:
+        self._face_keys = dict(face_keys or {})
         self._base = base_url.rstrip("/") + "/rest/v1"
         self._client = client
         self._headers = {
@@ -315,21 +327,59 @@ class SupabaseConfigSource:
             headers=self._headers,
         )
         r.raise_for_status()
-        out = []
-        for row in r.json():
-            if not row.get("consent_active", False):
-                continue  # P10: withdrawn consent => template never used
-            try:
-                out.append(StaffTemplate.from_raw(str(row["staff_id"]), row["embedding"]))
-            except (ValueError, KeyError):
-                log.warning("invalid_face_template_skipped", tenant_id=tenant_id)
-        return out
+        rows = r.json()
+        if not isinstance(rows, list):
+            raise ConfigError("vision_staff_face_templates: expected array")
+        return templates_from_rows(tenant_id, rows, self._face_keys)
+
+
+def templates_from_rows(
+    tenant_id: str, rows: list[dict[str, Any]], keys: dict[str, bytes]
+) -> list[StaffTemplate]:
+    """Decrypt RPC rows into templates. Rows without active consent, or that fail decryption /
+    validation, are skipped and counted; they are never loaded (P10)."""
+    out: list[StaffTemplate] = []
+    for row in rows:
+        if not isinstance(row, dict) or not row.get("consent_active", False):
+            continue  # P10: withdrawn consent => template never used
+        try:
+            emb = decrypt_template(row, keys)
+            out.append(StaffTemplate.from_raw(str(row["staff_id"]), emb.tolist()))
+        except TemplateDecryptError as e:
+            m.FACE_TEMPLATES_REJECTED.labels(reason="decrypt").inc()
+            log.error(
+                "face_template_decrypt_failed_skipped",
+                tenant_id=tenant_id,
+                template_id=str(row.get("template_id")),
+                key_id=str(row.get("key_id")),
+                error=str(e),
+            )
+        except (ValueError, KeyError):
+            m.FACE_TEMPLATES_REJECTED.labels(reason="invalid").inc()
+            log.warning(
+                "invalid_face_template_skipped", tenant_id=tenant_id, template_id=str(row.get("template_id"))
+            )
+    return out
 
 
 def _pin_flags(flags: list[dict[str, Any]]) -> dict[str, str]:
-    """``feature_flags`` rows ``{key:"model_pin:detector-general", enabled:true, value:"1.2.0"}``."""
-    return {
-        str(f["key"]): str(f.get("value"))
-        for f in flags
-        if str(f["key"]).startswith("model_pin:") and f.get("value")
-    }
+    """``feature_flags`` rows ``{key:"model_pin:detector-general", enabled:true,
+    value:{"version":"1.2.0"}}`` (R6) -> ``{"model_pin:detector-general": "1.2.0"}``.
+
+    Disabled rows are ignored (rollback = disable the pin). A legacy bare-string value is accepted.
+    """
+    out: dict[str, str] = {}
+    for f in flags:
+        key = str(f.get("key", ""))
+        if not key.startswith("model_pin:") or f.get("enabled") is False:
+            continue
+        val = f.get("value")
+        if isinstance(val, str) and val.lstrip().startswith("{"):
+            with contextlib.suppress(ValueError):
+                val = json.loads(val)
+        version = val.get("version") if isinstance(val, dict) else val
+        if isinstance(version, str | int | float) and str(version).strip():
+            out[key] = str(version).strip()
+        else:
+            log.warning("model_pin_without_version_ignored", key=key)
+    return out

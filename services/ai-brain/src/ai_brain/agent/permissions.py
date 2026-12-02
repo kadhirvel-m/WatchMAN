@@ -19,15 +19,15 @@ READ_ALL = frozenset(
     }
 )
 ROLE_DEFAULTS: dict[str, frozenset[str]] = {
-    "tenant_owner": READ_ALL | {"alert:ack"},
-    "tenant_admin": READ_ALL | {"alert:ack"},
-    "site_manager": READ_ALL | {"alert:ack"},
+    "tenant_owner": READ_ALL | {"alert:ack", "alert:manage"},
+    "tenant_admin": READ_ALL | {"alert:ack", "alert:manage"},
+    "site_manager": READ_ALL | {"alert:ack", "alert:manage"},
     "viewer": READ_ALL - {"attendance:read"},
     "auditor": READ_ALL,
     "technician": frozenset({ASSISTANT_USE, "camera:read", "site:read"}),
     "support_agent": READ_ALL,
     "ops_engineer": frozenset({ASSISTANT_USE, "camera:read", "site:read", "alert:read"}),
-    "super_admin": READ_ALL | {"alert:ack"},
+    "super_admin": READ_ALL | {"alert:ack", "alert:manage"},
 }
 
 

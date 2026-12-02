@@ -1,9 +1,9 @@
 {
   "name": "WM_CMD",
   "subjects": [
-    "wm.cmd.>"
+    "wm.cmd.clip.request.>"
   ],
-  "retention": "interest",
+  "retention": "workqueue",
   "max_consumers": -1,
   "max_msgs": -1,
   "max_msgs_per_subject": -1,
@@ -18,5 +18,9 @@
   "deny_delete": true,
   "deny_purge": false,
   "allow_rollup_hdrs": false,
-  "allow_direct": true
+  "allow_direct": true,
+  "subject_transform": {
+    "src": "wm.cmd.clip.request.*.*",
+    "dest": "wm.cmd.clip.request.{{wildcard(1)}}.{{wildcard(2)}}.{{partition(@SHARDS@,2)}}"
+  }
 }

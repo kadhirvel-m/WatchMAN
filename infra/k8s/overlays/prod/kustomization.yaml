@@ -21,9 +21,11 @@ patches:
     patch: |-
       - { op: replace, path: /spec/replicas, value: 2 }
       - { op: replace, path: /spec/template/spec/containers/0/env/3/value, value: "2" }
+      - { op: replace, path: /spec/template/spec/containers/0/env/9/value, value: "2" }   # WM_STREAM_GATEWAY_SHARDS
   - target: { kind: Job, name: nats-bootstrap }
     patch: |-
       - { op: replace, path: /spec/template/spec/containers/0/env/3/value, value: "3" }
+      - { op: replace, path: /spec/template/spec/containers/0/env/6/value, value: "2" }
 images:
   - { name: ghcr.io/watchman-ai/gateway, newTag: v0.0.0 }
   - { name: ghcr.io/watchman-ai/notifier, newTag: v0.0.0 }

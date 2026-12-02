@@ -1,9 +1,11 @@
-"""Request clips from stream-gateway (``wm.cmd.clip.request``) and await ``wm.cmd.clip.ready``."""
+"""Request clips from stream-gateway (``wm.cmd.clip.request.<tenant>.<camera>``, R1/R9) and await
+``wm.cmd.clip.ready`` (WM_CTRL fan-out, ephemeral ordered consumer per replica)."""
 
 from __future__ import annotations
 
 import asyncio
 import time
+import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -28,6 +30,11 @@ class PendingClip:
     deliver_late: dict[str, Any] | None = None  # outbound context (phone, locale, caption) if we stop waiting
     caption: str = ""
     abandoned: bool = False  # requester stopped waiting; deliver asynchronously when ready
+
+
+def clip_request_subject(tenant_id: str, camera_id: str) -> str:
+    """Canonical lowercase UUIDs: WM_CMD partitions on the camera token (fnv1a % shards)."""
+    return f"wm.cmd.clip.request.{uuid.UUID(tenant_id)}.{uuid.UUID(camera_id)}"
 
 
 LateHandler = Callable[[PendingClip, ClipReady], Awaitable[None]]
@@ -106,7 +113,9 @@ class ClipBroker:
             }
         )
         await self.bus.publish(
-            "wm.cmd.clip.request", msg.model_dump(by_alias=True, exclude_none=True), msg_id=request_id
+            clip_request_subject(tenant_id, camera_id),
+            msg.model_dump(by_alias=True, exclude_none=True),
+            msg_id=request_id,
         )
         if not wait:
             return request_id, None

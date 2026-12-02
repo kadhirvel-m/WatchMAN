@@ -40,6 +40,7 @@ pub struct AppState {
     pub metrics: Arc<Metrics>,
     pub publisher: Arc<Publisher>,
     pub mjpeg_total: Arc<Semaphore>,
+    pub emergency: Arc<crate::emergency::EmergencyState>,
     pub shutting_down: Arc<std::sync::atomic::AtomicBool>,
 }
 
@@ -98,6 +99,7 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/cameras/{camera_id}/mjpeg", get(mjpeg))
         .route("/v1/cameras/{camera_id}/reconnect", post(reconnect))
         .route("/v1/clips", post(create_clip))
+        .route("/v1/emergency", get(list_emergencies))
         .route_layer(middleware::from_fn_with_state(state.clone(), require_token));
 
     let metrics_route = if state.cfg.metrics_require_auth {
@@ -141,6 +143,26 @@ async fn observe(State(st): State<AppState>, req: Request, next: Next) -> Respon
         .with_label_values(&[&route, &method, resp.status().as_str()])
         .inc();
     resp
+}
+
+/// Active emergency commands seen on `WM_CTRL` (R2), optionally tenant-scoped.
+async fn list_emergencies(State(st): State<AppState>, headers: HeaderMap) -> Response {
+    let tenant = match tenant_scope(&headers) {
+        Ok(t) => t,
+        Err(p) => return p.into_response(),
+    };
+    let active: Vec<_> = st
+        .emergency
+        .snapshot(Utc::now())
+        .into_iter()
+        .filter(|a| {
+            tenant.is_none_or(|t| {
+                matches!(a.scope, crate::emergency::Scope::Global) || a.tenant_id == Some(t)
+            })
+        })
+        .collect();
+    Json(json!({ "shard": st.cfg.shard.index, "shards": st.cfg.shard.count, "active": active }))
+        .into_response()
 }
 
 /// Constant-time bearer token check.

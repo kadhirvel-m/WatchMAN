@@ -26,6 +26,8 @@ ACK = _rx(
     r"ஏற்றுக்கொள்",
     r"ok pannu",
     r"sari pannu",
+    r"\bresolve",
+    r"\bclose (?:the )?alert",
 )
 CLIP = _rx(
     r"\bclip",
@@ -187,7 +189,11 @@ def classify(text: str, range_hours: float | None = None) -> Intent:
         action = (
             "false_alarm"
             if re.search(r"false|தவறு", t, _FLAGS)
-            else ("real_incident" if re.search(r"real|உண்மை", t, _FLAGS) else "ack")
+            else (
+                "real_incident"
+                if re.search(r"real|உண்மை", t, _FLAGS)
+                else ("resolve" if re.search(r"resolve|close", t, _FLAGS) else "ack")
+            )
         )
         return Intent(
             "ack_alert", {"alert_ref": ref.group(1).lower(), "action": action, "confirm": True}, "ack"

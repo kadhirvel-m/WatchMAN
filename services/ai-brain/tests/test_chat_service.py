@@ -13,7 +13,7 @@ import pytest
 
 from ai_brain.app import Services
 from ai_brain.bus.bus import InMemoryBus
-from ai_brain.contracts import iso, utcnow
+from ai_brain.contracts import iso
 from ai_brain.evals import fixtures as fx
 from ai_brain.media.media import MemoryMediaFetcher, MemoryStorage, estimate_duration_s, ogg_duration_s
 from ai_brain.repo.memory import InMemoryStore
@@ -44,7 +44,7 @@ def inbound(
         "wa_message_id": f"wamid.{uuid.uuid4().hex}",
         "type": type_,
         "text": text,
-        "received_at": iso(utcnow()),
+        "received_at": iso(fx.NOW),  # agent time reference = when the user sent it
     }
     d.update(kw)
     return d

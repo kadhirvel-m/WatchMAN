@@ -11,8 +11,7 @@ import asyncio
 import contextlib
 import time
 from collections import deque
-from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
@@ -41,7 +40,7 @@ from vision_worker.models.faces import StaffGallery
 from vision_worker.models.secondary import crop
 from vision_worker.plates import PlateVoter
 from vision_worker.publisher import EventPublisher, SnapshotStore, build_event, uuid7, wants_clip
-from vision_worker.rules.base import CameraContext, GateLedger
+from vision_worker.rules.base import CameraContext
 from vision_worker.rules.engine import CameraRuleEngine
 from vision_worker.scheduler import BatchScheduler, Superseded
 from vision_worker.schedules import DayNightSelector
@@ -71,7 +70,6 @@ class WorkerDeps:
     face_interval_s: float = 2.0
     frame_ring_size: int = 48
     max_inflight_events: int = 16
-    ledger_for: Callable[[str, str], GateLedger] = field(default=lambda t, s: GateLedger())
 
 
 class DoorStateModel:
@@ -108,8 +106,7 @@ class CameraWorker:
         self.cam = cam
         self.tenant = tenant
         self.deps = deps
-        ledger = deps.ledger_for(tenant.tenant_id, cam.site_id)
-        self.ctx: CameraContext = tenant.context_for(cam, ledger)
+        self.ctx: CameraContext = tenant.context_for(cam)
         self.engine = CameraRuleEngine(
             self.ctx,
             cam.rules,
@@ -134,8 +131,7 @@ class CameraWorker:
     # ---------------------------------------------------------------- config hot reload
     def reconfigure(self, cam: CameraConfig, tenant: TenantConfig) -> None:
         """Swap rules/zones without dropping tracker state (P13: caller validated already)."""
-        ledger = self.ctx.gate_ledger
-        ctx = tenant.context_for(cam, ledger)
+        ctx = tenant.context_for(cam, self.ctx.gate_sightings)
         ctx.lockdown = self.ctx.lockdown
         engine = CameraRuleEngine(
             ctx,

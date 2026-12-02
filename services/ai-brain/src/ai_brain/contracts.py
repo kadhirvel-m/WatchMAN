@@ -98,8 +98,12 @@ class ChatInbound(_Base):
     locale_hint: str | None = None
     received_at: datetime | None = None
     # optional extras the gateway may add (forward compatible)
-    audio_duration_s: float | None = None
-    audio_mime: str | None = None
+    audio_duration_s: float | None = Field(default=None, ge=0, le=3600)
+    audio_mime: str | None = Field(default=None, max_length=128)
+    interactive_id: str | None = Field(default=None, max_length=256)  # list/button reply id (R4)
+
+
+DEFAULT_BUCKET = {"video": "clips", "image": "snapshots", "audio": "assistant"}
 
 
 class OutPart(_Base):
@@ -107,6 +111,14 @@ class OutPart(_Base):
     text: str | None = None
     storage_key: str | None = None
     caption: str | None = None
+    # R4: media parts name their bucket (audio replies live in `assistant`: <tenant>/assistant/...).
+    storage_bucket: Literal["clips", "snapshots", "assistant", "evidence"] | None = None
+    mime: str | None = Field(default=None, max_length=64)
+    duration_s: float | None = Field(default=None, ge=0)
+
+    def model_post_init(self, __context: Any) -> None:
+        if self.type != "text" and self.storage_bucket is None:
+            self.storage_bucket = DEFAULT_BUCKET[self.type]  # type: ignore[assignment]
 
 
 class ChatOutbound(_Base):
@@ -159,8 +171,8 @@ class AlertAck(_Base):
     alert_id: str
     tenant_id: str
     user_id: str
-    action: Literal["ack", "false_alarm", "real_incident", "escalate"]
-    via: Literal["whatsapp", "web", "mobile", "api"] = "whatsapp"
+    action: Literal["ack", "false_alarm", "real_incident", "escalate", "resolve"]
+    via: Literal["whatsapp", "web", "mobile", "api", "system"] = "whatsapp"
     at: str
     note: str | None = None
 

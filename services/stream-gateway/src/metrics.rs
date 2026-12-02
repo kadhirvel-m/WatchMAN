@@ -1,4 +1,5 @@
-//! Prometheus metrics (namespace `wm_sg_`).
+//! Prometheus metrics (namespace `wm_sg_`; HTTP metrics use the contract v1.1 R8
+//! names `wm_stream_gateway_http_requests_total` / `..._http_request_duration_seconds`).
 
 use crate::state::CameraState;
 use prometheus::{
@@ -37,6 +38,8 @@ pub struct Metrics {
     pub supervisor_restarts: IntCounterVec,
     pub registry_reloads: IntCounterVec,
     pub cameras_configured: IntGauge,
+    pub clip_routing: IntCounterVec,
+    pub emergency_active: IntGaugeVec,
 }
 
 fn reg<T: prometheus::core::Collector + Clone + 'static>(r: &Registry, c: T) -> T {
@@ -256,7 +259,8 @@ impl Metrics {
             http_requests: reg(
                 &r,
                 IntCounterVec::new(
-                    opts!("http_requests_total", "HTTP requests"),
+                    Opts::new("http_requests_total", "HTTP requests (R8)")
+                        .namespace("wm_stream_gateway"),
                     &["route", "method", "status"],
                 )
                 .expect("metric"),
@@ -264,8 +268,11 @@ impl Metrics {
             http_latency: reg(
                 &r,
                 HistogramVec::new(
-                    HistogramOpts::new("http_request_seconds", "HTTP latency (time to headers)")
-                        .namespace("wm_sg")
+                    HistogramOpts::new(
+                        "http_request_duration_seconds",
+                        "HTTP latency, time to headers (R8)",
+                    )
+                    .namespace("wm_stream_gateway")
                         .buckets(vec![
                             0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5,
                         ]),
@@ -296,6 +303,25 @@ impl Metrics {
                 &r,
                 IntGauge::with_opts(opts!("cameras_configured", "Cameras in the registry"))
                     .expect("metric"),
+            ),
+            clip_routing: reg(
+                &r,
+                IntCounterVec::new(
+                    opts!(
+                        "clip_routing_total",
+                        "Clip request deliveries by routing outcome (owned|not_owned|mismatch|malformed)"
+                    ),
+                    &["outcome"],
+                )
+                .expect("metric"),
+            ),
+            emergency_active: reg(
+                &r,
+                IntGaugeVec::new(
+                    opts!("emergency_active", "Active emergency commands by action"),
+                    &["action"],
+                )
+                .expect("metric"),
             ),
             registry: r,
         }

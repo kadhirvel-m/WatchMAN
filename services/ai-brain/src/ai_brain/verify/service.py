@@ -2,7 +2,8 @@
 
 Strict JSON output (schema-validated, one corrective retry, then provider fallback), per-provider
 confidence calibration, and a hard latency budget. When every verifier fails the response is
-``status="skipped"`` so the vision-worker applies A01 (send "unverified" for severity >= high).
+``status="unverified"`` (contract v1.1 R3: all verifiers failed); vision-worker then publishes the event as
+unverified (the gateway alerts only for severity >= high). ``skipped`` = nothing to verify (no frames).
 """
 
 from __future__ import annotations
@@ -135,7 +136,7 @@ class VerifyRequest(BaseModel):
 
 
 class VerifyResponse(BaseModel):
-    status: Literal["verified", "rejected", "skipped"]
+    status: Literal["verified", "rejected", "skipped", "unverified"]
     score: float | None = None
     raw_score: float | None = None
     reason: str
@@ -249,11 +250,11 @@ class VerifyService:
                     Task.VERIFY, tenant_id, chat_req, validate=validate_verdict, request_id=request_id
                 )
         except TimeoutError:
-            return self._done("skipped", None, None, "latency budget exceeded", None, None, t0, 0)
+            return self._done("unverified", None, None, "latency budget exceeded", None, None, t0, 0)
         except (AllProvidersFailed, BudgetExceeded) as exc:
             log.warning("verify_unavailable", tenant_id=tenant_id, rule_id=rule_id, error=type(exc).__name__)
             return self._done(
-                "skipped", None, None, f"verifier unavailable: {type(exc).__name__}", None, None, t0, 0
+                "unverified", None, None, f"verifier unavailable: {type(exc).__name__}", None, None, t0, 0
             )
 
         data = _extract_json(result.text)
@@ -265,7 +266,7 @@ class VerifyService:
         if verdict == "rejected":
             score = min(score, 1 - req.policy.min_score)
         if verdict == "confirmed" and score >= req.policy.min_score:
-            status: Literal["verified", "rejected", "skipped"] = "verified"
+            status: Literal["verified", "rejected", "skipped", "unverified"] = "verified"
         elif verdict == "uncertain" and SEVERITY_RANK.get(severity, 2) >= SEVERITY_RANK["high"]:
             # Safety first: never silently drop an ambiguous high/critical event.
             status, reason = "verified", f"uncertain (kept for severity {severity}): {reason}"
@@ -279,7 +280,7 @@ class VerifyService:
 
     def _done(
         self,
-        status: Literal["verified", "rejected", "skipped"],
+        status: Literal["verified", "rejected", "skipped", "unverified"],
         score: float | None,
         raw: float | None,
         reason: str,

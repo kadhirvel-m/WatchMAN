@@ -5,7 +5,7 @@ Everything needed to run WatchMAN on a laptop, in the office k3s cluster, and at
 | Directory | Purpose | Details |
 |---|---|---|
 | [`compose/`](compose/README.md) | full local dev stack (all services, NATS, Supabase, fake DVRs, observability) | `make dev-up` |
-| [`nats/`](nats) | JetStream streams/consumers (contracts §1) + per-service auth | idempotent `bootstrap.sh` (compose job + k8s Job) |
+| [`nats/`](nats) | JetStream streams/consumers (contract v1.1 R1: `WM_CMD` work-queue for `wm.cmd.clip.request.<tenant>.<camera>` partitioned per stream-gateway shard via a `partition(fnv1a)` subject transform + one durable per shard; `WM_CTRL` limits/24 h fan-out for config/emergency/clip.ready; durables ack_wait 30 s, backoff 5 s..600 s, max_deliver 8) + per-service auth | idempotent `bootstrap.sh` (compose job + k8s Job; `WM_STREAM_GATEWAY_SHARDS` = stream-gateway replicas); `nats/test.sh` runs a real `nats-server` |
 | [`observability/`](observability/README.md) | SLOs, alert rules, dashboards, collectors | `make obs-gen`, `make obs-validate` |
 | [`k8s/`](k8s/README.md) | Kustomize base + staging/prod overlays, platform helmfile, Argo CD apps, images, scripts | `make k8s-validate` |
 | [`terraform/`](terraform/README.md) | Cloudflare (tunnel, Access, WAF, rate limits, Turnstile), GCP (Vertex SA, backups, WIF, GPU overflow), Supabase dev project | `make tf-validate` |

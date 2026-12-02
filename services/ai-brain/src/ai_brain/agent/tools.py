@@ -184,7 +184,7 @@ class ListAlertsArgs(_Range):
 
 class AckAlertArgs(_Args):
     alert_ref: str = Field(max_length=36, description="Alert reference (#xxxxxxxx) or id")
-    action: Literal["ack", "false_alarm", "real_incident"] = "ack"
+    action: Literal["ack", "false_alarm", "real_incident", "resolve"] = "ack"
     confirm: bool = Field(default=False, description="Must be true and the user must have explicitly asked")
     note: str | None = Field(default=None, max_length=300)
 
@@ -690,7 +690,7 @@ async def list_alerts(ctx: ToolContext, a: ListAlertsArgs) -> ToolResult:
 
 _ACK_WORDS = re.compile(
     r"\b(ack|acknowledge|acknowledged|mark (?:it )?(?:as )?(?:ok|false|real)|false alarm|real incident|okay it|"
-    r"ok pannu|sari pannu)\b|சரி\s*செய்|ஏற்றுக்|தவறான எச்சரிக்கை|உண்மை",
+    r"ok pannu|sari pannu|resolve|resolved|close (?:the )?alert)\b|சரி\s*செய்|ஏற்றுக்|தவறான எச்சரிக்கை|உண்மை",
     re.IGNORECASE,
 )
 
@@ -704,8 +704,12 @@ async def ack_alert(ctx: ToolContext, a: AckAlertArgs) -> ToolResult:
         raise ToolError("alert not found" if not found else "reference is ambiguous", code="not_found")
     alert: Alert = found[0]
     explicit = bool(_ACK_WORDS.search(ctx.user_text)) or bool(
-        ctx.button_payload and ctx.button_payload.split(":")[0] in ("ack", "false_alarm", "real_incident")
+        ctx.button_payload
+        and ctx.button_payload.split(":")[0] in ("ack", "false_alarm", "real_incident", "resolve")
     )
+    if a.action == "resolve" and not can(ctx.principal, "alert:manage"):
+        # R3/R6: resolve closes the alert and stops escalation; it needs alert:manage.
+        raise ToolError("resolving an alert needs the alert:manage permission", code="forbidden")
     if not (a.confirm and explicit):
         return ToolResult(
             "confirmation_required",
@@ -713,7 +717,8 @@ async def ack_alert(ctx: ToolContext, a: AckAlertArgs) -> ToolResult:
             f"உறுதிப்படுத்த பதிலளிக்கவும்: ACK #{alert.ref} ({alert.title_ta}).",
             {"alert": f"#{alert.ref}"},
         )
-    if alert.status not in ("open", "escalated"):
+    allowed = ("open", "escalated", "acknowledged") if a.action == "resolve" else ("open", "escalated")
+    if alert.status not in allowed:
         return ToolResult(
             "warning",
             f"Alert #{alert.ref} is already {alert.status}.",

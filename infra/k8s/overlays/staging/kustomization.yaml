@@ -33,6 +33,7 @@ patches:
       - { op: remove, path: /spec/template/spec/runtimeClassName }
       - { op: remove, path: /spec/template/spec/nodeSelector }
       - { op: replace, path: /spec/template/spec/containers/0/env/1/value, value: cpu }
+      - { op: replace, path: /spec/template/spec/containers/0/env/9/value, value: "1" }   # WM_STREAM_GATEWAY_SHARDS
       - { op: replace, path: /spec/template/spec/containers/0/resources, value: { requests: { cpu: "1", memory: 2Gi }, limits: { cpu: "3", memory: 4Gi } } }
   - target: { kind: StatefulSet, name: supabase-db }
     patch: |-
@@ -41,6 +42,7 @@ patches:
   - target: { kind: Job, name: nats-bootstrap }
     patch: |-
       - { op: replace, path: /spec/template/spec/containers/0/env/3/value, value: "1" }
+      - { op: replace, path: /spec/template/spec/containers/0/env/6/value, value: "1" }
   - target: { kind: CronJob, name: backup-verify }
     patch: |-
       - { op: replace, path: /spec/jobTemplate/spec/template/spec/volumes/2/ephemeral/volumeClaimTemplate/spec/resources/requests/storage, value: 60Gi }

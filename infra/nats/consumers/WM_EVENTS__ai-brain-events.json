@@ -4,16 +4,16 @@
   "filter_subject": "wm.event.detected.>",
   "deliver_policy": "all",
   "ack_policy": "explicit",
-  "ack_wait": 1000000000,
+  "ack_wait": 30000000000,
   "max_deliver": 8,
   "backoff": [
-    1000000000,
     5000000000,
     15000000000,
     30000000000,
     60000000000,
-    60000000000,
-    60000000000
+    120000000000,
+    300000000000,
+    600000000000
   ],
   "replay_policy": "instant",
   "max_ack_pending": 1000,

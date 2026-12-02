@@ -13,8 +13,15 @@ data:
     # consumer defined in contracts/README.md §1 from the JSON files next to this script.
     # Used by the compose `nats-bootstrap` service and the k8s `nats-bootstrap` Job.
     #
+    # Contract v1.1 (contracts/RESOLUTIONS-v1.1.md R1/R9): WM_CMD is a work-queue for
+    # wm.cmd.clip.request.<tenant>.<camera> only. The stream's subject transform appends
+    # partition(fnv1a(camera_id) % WM_STREAM_GATEWAY_SHARDS) and one durable per
+    # stream-gateway shard (stream-gateway-clip-request-<n>) filters its partition.
+    # WM_CTRL (limits, 24h) fans out config.changed / emergency / clip.ready.
+    #
     # env: NATS_URL (default nats://nats:4222), NATS_USER/NATS_PASSWORD (admin),
-    #      WM_NATS_REPLICAS (default 1; 3 in prod), BOOTSTRAP_DIR (default script dir)
+    #      WM_NATS_REPLICAS (default 1; 3 in prod), BOOTSTRAP_DIR (default script dir),
+    #      WM_STREAM_GATEWAY_SHARDS (default 1; MUST equal the stream-gateway StatefulSet replicas)
     set -eu
 
     NATS_URL="${NATS_URL:-nats://nats:4222}"
@@ -23,6 +30,9 @@ data:
     TMP="$(mktemp -d)"
     trap 'rm -rf "$TMP"' EXIT
 
+    SHARDS="${WM_STREAM_GATEWAY_SHARDS:-1}"
+    case "$SHARDS" in ''|*[!0-9]*) echo "WM_STREAM_GATEWAY_SHARDS must be a positive integer" >&2; exit 2 ;; esac
+    if [ "$SHARDS" -lt 1 ] || [ "$SHARDS" -gt 64 ]; then echo "WM_STREAM_GATEWAY_SHARDS must be 1..64" >&2; exit 2; fi
     case "$REPLICAS" in 1|3|5) ;; *) echo "WM_NATS_REPLICAS must be 1, 3 or 5" >&2; exit 2 ;; esac
     : "${NATS_USER:?NATS_USER required}"
     : "${NATS_PASSWORD:?NATS_PASSWORD required}"
@@ -36,13 +46,16 @@ data:
       [ "$i" -ge 60 ] && { echo "NATS not reachable at $NATS_URL" >&2; exit 1; }
       sleep 2
     done
-    log "connected to $NATS_URL (replicas=$REPLICAS)"
+    log "connected to $NATS_URL (replicas=$REPLICAS, stream-gateway shards=$SHARDS)"
 
     for f in "$DIR"/streams/*.json; do
       name="$(basename "$f" .json)"
-      sed "s/\"num_replicas\": 1/\"num_replicas\": $REPLICAS/" "$f" > "$TMP/$name.json"
+      sed -e "s/\"num_replicas\": 1/\"num_replicas\": $REPLICAS/" -e "s/@SHARDS@/$SHARDS/g" "$f" > "$TMP/$name.json"
       if nats stream info "$name" >/dev/null 2>&1; then
-        nats stream edit "$name" --config "$TMP/$name.json" --force >/dev/null
+        if ! nats stream edit "$name" --config "$TMP/$name.json" --force >/dev/null; then
+          echo "stream $name cannot be updated in place (retention/storage are immutable); see docs/runbooks/nats-rebuild.md" >&2
+          exit 1
+        fi
         log "stream $name updated"
       else
         nats stream add "$name" --config "$TMP/$name.json" >/dev/null
@@ -50,7 +63,20 @@ data:
       fi
     done
 
-    for f in "$DIR"/consumers/*.json; do
+    # Expand per-shard templates (@SHARD@ = 0..SHARDS-1) next to the static definitions.
+    mkdir -p "$TMP/consumers"
+    cp "$DIR"/consumers/*.json "$TMP/consumers/"
+    for t in "$DIR"/consumers/*.json.tmpl; do
+      [ -e "$t" ] || continue
+      tbase="$(basename "$t" .json.tmpl)"
+      n=0
+      while [ "$n" -lt "$SHARDS" ]; do
+        sed -e "s/@SHARD@/$n/g" -e "s/@SHARDS@/$SHARDS/g" "$t" > "$TMP/consumers/$tbase-$n.json"
+        n=$((n + 1))
+      done
+    done
+
+    for f in "$TMP"/consumers/*.json; do
       base="$(basename "$f" .json)"
       stream="${base%%__*}"
       consumer="${base#*__}"
@@ -117,14 +143,43 @@ data:
     {
       "name": "WM_CMD",
       "subjects": [
-        "wm.cmd.>"
+        "wm.cmd.clip.request.>"
       ],
-      "retention": "interest",
+      "retention": "workqueue",
       "max_consumers": -1,
       "max_msgs": -1,
       "max_msgs_per_subject": -1,
       "max_bytes": 2147483648,
       "max_age": 604800000000000,
+      "max_msg_size": 1048576,
+      "storage": "file",
+      "discard": "old",
+      "num_replicas": 1,
+      "duplicate_window": 120000000000,
+      "sealed": false,
+      "deny_delete": true,
+      "deny_purge": false,
+      "allow_rollup_hdrs": false,
+      "allow_direct": true,
+      "subject_transform": {
+        "src": "wm.cmd.clip.request.*.*",
+        "dest": "wm.cmd.clip.request.{{wildcard(1)}}.{{wildcard(2)}}.{{partition(@SHARDS@,2)}}"
+      }
+    }
+  streams__WM_CTRL.json: |
+    {
+      "name": "WM_CTRL",
+      "subjects": [
+        "wm.cmd.config.changed.>",
+        "wm.cmd.emergency.>",
+        "wm.cmd.clip.ready.>"
+      ],
+      "retention": "limits",
+      "max_consumers": -1,
+      "max_msgs": -1,
+      "max_msgs_per_subject": -1,
+      "max_bytes": 1073741824,
+      "max_age": 86400000000000,
       "max_msg_size": 1048576,
       "storage": "file",
       "discard": "old",
@@ -212,16 +267,16 @@ data:
       "filter_subject": "wm.alert.delivery.>",
       "deliver_policy": "all",
       "ack_policy": "explicit",
-      "ack_wait": 1000000000,
+      "ack_wait": 30000000000,
       "max_deliver": 8,
       "backoff": [
-        1000000000,
         5000000000,
         15000000000,
         30000000000,
         60000000000,
-        60000000000,
-        60000000000
+        120000000000,
+        300000000000,
+        600000000000
       ],
       "replay_policy": "instant",
       "max_ack_pending": 1000,
@@ -235,16 +290,16 @@ data:
       "filter_subject": "wm.alert.ack.>",
       "deliver_policy": "all",
       "ack_policy": "explicit",
-      "ack_wait": 1000000000,
+      "ack_wait": 30000000000,
       "max_deliver": 8,
       "backoff": [
-        1000000000,
         5000000000,
         15000000000,
         30000000000,
         60000000000,
-        60000000000,
-        60000000000
+        120000000000,
+        300000000000,
+        600000000000
       ],
       "replay_policy": "instant",
       "max_ack_pending": 1000,
@@ -258,16 +313,16 @@ data:
       "filter_subject": "wm.alert.raise.>",
       "deliver_policy": "all",
       "ack_policy": "explicit",
-      "ack_wait": 1000000000,
+      "ack_wait": 30000000000,
       "max_deliver": 8,
       "backoff": [
-        1000000000,
         5000000000,
         15000000000,
         30000000000,
         60000000000,
-        60000000000,
-        60000000000
+        120000000000,
+        300000000000,
+        600000000000
       ],
       "replay_policy": "instant",
       "max_ack_pending": 1000,
@@ -281,16 +336,16 @@ data:
       "filter_subject": "wm.chat.inbound.>",
       "deliver_policy": "all",
       "ack_policy": "explicit",
-      "ack_wait": 1000000000,
+      "ack_wait": 30000000000,
       "max_deliver": 8,
       "backoff": [
-        1000000000,
         5000000000,
         15000000000,
         30000000000,
         60000000000,
-        60000000000,
-        60000000000
+        120000000000,
+        300000000000,
+        600000000000
       ],
       "replay_policy": "instant",
       "max_ack_pending": 1000,
@@ -304,85 +359,62 @@ data:
       "filter_subject": "wm.chat.outbound.>",
       "deliver_policy": "all",
       "ack_policy": "explicit",
-      "ack_wait": 1000000000,
+      "ack_wait": 30000000000,
       "max_deliver": 8,
       "backoff": [
-        1000000000,
         5000000000,
         15000000000,
         30000000000,
         60000000000,
-        60000000000,
-        60000000000
+        120000000000,
+        300000000000,
+        600000000000
       ],
       "replay_policy": "instant",
       "max_ack_pending": 1000,
       "max_waiting": 512,
       "num_replicas": 0
     }
-  consumers__WM_CMD__ai-brain-clip-ready.json: |
+  consumers__WM_CMD__stream-gateway-clip-request.json.tmpl: |
     {
-      "durable_name": "ai-brain-clip-ready",
-      "description": "ai-brain-clip-ready on wm.cmd.clip.ready.>",
-      "filter_subject": "wm.cmd.clip.ready.>",
+      "durable_name": "stream-gateway-clip-request-@SHARD@",
+      "description": "stream-gateway shard @SHARD@ clip requests (work-queue partition fnv1a(camera_id) % @SHARDS@)",
+      "filter_subject": "wm.cmd.clip.request.*.*.@SHARD@",
       "deliver_policy": "all",
       "ack_policy": "explicit",
-      "ack_wait": 1000000000,
+      "ack_wait": 30000000000,
       "max_deliver": 8,
       "backoff": [
-        1000000000,
         5000000000,
         15000000000,
         30000000000,
         60000000000,
-        60000000000,
-        60000000000
+        120000000000,
+        300000000000,
+        600000000000
       ],
       "replay_policy": "instant",
       "max_ack_pending": 1000,
       "max_waiting": 512,
       "num_replicas": 0
     }
-  consumers__WM_CMD__gateway-clip-ready.json: |
+  consumers__WM_CTRL__gateway-clip-ready.json: |
     {
       "durable_name": "gateway-clip-ready",
       "description": "gateway-clip-ready on wm.cmd.clip.ready.>",
       "filter_subject": "wm.cmd.clip.ready.>",
       "deliver_policy": "all",
       "ack_policy": "explicit",
-      "ack_wait": 1000000000,
+      "ack_wait": 30000000000,
       "max_deliver": 8,
       "backoff": [
-        1000000000,
         5000000000,
         15000000000,
         30000000000,
         60000000000,
-        60000000000,
-        60000000000
-      ],
-      "replay_policy": "instant",
-      "max_ack_pending": 1000,
-      "max_waiting": 512,
-      "num_replicas": 0
-    }
-  consumers__WM_CMD__stream-gateway-clip-request.json: |
-    {
-      "durable_name": "stream-gateway-clip-request",
-      "description": "stream-gateway-clip-request on wm.cmd.clip.request",
-      "filter_subject": "wm.cmd.clip.request",
-      "deliver_policy": "all",
-      "ack_policy": "explicit",
-      "ack_wait": 1000000000,
-      "max_deliver": 8,
-      "backoff": [
-        1000000000,
-        5000000000,
-        15000000000,
-        30000000000,
-        60000000000,
-        60000000000,
-        60000000000
+        120000000000,
+        300000000000,
+        600000000000
       ],
       "replay_policy": "instant",
       "max_ack_pending": 1000,
@@ -410,16 +442,16 @@ data:
       "filter_subject": "wm.event.detected.>",
       "deliver_policy": "all",
       "ack_policy": "explicit",
-      "ack_wait": 1000000000,
+      "ack_wait": 30000000000,
       "max_deliver": 8,
       "backoff": [
-        1000000000,
         5000000000,
         15000000000,
         30000000000,
         60000000000,
-        60000000000,
-        60000000000
+        120000000000,
+        300000000000,
+        600000000000
       ],
       "replay_policy": "instant",
       "max_ack_pending": 1000,
@@ -433,16 +465,16 @@ data:
       "filter_subject": "wm.event.detected.>",
       "deliver_policy": "all",
       "ack_policy": "explicit",
-      "ack_wait": 1000000000,
+      "ack_wait": 30000000000,
       "max_deliver": 8,
       "backoff": [
-        1000000000,
         5000000000,
         15000000000,
         30000000000,
         60000000000,
-        60000000000,
-        60000000000
+        120000000000,
+        300000000000,
+        600000000000
       ],
       "replay_policy": "instant",
       "max_ack_pending": 1000,
@@ -456,16 +488,16 @@ data:
       "filter_subject": "wm.health.camera.>",
       "deliver_policy": "all",
       "ack_policy": "explicit",
-      "ack_wait": 1000000000,
+      "ack_wait": 30000000000,
       "max_deliver": 8,
       "backoff": [
-        1000000000,
         5000000000,
         15000000000,
         30000000000,
         60000000000,
-        60000000000,
-        60000000000
+        120000000000,
+        300000000000,
+        600000000000
       ],
       "replay_policy": "instant",
       "max_ack_pending": 1000,
@@ -479,16 +511,16 @@ data:
       "filter_subject": "wm.health.service.>",
       "deliver_policy": "all",
       "ack_policy": "explicit",
-      "ack_wait": 1000000000,
+      "ack_wait": 30000000000,
       "max_deliver": 8,
       "backoff": [
-        1000000000,
         5000000000,
         15000000000,
         30000000000,
         60000000000,
-        60000000000,
-        60000000000
+        120000000000,
+        300000000000,
+        600000000000
       ],
       "replay_policy": "instant",
       "max_ack_pending": 1000,

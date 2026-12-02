@@ -24,17 +24,21 @@ class Settings(BaseSettings):
 
     # --- infra ---------------------------------------------------------------------------
     nats_url: str | None = None
+    # Dev only: create missing durables with the infra/nats definition (R1). Refused in staging/prod.
+    nats_auto_create: bool = False
     database_url: SecretStr | None = None
     db_pool_min: int = Field(default=1, ge=0, le=50)
     db_pool_max: int = Field(default=10, ge=1, le=100)
     supabase_url: str | None = None
     supabase_service_role_key: SecretStr | None = None
     storage_bucket_assistant: str = "assistant"
+    gateway_url: str = "http://gateway:8080"
     media_fetch_url_template: str | None = Field(
         default=None,
-        description="URL template to download WhatsApp media by id, e.g. "
-        "http://gateway:8080/internal/v1/whatsapp/media/{media_id}",
+        description="URL template to download WhatsApp media by id (R4). Default: "
+        "<WM_GATEWAY_URL>/internal/v1/whatsapp/media/{media_id}",
     )
+    # R4: Bearer for the gateway media endpoint (sent with X-WM-Tenant-Id).
     media_fetch_token: SecretStr | None = None
 
     # --- auth ----------------------------------------------------------------------------
@@ -109,6 +113,12 @@ class Settings(BaseSettings):
             raise ValueError("expected HH:MM")
         return v
 
+    @property
+    def media_url_template(self) -> str:
+        return self.media_fetch_url_template or (
+            self.gateway_url.rstrip("/") + "/internal/v1/whatsapp/media/{media_id}"
+        )
+
     @model_validator(mode="after")
     def _prod_requirements(self) -> Settings:
         if self.env in ("prod", "staging"):
@@ -120,6 +130,7 @@ class Settings(BaseSettings):
                     ("WM_INTERNAL_API_TOKEN", self.internal_api_token),
                     ("WM_ADMIN_API_TOKEN", self.admin_api_token),
                     ("WM_JWT_SECRET", self.jwt_secret),
+                    ("WM_MEDIA_FETCH_TOKEN", self.media_fetch_token),
                 )
                 if val is None or (isinstance(val, str) and not val.strip())
             ]
@@ -127,6 +138,8 @@ class Settings(BaseSettings):
                 raise ValueError(f"missing required settings for {self.env}: {', '.join(missing)}")
             if self.enable_fake_provider:
                 raise ValueError("WM_ENABLE_FAKE_PROVIDER must be false in staging/prod")
+            if self.nats_auto_create:
+                raise ValueError("WM_NATS_AUTO_CREATE must be false in staging/prod (R1)")
         for name in ("internal_api_token", "admin_api_token", "jwt_secret"):
             val = getattr(self, name)
             if val is not None and len(val.get_secret_value()) < 16:

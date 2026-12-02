@@ -115,7 +115,7 @@ async def stream_gateway(bus: InMemoryBus) -> dict[str, Any]:
             },
         )
 
-    await bus.subscribe("wm.cmd.clip.request", "fake-sg", handler)
+    await bus.subscribe("wm.cmd.clip.request.*.*", "fake-sg", handler)
     return state
 
 

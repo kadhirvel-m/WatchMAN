@@ -86,20 +86,20 @@ async def test_invalid_twice_falls_back_to_next_provider(svc: Services, fake: Fa
     assert res.provider == "second" and res.status == "verified"
 
 
-async def test_A01_all_verifiers_down_returns_skipped(svc: Services, fake: FakeProvider) -> None:
+async def test_A01_all_verifiers_down_returns_unverified(svc: Services, fake: FakeProvider) -> None:
     fake.fail_with = ProviderError("fake", ErrorKind.RETRYABLE, "down")
     res = await svc.verify.verify(vreq())
-    assert res.status == "skipped" and "unavailable" in res.reason
+    assert res.status == "unverified" and "unavailable" in res.reason
 
 
-async def test_latency_budget_exceeded_returns_skipped(svc: Services, fake: FakeProvider) -> None:
+async def test_latency_budget_exceeded_returns_unverified(svc: Services, fake: FakeProvider) -> None:
     async def slow(*a: Any, **k: Any) -> ChatResult:
         await asyncio.sleep(2)
         return verdict("confirmed", 0.9)
 
     fake.chat = slow  # type: ignore[method-assign]
     res = await svc.verify.verify(vreq(timeout_ms=500))
-    assert res.status == "skipped" and "latency" in res.reason and res.latency_ms < 1500
+    assert res.status == "unverified" and "latency" in res.reason and res.latency_ms < 1500
 
 
 @pytest.mark.parametrize(

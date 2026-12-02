@@ -134,7 +134,7 @@ async def build_eval_services(live: bool = False) -> tuple[Services, InMemorySto
             },
         )
 
-    await bus.subscribe("wm.cmd.clip.request", "fake-sg", fake_stream_gateway)
+    await bus.subscribe("wm.cmd.clip.request.*.*", "fake-sg", fake_stream_gateway)
     await svc.clips.start()
     await bus.subscribe("wm.event.detected.*", "ai-brain-caption", svc.captioner.handle)
     for e in list(store.events):

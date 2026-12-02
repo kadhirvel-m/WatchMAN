@@ -33,6 +33,7 @@ x-wm-common-env: &wm-env
   OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
   WM_INTERNAL_TOKEN: ${WM_INTERNAL_TOKEN}
   WM_INTERNAL_API_TOKEN: ${WM_INTERNAL_TOKEN}
+  WM_MEDIA_FETCH_TOKEN: ${WM_MEDIA_FETCH_TOKEN:-${WM_INTERNAL_TOKEN}}   # R4 gateway media endpoint (gateway + ai-brain)
   WM_STREAM_GATEWAY_URL: http://stream-gateway:8090
   WM_AI_BRAIN_URL: http://ai-brain:8070
   WM_GATEWAY_URL: http://gateway:8080
@@ -73,6 +74,7 @@ services:
       NATS_USER: admin
       NATS_PASSWORD: ${NATS_ADMIN_PASSWORD}
       WM_NATS_REPLICAS: "1"
+      WM_STREAM_GATEWAY_SHARDS: "1"   # = stream-gateway WM_WORKER_COUNT (R9)
       BOOTSTRAP_DIR: /bootstrap
     volumes:
       - ../nats:/bootstrap:ro

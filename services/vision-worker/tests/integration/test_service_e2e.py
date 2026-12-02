@@ -145,10 +145,10 @@ async def test_e2e_intrusion_event_published_with_clip_and_A01_unverified(env):
     ev = events(nats)[0]
     assert ev["rule_id"] == "jewellery.security.after_hours_intrusion"
     assert ev["severity"] == "critical"
-    assert ev["verification"]["status"] == "skipped"  # A01: verifier down, critical still delivered
+    assert ev["verification"]["status"] == "unverified"  # A01/R3: verifier down, critical delivered
     assert ev["camera_id"] == CAM and ev["tenant_id"] == TENANT
     assert ev["clip_request_id"]
-    clips = [json.loads(d) for s, d, _ in nats.messages if s == "wm.cmd.clip.request"]
+    clips = [json.loads(d) for s, d, _ in nats.messages if s == f"wm.cmd.clip.request.{TENANT}.{CAM}"]
     assert clips and clips[0]["event_id"] == ev["event_id"]
     assert mjpeg.connections.get(CAM, 0) >= 1  # reconnected after the initial 503
     ok, detail = svc.readiness()

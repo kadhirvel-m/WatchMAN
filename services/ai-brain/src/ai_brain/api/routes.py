@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 import uuid
 from dataclasses import replace
 from typing import Any, Literal
@@ -12,10 +13,9 @@ from fastapi.responses import JSONResponse, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, Field
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
-from starlette.routing import Route
+from starlette.routing import Match, Route
 
 from ai_brain.app import Services, readiness
-from ai_brain.auth import AuthError
 from ai_brain.repo.models import Principal
 from ai_brain.router.types import Capability, Task
 from ai_brain.verify.service import VerifyRequest, VerifyResponse
@@ -45,6 +45,54 @@ class BodyLimit(BaseHTTPMiddleware):
         return await call_next(request)
 
 
+# R5: every /v1/* endpoint requires the internal service bearer; the provider-admin endpoints also
+# accept the (separate) admin token. /mcp keeps its own auth (JWT / API key / support token).
+ADMIN_PATHS = ("/v1/providers", "/v1/usage/")
+
+
+class InternalAuth(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+        path = request.url.path
+        if path.startswith("/v1/"):
+            svc = _svc(request)
+            auth = request.headers.get("authorization")
+            ok = svc.auth.is_internal(auth) or (path.startswith(ADMIN_PATHS) and svc.auth.is_admin(auth))
+            if not ok:
+                resp = problem(401, "Unauthorized", "internal bearer token required")
+                resp.headers["WWW-Authenticate"] = "Bearer"
+                return resp
+        return await call_next(request)
+
+
+def _route_template(request: Request) -> str:
+    """Route template (never the raw path: ids would explode label cardinality)."""
+    route = request.scope.get("route")
+    if getattr(route, "path", None):
+        return str(route.path)  # type: ignore[union-attr]
+    for r in request.app.router.routes:  # rejected before routing (401/413): resolve here
+        match, _ = r.matches(request.scope)
+        if match is Match.FULL:
+            return str(getattr(r, "path", "unmatched"))
+    return "unmatched"
+
+
+class HttpMetrics(BaseHTTPMiddleware):
+    """R8: wm_ai_brain_http_requests_total{route,method,status} + duration (route = template)."""
+
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+        t0 = time.perf_counter()
+        status = 500
+        try:
+            resp = await call_next(request)
+            status = resp.status_code
+            return resp
+        finally:
+            tmpl = _route_template(request)
+            m = _svc(request).metrics
+            m.http_requests.labels(tmpl, request.method, str(status)).inc()
+            m.http_latency.labels(tmpl, request.method).observe(time.perf_counter() - t0)
+
+
 class AssistantQuery(BaseModel):
     tenant_id: str | None = None
     user_id: str | None = None
@@ -69,6 +117,8 @@ class SwitchDefault(BaseModel):
 
 def install_routes(app: FastAPI) -> None:
     app.add_middleware(BodyLimit)
+    app.add_middleware(InternalAuth)
+    app.add_middleware(HttpMetrics)  # outermost: counts 401/413 too
 
     @app.exception_handler(RequestValidationError)
     async def _validation(_: Request, exc: RequestValidationError) -> JSONResponse:
@@ -109,25 +159,19 @@ def install_routes(app: FastAPI) -> None:
         request: Request,
         body: AssistantQuery,
         authorization: str | None = Header(default=None),
-        x_api_key: str | None = Header(default=None),
     ) -> Any:
         svc = _svc(request)
         principal: Principal | None
-        if svc.auth.is_internal(authorization):
-            # gateway already authenticated the end user; tenant/user come from its verified session
-            if not body.tenant_id or not body.user_id:
-                return problem(422, "tenant_id and user_id are required for service calls")
-            principal = await svc.store.get_principal(body.tenant_id, body.user_id)
-            if principal is None:
-                return problem(403, "User is not a member of this tenant")
-            principal = replace(principal, channel=body.channel)
-        else:
-            try:
-                principal = await svc.auth.principal(authorization, x_api_key, body.channel)
-            except AuthError as exc:
-                return problem(exc.status, "Unauthorized", str(exc))
-            if body.tenant_id and body.tenant_id != principal.tenant_id:
-                return problem(403, "Tenant mismatch")  # A03: body never widens scope
+        if not svc.auth.is_internal(authorization):  # defence in depth (InternalAuth runs first)
+            return problem(401, "Unauthorized")
+        # R5/R7: the gateway (POST /assistant/query) authenticated the end user; tenant/user come from
+        # its verified session. Membership and permissions are re-loaded from the database here.
+        if not body.tenant_id or not body.user_id:
+            return problem(422, "tenant_id and user_id are required for service calls")
+        principal = await svc.store.get_principal(body.tenant_id, body.user_id)
+        if principal is None:
+            return problem(403, "User is not a member of this tenant")
+        principal = replace(principal, channel=body.channel)
         if not svc.rate.allow(f"{principal.tenant_id}:{principal.user_id}"):
             return problem(429, "Too many requests")
         conv = await svc.store.get_or_create_conversation(

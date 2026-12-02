@@ -134,7 +134,11 @@ impl Registry {
         let _guard = self.reload_lock.lock().await;
         let result = self.source.load(tenant).await;
         let loaded = match result {
-            Ok(l) => {
+            Ok(mut l) => {
+                // R9: this replica supervises only the cameras its shard owns.
+                let shard = self.ctx.cfg.shard;
+                l.cameras.retain(|c| shard.owns(&c.id));
+                l.invalid.retain(|i| shard.owns(&i.camera_id));
                 self.ctx
                     .metrics
                     .registry_reloads

@@ -26,18 +26,23 @@ stream-gateway ──MJPEG (X-WM-Frame-Ts)──▶ MjpegSource (per camera, rec
               verify (ai-brain POST /v1/verify, ≤ 8 frames, breaker; A01 fallback)
                                             ▼
               snapshot ─▶ Supabase Storage `snapshots/<tenant>/<site>/<camera>/<yyyy>/<mm>/<dd>/<event>.jpg`
-              clip     ─▶ wm.cmd.clip.request (main stream, ≤ 120 s)
+              clip     ─▶ wm.cmd.clip.request.<tenant>.<camera> (main stream, ≤ 120 s; R1/R9)
               event    ─▶ wm.event.detected.<tenant> (JetStream, Nats-Msg-Id = event_id)
                           └─ NATS down ─▶ DiskSpool (bounded, priority lane) ─▶ replay (P04)
 ```
 
-Control plane: `wm.cmd.config.changed.<tenant>` (hot reload, validated, P13),
-`wm.cmd.emergency.<tenant|global>` (pause/resume analysis, lockdown), heartbeats on
+Control plane: `wm.cmd.config.changed.<tenant>` (hot reload, validated, P13) and
+`wm.cmd.emergency.<tenant|global>` (R2 payload: pause/resume analysis, lockdown/lift_lockdown,
+panic/end_panic arm the lockdown rules) arrive through a per-replica **ephemeral ordered consumer on
+`WM_CTRL`** (DeliverNew, contract v1.1 R1; core-NATS fallback if JetStream is unavailable); heartbeats on
 `wm.health.service.vision-worker` (dynamic shard ring). Every camera runs in its own supervised
 asyncio task; a crash restarts only that camera with backoff.
 
-Sharding: consistent hashing over worker ordinals (StatefulSet `vision-worker-<n>`); gate cameras
-hash by site so the ANPR entry/exit ledger is co-located. `static` membership uses
+Sharding: consistent hashing over worker ordinals (StatefulSet `vision-worker-<n>`) on the camera id
+(the ANPR visit ledger moved to the gateway, R9, so nothing needs site co-location). Frames come from
+the stream-gateway replica that owns the camera: `fnv1a32(camera_id) % WM_STREAM_GATEWAY_SHARDS` ⇒
+`http://stream-gateway-<n>.<WM_STREAM_GATEWAY_HEADLESS>:8090` (byte-identical to stream-gateway and
+the NATS partition transform; one shard or no headless name ⇒ `WM_STREAM_GATEWAY_URL`). `static` membership uses
 `WM_WORKER_COUNT`; `dynamic` uses live heartbeats and moves a dead worker's cameras (~1/N) to the
 survivors.
 
@@ -80,8 +85,7 @@ survivors.
 | `jewellery.staff.workshop_zone_violation` | high | v2 karigar workshop zone |
 | `jewellery.sales.footfall` | info | door tripwire, hourly local-time buckets |
 | `jewellery.sales.counter_dwell` | info | visitor sessions (gateway joins ERP bills for walk-outs / conversion) |
-| `logistics.gate.vehicle_movement` | info | ANPR entry/exit, plate voting, site-level pairing, time on site |
-| `logistics.gate.detention` | high | open visit > N hours |
+| `logistics.gate.plate_seen` | info | raw ANPR sighting at the gate line: voted plate, direction, vehicle class (R9: the gateway pairs entry/exit in `vehicles_seen` and computes time on site and detention). Old id `logistics.gate.vehicle_movement` is accepted as an alias |
 | `logistics.gate.unknown_vehicle` | medium | plate not in ERP / e-way-bill expected list |
 | `logistics.dock.occupancy` | info / medium | occupied / vacated + turnaround (medium if exceeded) |
 | `logistics.dock.idle_with_truck` | medium | truck present, no loading activity |
@@ -108,8 +112,11 @@ severity override, per-profile (day/night) thresholds, and verification policy
 | `WM_LOG_LEVEL` | `INFO` | log level |
 | `WM_NATS_URL` | `nats://nats:4222` | comma-separated servers |
 | `WM_NATS_TOKEN` / `WM_NATS_CREDS_FILE` | – | NATS auth (k8s Secret) |
-| `WM_STREAM_GATEWAY_URL` | `http://stream-gateway:8090` | frame source |
+| `WM_STREAM_GATEWAY_URL` | `http://stream-gateway:8090` | frame source (single shard / compose) |
+| `WM_STREAM_GATEWAY_SHARDS` / `WM_STREAM_GATEWAY_HEADLESS` / `WM_STREAM_GATEWAY_PORT` | `1` / unset / `8090` | R9 per-camera stream-gateway addressing |
 | `WM_AI_BRAIN_URL` | `http://ai-brain:8070` | verifier |
+| `WM_INTERNAL_API_TOKEN` (or `WM_INTERNAL_TOKEN`) | required in staging/prod | R5 bearer sent to stream-gateway and ai-brain `/v1/verify` |
+| `WM_FACE_TEMPLATE_KEYS` | unset | JSON `{key_id: base64 32-byte key}` to decrypt AES-256-GCM staff face templates (P10/R6) |
 | `WM_SUPABASE_URL`, `WM_SUPABASE_SERVICE_ROLE_KEY` | – | config (PostgREST) + snapshot storage |
 | `WM_OTEL_EXPORTER_OTLP_ENDPOINT` | – | OTLP gRPC traces |
 | `WM_METRICS_PORT` / `WM_HTTP_HOST` | `9100` / `0.0.0.0` | health + metrics |
@@ -133,7 +140,7 @@ severity override, per-profile (day/night) thresholds, and verification policy
 | `WM_PUBLISH_REJECTED` | `true` | publish VLM-rejected events (training data; gateway does not alert) |
 | `WM_VERIFIER_BREAKER_FAILURES` / `_RESET_S` | `5` / `30` | circuit breaker |
 | `WM_SPOOL_DIR` / `WM_SPOOL_MAX_BYTES` | `/var/lib/vision-worker/spool` / 512 MiB | P04 spool (PVC) |
-| `WM_STATE_DIR` | `/var/lib/vision-worker/state` | gate ledger persistence (PVC) |
+| `WM_STATE_DIR` | `/var/lib/vision-worker/state` | local state (PVC) |
 | `WM_EVENT_SCHEMA_PATH` | `/app/contracts/schemas/event.detected.json` | contract validation if present |
 | `WM_CLIP_PRE_S` / `WM_CLIP_POST_S` | `10` / `10` | clip window (capped at 120 s) |
 | `WM_RATE_LIMIT_PER_CAMERA_PER_HOUR` | `30` | A05 |
@@ -148,7 +155,8 @@ severity override, per-profile (day/night) thresholds, and verification policy
 ```bash
 cd services/vision-worker
 uv venv .venv && uv pip install -e '.[dev]'          # or: pip install -r requirements.lock -e '.[dev]'
-.venv/bin/pytest -q                                   # 213 tests, CPU only, no weights, no Docker
+.venv/bin/pytest -q                                   # 243 tests, CPU only, no weights, no Docker
+NATS_SERVER_BIN=/path/to/nats-server .venv/bin/pytest tests/integration/test_nats_ctrl_real.py  # R1 WM_CTRL fan-out (skipped without the binary)
 .venv/bin/ruff check src tests && .venv/bin/ruff format --check src tests
 .venv/bin/mypy src                                     # strict
 python ../../ml/eval/run_replay.py --gate              # replay regression gate (A08)
@@ -172,7 +180,7 @@ liveness `/healthz`, readiness `/readyz`, `terminationGracePeriodSeconds` ≥ 30
 
 | ID | Behaviour | Tests |
 |---|---|---|
-| A01 | verifier down/timeout/breaker open ⇒ ≥ high published `verification.status="skipped"`; medium per policy; critical never dropped (also when rejected) | `test_verification_A01.py`, `test_A01_pipeline_*`, `test_e2e_intrusion_event_published_with_clip_and_A01_unverified` |
+| A01 | all verifiers failed (down/timeout/breaker open/401/ai-brain answers `unverified`) ⇒ `verification.status="unverified"` (R3): ≥ high always published (gateway alerts with an "Unverified" prefix), lower severities per rule policy; `rejected` events are still published for training (gateway never alerts); critical never dropped | `test_verification_A01.py`, `test_A01_pipeline_*`, `test_e2e_intrusion_event_published_with_clip_and_A01_unverified`, `test_v11_contract.py::test_R3_*` |
 | A05 | per-rule cooldown, per-camera hourly rate limit, storm ⇒ one `platform.health.alert_storm` start + closing summary; critical bypass | `test_suppression_A05.py` |
 | A07 | GPU OOM ⇒ batch halving + retry + recovery; repeated OOM at batch 1 ⇒ unhealthy (liveness fails → restart); per-camera task crash isolation; shard rebalance on worker loss | `test_scheduler_A07.py`, `test_sharding_A07.py`, `test_engine_isolates_a_crashing_rule_*` |
 | A08 | registry pins (global/tenant), canary cohorts, one-click rollback, sha256 + licence gate at load, replay promotion gate | `test_registry_A08.py`, `test_eval_regression.py` |
@@ -181,8 +189,9 @@ liveness `/healthz`, readiness `/readyz`, `terminationGracePeriodSeconds` ≥ 30
 | V07 | gateway `X-WM-Frame-Ts` is the time base; out-of-order frames ignored by the tracker | `test_mjpeg.py`, `test_out_of_order_frames_ignored` |
 | P03 | DB down ⇒ keep last config, keep detecting | `test_P13_*`, `Service.load_all` |
 | P04 | NATS down ⇒ bounded disk spool (priority lane), replay with original `Nats-Msg-Id`; startup never blocks on NATS | `test_spool_P04.py`, `test_P04_*`, `test_e2e_P04_nats_outage_spools_and_replays` |
-| P05 | tenant isolation: config rejects foreign cameras, face gallery per tenant, emergency commands cannot cross tenants, config messages checked against subject | `test_config_P13.py`, `test_faces_P10.py`, `test_emergency.py`, `test_e2e_cross_tenant_config_message_ignored` |
+| P05 | tenant isolation: config rejects foreign cameras, face gallery per tenant, emergency commands cannot cross tenants (R2 scope/body tenant checked), config messages checked against subject | `test_config_P13.py`, `test_faces_P10.py`, `test_emergency.py`, `test_e2e_cross_tenant_config_message_ignored` |
 | P10 | consent withdrawal ⇒ template removed on refresh (≤ TTL, fail-closed after 24 h) | `test_faces_P10.py` |
+| P10 | staff face templates: consent-withdrawn rows never used; encrypted templates that fail decryption/authentication are skipped, never loaded | `test_faces_P10.py`, `test_v11_contract.py::test_P10_*` |
 | P13 | invalid config never replaces the last good one | `test_config_P13.py`, `test_e2e_config_reload_and_emergency_pause` |
 | P14 | schedules in tenant TZ (Asia/Kolkata default), UTC everywhere else | `test_schedules_tz.py` |
 
@@ -199,11 +208,12 @@ liveness `/healthz`, readiness `/readyz`, `terminationGracePeriodSeconds` ≥ 30
 
 - No trained weights are in the repo: `ml/models.yaml` entries have `sha256: TBD` until exported
   with `ml/export/export_onnx.py --write-registry`; real accuracy needs labelled site data.
-- Supabase column names / the `vision_staff_face_templates` RPC are assumptions (see
-  `config_store.SupabaseConfigSource` docstring) until the `supabase/` migrations land.
-- `contracts/schemas/event.detected.json` did not exist yet; the built-in pydantic mirror of the
-  contract is used and the JSON schema is applied automatically once present.
-- Gate ledger is per worker (persisted to the PVC); on a shard move the new owner starts empty.
+- DB names follow R6: `public.vision_staff_face_templates(p_tenant_id)` (service role) returns base64
+  AES-256-GCM ciphertext + `key_id`/`nonce`/`algo`; vision-worker decrypts with
+  `WM_FACE_TEMPLATE_KEYS` (plaintext = float32 LE vector, empty AAD) and skips any row that fails to
+  authenticate (`wm_vw_face_templates_rejected_total`). `xchacha20-poly1305` rows are rejected
+  (not supported). Model pins are `feature_flags` rows `model_pin:<name>` with `value={"version": …}`.
+- Events are validated against `contracts/schemas/event.detected.json` before publish.
 - Walk-out / conversion analytics need the ERP join in gateway/ai-brain (worker emits sessions).
 - Monocular forklift distance is approximate (person-height units); needs per-camera calibration.
 - TensorRT/CUDA paths are exercised only on GPU nodes; CI runs CPU + fake detector.

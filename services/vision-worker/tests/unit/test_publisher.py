@@ -137,8 +137,9 @@ async def test_publish_event_and_clip_request_with_msg_id_headers(tmp_path):
     )
     assert await pub.publish_event(p, None)
     subj = [s for s, _, _ in bus.published]
-    assert subj == ["wm.cmd.clip.request", f"wm.event.detected.{TENANT}"]
+    assert subj == [f"wm.cmd.clip.request.{TENANT}.{CAM}", f"wm.event.detected.{TENANT}"]
     clip = json.loads(bus.published[0][1])
+    assert clip["schema_version"] == 1 and clip["camera_id"] == CAM
     assert clip["request_id"] == rid and clip["quality"] == "main" and clip["event_id"] == p["event_id"]
     assert bus.published[0][2]["traceparent"].startswith("00-")
     assert bus.published[1][2]["Nats-Msg-Id"] == p["event_id"]

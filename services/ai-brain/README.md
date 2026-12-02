@@ -18,7 +18,7 @@ flowchart LR
   VW[vision-worker] -- POST /v1/verify --> V[VerifyService]
   NATS1[(wm.event.detected.*)] --> CAP[Captioner] --> EMB[(event_embeddings pgvector)]
   NATS2[(wm.chat.inbound.*)] --> CHAT[ChatService] --> AG[Agent loop + tools] --> NATS3[(wm.chat.outbound.*)]
-  AG -- wm.cmd.clip.request / ready --> SG[stream-gateway]
+  AG -- wm.cmd.clip.request.<tenant>.<camera> / clip.ready --> SG[stream-gateway]
   AG -- wm.alert.ack.* --> NT[notifier]
   SCHED[ReportScheduler] --> NATS3
   MCP[/mcp MCP server/] --> TOOLS[same tools]
@@ -54,13 +54,15 @@ flowchart LR
 | Endpoint | Auth | Notes |
 |---|---|---|
 | `GET /healthz`, `GET /readyz`, `GET /metrics` | – | Readiness requires DB and NATS (P03). Checks use the `health.service` shape. |
-| `POST /v1/verify` | `Bearer WM_INTERNAL_API_TOKEN` | `{event, frames[≤8 base64 JPEG], policy{min_score,reject_below,timeout_ms}}` → `{status: verified\|rejected\|skipped, score, raw_score, reason, provider, model, latency_ms, cost_paise}` |
-| `POST /v1/assistant/query` | internal token (with `tenant_id` + `user_id`) **or** user JWT / `X-API-Key` | `{text, locale?, channel: web\|mobile}` → `{answer, parts[], citations[{event_id, ref, at}], refused, locale}` |
-| `GET /v1/providers` | `Bearer WM_ADMIN_API_TOKEN` | Provider health and circuit state, plus the effective chain per task (`?tenant_id=`). |
+| `POST /v1/verify` | `Bearer WM_INTERNAL_API_TOKEN` | `{event, frames[≤8 base64 JPEG], policy{min_score,reject_below,timeout_ms}}` → `{status: verified\|rejected\|unverified\|skipped, score, raw_score, reason, provider, model, latency_ms, cost_paise}` |
+| `POST /v1/assistant/query` | internal token with `tenant_id` + `user_id` (the gateway's `POST /assistant/query` proxies end users, R5/R7); membership and permissions are re-loaded from the DB | `{text, locale?, channel: web\|mobile}` → `{answer, parts[], citations[{event_id, ref, at}], refused, locale}` |
+| `GET /v1/providers` | `Bearer WM_ADMIN_API_TOKEN` (the only non-internal token accepted on `/v1/*`) | Provider health and circuit state, plus the effective chain per task (`?tenant_id=`). |
 | `POST /v1/providers/test` | admin | `{provider, capability, model?}` |
 | `POST /v1/providers/default` | admin | `{task, provider, model, tenant_id?}`: moves the provider to the head of the chain and persists it to `ai_provider_configs`. |
 | `GET /v1/usage/{tenant_id}` | admin | Spend today and the daily budget, in paise. |
 | `POST /mcp` | `X-API-Key` or `Bearer <JWT>` | Stateless streamable HTTP (JSON responses). Tools: `search_events`, `summarize_period`, `get_clip`, `camera_status`, `site_overview`, `list_alerts`, `ack_alert`, `attendance_report`, `vehicle_log`, `dock_report`, `sales_footfall_report`, filtered by the caller's permissions. |
+
+**R5:** every `/v1/*` request without `Authorization: Bearer <WM_INTERNAL_API_TOKEN>` (or the admin token on the provider-admin routes) is rejected with 401 by a middleware before routing. `/mcp` keeps its own auth (JWT / API key / gateway-minted `wm_scope` support token). **R8:** `wm_ai_brain_http_requests_total{route,method,status}` and `wm_ai_brain_http_request_duration_seconds` (route = template), and `wm_ai_cost_paise_total{tenant_id,provider,task}` (`tenant_id="platform"` for untenanted calls).
 
 Errors use RFC 9457 `application/problem+json`. Body limits are 20 MB for `/v1/verify` and 256 KB for everything else.
 
@@ -68,13 +70,15 @@ Errors use RFC 9457 `application/problem+json`. Body limits are 20 MB for `/v1/v
 
 | Subject | Direction | Durable |
 |---|---|---|
-| `wm.event.detected.*` | consume → caption + embed | `ai-brain-caption` |
-| `wm.chat.inbound.*` | consume → assistant | `ai-brain-chat` |
-| `wm.cmd.config.changed.*` | consume (ephemeral) → invalidate AI policy | – |
-| `wm.cmd.clip.ready.*` | consume (ephemeral, per replica) | – |
+| `wm.event.detected.>` | consume → caption + embed | bootstrap durable `ai-brain-events` (WM_EVENTS) |
+| `wm.chat.inbound.>` | consume → assistant | bootstrap durable `ai-brain-chat-inbound` (WM_CHAT) |
+| `wm.cmd.config.changed.*` | consume → invalidate AI policy | ephemeral ordered consumer on WM_CTRL (per replica) |
+| `wm.cmd.clip.ready.*` | consume (each replica acts only on its own pending requests) | ephemeral ordered consumer on WM_CTRL |
 | `wm.chat.outbound.<tenant>` | publish (assistant replies, late clips, reports) | – |
-| `wm.cmd.clip.request` | publish | – |
-| `wm.alert.ack.<tenant>` | publish (assistant acks; see contract notes) | – |
+| `wm.cmd.clip.request.<tenant>.<camera>` | publish (R1/R9: WM_CMD work-queue, partitioned per stream-gateway shard) | – |
+| `wm.alert.ack.<tenant>` | publish (R1 producer): assistant acks with `action` `ack`/`false_alarm`/`real_incident`/`resolve` (resolve needs `alert:manage`), `via` `whatsapp` or `api` | – |
+
+Durables are created only by `infra/nats` (R1); ai-brain binds with `pull_subscribe_bind` and fails loudly if bootstrap did not run (dev: `WM_NATS_AUTO_CREATE=true` creates the identical definition; refused in staging/prod). Redeliveries back off 5/15/30/60/120/300/600 s (`max_deliver=8`), and handlers send in-progress acks every 2 s because the server normalises `ack_wait` to `backoff[0]`. Fan-out falls back to a core-NATS subscription if WM_CTRL is unavailable.
 | `wm.health.service.ai-brain` | publish every 30 s, plus budget warnings (A02) | – |
 | `wm.dlq.<subject>` | publish after 8 deliveries or on a permanent error | – |
 
@@ -84,7 +88,7 @@ Consumers use explicit ack, `max_deliver=8`, and backoff of 1, 5, 15, 30 and 60 
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `WM_ENV` | `dev` | In `staging` and `prod`, the service refuses to start without `DATABASE_URL`, `NATS_URL`, `INTERNAL_API_TOKEN`, `ADMIN_API_TOKEN` and `JWT_SECRET`. It also forbids the fake provider there. |
+| `WM_ENV` | `dev` | In `staging` and `prod`, the service refuses to start without `DATABASE_URL`, `NATS_URL`, `INTERNAL_API_TOKEN`, `ADMIN_API_TOKEN`, `JWT_SECRET` and `MEDIA_FETCH_TOKEN`, or with `NATS_AUTO_CREATE=true`. It also forbids the fake provider there. |
 | `WM_HTTP_PORT` | 8070 | |
 | `WM_LOG_LEVEL` | INFO | Logs are JSON lines. |
 | `WM_OTEL_EXPORTER_OTLP_ENDPOINT` | – | OTLP/HTTP traces. |
@@ -94,7 +98,8 @@ Consumers use explicit ack, `max_deliver=8`, and backoff of 1, 5, 15, 30 and 60 
 | `WM_JWT_SECRET` / `WM_JWT_AUDIENCE` | – / `authenticated` | Supabase HS256. |
 | `WM_API_KEY_PEPPER` | – | Must match the gateway's pepper for `api_keys.key_hash`. |
 | `WM_SUPABASE_URL`, `WM_SUPABASE_SERVICE_ROLE_KEY`, `WM_STORAGE_BUCKET_ASSISTANT` | – / `assistant` | Upload of TTS replies. |
-| `WM_MEDIA_FETCH_URL_TEMPLATE`, `WM_MEDIA_FETCH_TOKEN` | – | Where WhatsApp voice notes are downloaded, e.g. `http://gateway:8080/internal/v1/whatsapp/media/{media_id}`. |
+| `WM_GATEWAY_URL`, `WM_MEDIA_FETCH_URL_TEMPLATE`, `WM_MEDIA_FETCH_TOKEN` | `http://gateway:8080`, derived, – | R4: voice notes are fetched from `<WM_GATEWAY_URL>/internal/v1/whatsapp/media/{media_id}` with `Authorization: Bearer WM_MEDIA_FETCH_TOKEN` and `X-WM-Tenant-Id`. The token is required in staging/prod. TTS replies are uploaded to bucket `assistant` (`<tenant>/assistant/*.wav`) and sent as `audio` parts with `storage_bucket`, `mime`, `duration_s`. |
+| `WM_NATS_AUTO_CREATE` | `false` | Dev only (R1). |
 | `WM_VERTEX_PROJECT`, `WM_VERTEX_REGION`, `WM_GOOGLE_APPLICATION_CREDENTIALS` | – / `asia-south1` / ADC | Gemini (the default) and Claude on Vertex. |
 | `WM_ANTHROPIC_API_KEY`, `WM_ANTHROPIC_VERTEX_REGION` | – / `global` | |
 | `WM_OPENAI_API_KEY`, `WM_OPENAI_BASE_URL` | | |
@@ -119,7 +124,8 @@ A provider is registered only when its credentials are present. The default chai
 uv venv -p 3.12 .venv && uv pip install -p .venv/bin/python -e '.[dev]'
 .venv/bin/ruff check src tests && .venv/bin/ruff format --check src tests
 .venv/bin/mypy                     # strict, src/
-.venv/bin/python -m pytest -q      # 275 tests, all offline (fake providers, respx mocks, in-memory store and bus)
+.venv/bin/python -m pytest -q      # 297 tests, all offline (fake providers, respx mocks, in-memory store and bus)
+NATS_SERVER_BIN=/path/to/nats-server .venv/bin/python -m pytest tests/test_nats_real.py   # durable bind, in-progress acks, WM_CTRL fan-out (skipped without the binary)
 .venv/bin/python -m ai_brain.evals.run            # offline eval; exits 1 below thresholds
 WM_EVAL_LIVE=1 WM_VERTEX_PROJECT=... .venv/bin/python -m ai_brain.evals.run   # live providers (costs money)
 WM_ENABLE_FAKE_PROVIDER=true WM_ADMIN_API_TOKEN=... .venv/bin/ai-brain        # local dev with in-memory store and bus
@@ -132,7 +138,7 @@ Offline eval (FakeLLM, 48 cases: 15 Tamil/Tanglish, 7 refusals): tool choice 1.0
 
 | ID | Behaviour | Tests |
 |---|---|---|
-| A01 | Ordered fallback chain. Retries only on transient errors. Circuit breaker per provider (5 failures in 60 s, open 30 s; open 300 s on auth failure). When every verifier fails, `/v1/verify` returns `skipped` and vision-worker sends the alert marked unverified. The assistant falls back to the deterministic `rules` path. | `test_router.py::test_A01_*`, `test_verify.py::test_A01_*`, `test_guardrails.py::test_agent_survives_all_llms_down*` |
+| A01 | Ordered fallback chain. Retries only on transient errors. Circuit breaker per provider (5 failures in 60 s, open 30 s; open 300 s on auth failure). When every verifier fails, `/v1/verify` returns `unverified` (R3) and vision-worker publishes the event as unverified (the gateway alerts only for severity >= high). The assistant falls back to the deterministic `rules` path. | `test_router.py::test_A01_*`, `test_verify.py::test_A01_*`, `test_guardrails.py::test_agent_survives_all_llms_down*` |
 | A02 | Daily budget per tenant (Asia/Kolkata day, resynced from `ai_usage` across replicas). Spend is recorded in paise and rounded up. At the limit, the task switches to `degrade_chain` (local model); with no degrade chain, `BudgetExceeded` is raised. At 80% an ops warning is published once on `wm.health.service.ai-brain`. Also enforces a cost cap per call and per query. | `test_router.py::test_A02_*`, `test_contracts_and_pg.py::test_A02_*` |
 | A03 | Scope comes only from authentication. Argument models are strict. Cross-tenant references return `not_found`. Site scoping and per-tool permissions are enforced. Acks need confirmation. Input is screened (English/Tamil/Tanglish), the prompt is hardened, and the output filter uses a canary. | `test_guardrails.py::test_A03_*`, `test_chat_service.py::test_A03_*`, `test_api.py` (JWT/API key/MCP) |
 | A04 | Answers cite refs and times, and the grounding validator falls back to tool data. "No events" answers cite nothing. The eval measures grounding. | `test_guardrails.py::test_A04_*`, `test_eval_harness_offline_meets_thresholds` |
@@ -147,6 +153,6 @@ Offline eval (FakeLLM, 48 cases: 15 Tamil/Tanglish, 7 refusals): tool choice 1.0
 - List prices in `router/pricing.py` are indicative. Override them per model; Vertex and Bedrock partner pricing for Claude differs.
 - `PgStore` is tested only against a fake pool for parameters and mapping. It has not run against a live Supabase instance.
 - Rate limits are per replica (in memory). Daily summaries are exactly-once through the database.
-- `NatsBus` (JetStream durable consumers, core-NATS fan-out for clip-ready and config) has no test against a live NATS server; tests use `InMemoryBus` with the same dispatch, retry and DLQ logic.
+- `NatsBus` is tested against a live `nats-server` only when the binary is available (`tests/test_nats_real.py`); other tests use `InMemoryBus` with the same dispatch, retry and DLQ logic.
 - The deterministic fallback (`rules`) answers Tanglish questions in English. LLM answers follow the user's language, including Tanglish.
 - The assistant does not read photos yet; it asks the user to type or send a voice note.

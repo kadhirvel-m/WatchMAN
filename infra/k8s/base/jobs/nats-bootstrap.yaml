@@ -54,6 +54,9 @@ spec:
             - { name: WM_NATS_REPLICAS, value: "3" }
             - { name: BOOTSTRAP_DIR, value: /work }
             - { name: HOME, value: /tmp }
+            # R9: one WM_CMD shard durable per stream-gateway replica; keep equal to the
+            # stream-gateway StatefulSet replicas / WM_WORKER_COUNT (overlays patch all three).
+            - { name: WM_STREAM_GATEWAY_SHARDS, value: "2" }
           resources:
             requests: { cpu: 10m, memory: 32Mi }
             limits: { cpu: 200m, memory: 128Mi }

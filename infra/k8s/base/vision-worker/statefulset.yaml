@@ -62,6 +62,9 @@ spec:
             - { name: NVIDIA_DRIVER_CAPABILITIES, value: "compute,utility,video" }
             - name: OTEL_RESOURCE_ATTRIBUTES
               value: service.name=vision-worker,deployment.environment=$(WM_ENV)
+            # R9: reach stream-gateway-<fnv1a(camera_id) % N>.$(WM_STREAM_GATEWAY_HEADLESS):8090;
+            # keep equal to the stream-gateway replicas (overlays patch it).
+            - { name: WM_STREAM_GATEWAY_SHARDS, value: "2" }
           resources:
             requests: { cpu: "2", memory: 8Gi, nvidia.com/gpu: 1 }
             limits: { cpu: "6", memory: 16Gi, nvidia.com/gpu: 1 }

@@ -255,9 +255,18 @@ class InMemoryStore:
             "real_incident": "acknowledged",
             "false_alarm": "false_alarm",
             "escalate": "escalated",
+            "resolve": "resolved",
         }[action]
+        # mirrors wm.apply_alert_ack(): resolve/escalate are not acknowledgements
         self.alerts = [
-            replace(a, status=status, acknowledged_at=at) if a.id == alert_id else a for a in self.alerts
+            (
+                replace(a, status=status)
+                if action in ("resolve", "escalate")
+                else replace(a, status=status, acknowledged_at=at)
+            )
+            if a.id == alert_id
+            else a
+            for a in self.alerts
         ]
 
     # --- reports --------------------------------------------------------------------------

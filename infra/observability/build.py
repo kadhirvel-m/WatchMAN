@@ -546,7 +546,7 @@ def k8s_nats_bootstrap() -> dict:
     data = {"bootstrap.sh": (nats / "bootstrap.sh").read_text()}
     for f in sorted((nats / "streams").glob("*.json")):
         data[f"streams__{f.name}"] = f.read_text()
-    for f in sorted((nats / "consumers").glob("*.json")):
+    for f in sorted([*(nats / "consumers").glob("*.json"), *(nats / "consumers").glob("*.json.tmpl")]):
         data[f"consumers__{f.name}"] = f.read_text()
     return {"apiVersion": "v1", "kind": "ConfigMap",
             "metadata": {"name": "nats-bootstrap", "namespace": "watchman", "labels": {"app.kubernetes.io/part-of": "watchman"}}, "data": data}

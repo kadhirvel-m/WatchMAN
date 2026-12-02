@@ -66,6 +66,7 @@ class VerificationStatus(StrEnum):
     REJECTED = "rejected"
     SKIPPED = "skipped"
     PENDING = "pending"
+    UNVERIFIED = "unverified"  # R3: every verifier failed
 
 
 # Canonical detector vocabulary. Model class names are mapped onto these in ml/models.yaml.

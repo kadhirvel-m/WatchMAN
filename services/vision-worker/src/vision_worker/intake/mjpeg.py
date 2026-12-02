@@ -129,8 +129,10 @@ class MjpegSource:
         backoff_initial_s: float = 1.0,
         backoff_max_s: float = 60.0,
         max_frame_bytes: int = 8 * 1024 * 1024,
+        headers: dict[str, str] | None = None,
     ) -> None:
         self.client = client
+        self.headers = dict(headers or {})
         self.camera_id = camera_id
         self.url = f"{base_url.rstrip('/')}/v1/cameras/{camera_id}/mjpeg"
         self.fps = max(1, min(15, round(fps)))
@@ -171,7 +173,9 @@ class MjpegSource:
     async def _stream_once(self, loop: asyncio.AbstractEventLoop) -> AsyncIterator[JpegFrame]:
         timeout = httpx.Timeout(connect=self.connect_timeout_s, read=self.read_timeout_s, write=5.0, pool=5.0)
         params = {"fps": str(self.fps), "width": str(self.width)}
-        async with self.client.stream("GET", self.url, params=params, timeout=timeout) as resp:
+        async with self.client.stream(
+            "GET", self.url, params=params, timeout=timeout, headers=self.headers
+        ) as resp:
             resp.raise_for_status()
             ctype = resp.headers.get("content-type", "")
             mb = _BOUNDARY_RE.search(ctype)

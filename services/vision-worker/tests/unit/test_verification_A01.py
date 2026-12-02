@@ -1,4 +1,4 @@
-"""A01: verifier unavailable => severity >= high still published as 'skipped'; never drop critical."""
+"""A01/R3: verifier unavailable => severity >= high still published as 'unverified'; never drop critical."""
 
 from __future__ import annotations
 
@@ -52,7 +52,7 @@ async def kw(c, v, **extra):
 async def test_A01_verifier_down_high_and_critical_published_unverified(sev):
     out = await kw(cand(sev), Down())
     assert out.publish is True
-    assert out.result.status is VerificationStatus.SKIPPED and out.result.reason == "verifier_unavailable"
+    assert out.result.status is VerificationStatus.UNVERIFIED and out.result.reason == "verifier_unavailable"
 
 
 async def test_A01_verifier_down_medium_dropped_by_default_or_published_by_policy():
@@ -151,4 +151,4 @@ async def test_A01_http_verifier_malformed_and_timeout_are_unavailable():
         publish_rejected=False,
         on_unavailable=None,
     )
-    assert out.publish and out.result.status is VerificationStatus.SKIPPED
+    assert out.publish and out.result.status is VerificationStatus.UNVERIFIED

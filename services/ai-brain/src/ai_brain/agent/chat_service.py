@@ -13,6 +13,7 @@ import uuid
 from collections import OrderedDict, deque
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from pydantic import ValidationError
@@ -62,6 +63,17 @@ TEXT = {
     "clip_ready": {"en": "Here is the clip you asked for.", "ta": "நீங்கள் கேட்ட காணொளி இதோ."},
 }
 _SOS = re.compile(r"^\s*(sos|உதவி|help me|emergency)\s*[!.]*\s*$", re.IGNORECASE)
+
+
+def _reference_time(received_at: datetime | None) -> datetime:
+    """'today' / 'this morning' are relative to when the user sent the message (the gateway's
+    received_at), not to when a possibly backlogged consumer handles it. Future stamps (clock skew
+    beyond 5 min) fall back to the local clock."""
+    now = datetime.now(UTC)
+    if received_at is None:
+        return now
+    ra = received_at if received_at.tzinfo else received_at.replace(tzinfo=UTC)
+    return ra if ra <= now + timedelta(minutes=5) else now
 
 
 @dataclass
@@ -205,9 +217,10 @@ class ChatService:
                 principal,
                 text,
                 history=history,
-                button_payload=msg.button_payload,
+                button_payload=msg.button_payload or msg.interactive_id,
                 language_hint=msg.locale_hint or principal.locale,
                 request_id=msg.message_id,
+                now=_reference_time(msg.received_at),
                 deliver_late={
                     "phone_e164": msg.phone_e164,
                     "reply_to": msg.message_id,
@@ -224,9 +237,18 @@ class ChatService:
         for p in ans.parts[:5]:
             parts.append(OutPart(type=p["type"], storage_key=p["storage_key"], caption=p.get("caption")))
         if was_voice and self._voice.tts_reply and self._storage is not None and not ans.refused:
-            audio_key = await self._tts(msg, principal, ans.text, ans.language)
-            if audio_key:
-                parts.append(OutPart(type="audio", storage_key=audio_key))
+            audio = await self._tts(msg, principal, ans.text, ans.language)
+            if audio:
+                key, mime, dur = audio
+                parts.append(
+                    OutPart(
+                        type="audio",
+                        storage_key=key,
+                        storage_bucket="assistant",
+                        mime=mime[:64],
+                        duration_s=dur,
+                    )
+                )
         out = await self._send(msg, principal, parts[:10], out_loc)
         await self._store_reply(
             msg,
@@ -243,6 +265,9 @@ class ChatService:
     async def _extract_text(
         self, msg: ChatInbound, principal: Principal, loc: str
     ) -> tuple[str | None, bool, str | None]:
+        if msg.type == "interactive" and (msg.interactive_id or msg.button_payload):
+            # R4: list/button replies carry the selected row/button id
+            return _button_to_text((msg.interactive_id or msg.button_payload or "").strip()), False, None
         if msg.type in ("text", "interactive"):
             t = (msg.text or msg.button_payload or "").strip()
             return t, False, None if t else TEXT["voice_unclear"][loc]
@@ -281,14 +306,17 @@ class ChatService:
             return None, True, TEXT["voice_unclear"][loc]
         return text, True, None
 
-    async def _tts(self, msg: ChatInbound, principal: Principal, text: str, language: str) -> str | None:
+    async def _tts(
+        self, msg: ChatInbound, principal: Principal, text: str, language: str
+    ) -> tuple[str, str, float | None] | None:
         assert self._storage is not None
         spoken = re.sub(r"\[#?[0-9a-f]{8}[^\]]*\]|#[0-9a-f]{8}", "", text)[:900]
         lang = "ta" if language in ("ta", "tanglish") else "en"
         try:
             res = await self._router.tts(msg.tenant_id, spoken, lang, request_id=msg.message_id)
             key = f"{msg.tenant_id}/assistant/{uuid.uuid4().hex}.wav"
-            return await self._storage.upload(self._voice.bucket, key, res.audio, res.mime)
+            stored = await self._storage.upload(self._voice.bucket, key, res.audio, res.mime)
+            return stored, res.mime, wav_duration_s(res.audio)
         except Exception as exc:  # TTS is best-effort; text reply already covers the answer
             log.warning("tts_reply_failed", tenant_id=msg.tenant_id, error=type(exc).__name__)
             return None
@@ -368,13 +396,28 @@ def _msg_type(t: str) -> str:
 
 def _button_to_text(payload: str) -> str:
     # Alert buttons arrive as "<action>:<alert_id>" (gateway also handles these directly).
-    m = re.match(r"^(ack|false_alarm|real_incident):([0-9a-f-]{8,36})$", payload)
+    m = re.match(r"^(ack|false_alarm|real_incident|resolve):([0-9a-f-]{8,36})$", payload)
     if m:
-        verb = {"ack": "ack", "false_alarm": "mark false alarm", "real_incident": "mark real incident"}[
-            m.group(1)
-        ]
+        verb = {
+            "ack": "ack",
+            "false_alarm": "mark false alarm",
+            "real_incident": "mark real incident",
+            "resolve": "resolve",
+        }[m.group(1)]
         return f"{verb} alert #{m.group(2).replace('-', '')[-8:]}"
     return payload[:256]
+
+
+def wav_duration_s(data: bytes) -> float | None:
+    """Duration of a PCM WAV from its header (``None`` if not a RIFF/WAVE file)."""
+    if len(data) < 44 or data[:4] != b"RIFF" or data[8:12] != b"WAVE":
+        return None
+    byte_rate = int.from_bytes(data[28:32], "little")
+    if byte_rate <= 0:
+        return None
+    idx = data.find(b"data", 12)
+    size = int.from_bytes(data[idx + 4 : idx + 8], "little") if idx >= 0 else len(data) - 44
+    return round(min(size, len(data)) / byte_rate, 3)
 
 
 def detect_reply_locale(text: str, hint: str | None) -> str:

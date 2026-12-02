@@ -7,7 +7,8 @@ from datetime import timedelta
 from tests.helpers import ctx, ist, obs, rule, run, tr, z
 from vision_worker.domain import Severity
 from vision_worker.geometry import ZoneKind
-from vision_worker.rules.base import GateLedger
+from vision_worker.rules.base import RULES, GateSightings, RuleConfig
+from vision_worker.rules.engine import build_rules
 
 GATE_LINE = ((0.0, 0.6), (1.0, 0.6))
 DOCK = ((0.1, 0.1), (0.6, 0.1), (0.6, 0.9), (0.1, 0.9))
@@ -24,45 +25,48 @@ def truck_path(tid, t, t0, down=True, plate=None, cls="truck"):
     return tr(tid, cls, (0.3, y2 - 0.3, 0.6, y2), **attrs)
 
 
-def test_gate_entry_exit_pairing_and_time_on_site():
+def test_R9_gate_emits_raw_plate_seen_sightings_without_pairing():
+    """Contract v1.1 R9: the worker emits raw sightings; the gateway pairs entry/exit."""
     c = ctx(z("gate", ZoneKind.LINE, GATE_LINE, in_direction=-1))  # downward = entry
-    r = rule("logistics.gate.vehicle_movement", c)
+    r = rule("logistics.gate.plate_seen", c)
 
     def frame(t):
         out = [truck_path("v1", t, 0, True, "TN01AB1234"), truck_path("v2", t, 3600, False, "TN01AB1234")]
         return [x for x in out if x]
 
     evs = run(r, c, ist(9), 3620, 1, frame)
+    assert [e.rule_id for e in evs] == ["logistics.gate.plate_seen"] * 2
     assert [e.attributes["direction"] for e in evs] == ["entry", "exit"]
     assert evs[0].attributes["plate"] == "TN01AB1234"
-    assert evs[1].attributes["paired"] is True
-    assert 3590 <= evs[1].attributes["time_on_site_s"] <= 3610
-    assert c.gate_ledger.open == {}
+    assert evs[0].attributes["gate_zone_id"] == "gate"
+    assert evs[0].attributes["seen_at"].endswith("Z")
+    for e in evs:  # no visit ledger in the worker any more
+        assert "paired" not in e.attributes and "time_on_site_s" not in e.attributes
+    assert evs[0].severity is Severity.INFO
+    assert [s[1] for s in c.gate_sightings.entries] == ["TN01AB1234"]  # entries only
 
 
 def test_gate_waits_for_plate_then_emits_unknown_plate_when_ocr_fails():
     c = ctx(z("gate", ZoneKind.LINE, GATE_LINE, in_direction=-1))
-    r = rule("logistics.gate.vehicle_movement", c, thresholds={"plate_wait_s": 5})
+    r = rule("logistics.gate.plate_seen", c, thresholds={"plate_wait_s": 5})
     evs = run(r, c, ist(9), 30, 1, lambda t: [x for x in [truck_path("v1", t, 0, True)] if x])
     assert len(evs) == 1 and evs[0].attributes["plate"] is None
-    assert c.gate_ledger.open == {}
+    assert c.gate_sightings.entries == []
 
 
-def test_detention_alert_once_per_open_visit():
-    c = ctx()
-    c.gate_ledger.enter("TN09XY0001", ist(6).timestamp(), "cam")
-    r = rule("logistics.gate.detention", c, thresholds={"max_hours": 4, "check_every_s": 60})
-    evs = run(r, c, ist(9, 59), 7200, 60, lambda t: [])
-    assert len(evs) == 1
-    assert evs[0].attributes["plate"] == "TN09XY0001"
-    assert evs[0].severity is Severity.HIGH
+def test_R9_detention_moved_to_gateway_and_legacy_rule_id_aliased():
+    assert "logistics.gate.detention" not in RULES
+    assert "logistics.gate.vehicle_movement" not in RULES
+    c = ctx(z("gate", ZoneKind.LINE, GATE_LINE, in_direction=-1))
+    rules = build_rules(c, [RuleConfig(rule_id="logistics.gate.vehicle_movement")])
+    assert any(r.rule_id == "logistics.gate.plate_seen" for r in rules)
 
 
 def test_unknown_vehicle_against_expected_list():
     c = ctx(expected_plates=frozenset({"TN01AB1234"}))
     r = rule("logistics.gate.unknown_vehicle", c)
-    c.gate_ledger.enter("TN01AB1234", ist(9).timestamp(), c.camera_id)
-    c.gate_ledger.enter("KA05MN4321", ist(9).timestamp() + 1, c.camera_id)
+    c.gate_sightings.record_entry("TN01AB1234", ist(9).timestamp(), c.camera_id)
+    c.gate_sightings.record_entry("KA05MN4321", ist(9).timestamp() + 1, c.camera_id)
     evs = r.evaluate(obs(ist(9) + timedelta(seconds=2)), c)
     assert [e.attributes["plate"] for e in evs] == ["KA05MN4321"]
     assert r.evaluate(obs(ist(9) + timedelta(seconds=3)), c) == []  # cursor advanced
@@ -71,16 +75,15 @@ def test_unknown_vehicle_against_expected_list():
 def test_unknown_vehicle_silent_without_expected_list():
     c = ctx()
     r = rule("logistics.gate.unknown_vehicle", c)
-    c.gate_ledger.enter("KA05MN4321", ist(9).timestamp(), c.camera_id)
+    c.gate_sightings.record_entry("KA05MN4321", ist(9).timestamp(), c.camera_id)
     assert r.evaluate(obs(ist(9, 1)), c) == []
 
 
-def test_gate_ledger_snapshot_restore():
-    led = GateLedger()
-    led.enter("TN01AB1234", 100.0, "c")
-    led2 = GateLedger()
-    led2.restore(led.snapshot())
-    assert led2.open == {"TN01AB1234": 100.0}
+def test_gate_sightings_bounded():
+    s = GateSightings()
+    for i in range(GateSightings.MAX + 10):
+        s.record_entry(f"P{i}", float(i), "c")
+    assert len(s.entries) <= GateSightings.MAX
 
 
 def test_dock_occupancy_turnaround_and_exceeded():

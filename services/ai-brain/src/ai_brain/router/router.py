@@ -416,7 +416,7 @@ class AIRouter:
             result.latency_ms = int(latency * 1000)
         self.metrics.ai_latency.labels(entry.provider, task.value).observe(latency)
         self.metrics.ai_requests.labels(entry.provider, task.value, "degraded" if degraded else "ok").inc()
-        self.metrics.ai_cost_paise.labels(entry.provider, task.value).inc(paise)
+        self.metrics.ai_cost_paise.labels(tenant_id or "platform", entry.provider, task.value).inc(paise)
         if tenant_id is not None:
             await self.budget.add(tenant_id, paise, pol.daily_budget_paise)
         if self._usage is not None:

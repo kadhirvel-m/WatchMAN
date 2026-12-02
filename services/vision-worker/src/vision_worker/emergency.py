@@ -1,8 +1,13 @@
-"""Emergency controls from ``wm.cmd.emergency.<tenant_id|global>`` (blueprint §9).
+"""Emergency controls from ``wm.cmd.emergency.<tenant_id|global>`` (blueprint §9, contract v1.1 R2).
 
-vision-worker acts on ``pause_analysis`` / ``resume_analysis`` and ``lockdown`` (after-hours rules
-active now). ``mute`` / ``force_escalate`` are notifier/gateway concerns and are ignored here.
-Every action auto-expires at ``until`` (if given).
+Canonical payload: ``{schema_version, emergency_id, tenant_id|null, scope:{type, tenant_id?, site_id?,
+camera_id?}, action, reason, actor_id, source, until?, at}``. The legacy scope shapes ``{type, id}`` and
+``"type:id"`` are tolerated.
+
+vision-worker acts on ``pause_analysis``/``resume_analysis`` and ``lockdown``/``lift_lockdown``
+(after-hours rules active now). ``panic``/``end_panic`` is treated as a lockdown of its scope (all
+intrusion rules armed while the gateway runs the call chain). ``mute``/``force_escalate`` are
+notifier/gateway concerns and are ignored here. Every action auto-expires at ``until`` (if given).
 """
 
 from __future__ import annotations
@@ -41,10 +46,14 @@ def parse_scope(raw: Any, subject_tenant: str | None) -> Scope:
     if isinstance(raw, dict):
         kind = str(raw.get("type") or raw.get("kind") or "tenant")
         sid = raw.get("id")
+        if kind == "tenant" and raw.get("tenant_id"):
+            sid = raw["tenant_id"]
         if kind == "site" and raw.get("site_id"):
             sid = raw["site_id"]
         if kind == "camera" and raw.get("camera_id"):
             sid = raw["camera_id"]
+        if kind == "global":
+            sid = None
         return Scope(kind, str(sid) if sid is not None else None)
     if isinstance(raw, str):
         kind, _, sid = raw.partition(":")
@@ -73,12 +82,20 @@ class EmergencyState:
         scope = parse_scope(payload.get("scope"), owner)
         if owner is not None and scope.kind == "global":
             scope = Scope("tenant", owner)  # tenants cannot issue global commands
+        if owner is not None and scope.kind == "tenant" and scope.id not in (None, owner):
+            log.warning("emergency_foreign_tenant_scope_ignored", tenant=owner, scope_id=scope.id)
+            return False
+        body_tenant = payload.get("tenant_id")
+        if owner is not None and body_tenant not in (None, owner):
+            log.warning("emergency_tenant_mismatch_ignored", tenant=owner)
+            return False
+        action = _ALIASES.get(action, action)
         until = _parse_until(payload.get("until"))
         reason = str(payload.get("reason", ""))[:200]
         if action in ("pause_analysis", "lockdown"):
             self._entries = [e for e in self._entries if not (e.action == action and e.scope == scope)]
             self._entries.append(_Entry(action, scope, owner, until, reason))
-        elif action in ("resume_analysis", "unlock", "lockdown_off", "end_lockdown"):
+        elif action in ("resume_analysis", "lift_lockdown"):
             target = "pause_analysis" if action == "resume_analysis" else "lockdown"
             self._entries = [e for e in self._entries if not (e.action == target and e.scope == scope)]
         else:
@@ -110,6 +127,17 @@ class EmergencyState:
             m.PAUSED.labels(scope=kind).set(
                 sum(1 for e in active if e.action == "pause_analysis" and e.scope.kind == kind)
             )
+
+
+# R2 action -> internal action. ``panic`` arms the same rules as a lockdown for its scope; the
+# legacy lift spellings are still accepted.
+_ALIASES = {
+    "panic": "lockdown",
+    "end_panic": "lift_lockdown",
+    "unlock": "lift_lockdown",
+    "lockdown_off": "lift_lockdown",
+    "end_lockdown": "lift_lockdown",
+}
 
 
 def _parse_until(v: Any) -> float | None:

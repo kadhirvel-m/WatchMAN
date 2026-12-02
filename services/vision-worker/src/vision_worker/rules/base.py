@@ -48,40 +48,23 @@ class RuleConfig(BaseModel):
     version: int = 0
 
 
-class GateLedger:
-    """Site-level open-visit register for ANPR entry/exit pairing (shared by gate rules)."""
+class GateSightings:
+    """Recent ANPR entry sightings on one gate camera (for ``unknown_vehicle``).
+
+    Contract v1.1 R9: the entry/exit visit ledger (pairing, time on site, detention) lives in the
+    gateway (``vehicles_seen``); vision-worker only emits raw ``logistics.gate.plate_seen`` sightings
+    and keeps this bounded, in-memory list so no state is lost on resharding.
+    """
+
+    MAX = 1000
 
     def __init__(self) -> None:
-        self.open: dict[str, float] = {}  # plate -> entry ts
-        self.entries: list[tuple[float, str, str]] = []  # (ts, plate, camera_id) recent entries
-        self._detention_alerted: set[str] = set()
+        self.entries: list[tuple[float, str, str]] = []  # (ts, plate, camera_id)
 
-    def enter(self, plate: str, ts: float, camera_id: str) -> None:
-        self.open[plate] = ts
-        self._detention_alerted.discard(plate)
+    def record_entry(self, plate: str, ts: float, camera_id: str) -> None:
         self.entries.append((ts, plate, camera_id))
-        if len(self.entries) > 1000:
-            del self.entries[:500]
-
-    def exit(self, plate: str, ts: float) -> float | None:
-        entered = self.open.pop(plate, None)
-        self._detention_alerted.discard(plate)
-        return None if entered is None else ts - entered
-
-    def overdue(self, now: float, max_s: float) -> list[tuple[str, float]]:
-        out = []
-        for plate, entered in self.open.items():
-            if now - entered > max_s and plate not in self._detention_alerted:
-                self._detention_alerted.add(plate)
-                out.append((plate, entered))
-        return out
-
-    def snapshot(self) -> dict[str, Any]:
-        return {"open": dict(self.open), "alerted": sorted(self._detention_alerted)}
-
-    def restore(self, data: dict[str, Any]) -> None:
-        self.open = {str(k): float(v) for k, v in data.get("open", {}).items()}
-        self._detention_alerted = set(data.get("alerted", []))
+        if len(self.entries) > self.MAX:
+            del self.entries[: self.MAX // 2]
 
 
 @dataclass
@@ -97,7 +80,7 @@ class CameraContext:
     lockdown: bool = False  # emergency lockdown: after-hours rules active now
     flags: dict[str, bool] = field(default_factory=dict)
     expected_plates: frozenset[str] | None = None
-    gate_ledger: GateLedger = field(default_factory=GateLedger)
+    gate_sightings: GateSightings = field(default_factory=GateSightings)
 
     def zones_of(self, *kinds: ZoneKind) -> list[Zone]:
         return [z for z in self.zones.values() if z.kind in kinds]
@@ -235,6 +218,8 @@ class Rule(ABC):
 
 # ---------------------------------------------------------------------- registry
 RULES: dict[str, type[Rule]] = {}
+# Renamed rule ids still accepted in ``rule_configs`` (old id -> current id).
+RULE_ALIASES: dict[str, str] = {"logistics.gate.vehicle_movement": "logistics.gate.plate_seen"}
 
 
 def register(cls: type[Rule]) -> type[Rule]:

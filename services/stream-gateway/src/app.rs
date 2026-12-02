@@ -5,6 +5,7 @@ use crate::bus::{MessageBus, NatsBus, Publisher};
 use crate::clips::ClipService;
 use crate::config::{CameraSourceKind, Config};
 use crate::disk::{DiskState, run_disk_monitor, run_health_publisher};
+use crate::emergency::EmergencyState;
 use crate::http::{AppState, router};
 use crate::metrics::Metrics;
 use crate::registry::Registry;
@@ -84,6 +85,7 @@ pub struct Running {
     pub clips: Arc<ClipService>,
     pub publisher: Arc<Publisher>,
     pub metrics: Arc<Metrics>,
+    pub emergency: Arc<EmergencyState>,
     cancel: CancellationToken,
     shutting_down: Arc<AtomicBool>,
     tasks: JoinSet<()>,
@@ -181,11 +183,14 @@ pub async fn start(cfg: Config, deps: Deps) -> anyhow::Result<Running> {
         instance,
         cancel.clone(),
     ));
+    let emergency = Arc::new(EmergencyState::default());
     if let Some(client) = deps.nats.clone() {
         let (tx, rx) = tokio::sync::mpsc::channel(256);
-        tasks.spawn(crate::nats::run_config_listener(
+        tasks.spawn(crate::nats::run_ctrl_listener(
             client.clone(),
             tx,
+            emergency.clone(),
+            metrics.clone(),
             cancel.clone(),
         ));
         tasks.spawn(crate::nats::run_reloader(
@@ -198,6 +203,8 @@ pub async fn start(cfg: Config, deps: Deps) -> anyhow::Result<Running> {
             cfg.clone(),
             clips.clone(),
             publisher.clone(),
+            emergency.clone(),
+            metrics.clone(),
             cancel.clone(),
         ));
     }
@@ -210,6 +217,7 @@ pub async fn start(cfg: Config, deps: Deps) -> anyhow::Result<Running> {
         metrics: metrics.clone(),
         publisher: publisher.clone(),
         mjpeg_total: Arc::new(Semaphore::new(cfg.mjpeg_max_clients_total)),
+        emergency: emergency.clone(),
         shutting_down: shutting_down.clone(),
     };
     let listener = tokio::net::TcpListener::bind(cfg.http_addr)
@@ -235,6 +243,7 @@ pub async fn start(cfg: Config, deps: Deps) -> anyhow::Result<Running> {
         clips,
         publisher,
         metrics,
+        emergency,
         cancel,
         shutting_down,
         tasks,

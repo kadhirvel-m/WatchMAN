@@ -1,4 +1,8 @@
-"""Logistics rule packs: gate ledger (ANPR), dock & loading, safety & security."""
+"""Logistics rule packs: gate ANPR sightings, dock & loading, safety & security.
+
+Contract v1.1 R9: entry/exit pairing, time on site and detention are computed by the gateway from
+raw ``logistics.gate.plate_seen`` sightings (``vehicles_seen``); no visit ledger is kept here.
+"""
 
 from __future__ import annotations
 
@@ -40,10 +44,13 @@ def _iso(t: float) -> str:
 
 # ============================================================================== GATE
 @register
-class GateVehicleMovement(Rule):
-    """ANPR entry/exit at the gate line with site-level pairing (time on site)."""
+class GatePlateSeen(Rule):
+    """Raw ANPR sighting at the gate line: plate (voted), direction, vehicle class.
 
-    rule_id = "logistics.gate.vehicle_movement"
+    The gateway pairs entry/exit sightings per site and computes time on site and detention.
+    """
+
+    rule_id = "logistics.gate.plate_seen"
     pack = "logistics.gate"
     default_severity = Severity.INFO
     default_cooldown_s = 0.0
@@ -95,17 +102,17 @@ class GateVehicleMovement(Rule):
         plate: str | None,
     ) -> Candidate:
         direction = "entry" if d > 0 else "exit"
-        attrs: dict[str, Any] = {"direction": direction, "plate": plate, "vehicle_class": v.cls}
+        attrs: dict[str, Any] = {
+            "direction": direction,
+            "plate": plate,
+            "vehicle_class": v.cls,
+            "gate_zone_id": zid,
+            "seen_at": _iso(t0),
+        }
         if plate:
             attrs["plate_confidence"] = round(v.attr("plate_confidence"), 3)
             if direction == "entry":
-                ctx.gate_ledger.enter(plate, t0, obs.camera_id)
-            else:
-                dwell = ctx.gate_ledger.exit(plate, t0)
-                attrs["paired"] = dwell is not None
-                if dwell is not None:
-                    attrs["time_on_site_s"] = round(dwell)
-                    attrs["entry_at"] = _iso(t0 - dwell)
+                ctx.gate_sightings.record_entry(plate, t0, obs.camera_id)
         return self.candidate(
             obs,
             started_at=t0,
@@ -113,44 +120,9 @@ class GateVehicleMovement(Rule):
             zone_ids=[zid],
             objects=[v],
             attributes=attrs,
-            dedupe_key=f"{plate or v.track_id}:{direction}",
+            dedupe_key=f"{plate or v.track_id}:{direction}:{round(t0)}",
             bypass_suppression=True,
         )
-
-
-@register
-class GateDetention(Rule):
-    """Vehicle on site longer than N hours (exit minus entry, open visits)."""
-
-    rule_id = "logistics.gate.detention"
-    pack = "logistics.gate"
-    default_severity = Severity.HIGH
-    default_cooldown_s = 0.0
-    always_verify = False  # plate + ledger evidence; nothing visual to verify now
-
-    class Params(Rule.Params):
-        max_hours: float = Field(4.0, gt=0)
-        check_every_s: float = Field(30.0, gt=0)
-
-    def __init__(self, cfg: Any, ctx: CameraContext) -> None:
-        super().__init__(cfg, ctx)
-        self._next = 0.0
-
-    def step(self, obs: FrameObservation, ctx: CameraContext) -> list[Candidate]:
-        p = self.p(obs)
-        if obs.t < self._next:
-            return []
-        self._next = obs.t + p.check_every_s
-        return [
-            self.candidate(
-                obs,
-                started_at=entered,
-                confidence=0.95,
-                attributes={"plate": plate, "entry_at": _iso(entered), "duration_s": round(obs.t - entered)},
-                dedupe_key=plate,
-            )
-            for plate, entered in ctx.gate_ledger.overdue(obs.t, p.max_hours * 3600)
-        ]
 
 
 @register
@@ -169,7 +141,7 @@ class UnknownVehicle(Rule):
 
     def step(self, obs: FrameObservation, ctx: CameraContext) -> list[Candidate]:
         out = []
-        new = [e for e in ctx.gate_ledger.entries if e[0] > self._cursor and e[2] == obs.camera_id]
+        new = [e for e in ctx.gate_sightings.entries if e[0] > self._cursor and e[2] == obs.camera_id]
         if new:
             self._cursor = max(e[0] for e in new)
         if ctx.expected_plates is None:
