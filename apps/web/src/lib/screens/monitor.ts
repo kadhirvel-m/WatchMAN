@@ -28,27 +28,27 @@ export const MONITOR_SCREENS: ScreenDef[] = [
     edge: ['clip not in buffer → snapshot (V10)', 'escalation in progress timeline', 'legal hold badge', 'alert of another tenant → 404', 'WhatsApp video delivery status (BL-03)', '"not a threat here" suppression preview on the snapshot (BL-05)'],
   },
   {
-    route: '/incidents', key: 'incidentCases', title: 'Incident case files', shell: 'app', perm: 'incidents:read', status: 'placeholder',
+    route: '/incidents', key: 'incidentCases', title: 'Incident case files', shell: 'app', perm: 'incidents:read', status: 'v2',
     ops: ['GET /incidents', 'GET /incident-timeline'],
     edge: ['filter by status / site / priority', 'cases with legal hold', 'empty state explains promoting alerts to cases'],
   },
   {
-    route: '/incidents/new', key: 'incidentNew', title: 'New incident case', shell: 'app', perm: 'incidents:write', status: 'placeholder',
+    route: '/incidents/new', key: 'incidentNew', title: 'New incident case', shell: 'app', perm: 'incidents:write', status: 'v2',
     ops: ['POST /incidents', 'GET /alerts'],
     edge: ['prefill from ?alert_id=', 'idempotent create on double submit'],
   },
   {
-    route: '/incidents/[id]', key: 'incidentCase', title: 'Incident case', shell: 'app', perm: 'incidents:read', status: 'placeholder', bl: ['BL-01', 'BL-06', 'BL-13'],
+    route: '/incidents/[id]', key: 'incidentCase', title: 'Incident case', shell: 'app', perm: 'incidents:read', status: 'v2', bl: ['BL-01', 'BL-06', 'BL-13'],
     ops: ['GET /incidents/{id}', 'PATCH /incidents/{id}', 'GET /incident-timeline', 'POST /incident-timeline', 'POST /evidence-packs', 'POST /legal-holds', 'GET /escrow/objects'],
     edge: ['412 on concurrent edit', 'timeline notes append-only', 'attach alerts/clips', 'export to evidence pack', 'escrowed objects with SHA-256 (BL-01)', 'deterrence triggers on the timeline (BL-13)'],
   },
   {
-    route: '/events', key: 'eventSearch', title: 'Event search', shell: 'app', perm: 'events:read', status: 'v1',
+    route: '/events', key: 'eventSearch', title: 'Event search', shell: 'app', perm: 'events:read', status: 'v2',
     ops: ['GET /events', 'POST /assistant/query'],
     edge: ['plain-language query ("tray out yesterday after 8 pm") → filters', 'Tamil query', 'large result sets (cursor)', 'shadow events hidden'],
   },
   {
-    route: '/events/[id]', key: 'eventDetail', title: 'Event detail', shell: 'app', perm: 'events:read', status: 'placeholder',
+    route: '/events/[id]', key: 'eventDetail', title: 'Event detail', shell: 'app', perm: 'events:read', status: 'v2',
     ops: ['GET /events/{id}', 'GET /storage/signed-url', 'POST /clips'],
     edge: ['verification rejected / unverified', 'bbox overlay on snapshot', 'no snapshot key'],
   },

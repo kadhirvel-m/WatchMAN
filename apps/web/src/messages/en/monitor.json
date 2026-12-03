@@ -109,8 +109,251 @@
       "span": "Spans {duration}"
     }
   },
-  "incidentCases": {},
-  "eventSearch": {},
+  "incidentCases": {
+    "title": "Case files",
+    "description": "One place per investigation: the alerts, notes, clips and evidence packs that belong together.",
+    "newCase": "New case",
+    "back": "Back to case files",
+    "summary": "Case summary",
+    "empty": "No case files yet",
+    "emptyHint": "Open a case from any alert with “Make a case”, or start one here when something needs follow-up over several days.",
+    "stats": {
+      "open": "Open cases",
+      "p1": "Urgent (P1) open",
+      "investigating": "Under investigation",
+      "hold": "On legal hold"
+    },
+    "views": {
+      "active": "Active cases",
+      "p1": "Urgent only"
+    },
+    "cols": {
+      "title": "Case",
+      "alerts": "Alerts",
+      "owner": "Owner"
+    },
+    "status": {
+      "open": "Open",
+      "investigating": "Investigating",
+      "identified": "Cause found",
+      "monitoring": "Watching",
+      "resolved": "Resolved",
+      "closed": "Closed"
+    },
+    "priority": {
+      "p1": "P1 · Urgent",
+      "p2": "P2 · High",
+      "p3": "P3 · Normal",
+      "p4": "P4 · Low"
+    },
+    "new": {
+      "title": "Open a case file",
+      "description": "Give the case a clear title so your team and the police can find it later.",
+      "fromAlert": "{rule} — {camera}",
+      "created": "Case file opened",
+      "errors": {
+        "short": "Use at least 4 characters",
+        "long": "That is too long"
+      },
+      "fields": {
+        "title": "Title",
+        "description": "What happened?",
+        "hold": "Place a legal hold now"
+      },
+      "titleHint": "Leave empty to use “{title}”",
+      "titlePlaceholder": "e.g. Chain swap suspected at Counter 2",
+      "descriptionHint": "Who, what, where and when — stick to facts. You can add notes later.",
+      "holdHint": "Footage linked to this case will not be deleted by retention until the hold is released.",
+      "attach": "Attach alerts",
+      "attachHint": "Open alerts from the last few days. You can attach more later.",
+      "noAlerts": "No open alerts to attach",
+      "submit": "Open case"
+    },
+    "detail": {
+      "saved": "Case updated",
+      "opened": "Opened",
+      "owner": "Owner: {name}",
+      "export": "Export evidence pack",
+      "releaseHold": "Release legal hold",
+      "placeHold": "Place legal hold",
+      "manage": "Manage case",
+      "ownerHint": "Only owners and admins can see the member list.",
+      "unassigned": "Not assigned",
+      "summary": "Summary",
+      "noDescription": "No description yet.",
+      "caseRef": "Case reference",
+      "copyRef": "Copy case reference",
+      "resolved": "Resolved",
+      "holdTitle": "Place a legal hold on this case?",
+      "holdDescription": "Footage and packs linked to this case are kept beyond normal retention until the hold is released. This is recorded in the audit log.",
+      "releaseTitle": "Release the legal hold?",
+      "releaseDescription": "Linked footage goes back to normal retention and may be deleted on schedule. Only release when the police or your lawyer confirm.",
+      "holdWord": "HOLD",
+      "releaseWord": "RELEASE"
+    },
+    "tabs": {
+      "timeline": "Timeline",
+      "alerts": "Alerts",
+      "evidence": "Evidence"
+    },
+    "timeline": {
+      "add": "Add to the timeline",
+      "placeholder": "What did you check, who did you call, what did you find?",
+      "kind": "Entry type",
+      "kinds": {
+        "note": "Note",
+        "action": "Action taken",
+        "notification": "Informed someone",
+        "status_change": "Status change",
+        "evidence": "Evidence"
+      },
+      "internal": "Internal only",
+      "appendOnly": "Entries cannot be edited or deleted",
+      "post": "Add entry",
+      "empty": "Nothing on the timeline yet",
+      "label": "Case timeline, newest first",
+      "internalBadge": "Internal",
+      "sending": "Saving…"
+    },
+    "alerts": {
+      "title": "Linked alerts",
+      "hint": "Alerts that are part of this case.",
+      "attach": "Attach alerts",
+      "empty": "No alerts linked",
+      "emptyHint": "Attach the alerts that belong to this case so their clips stay together.",
+      "attachTitle": "Attach alerts to this case",
+      "attachHint": "Recent alerts from this site.",
+      "save": "{count, plural, =0 {Remove all} one {Link # alert} other {Link # alerts}}"
+    },
+    "evidence": {
+      "packs": "Evidence packs",
+      "noPacks": "No evidence pack yet. Export one when you are ready to hand over to the police or insurer.",
+      "draft": "Draft",
+      "clips": "Clips around this case",
+      "noClips": "No clips saved around this time.",
+      "escrow": "Escrowed copies",
+      "escrowHint": "Copies kept off-site with object lock, so footage survives even if the recorder is taken.",
+      "noEscrow": "No escrowed copies for this case.",
+      "objKind": {
+        "clip": "Clip",
+        "keyframe": "Still"
+      },
+      "lockedUntil": "Locked until {date}"
+    },
+    "exportPack": {
+      "defaultTitle": "Evidence — {title}",
+      "timelineEntry": "Evidence pack “{title}” created.",
+      "created": "Evidence pack created as a draft",
+      "title": "Export an evidence pack",
+      "description": "Creates a draft pack you can review and seal. Sealing makes it tamper-evident and cannot be undone.",
+      "name": "Pack title",
+      "reason": "Why are you exporting?",
+      "reasonHint": "Shown in the chain of custody, e.g. “Requested by T. Nagar police, FIR pending”.",
+      "reasonShort": "Please give a short reason",
+      "clips": "Clips to include",
+      "noClips": "No ready clips at this site yet — you can add clips in the pack builder.",
+      "hold": "Keep everything on legal hold",
+      "submit": "Create draft pack"
+    }
+  },
+  "eventSearch": {
+    "title": "Event search",
+    "description": "Ask in your own words — English, Tamil or Tanglish. We turn it into filters you can see and change.",
+    "ask": "Describe what you are looking for",
+    "placeholder": "e.g. tray out yesterday after 8 pm",
+    "search": "Search",
+    "advanced": "Filters",
+    "try": "Try:",
+    "examples": {
+      "ex1": "tray out yesterday after 8 pm",
+      "ex2": "நேற்று இரவு கதவு",
+      "ex3": "critical last 6 hours"
+    },
+    "understood": "Searching for:",
+    "removeChip": "Remove {label}",
+    "askAssistant": "Ask the assistant",
+    "assistantSays": "Assistant",
+    "chips": {
+      "range": "{from} → {to}",
+      "now": "now",
+      "text": "“{text}”"
+    },
+    "topics": {
+      "tray": "Trays",
+      "door": "Doors",
+      "shutter": "Shutter",
+      "loiter": "Loitering",
+      "vehicle": "Vehicles",
+      "person": "People",
+      "fire": "Fire / smoke",
+      "tamper": "Camera tamper",
+      "dock": "Dock activity"
+    },
+    "verification": {
+      "verified": "AI verified",
+      "unverified": "Not verified",
+      "rejected": "AI rejected",
+      "skipped": "No check",
+      "pending": "Checking"
+    },
+    "cols": {
+      "severity": "Severity",
+      "what": "What happened",
+      "where": "Where",
+      "verification": "AI check",
+      "confidence": "Confidence"
+    },
+    "gateVisits": "Gate visits for this plate",
+    "noVisits": "No gate visits for this plate in the period.",
+    "entered": "Entered",
+    "exited": "Exited",
+    "onSite": "Still on site",
+    "results": "Matching events",
+    "empty": "No events match",
+    "emptyHint": "Try a wider time range or remove a filter chip.",
+    "older": "Load older events",
+    "plate": "Number plate",
+    "errors": {
+      "range": "“To” must be after “From”",
+      "plate": "Letters and numbers only"
+    },
+    "apply": "Apply filters",
+    "detail": {
+      "back": "Back to event search",
+      "playback": "Play from recorder",
+      "saveClip": "Save clip",
+      "findElsewhere": "Find on other cameras",
+      "snapshotOf": "Snapshot: {title}",
+      "noSnapshot": "No snapshot was stored for this event.",
+      "box": "{label} {pct}%",
+      "object": "Object",
+      "snapshotAt": "Snapshot at",
+      "verification": "AI check",
+      "verText": {
+        "verified": "A second AI look confirmed what the detector saw.",
+        "unverified": "Not confirmed yet — treat it as a lead, not a fact.",
+        "rejected": "The second look did not agree with the detector. Likely a false trigger.",
+        "skipped": "This rule does not ask for a second AI look.",
+        "pending": "The second look is still running.",
+        "none": "No AI check for this event."
+      },
+      "reason": "Reason: {reason}",
+      "score": "Agreement score {pct}%",
+      "facts": "Details",
+      "rule": "Rule",
+      "started": "Started",
+      "ended": "Ended",
+      "ongoing": "Still going",
+      "attr": {
+        "plate": "Plate",
+        "duration_s": "Duration (s)",
+        "direction": "Direction",
+        "plate_confidence": "Plate confidence"
+      },
+      "trace": "Trace ID",
+      "copyTrace": "Copy trace ID"
+    }
+  },
   "clipLibrary": {},
   "evidencePacks": {},
   "vehicleLog": {},
