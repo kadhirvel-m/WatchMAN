@@ -22,12 +22,15 @@ from ai_brain.auth import Authenticator
 from ai_brain.bus.bus import Bus, Envelope, InMemoryBus, NatsBus
 from ai_brain.config import Settings
 from ai_brain.contracts import ConfigChanged, ServiceHealth, iso, utcnow
+from ai_brain.controls.gateway import ActionClient, GatewayActionClient, UnavailableActionClient
+from ai_brain.controls.service import ControlService
 from ai_brain.mcp_server import McpGateway, default_ctx_factory
 from ai_brain.media.media import HttpMediaFetcher, MediaFetcher, Storage, SupabaseStorage
 from ai_brain.observability import Metrics, configure_logging, configure_tracing, get_logger
 from ai_brain.rag.captioner import Captioner
 from ai_brain.rag.retrieval import HybridRetriever
 from ai_brain.ratelimit import NatsKVCounter, SharedRateLimiter
+from ai_brain.repo.features import FeatureStore, InMemoryFeatureStore
 from ai_brain.repo.memory import InMemoryStore
 from ai_brain.repo.models import Store
 from ai_brain.router.budget import BudgetManager
@@ -42,7 +45,10 @@ from ai_brain.router.providers.sigv4 import AwsCredentials
 from ai_brain.router.providers.vertex_gemini import VertexGeminiProvider
 from ai_brain.router.router import AIRouter
 from ai_brain.router.types import Provider
+from ai_brain.rules.budget import PromptRuleSpend
+from ai_brain.scheduler.duty import DutyPromptScheduler
 from ai_brain.scheduler.reports import ReportScheduler, ScheduleConfig
+from ai_brain.talkdown.service import TalkdownService
 from ai_brain.verify.service import VerifyService
 
 log = get_logger(__name__)
@@ -131,6 +137,12 @@ class Services:
     mcp: McpGateway
     rate: RateLimiter
     storage: Storage | None = None
+    features: FeatureStore = field(default_factory=InMemoryFeatureStore)
+    actions: ActionClient = field(default_factory=UnavailableActionClient)
+    controls: ControlService | None = None
+    duty: DutyPromptScheduler | None = None
+    talkdown: TalkdownService | None = None
+    prompt_spend: PromptRuleSpend | None = None
     closers: list[Any] = field(default_factory=list)
     tasks: list[asyncio.Task[Any]] = field(default_factory=list)
     instance: str = field(default_factory=lambda: f"{socket.gethostname()}-{os.getpid()}")
@@ -145,8 +157,12 @@ def build_services(
     metrics: Metrics | None = None,
     media: MediaFetcher | None = None,
     storage: Storage | None = None,
+    features: FeatureStore | None = None,
+    actions: ActionClient | None = None,
 ) -> Services:
     metrics = metrics or Metrics()
+    features = features or InMemoryFeatureStore()
+    actions = actions or UnavailableActionClient()
     base = default_policy(
         providers.keys(),
         daily_budget_paise=s.tenant_daily_budget_paise,
@@ -207,19 +223,29 @@ def build_services(
         history_turns=s.history_turns,
     )
     clips.on_late = chat.deliver_late_clip
+    prompt_spend = PromptRuleSpend(features, s.prompt_rule_vlm_daily_cap_paise, s.default_timezone)
     verify = VerifyService(
         router,
         metrics,
         max_frames=s.verify_max_frames,
         max_frame_bytes=s.verify_max_frame_bytes,
         default_budget_ms=s.verify_latency_budget_ms,
+        prompt_budget=prompt_spend,
     )
+    controls = ControlService(store, features, actions, bus, metrics) if s.controls_enabled else None
+    duty = DutyPromptScheduler(features, bus, actions, metrics)
+    if controls is not None:
+        controls.duty_handler = duty.handle_button
+        chat.controls = controls
     captioner = Captioner(store, router, retriever, metrics, s.default_timezone)
     scheduler = ReportScheduler(
         store,
         bus,
         metrics,
         ScheduleConfig(s.daily_summary_hhmm, s.weekly_report_hhmm, s.weekly_report_weekday),
+        storage=storage,
+        bucket=s.storage_bucket_assistant,
+        charts=s.report_charts,
     )
     auth = Authenticator(
         store,
@@ -253,6 +279,12 @@ def build_services(
         mcp,
         rate,
         storage=storage,
+        features=features,
+        actions=actions,
+        controls=controls,
+        duty=duty,
+        talkdown=TalkdownService(router, storage, s.storage_bucket_assistant),
+        prompt_spend=prompt_spend,
     )
 
 
@@ -345,6 +377,8 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
         await start_consumers(svc)
         if s.scheduler_enabled:
             svc.tasks.append(asyncio.create_task(svc.scheduler.run(), name="report-scheduler"))
+            if s.duty_scheduler_enabled and svc.duty is not None:
+                svc.tasks.append(asyncio.create_task(svc.duty.run(), name="duty-scheduler"))
         svc.tasks.append(asyncio.create_task(_health_publisher(svc), name="health-publisher"))
         log.info("ai_brain_started", providers=sorted(svc.providers), env=s.env)
         async with svc.mcp.run():
@@ -352,6 +386,8 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
                 yield
             finally:
                 svc.scheduler.stop()
+                if svc.duty is not None:
+                    svc.duty.stop()
                 for t in svc.tasks:
                     t.cancel()
                 await asyncio.gather(*svc.tasks, return_exceptions=True)
@@ -378,15 +414,19 @@ async def _production_services(s: Settings) -> Services:
     metrics = Metrics()
     closers: list[Any] = []
     store: Store
+    features: FeatureStore
     if s.database_url is not None:
+        from ai_brain.repo.features import PgFeatureStore
         from ai_brain.repo.postgres import PgStore
 
         pg = await PgStore.connect(s.database_url.get_secret_value(), s.db_pool_min, s.db_pool_max)
         closers.append(pg.close)
         store = pg
+        features = PgFeatureStore(pg._pool)
     else:
         log.warning("no_database_configured_using_memory_store")
         store = InMemoryStore()
+        features = InMemoryFeatureStore()
     bus: Bus
     if s.nats_url:
         nb = NatsBus(s.nats_url, metrics, auto_create=s.nats_auto_create)
@@ -411,8 +451,22 @@ async def _production_services(s: Settings) -> Services:
         if s.supabase_url and s.supabase_service_role_key
         else None
     )
+    actions = GatewayActionClient(
+        s.gateway_url,
+        _secret(s.gateway_action_token) or _secret(s.internal_api_token),
+        client,
+        s.gateway_action_timeout_s,
+    )
     svc = build_services(
-        s, store=store, bus=bus, providers=providers, metrics=metrics, media=media, storage=storage
+        s,
+        store=store,
+        bus=bus,
+        providers=providers,
+        metrics=metrics,
+        media=media,
+        storage=storage,
+        features=features,
+        actions=actions,
     )
     svc.closers.extend(closers)
     return svc

@@ -24,7 +24,7 @@ from ai_brain.catalog_data import RULES
 from ai_brain.evidence.narrative import NarrativeRequest, generate
 from ai_brain.repo.models import EventQuery, Principal
 from ai_brain.router.types import AllProvidersFailed, BudgetExceeded
-from ai_brain.rules.compiler import CompileRequest, CompilerConfig, compile_rule
+from ai_brain.rules.compiler import CompilerConfig, CompileRequest, compile_rule
 from ai_brain.talkdown.service import LIBRARY, TalkdownRejected, TalkdownRequest
 
 COLOURS: dict[str, tuple[str, ...]] = {
@@ -85,7 +85,11 @@ class SearchRequest(BaseModel):
 
     @model_validator(mode="after")
     def _something(self) -> SearchRequest:
-        if not self.query.strip() and not (self.appearance and self.appearance.active()) and not self.rule_prefixes:
+        if (
+            not self.query.strip()
+            and not (self.appearance and self.appearance.active())
+            and not self.rule_prefixes
+        ):
             raise ValueError("query, appearance or rule_prefixes is required")
         return self
 
@@ -121,7 +125,8 @@ def appearance_from_text(q: str) -> dict[str, str]:
 
 
 def _matches(attrs: dict[str, Any], want: dict[str, str]) -> bool:
-    app = attrs.get("appearance") if isinstance(attrs.get("appearance"), dict) else attrs
+    raw = attrs.get("appearance")
+    app: dict[str, Any] = raw if isinstance(raw, dict) else attrs
     for k, v in want.items():
         got = app.get(k)
         if isinstance(got, list):
@@ -132,7 +137,9 @@ def _matches(attrs: dict[str, Any], want: dict[str, str]) -> bool:
     return True
 
 
-async def _principal(request: Request, tenant_id: str, user_id: str | None, perm: str) -> Principal | JSONResponse:
+async def _principal(
+    request: Request, tenant_id: str, user_id: str | None, perm: str
+) -> Principal | JSONResponse:
     svc = _svc(request)
     if not user_id:
         return problem(422, "user_id is required")
@@ -166,7 +173,9 @@ def install_backlog_routes(app: FastAPI) -> None:
                 locale=None if body.language == "auto" else body.language,
             )
             try:
-                transcript, _ = await transcribe_voice_note(svc, p.tenant_id, q, request.headers.get("x-request-id") or uuid.uuid4().hex)
+                transcript, _ = await transcribe_voice_note(
+                    svc, p.tenant_id, q, request.headers.get("x-request-id") or uuid.uuid4().hex
+                )
             except _AudioError as exc:
                 return problem(exc.status, exc.title, exc.detail)
             prompt = transcript
@@ -219,6 +228,8 @@ def install_backlog_routes(app: FastAPI) -> None:
             p = await _principal(request, body.tenant_id, body.user_id, "emergency:trigger")
             if isinstance(p, JSONResponse):
                 return p
+        if svc.talkdown is None:
+            return problem(503, "Talk-down unavailable")
         try:
             clip = await svc.talkdown.render(body, request.headers.get("x-request-id"))
         except TalkdownRejected as exc:
@@ -274,7 +285,9 @@ def install_backlog_routes(app: FastAPI) -> None:
         if want:
             cands = [e for e in cands if _matches(e.attributes or {}, want)]
         if body.query.strip() and cands:
-            ranked = await svc.retriever.rank(p.tenant_id, site_ids, start, end, body.query, cands, body.limit)
+            ranked = await svc.retriever.rank(
+                p.tenant_id, site_ids, start, end, body.query, cands, body.limit
+            )
             if want:
                 ranked = [e for e in ranked if _matches(e.attributes or {}, want)]
         else:
@@ -282,7 +295,9 @@ def install_backlog_routes(app: FastAPI) -> None:
         results = []
         for e in ranked[: body.limit]:
             en, ta, _ = RULES.get(e.rule_id, (e.rule_id, e.rule_id, ""))
-            app_attr = e.attributes.get("appearance") if isinstance(e.attributes.get("appearance"), dict) else None
+            app_attr = (
+                e.attributes.get("appearance") if isinstance(e.attributes.get("appearance"), dict) else None
+            )
             results.append(
                 {
                     "event_id": e.id,

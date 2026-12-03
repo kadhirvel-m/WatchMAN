@@ -132,7 +132,7 @@ _STATUS = re.compile(
 )
 _ARM = re.compile(
     r"\b(?:arm|re-?arm|activate (?:the )?(?:alarm|security)|(?:alarm|security) on|turn on (?:the )?(?:alarm|security)|"
-    r"ஆர்ம்|அலாரம் ஆன்|பாதுகாப்பு (?:ஆன்|இயக்கு)|arm pannu|alarm on pannu|security on pannu)\b",
+    r"ஆர்ம்|அலாரம் ஆன்|பாதுகாப்பு (?:ஆன்|இயக்கு)|arm pannu|alarm on pannu|security on pannu|alarm podu)\b",
     _I,
 )
 _DISARM = re.compile(
@@ -176,8 +176,8 @@ _TALKDOWN = re.compile(
 _CALL = re.compile(r"^\s*(?:call (?:me|police|the police|someone)|அழை|call pannu)\b", _I)
 
 _CAM = re.compile(
-    r"(?:cam(?:era)?|கேமரா|camera)\s*(?:no\.?\s*|number\s*|#)?([0-9]{1,3}|[A-Za-z][\w .-]{1,30}?)"
-    r"(?=\s+(?:for|till|until|today|alerts?|\d)|[.,!]|$)",
+    r"(?:\bcamera\b|\bcam\b|கேமரா)\s*(?:no\.?\s*|number\s*|#)?([0-9]{1,3}|[A-Za-z][\w .-]{1,30}?)"
+    r"(?=\s+(?:for|till|until|today|alerts?|ah?|ai|ku|kku|ஐ|\d)\b|[.,!]|$)",
     _I,
 )
 _CAM_NAMED = re.compile(
@@ -197,7 +197,8 @@ _RULE_WORDS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\b(?:safe|locker)\b|லாக்கர்", _I), "safe"),
 ]
 _DURATION = re.compile(
-    r"\b(\d{1,3}|half|an?|one|two|three|four|five|six|eight|ten|twelve)\s*(minutes?|mins?|m|hours?|hrs?|h)\b",
+    r"(\d{1,3}|\b(?:half|an?|one|two|three|four|five|six|eight|ten|twelve|oru|rendu|moonu|naalu|anju)\b)\s*"
+    r"(minutes?|mins?|m|hours?|hrs?|h|nimisham|nimidam|nimish|mani\s*neram|நிமிட\w*|மணி\s*நேர\w*)(?!\w)",
     _I,
 )
 _HALF_HOUR = re.compile(r"half an hour|அரை மணி|arai mani", _I)
@@ -242,7 +243,7 @@ def parse_duration_min(text: str) -> int | None:
     if not m:
         return None
     n, unit = _num(m.group(1)), m.group(2).lower()
-    if unit.startswith(("h",)):
+    if unit.startswith(("h", "mani", "மணி")):
         return 30 if m.group(1).lower() == "half" else n * 60
     return n
 
@@ -306,7 +307,9 @@ def _camera_hint(text: str) -> str | None:
     m = _CAM.search(text)
     if m:
         hint = m.group(1).strip(" .")
-        return hint if hint.lower() not in ("for", "alerts", "alert") else None
+        first = (hint.lower().split() or [""])[0]
+        if first not in ("for", "till", "until", "today", "alerts", "alert", "ah", "a"):
+            return hint
     m2 = _CAM_NAMED.search(text)
     return m2.group(1).strip() if m2 else None
 

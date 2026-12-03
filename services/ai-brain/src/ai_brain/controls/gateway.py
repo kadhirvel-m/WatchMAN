@@ -164,3 +164,12 @@ class MemoryActionClient:
     async def execute(self, req: ActionRequest) -> ActionResult:
         self.requests.append(req)
         return self.responses.get(req.kind, ActionResult("applied", {"echo": req.kind}))
+
+
+class UnavailableActionClient:
+    """Used when no gateway is configured: every action reports ``unavailable`` (safe default)."""
+
+    async def execute(self, req: ActionRequest) -> ActionResult:
+        return ActionResult(
+            "unavailable", error_code="not_configured", error="gateway actions not configured"
+        )

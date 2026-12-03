@@ -108,6 +108,18 @@ class Settings(BaseSettings):
     weekly_report_hhmm: str = "09:00"
     weekly_report_weekday: int = Field(default=0, ge=0, le=6)  # Monday
 
+    report_charts: bool = True  # PNG chart image with the WhatsApp digest
+
+    # --- backlog features (contracts/additions/ai-brain.md) ------------------------------------
+    controls_enabled: bool = True  # BL-04 WhatsApp buttons + chat commands
+    # Bearer for the gateway control endpoint POST /internal/v1/actions (falls back to the internal token)
+    gateway_action_token: SecretStr | None = None
+    gateway_action_timeout_s: float = Field(default=8.0, gt=0, le=60)
+    duty_scheduler_enabled: bool = True  # BL-22 watchman checks, BL-07 closing checklist
+    prompt_rule_vlm_daily_cap_paise: int = Field(default=3000, ge=0)  # BL-11, Rs 30/tenant/day
+    prompt_rule_vlm_call_paise: int = Field(default=12, ge=1)
+    prompt_rule_shadow_hours: int = Field(default=24, ge=0, le=168)
+
     @field_validator("daily_summary_hhmm", "weekly_report_hhmm")
     @classmethod
     def _hhmm(cls, v: str) -> str:

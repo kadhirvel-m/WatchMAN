@@ -226,6 +226,10 @@ def install_routes(app: FastAPI) -> None:
     async def _http(_: Request, exc: HTTPException) -> JSONResponse:
         return problem(exc.status_code, str(exc.detail))
 
+    from ai_brain.api.backlog_routes import install_backlog_routes
+
+    install_backlog_routes(app)
+
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:
         return {"status": "ok"}

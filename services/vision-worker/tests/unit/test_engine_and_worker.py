@@ -69,6 +69,14 @@ def test_build_rules_can_disable_platform_default():
     from vision_worker.rules.base import RuleConfig
 
     rules = build_rules(ctx(), [RuleConfig(rule_id="platform.health.camera_tamper", enabled=False)])
+    assert [r.rule_id for r in rules] == ["platform.health.image_quality"]
+    rules = build_rules(
+        ctx(),
+        [
+            RuleConfig(rule_id="platform.health.camera_tamper", enabled=False),
+            RuleConfig(rule_id="platform.health.image_quality", enabled=False),
+        ],
+    )
     assert rules == []
 
 

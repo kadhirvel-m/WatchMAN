@@ -69,7 +69,9 @@ class NarrativeRequest(BaseModel):
     police_station: str | None = Field(default=None, max_length=160)
     complainant: Complainant | None = None
     loss_description: str | None = Field(default=None, max_length=1000, description="owner-supplied, quoted")
-    evidence: list[dict[str, Any]] = Field(default_factory=list, max_length=50, description="[{storage_key, sha256, kind}]")
+    evidence: list[dict[str, Any]] = Field(
+        default_factory=list, max_length=50, description="[{storage_key, sha256, kind}]"
+    )
 
 
 @dataclass
@@ -129,7 +131,11 @@ def _what(e: Event) -> tuple[str, str]:
 
 
 async def build_facts(store: Store, p: Principal, event_ids: list[str]) -> list[Fact]:
-    events = [e for e in await store.get_events(p.tenant_id, list(dict.fromkeys(event_ids))) if p.site_allowed(e.site_id)]
+    events = [
+        e
+        for e in await store.get_events(p.tenant_id, list(dict.fromkeys(event_ids)))
+        if p.site_allowed(e.site_id)
+    ]
     events.sort(key=lambda e: e.started_at)
     sites: dict[str, Site] = {s.id: s for s in await store.list_sites(p.tenant_id, p.site_ids)}
     cams: dict[str, Camera] = {c.id: c for c in await store.list_cameras(p.tenant_id, p.site_ids)}
@@ -159,10 +165,12 @@ def narrative(facts: list[Fact]) -> dict[str, str]:
         f"Between {first.at_local} and {last.at_local} the WatchMAN system at {first.site} recorded "
         f"{len(facts)} event(s):"
     ]
-    ta = [f"{first.at_local} முதல் {last.at_local} வரை {first.site}-இல் WatchMAN அமைப்பு {len(facts)} நிகழ்வு(களை) பதிவு செய்தது:"]
+    ta = [
+        f"{first.at_local} முதல் {last.at_local} வரை {first.site}-இல் WatchMAN அமைப்பு {len(facts)} நிகழ்வு(களை) பதிவு செய்தது:"
+    ]
     for f in facts:
-        en.append(f"{f.fid}. At {f.at_local}, camera \"{f.camera}\": {f.what_en}. [#{f.event.ref}]")
-        ta.append(f"{f.fid}. {f.at_local} அன்று, \"{f.camera}\" கேமரா: {f.what_ta}. [#{f.event.ref}]")
+        en.append(f'{f.fid}. At {f.at_local}, camera "{f.camera}": {f.what_en}. [#{f.event.ref}]')
+        ta.append(f'{f.fid}. {f.at_local} அன்று, "{f.camera}" கேமரா: {f.what_ta}. [#{f.event.ref}]')
     en.append("Only facts recorded by the cameras are stated; no person is identified.")
     ta.append("கேமராக்கள் பதிவு செய்த தகவல்கள் மட்டுமே கூறப்பட்டுள்ளன; எந்த நபரும் அடையாளம் காணப்படவில்லை.")
     return {"en": "\n".join(en), "ta": "\n".join(ta)}
@@ -196,7 +204,9 @@ def fir_draft(facts: list[Fact], req: NarrativeRequest, narr: dict[str, str]) ->
             "I submit the following facts recorded by the CCTV system (WatchMAN) at my premises:",
             narr["en"],
             "",
-            f"Loss / damage as stated by the complainant: \"{loss}\"" if loss else "Loss / damage: [to be stated by the complainant]",
+            f'Loss / damage as stated by the complainant: "{loss}"'
+            if loss
+            else "Loss / damage: [to be stated by the complainant]",
             "",
             "Electronic evidence (copies available on request):",
             evidence,
@@ -219,7 +229,7 @@ def fir_draft(facts: list[Fact], req: NarrativeRequest, narr: dict[str, str]) ->
             "என் வளாகத்தில் உள்ள CCTV அமைப்பு (WatchMAN) பதிவு செய்த பின்வரும் தகவல்களை சமர்ப்பிக்கிறேன்:",
             narr["ta"],
             "",
-            f"புகார்தாரர் கூறிய இழப்பு / சேதம்: \"{loss}\"" if loss else "இழப்பு / சேதம்: [புகார்தாரர் குறிப்பிட வேண்டும்]",
+            f'புகார்தாரர் கூறிய இழப்பு / சேதம்: "{loss}"' if loss else "இழப்பு / சேதம்: [புகார்தாரர் குறிப்பிட வேண்டும்]",
             "",
             "மின்னணு ஆதாரங்கள் (கோரிக்கையின் பேரில் நகல்கள் வழங்கப்படும்):",
             evidence,
