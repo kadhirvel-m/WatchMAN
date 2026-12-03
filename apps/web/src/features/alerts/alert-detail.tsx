@@ -37,6 +37,8 @@ import { sceneKind } from '@/components/wm/sim-scene';
 import { VideoPlayer, type VideoMarker } from '@/components/wm/video-player';
 import { useCrumb } from '@/components/shell/shell-context';
 import { useAlertAction } from './use-alert-action';
+import { RecorderFallback } from './recorder-fallback';
+import { useAuditLabel } from '@/features/monitor-shared/audit-label';
 
 const PRE_ROLL_S = 5;
 const CLIP_S = 30;
@@ -88,6 +90,9 @@ export function AlertDetail({ id, undoMs }: { id: string; undoMs?: number }) {
   const [conflict, setConflict] = useState(false);
   const [view, setView] = useState<'clip' | 'snapshot'>('clip');
   const [clipFailed, setClipFailed] = useState(false);
+  /** Recorder playback (V10 fallback): a playable URL, 'sim' for the mock scene, or null when not started. */
+  const [recorded, setRecorded] = useState<string | null>(null);
+  const auditLabel = useAuditLabel();
   const [escalateOpen, setEscalateOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [pack, setPack] = useState<EvidencePack | null>(null);
@@ -195,8 +200,8 @@ export function AlertDetail({ id, undoMs }: { id: string; undoMs?: number }) {
   const open = a.status === 'open';
   const startedMs = Date.parse(a.event_started_at ?? a.created_at ?? '');
   const clipStart = startedMs - PRE_ROLL_S * 1000;
-  const clipSrc = clipFailed ? null : safeUrl(clip.data?.url);
-  const simulate = !clipSrc && isMockMode && Boolean(a.clip_id);
+  const clipSrc = clipFailed ? null : (safeUrl(clip.data?.url) ?? (recorded && recorded !== 'sim' ? safeUrl(recorded) : null));
+  const simulate = !clipSrc && isMockMode && (Boolean(a.clip_id) || recorded === 'sim');
   const stillUrl = safeUrl(snapshot.data?.url, true);
   const hasMoving = Boolean(clipSrc) || simulate;
 
@@ -361,6 +366,17 @@ export function AlertDetail({ id, undoMs }: { id: string; undoMs?: number }) {
               <p className="min-w-0 flex-1 text-xs text-muted-foreground" role="status">
                 {hasMoving ? (simulate ? tx('demoFootageHint') : tx('clipHint', { seconds: CLIP_S })) : a.clip_id && clip.isPending ? t('clipLoading') : t('clipUnavailable')}
               </p>
+              {!hasMoving && a.camera_id && !(a.clip_id && clip.isPending) ? (
+                <RecorderFallback
+                  cameraId={a.camera_id}
+                  from={clipStart}
+                  to={clipStart + CLIP_S * 1000}
+                  onPlay={(src) => {
+                    setRecorded(src ?? 'sim');
+                    setView('clip');
+                  }}
+                />
+              ) : null}
               <SegmentedControl
                 size="sm"
                 label={tx('mediaView')}
@@ -590,7 +606,7 @@ export function AlertDetail({ id, undoMs }: { id: string; undoMs?: number }) {
                         icon={<History />}
                         title={
                           <>
-                            <span className="font-medium">{who(e.actor_id)}</span> <span className="font-mono text-[11px] text-muted-foreground">{e.action}</span>
+                            <span className="font-medium">{who(e.actor_id)}</span> <span className="text-muted-foreground">{auditLabel(e.action)}</span>
                           </>
                         }
                         meta={<Time value={e.occurred_at ?? null} mode="relative" />}

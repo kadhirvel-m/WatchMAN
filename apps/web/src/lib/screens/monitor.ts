@@ -18,7 +18,7 @@ export const MONITOR_SCREENS: ScreenDef[] = [
     edge: ['switch live ↔ recorded on the timeline', 'gaps in recording (offline / retention)', 'clip request > 120 s rejected', 'WebRTC unsupported → HLS → MJPEG → snapshot', 'siren / talk-down button with cooldown (BL-13)', 'share a time-boxed live link (BL-35)'],
   },
   {
-    route: '/alerts', key: 'alertInbox', title: 'Alert inbox & triage', shell: 'app', perm: 'alerts:read', status: 'v1', bl: ['BL-05', 'BL-06'],
+    route: '/alerts', key: 'alertInbox', title: 'Alert inbox & triage', shell: 'app', perm: 'alerts:read', status: 'v2', bl: ['BL-05', 'BL-06'],
     ops: ['GET /alerts', 'POST /alerts/{id}/ack', 'POST /alerts/{id}/false-alarm', 'POST /alerts/{id}/real-incident', 'POST /alerts/{id}/escalate', 'POST /alerts/{id}/resolve', 'GET /alerts/{id}/snapshot-url', 'GET /alert-threads', 'POST /alert-threads/{id}/ack', 'POST /suppressions'],
     edge: ['bulk ack with undo', 'keyboard triage (j/k/a/f)', 'realtime insert without losing scroll/selection', 'storm summary (collapsed_count)', 'unverified prefix', 'resolve needs alerts manage (not ack)', 'incident threads with expandable child alerts (BL-06)', '❌ proposes a suppression (BL-05)'],
   },
@@ -134,7 +134,7 @@ export const MONITOR_SCREENS: ScreenDef[] = [
     edge: ['"Recorder offline during armed hours – possible removal" banner', 'per-site monthly bandwidth cost', 'hash copy and object-lock expiry', 'escrow disabled sites'],
   },
   {
-    route: '/alerts/threads/[id]', key: 'alertThread', title: 'Incident thread', shell: 'app', perm: 'alerts:read', status: 'placeholder', bl: ['BL-06'],
+    route: '/alerts/threads/[id]', key: 'alertThread', title: 'Incident thread', shell: 'app', perm: 'alerts:read', status: 'v2', bl: ['BL-06'],
     ops: ['GET /alert-threads/{id}', 'GET /alerts', 'POST /alert-threads/{id}/ack'],
     edge: ['one acknowledgement closes all child alerts', 'late child alerts arrive in realtime', 'WhatsApp reply count'],
   },

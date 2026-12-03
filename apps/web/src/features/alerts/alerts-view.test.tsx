@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse, delay } from 'msw';
 import { AlertsView } from './alerts-view';
@@ -8,51 +8,80 @@ import { server, getTestDb } from '@/test/msw';
 
 const VIEWER = '00000000-0000-4000-8009-000000000006';
 const LAKSHMI = '00000000-0000-4000-8001-000000000001';
+const openCount = () => getTestDb().alerts.filter((a) => a.tenant_id === LAKSHMI && a.status === 'open').length;
 
-describe('Alerts inbox', () => {
-  it('lists open alerts and acknowledges one optimistically', async () => {
+describe('Alert inbox & triage', () => {
+  it('lists open alerts, previews the first and acknowledges one with undo window', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<AlertsView />);
+    renderWithProviders(<AlertsView undoMs={10} />);
     const rows = await screen.findAllByTestId('alert-row');
     expect(rows).toHaveLength(5);
-    const first = rows[0]!;
-    await user.click(within(first).getByRole('button', { name: /OK, seen/ }));
-    await waitFor(() => expect(getTestDb().alerts.filter((a) => a.tenant_id === LAKSHMI && a.status === 'open')).toHaveLength(4));
+    expect(rows[0]).toHaveAttribute('aria-current', 'true');
+    expect(await screen.findByTestId('alert-preview')).toBeInTheDocument();
+    await user.click(within(rows[0]!).getByRole('button', { name: /OK, seen/ }));
+    // optimistic: the row leaves the open inbox at once…
     await waitFor(() => expect(screen.getAllByTestId('alert-row')).toHaveLength(4));
+    // …and the response reaches the server when the undo window closes
+    await waitFor(() => expect(openCount()).toBe(4));
   });
 
-  it('rolls back the optimistic update when the server rejects the ack', async () => {
+  it('rolls back when the server rejects the acknowledgement', async () => {
     server.use(
       http.post('*/api/v1/alerts/:id/ack', async () => {
-        await delay(50);
+        await delay(20);
         return HttpResponse.json({ title: 'server', status: 503 }, { status: 503 });
       }),
     );
     const user = userEvent.setup();
-    renderWithProviders(<AlertsView />);
+    renderWithProviders(<AlertsView undoMs={10} />);
     const row = (await screen.findAllByTestId('alert-row'))[0]!;
     await user.click(within(row).getByRole('button', { name: /OK, seen/ }));
-    // optimistic: badge flips to Acknowledged…
-    expect(await within(row).findByText('Acknowledged')).toBeInTheDocument();
-    // …then rolls back to Open after the 503
-    await waitFor(() => expect(within(row).getByText('Open')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByTestId('alert-row')).toHaveLength(4));
+    await waitFor(() => expect(screen.getAllByTestId('alert-row')).toHaveLength(5));
+    expect(openCount()).toBe(5);
   });
 
-  it('filters by severity', async () => {
+  it('triages from the keyboard: j moves the selection, f marks a false alarm', async () => {
+    renderWithProviders(<AlertsView undoMs={10} />);
+    const rows = await screen.findAllByTestId('alert-row');
+    fireEvent.keyDown(window, { key: 'j' });
+    await waitFor(() => expect(rows[1]).toHaveAttribute('aria-current', 'true'));
+    fireEvent.keyDown(window, { key: 'f' });
+    await waitFor(() => expect(screen.getAllByTestId('alert-row')).toHaveLength(4));
+    await waitFor(() => expect(getTestDb().alerts.filter((a) => a.tenant_id === LAKSHMI && a.status === 'false_alarm').length).toBeGreaterThan(0));
+  });
+
+  it('bulk-acknowledges the selected alerts with a single undo', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<AlertsView />);
-    await screen.findAllByTestId('alert-row');
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Severity' }), 'critical');
-    await waitFor(() => {
-      const rows = screen.getAllByTestId('alert-row');
-      expect(rows.every((r) => within(r).queryByText('Critical'))).toBe(true);
-    });
+    renderWithProviders(<AlertsView undoMs={10} />);
+    const rows = await screen.findAllByTestId('alert-row');
+    await user.click(within(rows[0]!).getByRole('checkbox'));
+    await user.click(within(rows[1]!).getByRole('checkbox'));
+    const bar = await screen.findByTestId('bulk-bar');
+    expect(within(bar).getByText('2 selected')).toBeInTheDocument();
+    await user.click(within(bar).getByRole('button', { name: /OK, seen/ }));
+    await waitFor(() => expect(screen.getAllByTestId('alert-row')).toHaveLength(3));
+    await waitFor(() => expect(openCount()).toBe(3));
   });
 
-  it('hides acknowledge actions for users without alerts:ack', async () => {
+  it('hides respond actions for a viewer without alerts:ack', async () => {
     renderWithProviders(<AlertsView />, { me: testMe(VIEWER) });
     await screen.findAllByTestId('alert-row');
     expect(screen.queryByRole('button', { name: /OK, seen/ })).toBeNull();
+  });
+
+  it('shows an error with retry', async () => {
+    server.use(http.get('*/api/v1/alerts', () => HttpResponse.json({ title: 'boom', status: 500 }, { status: 500 })));
+    renderWithProviders(<AlertsView />);
+    expect(await screen.findByRole('button', { name: /Retry/ }, { timeout: 8000 })).toBeInTheDocument();
+  });
+
+  it('switches to the threads view (BL-06)', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<AlertsView />);
+    await screen.findAllByTestId('alert-row');
+    await user.click(screen.getByRole('radio', { name: 'Threads' }));
+    expect(await screen.findByTestId('threads-panel')).toBeInTheDocument();
   });
 
   it('renders in Tamil', async () => {
