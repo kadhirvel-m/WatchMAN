@@ -1,7 +1,10 @@
-import { ScreenPlaceholder, screenMetadata } from '@/components/common/screen-placeholder';
+import { requirePermission } from '@/lib/auth/session';
+import { screenMetadata } from '@/components/common/screen-placeholder';
+import { SuppressionsView } from '@/features/configure-rules/rule-lab';
 
 export const generateMetadata = () => screenMetadata('suppressions');
 
-export default function Page() {
-  return <ScreenPlaceholder area="configure" screen="suppressions" />;
+export default async function Page() {
+  await requirePermission('rules:read');
+  return <SuppressionsView />;
 }

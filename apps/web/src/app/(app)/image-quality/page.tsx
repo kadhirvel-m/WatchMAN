@@ -1,7 +1,10 @@
-import { ScreenPlaceholder, screenMetadata } from '@/components/common/screen-placeholder';
+import { requirePermission } from '@/lib/auth/session';
+import { screenMetadata } from '@/components/common/screen-placeholder';
+import { ImageQualityView } from '@/features/configure-devices/privacy';
 
 export const generateMetadata = () => screenMetadata('imageQuality');
 
-export default function Page() {
-  return <ScreenPlaceholder area="configure" screen="imageQuality" />;
+export default async function Page() {
+  await requirePermission('cameras:read');
+  return <ImageQualityView />;
 }

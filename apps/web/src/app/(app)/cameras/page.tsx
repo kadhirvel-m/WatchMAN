@@ -1,13 +1,10 @@
-import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
 import { requirePermission } from '@/lib/auth/session';
-import { CamerasView } from '@/features/cameras/cameras-view';
+import { screenMetadata } from '@/components/common/screen-placeholder';
+import { CamerasList } from '@/features/configure-devices/cameras';
 
-export async function generateMetadata(): Promise<Metadata> {
-  return { title: (await getTranslations('nav.items'))('cameras') };
-}
+export const generateMetadata = () => screenMetadata('cameras');
 
 export default async function Page() {
   await requirePermission('cameras:read');
-  return <CamerasView />;
+  return <CamerasList />;
 }

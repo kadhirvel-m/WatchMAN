@@ -1,7 +1,11 @@
-import { ScreenPlaceholder, screenMetadata } from '@/components/common/screen-placeholder';
+import { requirePermission } from '@/lib/auth/session';
+import { screenMetadata } from '@/components/common/screen-placeholder';
+import { SiteFloorPlan } from '@/features/configure-sites/site-extras';
 
 export const generateMetadata = () => screenMetadata('siteFloorPlan');
 
-export default function Page() {
-  return <ScreenPlaceholder area="configure" screen="siteFloorPlan" />;
+export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+  await requirePermission('sites:read');
+  const { id } = await params;
+  return <SiteFloorPlan id={id} />;
 }
