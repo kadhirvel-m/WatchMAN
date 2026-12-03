@@ -260,7 +260,7 @@ export function VideoPlayer({ src, simulate, markers = [], label, osd, fallback,
       data-testid="video-player"
       data-playing={playing}
       className={cn(
-        'group/player relative isolate flex flex-col overflow-hidden rounded-xl bg-video text-video-foreground outline-none ring-1 ring-inset ring-white/10 focus-visible:ring-2 focus-visible:ring-primary',
+        'dark group/player relative isolate flex flex-col overflow-hidden rounded-xl bg-video text-video-foreground outline-none ring-1 ring-inset ring-white/10 focus-visible:ring-2 focus-visible:ring-primary',
         fullscreen && 'rounded-none',
         className,
       )}
@@ -293,7 +293,7 @@ export function VideoPlayer({ src, simulate, markers = [], label, osd, fallback,
           <>
             <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-black/70 to-transparent" />
             <div className="pointer-events-none absolute inset-x-3 top-2.5 flex items-start justify-between gap-3">
-              <div className="flex min-w-0 flex-col gap-1.5">
+              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                 {osd ? (
                   <p className="truncate font-mono text-[11px] leading-none text-white/85">
                     {osd.title}
@@ -316,6 +316,7 @@ export function VideoPlayer({ src, simulate, markers = [], label, osd, fallback,
 
       {playable ? (
         <div className="relative z-10 grid gap-1 bg-[#0b1012] px-2 pb-1.5 pt-2 sm:px-3">
+          <div className="relative h-6">
           <div
             ref={track}
             role="slider"
@@ -325,7 +326,7 @@ export function VideoPlayer({ src, simulate, markers = [], label, osd, fallback,
             aria-valuemax={Math.round(duration)}
             aria-valuenow={Math.round(time)}
             aria-valuetext={t('position', { time: formatClock(time), duration: formatClock(duration) })}
-            className="group/track relative h-5 cursor-pointer touch-none outline-none"
+            className="group/track absolute inset-0 cursor-pointer touch-none outline-none"
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId);
               fromPointer(e);
@@ -337,6 +338,12 @@ export function VideoPlayer({ src, simulate, markers = [], label, osd, fallback,
             <div className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-white/15 transition-[height] group-hover/track:h-1.5 group-focus-visible/track:h-1.5">
               <div className="h-full rounded-full bg-[#2fd1bd]" style={{ width: `${pct}%` }} />
             </div>
+            <span
+              aria-hidden
+              className="pointer-events-none absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white opacity-0 shadow ring-2 ring-[#2fd1bd] transition-opacity group-hover/track:opacity-100 group-focus-visible/track:opacity-100"
+              style={{ insetInlineStart: `${pct}%` }}
+            />
+          </div>
             {markers.map((m) => (
               <Tooltip key={m.id} content={`${m.label} · ${formatClock(m.t)}`}>
                 <button
@@ -344,21 +351,12 @@ export function VideoPlayer({ src, simulate, markers = [], label, osd, fallback,
                   tabIndex={-1}
                   aria-label={t('markerAt', { label: m.label, time: formatClock(m.t) })}
                   data-testid="video-marker"
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    seek(m.t);
-                  }}
-                  className="absolute top-1/2 h-3.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-[2px] ring-1 ring-black/50 transition-transform hover:scale-125"
+                  onClick={() => seek(m.t)}
+                  className="absolute top-1/2 z-10 h-3.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-[2px] ring-1 ring-black/50 transition-transform hover:scale-125"
                   style={{ insetInlineStart: `${duration ? (m.t / duration) * 100 : 0}%`, background: `var(--chart-${m.severity})` }}
                 />
               </Tooltip>
             ))}
-            <span
-              aria-hidden
-              className="pointer-events-none absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white opacity-0 shadow ring-2 ring-[#2fd1bd] transition-opacity group-hover/track:opacity-100 group-focus-visible/track:opacity-100"
-              style={{ insetInlineStart: `${pct}%` }}
-            />
           </div>
 
           <div className="flex items-center gap-0.5">
@@ -403,19 +401,20 @@ export function VideoPlayer({ src, simulate, markers = [], label, osd, fallback,
                 </Tooltip>
               </>
             ) : null}
-            <p className="tabular ms-2 font-mono text-[11px] text-white/70" data-testid="player-time">
+            <p className="tabular ms-1 min-w-0 truncate font-mono text-[11px] text-white/70 sm:ms-2" data-testid="player-time">
               <span className="text-white">{formatClock(time)}</span>
-              <span className="mx-1 text-white/35">/</span>
+              <span className="mx-1 text-white/60" aria-hidden>/</span>
               {formatClock(duration)}
-              <span className="ms-2 hidden text-white/40 md:inline">
+              <span className="ms-2 hidden text-white/60 md:inline">
                 {t('frame', { n: Math.round(time * 25) })}
               </span>
             </p>
             <div className="ms-auto flex items-center gap-0.5">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button type="button" className={cn(btn, 'tabular w-auto gap-1 px-2 font-mono text-[11px]')} aria-label={t('speed')} data-testid="player-speed">
-                    <Gauge />
+                  <button type="button" className={cn(btn, 'tabular flex w-auto items-center gap-1 px-2 font-mono text-[11px] pointer-coarse:w-auto')} data-testid="player-speed">
+                    <Gauge aria-hidden />
+                    <span className="sr-only">{t('speed')}: </span>
                     {rate}×
                   </button>
                 </DropdownMenuTrigger>
@@ -431,7 +430,7 @@ export function VideoPlayer({ src, simulate, markers = [], label, osd, fallback,
                 </DropdownMenuContent>
               </DropdownMenu>
               <Tooltip content={t('snapshot')} shortcut="S">
-                <button type="button" className={btn} onClick={() => void snapshot()} aria-label={t('snapshot')}>
+                <button type="button" className={cn(btn, 'hidden min-[400px]:grid')} onClick={() => void snapshot()} aria-label={t('snapshot')}>
                   <CameraIcon />
                 </button>
               </Tooltip>

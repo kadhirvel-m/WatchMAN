@@ -64,7 +64,7 @@ export function SegmentedControl<V extends string>({
         if (v) onValueChange(v as V);
       }}
       aria-label={label}
-      className={cn('inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-border bg-inset p-0.5', className)}
+      className={cn('scrollbar-none inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg border border-border bg-inset p-0.5', className)}
     >
       {options.map((o) => (
         <G.Item
@@ -73,7 +73,7 @@ export function SegmentedControl<V extends string>({
           aria-label={o.iconOnly ? o.label : undefined}
           title={o.iconOnly ? o.label : undefined}
           className={cn(
-            'tabular inline-flex items-center justify-center gap-1.5 rounded-md text-xs font-medium text-muted-foreground outline-none transition-[background-color,color,box-shadow] duration-150 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring data-[state=on]:bg-surface-3 data-[state=on]:text-foreground data-[state=on]:shadow-card pointer-coarse:min-h-9 [&_svg]:size-3.5',
+            'tabular inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md text-xs font-medium text-muted-foreground outline-none transition-[background-color,color,box-shadow] duration-150 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring data-[state=on]:bg-surface-3 data-[state=on]:text-foreground data-[state=on]:shadow-card pointer-coarse:min-h-9 [&_svg]:size-3.5',
             size === 'sm' ? 'h-6 min-w-7 px-2' : 'h-7 min-w-8 px-2.5',
           )}
         >

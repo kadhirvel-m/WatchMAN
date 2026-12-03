@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslations } from 'next-intl';
 import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Grid2x2, Grid3x3, LayoutGrid, Maximize2, Minimize2, Square, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -10,8 +11,8 @@ import { CameraTile, OsdClock } from './camera-tile';
 
 export type WallLayout = 1 | 4 | 9 | 16;
 export const WALL_LAYOUTS: readonly WallLayout[] = [1, 4, 9, 16];
-const cols: Record<WallLayout, string> = { 1: 'grid-cols-1', 4: 'grid-cols-1 sm:grid-cols-2', 9: 'grid-cols-2 md:grid-cols-3', 16: 'grid-cols-2 md:grid-cols-4' };
-const fsCols: Record<WallLayout, string> = { 1: 'grid-cols-1', 4: 'grid-cols-2', 9: 'grid-cols-3', 16: 'grid-cols-4' };
+const cols: Record<WallLayout, string> = { 1: 'grid-cols-1', 4: 'grid-cols-2', 9: 'grid-cols-2 md:grid-cols-3', 16: 'grid-cols-2 md:grid-cols-4' };
+const fsCols: Record<WallLayout, string> = { 1: 'grid-cols-1 grid-rows-1', 4: 'grid-cols-2 grid-rows-2', 9: 'grid-cols-3 grid-rows-3', 16: 'grid-cols-4 grid-rows-4' };
 
 export type WallCamera = Pick<Camera, 'id' | 'name' | 'status' | 'status_reason' | 'kind' | 'channel' | 'last_frame_at' | 'site_id'>;
 
@@ -162,7 +163,7 @@ export function LiveWall({ cameras, layout, onLayoutChange, order, onOrderChange
 
   const grid = (
     <ul
-      className={cn('grid min-h-0', fullscreen ? cn('h-full content-center gap-1 p-1', fsCols[layout]) : cn(layout === 16 ? 'gap-1.5' : 'gap-2', cols[layout]))}
+      className={cn('grid min-h-0', fullscreen ? cn('h-full gap-1 p-1', fsCols[layout]) : cn(layout === 16 ? 'gap-1.5' : 'gap-2', cols[layout]))}
       aria-label={t('tiles', { page: page + 1, pages })}
       data-testid="live-wall-grid"
       data-layout={layout}
@@ -183,7 +184,7 @@ export function LiveWall({ cameras, layout, onLayoutChange, order, onOrderChange
             }}
             onDoubleClick={onOpenCamera ? () => onOpenCamera(id) : undefined}
             className={cn(
-              'group/cell relative min-w-0 rounded-lg outline-none transition-[opacity,transform] duration-150 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+              'group/cell relative min-h-0 min-w-0 rounded-lg outline-none transition-[opacity,transform] duration-150 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background',
               canArrange && 'cursor-grab active:cursor-grabbing',
               dragId === id && 'scale-[0.97] opacity-40',
               overId === id && dragId !== id && 'ring-2 ring-primary ring-offset-2 ring-offset-background',
@@ -197,7 +198,8 @@ export function LiveWall({ cameras, layout, onLayoutChange, order, onOrderChange
               snapshotUrl={snapshots?.get(id)}
               mode={mode}
               alert={alerts?.get(id)}
-              dense={layout === 16 || (layout === 9 && !fullscreen)}
+              dense={layout === 16 && !fullscreen}
+              className={fullscreen ? 'aspect-auto h-full' : undefined}
               actions={
                 canArrange && !fullscreen ? (
                   <>
@@ -238,7 +240,8 @@ export function LiveWall({ cameras, layout, onLayoutChange, order, onOrderChange
     ) : null;
 
   if (fullscreen) {
-    return (
+    // Portalled to <body>: page transitions use transforms, which would otherwise trap `position: fixed`.
+    return createPortal(
       <div ref={root} data-testid="live-wall" data-fullscreen="true" className="dark fixed inset-0 z-[55] flex flex-col bg-black text-white">
         <div className="flex h-11 shrink-0 items-center gap-3 border-b border-white/10 bg-[#06090a] px-3">
           <span className="inline-flex h-5 items-center gap-1.5 rounded bg-white/10 px-1.5 text-[10px] font-bold tracking-wide">
@@ -256,11 +259,12 @@ export function LiveWall({ cameras, layout, onLayoutChange, order, onOrderChange
             </IconButton>
           </div>
         </div>
-        <div className="min-h-0 flex-1 overflow-auto">{grid}</div>
+        <div className="min-h-0 flex-1 overflow-hidden">{grid}</div>
         <span className="sr-only" role="status" aria-live="polite">
           {status}
         </span>
-      </div>
+      </div>,
+      document.body,
     );
   }
 

@@ -28,7 +28,6 @@ export function ScopeSwitcher({ collapsed, enabled }: { collapsed?: boolean; ena
   const trigger = (
     <button
       type="button"
-      aria-label={`${t('scope')}: ${name}${site ? ` · ${site.name}` : ''}`}
       data-testid="scope-switcher"
       className={cn(
         'flex items-center rounded-lg border border-border bg-surface-2 text-start outline-none transition-colors hover:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
@@ -38,7 +37,10 @@ export function ScopeSwitcher({ collapsed, enabled }: { collapsed?: boolean; ena
       <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-md bg-gold-muted text-gold ring-1 ring-inset ring-gold/20">
         <Store className="size-3.5" />
       </span>
-      {collapsed ? null : (
+      <span className="sr-only">{t('scope')}: </span>
+      {collapsed ? (
+        <span className="sr-only">{name}</span>
+      ) : (
         <>
           <span className="grid min-w-0 flex-1">
             <span className="truncate text-[13px] font-medium leading-4">{name}</span>

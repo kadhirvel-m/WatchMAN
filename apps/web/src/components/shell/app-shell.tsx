@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, useTransition, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
@@ -107,13 +107,14 @@ function TopBar({ onOpenMenu, live }: { onOpenMenu: () => void; live: LiveStatus
           type="button"
           onClick={openPalette}
           data-testid="palette-trigger"
-          aria-label={tp('label')}
           aria-keyshortcuts="Meta+K Control+K"
           className="me-1 hidden h-8 w-56 items-center gap-2 rounded-md border border-border bg-surface px-2.5 text-start text-[13px] text-faint outline-none transition-colors hover:border-border-strong hover:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:flex xl:w-72"
         >
           <Search className="size-3.5 shrink-0" aria-hidden />
           <span className="min-w-0 flex-1 truncate">{tp('trigger')}</span>
-          <Kbd>⌘K</Kbd>
+          <span aria-hidden className="flex">
+            <Kbd>⌘K</Kbd>
+          </span>
         </button>
         <IconButton label={tp('label')} tooltip={false} className="md:hidden" onClick={openPalette}>
           <Search aria-hidden />
@@ -147,10 +148,14 @@ function TopBar({ onOpenMenu, live }: { onOpenMenu: () => void; live: LiveStatus
             <button
               type="button"
               data-testid="account-menu"
-              aria-label={`${t('account')}: ${me.user.full_name}`}
               className="ms-1 rounded-full outline-none ring-offset-2 ring-offset-background transition-shadow hover:ring-2 hover:ring-border-strong focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:ring-2 data-[state=open]:ring-border-strong"
             >
-              <Avatar name={me.user.full_name} size="md" />
+              <span className="sr-only">
+                {t('account')}: {me.user.full_name}
+              </span>
+              <span aria-hidden className="flex">
+                <Avatar name={me.user.full_name} size="md" />
+              </span>
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent className="w-60">
@@ -289,12 +294,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             ) : null}
           </div>
 
-          <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1520px] flex-1 px-4 py-5 focus:outline-none sm:px-6 lg:px-8 lg:py-6">
-            <div key={pathname} className="animate-enter">
-              {children}
-            </div>
+          <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1520px] flex-1 px-4 py-5 focus:outline-none sm:px-6 lg:py-6">
+            <PageTransition pathname={pathname}>{children}</PageTransition>
           </main>
-          <footer className="px-4 pb-4 pt-2 text-2xs text-faint sm:px-6 lg:px-8">{t('footer')}</footer>
+          <footer className="px-4 pb-4 pt-2 text-2xs text-faint sm:px-6">{t('footer')}</footer>
         </ShellFrame>
 
         <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
@@ -324,6 +327,22 @@ export function AppShell({ children }: { children: ReactNode }) {
       </ShellProvider>
     </MotionConfig>
   );
+}
+
+/**
+ * Subtle enter transition on route change. Uses the Web Animations API on a stable element (no keyed
+ * remount, no lingering transform that would trap `position: fixed` children) and is skipped entirely
+ * when the user prefers reduced motion.
+ */
+function PageTransition({ pathname, children }: { pathname: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof el.animate !== 'function' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const anim = el.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+    return () => anim.cancel();
+  }, [pathname]);
+  return <div ref={ref}>{children}</div>;
 }
 
 function ShellFrame({ sidebar, skipLabel, children }: { sidebar: (collapsed: boolean, setCollapsed: (v: boolean) => void) => ReactNode; skipLabel: string; children: ReactNode }) {

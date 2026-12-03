@@ -22,6 +22,7 @@ const axisTick = { fill: 'var(--chart-axis)', fontSize: 11 } as const;
 export function ChartFrame({
   label,
   height,
+  fill,
   loading,
   empty,
   emptyText,
@@ -32,6 +33,8 @@ export function ChartFrame({
   /** Accessible name: say what the chart shows and its headline number. */
   label: string;
   height: number;
+  /** Grow to the parent's height (which must be definite); `height` becomes the minimum. */
+  fill?: boolean | undefined;
   loading?: boolean | undefined;
   empty?: boolean | undefined;
   emptyText?: string | undefined;
@@ -41,7 +44,7 @@ export function ChartFrame({
   className?: string;
 }) {
   return (
-    <figure className={cn('relative m-0 w-full min-w-0', className)} style={{ height }}>
+    <figure className={cn('relative m-0 w-full min-w-0', className)} style={fill ? { height: '100%', minHeight: height } : { height }}>
       {loading ? (
         <div className="flex h-full items-end gap-1.5" aria-hidden>
           {Array.from({ length: 24 }, (_, i) => (
@@ -56,25 +59,35 @@ export function ChartFrame({
         </div>
       )}
       {table && !loading && !empty ? (
-        <table className="sr-only">
-          <caption>{label}</caption>
-          <thead>
-            <tr>
-              {table.head.map((h) => (
-                <th key={h} scope="col">
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {table.rows.map((r, i) => (
-              <tr key={i}>
-                {r.map((c, j) => (j === 0 ? <th key={j} scope="row">{c}</th> : <td key={j}>{c}</td>))}
+        <div className="sr-only">
+          <table>
+            <caption>{label}</caption>
+            <thead>
+              <tr>
+                {table.head.map((h) => (
+                  <th key={h} scope="col">
+                    {h}
+                  </th>
+                ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {table.rows.map((r, i) => (
+                <tr key={i}>
+                  {r.map((c, j) =>
+                    j === 0 ? (
+                      <th key={j} scope="row">
+                        {c}
+                      </th>
+                    ) : (
+                      <td key={j}>{c}</td>
+                    ),
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : null}
     </figure>
   );
@@ -150,7 +163,7 @@ export function ChartLegend({ series, className }: { series: readonly (ChartSeri
   );
 }
 
-export type ChartDatum = Record<string, string | number>;
+export type ChartDatum = Record<string, string | number | null>;
 
 /** Stacked bars over time (alerts by severity). `series` order = bottom → top. */
 export function StackedBarChart({
@@ -160,6 +173,7 @@ export function StackedBarChart({
   titleKey,
   label,
   height = 240,
+  fill,
   loading,
   emptyText,
   totalLabel,
@@ -171,6 +185,7 @@ export function StackedBarChart({
   titleKey?: string;
   label: string;
   height?: number;
+  fill?: boolean;
   loading?: boolean;
   emptyText?: string;
   totalLabel?: string;
@@ -183,10 +198,14 @@ export function StackedBarChart({
     <ChartFrame
       label={label}
       height={height}
+      fill={fill}
       loading={loading}
       empty={empty}
       emptyText={emptyText}
-      table={{ head: ['', ...series.map((s) => s.label)], rows: data.map((d) => [String(d[titleKey ?? xKey] ?? ''), ...series.map((s) => Number(d[s.key] ?? 0))]) }}
+      table={{
+        head: ['', ...series.map((s) => s.label)],
+        rows: data.map((d) => [String(d[titleKey ?? xKey] ?? ''), ...series.map((s) => Number(d[s.key] ?? 0))]),
+      }}
     >
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 6, right: 4, bottom: 0, left: -18 }} barCategoryGap="22%">
@@ -235,6 +254,9 @@ export function AreaTrendChart({
   const uid = useId().replace(/:/g, '');
   const reduced = useReducedMotion();
   const empty = !loading && data.every((d) => series.every((s) => !Number(d[s.key])));
+  // A line needs two points: with fewer (early in the day) show the points themselves.
+  const firstKey = series[0]?.key ?? '';
+  const sparse = data.filter((d) => d[firstKey] !== null && d[firstKey] !== undefined).length < 3;
   return (
     <ChartFrame
       label={label}
@@ -242,7 +264,10 @@ export function AreaTrendChart({
       loading={loading}
       empty={empty}
       emptyText={emptyText}
-      table={{ head: ['', ...series.map((s) => s.label)], rows: data.map((d) => [String(d[xKey] ?? ''), ...series.map((s) => Number(d[s.key] ?? 0))]) }}
+      table={{
+        head: ['', ...series.map((s) => s.label)],
+        rows: data.map((d) => [String(d[xKey] ?? ''), ...series.map((s) => Number(d[s.key] ?? 0))]),
+      }}
     >
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={data} margin={{ top: 6, right: 4, bottom: 0, left: -18 }}>
@@ -266,7 +291,7 @@ export function AreaTrendChart({
               strokeWidth={i === 0 ? 2 : 1.5}
               strokeDasharray={i === 0 ? undefined : '4 4'}
               fill={i === 0 ? `url(#g${uid})` : 'none'}
-              dot={false}
+              dot={sparse && i === 0 ? { r: 3, strokeWidth: 0, fill: s.color } : false}
               activeDot={{ r: 3.5, strokeWidth: 2, stroke: 'var(--surface)' }}
               isAnimationActive={!reduced}
               animationDuration={480}
@@ -305,10 +330,37 @@ export function DonutChart({
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             {total > 0 ? (
-              <Tooltip content={(p) => <ChartTooltip {...p} series={[{ key: 'value', label: String((p.payload?.[0]?.payload as { label?: string } | undefined)?.label ?? ''), color: String((p.payload?.[0]?.payload as { color?: string } | undefined)?.color ?? '') }]} titleKey="group" />} isAnimationActive={false} />
+              <Tooltip
+                content={(p) => (
+                  <ChartTooltip
+                    {...p}
+                    series={[
+                      {
+                        key: 'value',
+                        label: String((p.payload?.[0]?.payload as { label?: string } | undefined)?.label ?? ''),
+                        color: String((p.payload?.[0]?.payload as { color?: string } | undefined)?.color ?? ''),
+                      },
+                    ]}
+                    titleKey="group"
+                  />
+                )}
+                isAnimationActive={false}
+              />
             ) : null}
             <Pie
-              data={total > 0 ? data.filter((d) => d.value > 0).map((d) => ({ ...d, group: centerLabel })) : [{ key: 'none', label: emptyText ?? '', value: 1, color: 'var(--surface-3)', group: centerLabel }]}
+              data={
+                total > 0
+                  ? data.filter((d) => d.value > 0).map((d) => ({ ...d, group: centerLabel }))
+                  : [
+                      {
+                        key: 'none',
+                        label: emptyText ?? '',
+                        value: 1,
+                        color: 'var(--surface-3)',
+                        group: centerLabel,
+                      },
+                    ]
+              }
               dataKey="value"
               nameKey="label"
               innerRadius="72%"
@@ -330,13 +382,20 @@ export function DonutChart({
       </div>
       <figcaption className="pointer-events-none absolute inset-0 grid place-content-center text-center">
         <span className="tabular text-xl font-semibold leading-none tracking-tight">{centerValue}</span>
-        <span className="mt-1 text-2xs text-faint">{centerLabel}</span>
+        <span className="mx-auto mt-1 max-w-[4.5rem] truncate text-2xs text-faint">{centerLabel}</span>
       </figcaption>
     </figure>
   );
 }
 
-const sparkTone = { brand: 'var(--chart-1)', gold: 'var(--chart-2)', danger: 'var(--chart-critical)', warning: 'var(--chart-high)', success: 'var(--success)', neutral: 'var(--chart-info)' } as const;
+const sparkTone = {
+  brand: 'var(--chart-1)',
+  gold: 'var(--chart-2)',
+  danger: 'var(--chart-critical)',
+  warning: 'var(--chart-high)',
+  success: 'var(--success)',
+  neutral: 'var(--chart-info)',
+} as const;
 export type SparkTone = keyof typeof sparkTone;
 
 /** Inline trend line (hand-rolled SVG: no chart runtime for a 60px mark). Decorative by default. */

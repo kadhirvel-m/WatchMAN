@@ -43,7 +43,7 @@ export function VerificationBadge({ state, score, size = 'sm' }: { state: 'verif
       <Badge tone="brand" size={size}>
         <ShieldCheck aria-hidden />
         {t('verified')}
-        {typeof score === 'number' ? <span className="tabular opacity-80">{Math.round(score * 100)}%</span> : null}
+        {typeof score === 'number' ? <span className="tabular">{Math.round(score * 100)}%</span> : null}
       </Badge>
     );
   }
@@ -70,7 +70,7 @@ export function AlertThumb({ cameraKind, seed, severity, className }: { cameraKi
       {isMockMode ? (
         <SimScene kind={sceneKind(cameraKind)} seed={seed} time={4 + (seed.charCodeAt(seed.length - 1) % 9)} accent={`var(--chart-${severity})`} className="absolute inset-0 size-full" />
       ) : (
-        <div className="bg-grid absolute inset-0 grid place-items-center text-white/40">
+        <div className="bg-grid absolute inset-0 grid place-items-center text-white/60">
           <Cctv className="size-5" />
         </div>
       )}
@@ -119,13 +119,12 @@ export function AlertCard({ alert, siteName, cameraName, cameraKind, verificatio
       className={cn(
         '@container group/alert relative min-w-0 overflow-hidden rounded-lg border border-border bg-surface transition-[border-color,background-color] duration-150 hover:border-border-strong hover:bg-surface-2/60',
         selected && 'border-primary/60 bg-accent/40',
-        !open && 'opacity-80',
         className,
       )}
     >
       <span aria-hidden className={cn('absolute z-10', meta.solid, layout === 'stack' ? 'inset-x-0 top-0 h-1' : 'inset-y-0 start-0 w-1')} />
       <div className={cn('flex min-w-0 gap-3 p-2.5', layout === 'stack' ? 'flex-col pt-3' : 'ps-3.5')}>
-        {thumbnail ?? <AlertThumb cameraKind={cameraKind} seed={alert.id ?? ''} severity={sev} className={layout === 'stack' ? 'w-full' : 'hidden w-[112px] self-start @md:block'} />}
+        {thumbnail ?? <AlertThumb cameraKind={cameraKind} seed={alert.id ?? ''} severity={sev} className={layout === 'stack' ? 'w-full' : 'hidden w-[92px] self-start @[19rem]:block @md:w-[112px]'} />}
         <div className="grid min-w-0 flex-1 content-between gap-2">
           <div className="grid min-w-0 gap-0.5">
             <h3 className="min-w-0 text-[13px] font-medium leading-5">

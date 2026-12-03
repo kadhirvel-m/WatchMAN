@@ -13,7 +13,7 @@ test.describe('@mobile responsive layout at 360px', () => {
       await page.setViewportSize({ width: 360, height: 740 });
       await login(page, USERS.owner);
       await page.goto(path);
-      await expect(page.locator('h1')).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow).toBeLessThanOrEqual(0);
     });
@@ -29,7 +29,7 @@ test.describe('@mobile responsive layout at 360px', () => {
     await page.waitForURL(/\/dashboard/);
     for (const path of ['/dashboard', '/alerts', '/emergency', '/notifications']) {
       await page.goto(path);
-      await expect(page.locator('h1')).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow, path).toBeLessThanOrEqual(0);
     }
@@ -54,7 +54,7 @@ test.describe('accessibility (axe-core, WCAG 2.2 AA)', () => {
     test(`no serious/critical violations on ${path}`, async ({ page }) => {
       if (path !== '/login') await login(page, USERS.owner);
       await page.goto(path);
-      await expect(page.locator('h1')).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       await page.waitForLoadState('networkidle');
       await page.evaluate(AXE);
       const violations = await page.evaluate(async () => {

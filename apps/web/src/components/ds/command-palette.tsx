@@ -5,6 +5,12 @@ import { Dialog as D } from 'radix-ui';
 import { CornerDownLeft, Search } from 'lucide-react';
 import { Kbd } from './kbd';
 
+/** Every typed word must appear in the label, hint or keywords (cmdk's default fuzzy match is too loose for entity search). */
+function matchAll(value: string, search: string, keywords?: string[]): number {
+  const hay = `${value} ${(keywords ?? []).join(' ')}`.toLowerCase();
+  return search.toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w)) ? 1 : 0;
+}
+
 export interface CommandItem {
   id: string;
   label: string;
@@ -64,7 +70,7 @@ export function CommandPalette({
           className="fixed start-1/2 top-[12vh] z-[91] w-[min(40rem,calc(100vw-1.5rem))] -translate-x-1/2 animate-pop overflow-hidden rounded-2xl border border-border-strong bg-surface shadow-pop outline-none rtl:translate-x-1/2"
         >
           <D.Title className="sr-only">{label}</D.Title>
-          <Command label={label} loop className="flex flex-col">
+          <Command label={label} loop className="flex flex-col" filter={matchAll}>
             <div className="flex items-center gap-3 border-b border-border px-4">
               <Search className="size-4 shrink-0 text-faint" aria-hidden />
               <Command.Input autoFocus placeholder={placeholder} className="h-12 w-full bg-transparent text-sm outline-none placeholder:text-faint" />
@@ -92,7 +98,7 @@ export function CommandPalette({
                           {it.icon}
                         </span>
                         <span className="min-w-0 flex-1 truncate">{it.label}</span>
-                        {it.hint ? <span className="hidden max-w-[45%] truncate text-xs text-faint sm:inline">{it.hint}</span> : null}
+                        {it.hint ? <span className="hidden max-w-[45%] truncate text-xs text-muted-foreground sm:inline">{it.hint}</span> : null}
                         {it.shortcut ? <Kbd>{it.shortcut}</Kbd> : null}
                       </Command.Item>
                     ))}

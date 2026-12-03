@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
-import { EyeOff, SignalLow, TriangleAlert, VideoOff } from 'lucide-react';
+import { EyeOff, SignalMedium, TriangleAlert, VideoOff } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Camera, Severity } from '@/lib/api/types';
 import { Time } from '@/components/common/time';
@@ -65,7 +65,7 @@ export function CameraTile({ camera, siteName, snapshotUrl, simulate, mode = 'sn
       data-camera={camera.id}
       style={alert && (alert.severity === 'critical' || alert.severity === 'high') ? ({ '--flash': `var(--sev-${alert.severity})` } as React.CSSProperties) : undefined}
       className={cn(
-        'group/tile relative isolate aspect-video min-w-0 overflow-hidden rounded-lg bg-video text-video-foreground ring-1 ring-inset ring-white/10',
+        'dark group/tile relative isolate aspect-video min-w-0 overflow-hidden rounded-lg bg-video text-video-foreground ring-1 ring-inset ring-white/10',
         selected && 'ring-2 ring-primary',
         className,
       )}
@@ -91,7 +91,7 @@ export function CameraTile({ camera, siteName, snapshotUrl, simulate, mode = 'sn
         <div className="flex min-w-0 flex-wrap items-center gap-1">
           {state === 'online' || state === 'degraded' ? (
             mode === 'live' ? (
-              <span className="inline-flex h-[18px] items-center gap-1 rounded bg-[#e5484d] px-1.5 text-[10px] font-bold leading-none tracking-wide text-white">
+              <span className="inline-flex h-[18px] items-center gap-1 rounded bg-[#d11f3a] px-1.5 text-[10px] font-bold leading-none tracking-wide text-white">
                 <span aria-hidden className="size-1.5 animate-blink rounded-full bg-white" />
                 {t('live')}
               </span>
@@ -104,7 +104,7 @@ export function CameraTile({ camera, siteName, snapshotUrl, simulate, mode = 'sn
           ) : null}
           {state === 'degraded' ? (
             <span className="inline-flex h-[18px] items-center gap-1 rounded bg-[#f2c14e] px-1.5 text-[10px] font-semibold leading-none text-black">
-              <SignalLow className="size-3" aria-hidden />
+              <SignalMedium className="size-3" aria-hidden />
               {t('degraded')}
             </span>
           ) : null}

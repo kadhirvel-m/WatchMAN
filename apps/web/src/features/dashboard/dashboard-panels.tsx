@@ -33,7 +33,7 @@ export function SeverityMix({ stats, loading, points, from }: { stats: PeriodSta
   const data = SEVERITY_ORDER.map((s) => ({ key: s, label: ts(s), value: stats.by[s], color: SEVERITY_META[s].chart }));
   const max = top[0]?.[1] ?? 1;
   return (
-    <div className="grid gap-4">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
       <div className="flex items-center gap-4">
         <DonutChart data={data} label={td('mixLabel', { count: stats.total })} centerValue={stats.total} centerLabel={td('alertsWord')} size={104} emptyText={td('noAlertsRange')} />
         <ChartLegend className="flex-col items-start gap-y-1.5" series={data.filter((d) => d.value > 0).map((d) => ({ key: d.key, label: d.label, color: d.color, value: d.value }))} />
@@ -41,12 +41,12 @@ export function SeverityMix({ stats, loading, points, from }: { stats: PeriodSta
       {top.length ? (
         <div>
           <p className="eyebrow mb-1.5">{td('topRules')}</p>
-          <ul className="grid gap-1.5">
+          <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
             {top.map(([rule, n]) => (
-              <li key={rule} className="grid gap-1">
-                <div className="flex items-baseline justify-between gap-2 text-xs">
-                  <span className="truncate text-muted-foreground">{localized(defs.data?.get(rule), locale) || rule.split('.').pop()?.replace(/_/g, ' ')}</span>
-                  <span className="tabular font-medium">{n}</span>
+              <li key={rule} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
+                <div className="flex min-w-0 items-baseline justify-between gap-2 text-xs">
+                  <span className="min-w-0 truncate text-muted-foreground">{localized(defs.data?.get(rule), locale) || rule.split('.').pop()?.replace(/_/g, ' ')}</span>
+                  <span className="tabular shrink-0 font-medium">{n}</span>
                 </div>
                 <div aria-hidden className="h-1 overflow-hidden rounded-full bg-surface-3">
                   <div className="h-full rounded-full bg-primary/70" style={{ width: `${(n / max) * 100}%` }} />

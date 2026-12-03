@@ -2037,7 +2037,7 @@
       "badge": "Jewellery",
       "footfallToday": "Footfall today",
       "noBasis": "No data for yesterday",
-      "vsYesterday": "{pct} vs yesterday, same time",
+      "vsYesterday": "{pct} vs yesterday so far",
       "peakHour": "Peak hour",
       "visitors": "{count, plural, one {# visitor} other {# visitors}}",
       "counterAlerts": "Counter alerts",

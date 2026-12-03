@@ -10,7 +10,6 @@ import {
   createFilteredRowModel,
   createPaginatedRowModel,
   createSortedRowModel,
-  filterFn_arrIncludesSome,
   filterFn_includesString,
   globalFilteringFeature,
   rowPaginationFeature,
@@ -23,6 +22,7 @@ import {
   tableFeatures,
   useTable,
   type ColumnDef,
+  type FilterFn,
   type Row,
   type RowData,
   type RowSelectionState,
@@ -43,6 +43,10 @@ import { Table, TableScroll, TBody, Td, Th, THead, Tr } from './table';
  * sort, global search, faceted filter chips, column visibility, row selection + bulk bar,
  * pagination or virtual scroll, density, CSV export, and a shareable "saved view" in the URL.
  */
+/** Facet filter: keeps rows whose (scalar) cell value is one of the selected options. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- registry entry shared by every grid
+const inSet: FilterFn<any, any> = (row, columnId, selected: unknown) => !Array.isArray(selected) || selected.length === 0 || selected.includes(String(row.getValue(columnId)));
+
 export const gridFeatures = tableFeatures({
   rowSortingFeature,
   columnFilteringFeature,
@@ -54,7 +58,7 @@ export const gridFeatures = tableFeatures({
   filteredRowModel: createFilteredRowModel(),
   paginatedRowModel: createPaginatedRowModel(),
   sortFns: { alphanumeric: sortFn_alphanumeric, text: sortFn_text, datetime: sortFn_datetime, basic: sortFn_basic },
-  filterFns: { includesString: filterFn_includesString, arrIncludesSome: filterFn_arrIncludesSome },
+  filterFns: { includesString: filterFn_includesString, inSet },
 });
 export type GridFeatures = typeof gridFeatures;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- column value types vary per column
@@ -163,14 +167,12 @@ function UrlGrid<T extends RowData>(props: DataGridProps<T> & { urlKey: string }
     },
     { urlKeys: { q: `${k}.q`, sort: `${k}.sort`, f: `${k}.f`, hide: `${k}.hide`, d: `${k}.d`, p: `${k}.p` }, history: 'replace', clearOnDefault: true },
   );
-  const view: GridView = {
-    q: s.q,
-    sort: s.sort,
-    filters: decodeFilters(s.f),
-    hidden: s.hide ? s.hide.split(',') : [],
-    density: s.d === 'compact' ? 'compact' : 'comfortable',
-    page: Math.max(0, Number.parseInt(s.p, 10) || 0),
-  };
+  const { q, sort, f, hide, d: dens, p } = s;
+  // Derived from the raw strings so the object identity only changes when the URL does.
+  const view = useMemo<GridView>(
+    () => ({ q, sort, filters: decodeFilters(f), hidden: hide ? hide.split(',') : [], density: dens === 'compact' ? 'compact' : 'comfortable', page: Math.max(0, Number.parseInt(p, 10) || 0) }),
+    [q, sort, f, hide, dens, p],
+  );
   return (
     <GridInner
       {...props}
@@ -238,6 +240,7 @@ function GridInner<T extends RowData>({
     enableRowSelection: Boolean(bulkActions),
     autoResetPageIndex: false,
     enableSortingRemoval: true,
+    sortDescFirst: false,
   });
 
   const rows = table.getRowModel().rows;

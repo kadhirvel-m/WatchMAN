@@ -209,14 +209,14 @@ export function DashboardView() {
         />
       </section>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-12">
-        <Card className="xl:col-span-8">
+      <div className="mt-4 grid gap-4 xl:grid-cols-12 xl:[grid-template-rows:minmax(0,1fr)_auto]">
+        <Card className="flex flex-col xl:col-span-8">
           <CardHeader
             title={td('overTime')}
             description={td(`lastRange.${range}`)}
             actions={<ChartLegend series={[...series].reverse().map((s) => ({ ...s, value: f.number(cur.by[s.key as Severity]) }))} className="hidden md:flex" />}
           />
-          <CardContent className="pt-2">
+          <CardContent className="flex-1 pt-2">
             {!canAlerts ? (
               <PermissionDenied compact />
             ) : history.error && !history.data ? (
@@ -227,7 +227,8 @@ export function DashboardView() {
                 series={series}
                 titleKey="title"
                 label={td('overTimeLabel', { count: cur.total, range: td(`lastRange.${range}`) })}
-                height={300}
+                height={260}
+                fill
                 loading={history.isPending}
                 emptyText={td('noAlertsRange')}
                 totalLabel={td('total')}
@@ -280,8 +281,8 @@ export function DashboardView() {
             )}
           </CardContent>
           <CardFooter>
-            <span>{openAlerts.length > 5 ? td('moreOpen', { count: openAlerts.length - 5 }) : td('sortedBySeverity')}</span>
-            <Link href="/alerts" className="inline-flex items-center gap-1 font-medium text-primary outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring">
+            <span className="min-w-0 truncate">{openAlerts.length > 5 ? td('moreOpen', { count: openAlerts.length - 5 }) : td('sortedBySeverity')}</span>
+            <Link href="/alerts" className="inline-flex shrink-0 items-center gap-1 font-medium text-primary outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring">
               {t('allAlerts')} <ArrowRight className="size-3.5 rtl:rotate-180" aria-hidden />
             </Link>
           </CardFooter>

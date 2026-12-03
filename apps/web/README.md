@@ -65,6 +65,27 @@ Browser ──(same-origin, cookies)──► Next.js (App Router, Node runtime)
 | Dealer | Customers · Onboard customer · Sales leads (pipeline, mark lost with reason) · Commissions |
 | Technician | Assigned site surveys · camera health checklist · connector install steps · upload test results (bandwidth check 0.6 Mbps/camera) |
 
+## UI v2 (design sample, branch `ui-rebuild`)
+
+The frontend is being rebuilt on a new design system (see `docs/ui-rebuild/PLAN.md`). The data layer, auth, BFF,
+i18n plumbing and mocks are unchanged; old pages keep working inside the new shell until they are rebuilt.
+
+* **Tokens** – `src/app/globals.css`: CSS variables for dark (default) and light: surfaces, borders, text tiers,
+  teal + gold brand, status, a severity scale that is never colour-only (glyph shape + label + luminance ramp),
+  chart palette, radius, elevation, motion. Fonts are self-hosted (Inter, Noto Sans Tamil; OFL) in `src/app/fonts`.
+* **`src/components/ds`** – Radix-based component library in shadcn style (Button, IconButton, inputs, Select,
+  Combobox, Tabs, SegmentedControl, badges, menus, Dialog/ConfirmDialog (typed confirmation), Sheet/Drawer, Toast,
+  Card, Stat, Table, **DataGrid** (TanStack Table v9 + Virtual), DateRangePicker, Timeline, Stepper, Banner,
+  CommandPalette, Recharts wrappers, loading / empty / error / permission states).
+* **`src/components/wm`** – AlertCard, VideoPlayer, CameraTile, LiveWall, SeverityHeatmap, EventTimelineStrip,
+  SiteHealthList, EscalationProgress, and `SimScene` (a labelled, simulated camera scene used only in mock mode).
+* **`src/components/shell`** – collapsible role-aware sidebar, business/site switcher, ⌘K palette, notification inbox,
+  live indicator, language + theme toggles, breadcrumbs, mobile drawer, system banners.
+* **Sample screens** – `/dashboard`, `/alerts/[id]`, `/live` (new) and `/styleguide` (mock mode or WatchMAN staff).
+* Alert responses are optimistic with a 5-second **Undo** (the request is only sent when the window closes);
+  409/412 conflicts roll back and reload. Live wall tiles are snapshot-based until the gateway ships a live proxy.
+* Screenshots: `docs/ui-rebuild/sample/`.
+
 ## Configuration
 
 | Variable | Scope | Default | Description |
@@ -103,7 +124,7 @@ Mock accounts (password `WatchMAN@demo1`; TOTP / SMS OTP `123456`):
 npm run lint            # eslint (next core-web-vitals + typescript), zero warnings
 npm run typecheck       # tsc --noEmit (strict, noUncheckedIndexedAccess)
 npm run i18n:check      # en/ta parity + key usage
-npm test                # vitest + Testing Library + MSW + contract checks (147 tests)
+npm test                # vitest + Testing Library + MSW + contract checks (199 tests)
 npm run e2e             # Playwright against a mock-mode production build (47 tests, desktop + 360 px)
 npm run gen:api         # openapi-typescript → src/lib/api/generated.ts from contracts/openapi.yaml
 ```

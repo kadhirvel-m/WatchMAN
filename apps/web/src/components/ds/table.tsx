@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 
 /** Table primitives. Wrap in `TableScroll` so wide tables scroll inside their card, never the page. */
 export function TableScroll({ className, ...props }: ComponentProps<'div'>) {
-  return <div className={cn('scrollbar-thin w-full overflow-x-auto', className)} {...props} />;
+  return <div className={cn('scrollbar-thin relative w-full overflow-x-auto', className)} {...props} />;
 }
 export function Table({ className, ...props }: HTMLAttributes<HTMLTableElement>) {
   return <table className={cn('w-full border-separate border-spacing-0 text-[13px]', className)} {...props} />;

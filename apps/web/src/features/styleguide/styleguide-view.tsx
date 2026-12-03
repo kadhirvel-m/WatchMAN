@@ -10,6 +10,7 @@ import { Badge, SeverityBadge, StatusDot } from '@/components/ds/badge';
 import { Banner } from '@/components/ds/banner';
 import { Button, IconButton } from '@/components/ds/button';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ds/card';
+import { ClientOnly } from '@/components/ds/client-only';
 import { AreaTrendChart, ChartLegend, DonutChart, Sparkline, StackedBarChart } from '@/components/ds/charts';
 import { Combobox } from '@/components/ds/combobox';
 import { CommandPalette } from '@/components/ds/command-palette';
@@ -50,7 +51,7 @@ const L = (en: string, ta: string) => toJson({ en, ta });
 
 function Section({ id, title, description, children }: { id: string; title: string; description?: string; children: ReactNode }) {
   return (
-    <section id={id} aria-labelledby={`${id}-h`} className="scroll-mt-20 border-t border-border py-8 first:border-t-0 first:pt-0">
+    <section id={id} aria-labelledby={`${id}-h`} className="scroll-mt-20 border-t border-border py-8 first-of-type:border-t-0 first-of-type:pt-0">
       <div className="mb-5">
         <h2 id={`${id}-h`} className="text-base font-semibold tracking-tight">
           {title}
@@ -151,9 +152,9 @@ export function StyleguideView() {
   const columns = useMemo(
     () => [
       helper.accessor('title', { id: 'title', cell: (c) => <span className="font-medium">{c.getValue()}</span> }),
-      helper.accessor('severity', { id: 'severity', filterFn: 'arrIncludesSome', sortFn: (a, b) => SEVERITY_META[a.original.severity].rank - SEVERITY_META[b.original.severity].rank, cell: (c) => <SeverityBadge severity={c.getValue()} size="sm" /> }),
-      helper.accessor('status', { id: 'status', filterFn: 'arrIncludesSome', cell: (c) => <AlertStatusBadge status={c.getValue()} size="sm" /> }),
-      helper.accessor('site', { id: 'site', filterFn: 'arrIncludesSome' }),
+      helper.accessor('severity', { id: 'severity', filterFn: 'inSet', sortFn: (a, b) => SEVERITY_META[a.original.severity].rank - SEVERITY_META[b.original.severity].rank, cell: (c) => <SeverityBadge severity={c.getValue()} size="sm" /> }),
+      helper.accessor('status', { id: 'status', filterFn: 'inSet', cell: (c) => <AlertStatusBadge status={c.getValue()} size="sm" /> }),
+      helper.accessor('site', { id: 'site', filterFn: 'inSet' }),
       helper.accessor('camera', { id: 'camera' }),
       helper.accessor('score', { id: 'score', cell: (c) => `${Math.round(c.getValue() * 100)}%` }),
       helper.accessor('minutes', { id: 'age', cell: (c) => (c.getValue() < 60 ? `${c.getValue()} min` : `${Math.round(c.getValue() / 60)} h`) }),
@@ -193,7 +194,7 @@ export function StyleguideView() {
   return (
     <div data-testid="styleguide">
       <PageHeader title={t('title')} description={t('subtitle')} actions={<ThemeToggle />} />
-      <nav aria-label={t('contents')} className="scrollbar-none sticky top-14 z-30 -mx-4 mb-8 flex gap-1 overflow-x-auto border-b border-border bg-background/90 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+      <nav aria-label={t('contents')} className="scrollbar-none sticky top-14 z-30 -mx-4 mb-8 flex gap-1 overflow-x-auto border-b border-border bg-background/90 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6">
         {sections.map(([id, label]) => (
           <a key={id} href={`#${id}`} className="shrink-0 rounded-md px-2.5 py-1 text-xs font-medium text-muted-foreground outline-none hover:bg-surface-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
             {label}
@@ -201,6 +202,8 @@ export function StyleguideView() {
         ))}
       </nav>
 
+      {/* Demo timestamps are relative to "now": render after hydration so server and client never disagree. */}
+      <ClientOnly fallback={<SkeletonRows rows={6} />}>
       <Section id="tokens" title={t('sections.tokens')} description={t('tokens.hint')}>
         <Demo title={t('tokens.surfaces')} className="grid grid-cols-3 gap-3 sm:grid-cols-6">
           {SURFACES.map(([n, c]) => (
@@ -953,6 +956,7 @@ export function StyleguideView() {
           </Card>
         </div>
       </Section>
+      </ClientOnly>
     </div>
   );
 }

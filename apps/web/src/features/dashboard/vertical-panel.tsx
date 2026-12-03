@@ -65,7 +65,7 @@ function JewelleryPanel({ siteId, now, points }: { siteId: string; now: number; 
     }
     const nowHour = beforeOpen ? 23 : istHour(now);
     const chart: ChartDatum[] = [];
-    for (let h = 10; h <= 20; h++) chart.push({ label: `${String(h).padStart(2, '0')}:00`, today: h <= nowHour ? (cur.get(h) ?? 0) : 0, yesterday: prev.get(h) ?? 0 });
+    for (let h = 10; h <= 20; h++) chart.push({ label: `${String(h).padStart(2, '0')}:00`, today: h <= nowHour ? (cur.get(h) ?? 0) : null, yesterday: prev.get(h) ?? 0 });
     const sum = [...cur.values()].reduce((s, n) => s + n, 0);
     const ySoFar = [...prev].filter(([h]) => h <= nowHour).reduce((s, [, n]) => s + n, 0);
     const best = [...cur].sort((a, b) => b[1] - a[1])[0];

@@ -163,7 +163,7 @@ export function enrichDemoData(d: DemoTables): void {
       const sunday = local.getUTCDay() === 0;
       const openNow = hod >= open[0] && hod < open[1] && !sunday;
       const trend = 0.82 + 0.7 * (h / HOURS); // older weeks were noisier: the rules have been tuned since
-      const w = weight(hod) * (sunday ? 0.3 : 1) * trend * (h < 19 ? 0.4 : 1); // the hand-written alerts already cover the last ~19 h
+      const w = weight(hod) * (sunday ? 0.3 : 1) * trend * (h < 19 ? 0.4 : h < 48 ? 1.9 : 1); // the hand-written alerts already cover the last ~19 h
       const count = (r() < w ? 1 : 0) + (r() < w * 0.45 ? 1 : 0) + (r() < w * 0.12 ? 1 : 0);
       for (let k = 0; k < count; k++) {
         const at = slotEnd - Math.floor(r() * 3_500_000) - 90_000;
@@ -192,7 +192,7 @@ export function enrichDemoData(d: DemoTables): void {
           id: eid, tenant_id: tenantId, site_id: cam.site_id, camera_id: cam.id, rule_id: tpl.rule, pack: tpl.rule.split('.').slice(0, 2).join('.'), severity: tpl.sev,
           started_at: iso(at), ended_at: iso(at + 90_000), detected_at: iso(at), received_at: iso(at), confidence: 0.7 + r() * 0.25,
           verification: toJson(unverified ? { status: 'unverified', provider: null, model: null, score: null, reason: 'All verifiers unavailable; sent unverified (A01)' } : { status: 'verified', provider: 'vertex-gemini', model: 'gemini-2.5-flash', score: Math.round((0.72 + r() * 0.24) * 100) / 100, reason: tpl.reason }),
-          verification_status: unverified ? 'unverified' : 'verified', attributes: toJson({ duration_s: 60 + Math.floor(r() * 600) }), objects: toJson([]), caption: `${tpl.en} near ${cam.name}`,
+          verification_status: unverified ? 'unverified' : 'verified', attributes: toJson({ duration_s: 60 + Math.floor(r() * 600) }), objects: toJson([]), caption: tpl.en,
           snapshot_key: null, zone_ids: [], schema_version: 1, is_shadow: false, legal_hold: false,
         });
       }
@@ -205,6 +205,33 @@ export function enrichDemoData(d: DemoTables): void {
 
   // ---- hand-written alerts: the event starts 8 s before the alert is raised (verification latency) and
   //      WhatsApp lands a few seconds later, so the clip timeline has real moments to mark ------------------
+  // ---- hand-written alerts: put each on a camera that fits its rule (the base fixture assigns round-robin) ----
+  const lCams = d.cameras.filter((c) => c.tenant_id === d.tenants.lakshmi);
+  const byName = (name: string, siteId: string) => lCams.find((c) => c.name === name && c.site_id === siteId);
+  const FIT: Record<string, T.Camera | undefined> = {
+    'jewellery.counter.tray_out_too_long': byName('Counter 2 overhead', d.siteIds.tnagar),
+    'jewellery.counter.customer_alone_with_tray': byName('Counter 1 overhead', d.siteIds.tnagar),
+    'jewellery.security.covered_face_entry': byName('Main entrance', d.siteIds.tnagar),
+    'jewellery.counter.unattended': byName('Counter 1 overhead', d.siteIds.tnagar),
+    'jewellery.staff.phone_use': byName('Billing desk', d.siteIds.tnagar),
+    'platform.health.camera_tamper': byName('Locker', d.siteIds.mylapore),
+    'jewellery.security.after_hours_intrusion': byName('Safe room', d.siteIds.tnagar),
+  };
+  for (const a of d.alerts.filter((x) => x.tenant_id === d.tenants.lakshmi && x.dedupe_key && !x.dedupe_key.includes(':h'))) {
+    const cam = FIT[a.rule_id ?? ''];
+    if (!cam) continue;
+    const camSite = d.sites.find((s) => s.id === cam.site_id);
+    const t0 = toJson(a.title) as { en?: string; ta?: string } | null;
+    a.camera_id = cam.id;
+    a.site_id = cam.site_id;
+    a.body = L(`${t0?.en ?? ''} — ${camSite?.name ?? ''}, ${cam.name ?? ''}`, `${t0?.ta ?? ''} — ${camSite?.name ?? ''}, ${cam.name ?? ''}`);
+    const ev = d.events.find((e) => e.id === a.event_id);
+    if (ev) {
+      ev.camera_id = cam.id;
+      ev.site_id = cam.site_id;
+      ev.caption = (t0?.en ?? '').replace(/^Unverified: /, '');
+    }
+  }
   d.alerts.filter((x) => x.tenant_id === d.tenants.lakshmi && x.acknowledged_at).forEach((x, i) => {
     x.acknowledged_at = iso(Date.parse(x.created_at ?? '') + (38 + ((i * 29) % 95)) * 1000); // realistic response times instead of a flat 3 min
   });
@@ -309,6 +336,9 @@ export function enrichDemoData(d: DemoTables): void {
     id: id(58, n), tenant_id: tenantId, occurred_at: iso(now - minsAgo * 60_000), actor_id: actor, actor_type: 'user', action, resource_type: type, resource_id: rid, actor_ip: '49.204.0.0', details: toJson(details),
   });
   d.audit.push(
+    { ...audit(13, d.tenants.lakshmi, 7, d.users.owner, 'alert.raise', 'alerts', id(8, 1), { severity: 'high' }), actor_id: null, actor_type: 'system' },
+    { ...audit(14, d.tenants.lakshmi, 5, d.users.owner, 'alert.escalation.level_2', 'alerts', id(8, 1), { level: 2 }), actor_id: null, actor_type: 'system' },
+    audit(15, d.tenants.lakshmi, 4, d.users.owner, 'alert.snapshot_viewed', 'alerts', id(8, 1)),
     audit(1, d.tenants.lakshmi, 22, d.users.manager, 'alert.false_alarm', 'alerts', id(8, 11)),
     audit(2, d.tenants.lakshmi, 41, d.users.owner, 'camera.live_view', 'cameras', id(5, 2)),
     audit(3, d.tenants.lakshmi, 66, d.users.manager, 'alert.ack', 'alerts', id(8, 7)),

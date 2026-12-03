@@ -156,7 +156,7 @@ export function EscalationProgress({
                 {l.targets.map((p) => {
                   const mine = deliveries.filter((d) => (d.recipientId ?? 'support') === p.id);
                   return (
-                    <li key={p.id} className={cn('flex flex-wrap items-center justify-between gap-x-3 gap-y-1', !reached && 'opacity-60')}>
+                    <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                       <span className="flex min-w-0 items-center gap-2 text-xs">
                         {p.support ? (
                           <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-gold-muted text-gold ring-1 ring-inset ring-gold/20">
@@ -165,7 +165,7 @@ export function EscalationProgress({
                         ) : (
                           <Avatar name={p.name} size="sm" />
                         )}
-                        <span className="truncate">{p.support ? t('supportDesk') : p.name}</span>
+                        <span className={cn('truncate', !reached && 'text-muted-foreground')}>{p.support ? t('supportDesk') : p.name}</span>
                       </span>
                       <span className="flex flex-wrap items-center gap-1">
                         {reached && mine.length
@@ -173,7 +173,7 @@ export function EscalationProgress({
                           : l.channels.map((c) => {
                               const Icon = CHANNEL_ICON[c] ?? MessageCircle;
                               return (
-                                <span key={c} className="inline-flex h-6 items-center gap-1 rounded-md border border-dashed border-border px-1.5 text-2xs text-faint [&_svg]:size-3">
+                                <span key={c} className="inline-flex h-6 items-center gap-1 rounded-md border border-dashed border-border-strong px-1.5 text-2xs text-muted-foreground [&_svg]:size-3">
                                   <Icon aria-hidden />
                                   {channel(c)}
                                 </span>

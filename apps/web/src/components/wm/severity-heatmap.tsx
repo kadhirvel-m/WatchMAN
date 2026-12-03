@@ -53,7 +53,7 @@ export function SeverityHeatmap({ points, days = 7, now, loading, label, classNa
   if (loading) return <Skeleton className={cn('h-[184px] w-full', className)} />;
   return (
     <div className={cn('min-w-0', className)}>
-      <div className="scrollbar-thin overflow-x-auto">
+      <div className="scrollbar-thin relative overflow-x-auto">
         <table aria-label={label} className="w-full min-w-[420px] border-separate border-spacing-[2px] text-2xs">
           <thead>
             <tr>
@@ -82,7 +82,7 @@ export function SeverityHeatmap({ points, days = 7, now, loading, label, classNa
                         <span
                           tabIndex={-1}
                           data-count={c.count}
-                          className="block h-[22px] w-full min-w-2.5 rounded-[3px] bg-surface-2 outline-none ring-1 ring-inset ring-foreground/[0.04] transition-transform hover:scale-110 hover:ring-foreground/30"
+                          className="block h-[26px] w-full min-w-2.5 rounded-[3px] bg-surface-2 outline-none ring-1 ring-inset ring-foreground/[0.04] transition-transform hover:scale-110 hover:ring-foreground/30"
                           style={c.worst ? { background: `color-mix(in srgb, var(--chart-${c.worst}) ${Math.round(strength * 100)}%, var(--surface-2))` } : undefined}
                         >
                           <span className="sr-only">{text}</span>

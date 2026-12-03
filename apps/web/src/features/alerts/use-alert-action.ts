@@ -61,13 +61,15 @@ export function useAlertAction({ undoMs = 5000, onConflict }: { undoMs?: number;
   const qc = useQueryClient();
   const t = useTranslations('alerts');
   const tw = useTranslations('wm.alert');
-  const errMsg = useErrorMessage();
+  const errMsgFn = useErrorMessage();
+  const errMsgRef = useRef(errMsgFn);
   const pending = useRef(new Map<string, Pending>());
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const onConflictRef = useRef(onConflict);
   useEffect(() => {
     onConflictRef.current = onConflict;
-  }, [onConflict]);
+    errMsgRef.current = errMsgFn;
+  });
 
   const sync = useCallback(() => setBusy(new Set(pending.current.keys())), []);
 
@@ -86,7 +88,7 @@ export function useAlertAction({ undoMs = 5000, onConflict }: { undoMs?: number;
           void qc.invalidateQueries({ queryKey: ['alert', p.id] });
           onConflictRef.current?.(p.id);
         } else {
-          toast.error(errMsg(err));
+          toast.error(errMsgRef.current(err));
         }
         return false;
       } finally {
@@ -95,7 +97,7 @@ export function useAlertAction({ undoMs = 5000, onConflict }: { undoMs?: number;
         void qc.invalidateQueries({ queryKey: ['alert-history'] });
       }
     },
-    [qc, errMsg, tw],
+    [qc, tw],
   );
 
   const flush = useCallback(
@@ -157,20 +159,27 @@ export function useAlertAction({ undoMs = 5000, onConflict }: { undoMs?: number;
     [qc, undoMs, commit, flush, undo, sync, t, tw],
   );
 
-  // Never lose a response: send whatever is still waiting when the view goes away.
+  // Never lose a response: send whatever is still waiting when the page is hidden or the view unmounts.
+  // Bound once (refs carry the latest callbacks) so re-renders can never flush the undo window early.
+  const commitRef = useRef(commit);
+  const flushRef = useRef(flush);
+  useEffect(() => {
+    commitRef.current = commit;
+    flushRef.current = flush;
+  });
   useEffect(() => {
     const map = pending.current;
-    const onHide = () => void flush();
+    const onHide = () => void flushRef.current();
     window.addEventListener('pagehide', onHide);
     return () => {
       window.removeEventListener('pagehide', onHide);
       for (const p of map.values()) {
         clearTimeout(p.timer);
-        void commit(p);
+        void commitRef.current(p);
       }
       map.clear();
     };
-  }, [commit, flush]);
+  }, []);
 
   return { run, undo, flush, busy };
 }

@@ -296,9 +296,9 @@ export function AlertDetail({ id, undoMs }: { id: string; undoMs?: number }) {
               {tx('share')}
             </Button>
             {can('evidence:export') ? (
-              <Button variant="secondary" size="sm" onClick={() => evidence.mutate()} loading={evidence.isPending} data-testid="evidence-pack">
+              <Button variant="secondary" size="sm" onClick={() => evidence.mutate()} loading={evidence.isPending} data-testid="evidence-pack" className="min-w-0 max-w-full">
                 <FileLock2 aria-hidden />
-                {t('evidencePack')}
+                <span className="truncate">{t('evidencePack')}</span>
               </Button>
             ) : null}
           </>
@@ -346,7 +346,7 @@ export function AlertDetail({ id, undoMs }: { id: string; undoMs?: number }) {
                     // eslint-disable-next-line @next/next/no-img-element -- short-lived signed snapshot URL
                     <img src={stillUrl} alt={t('snapshotOf', { title })} className="absolute inset-0 size-full object-contain" data-testid="alert-snapshot" />
                   ) : (
-                    <div className="bg-grid absolute inset-0 grid place-items-center text-white/40">
+                    <div className="bg-grid absolute inset-0 grid place-items-center text-white/60">
                       <ImageOff className="size-8" aria-hidden />
                     </div>
                   )}
