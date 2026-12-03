@@ -1,7 +1,10 @@
-import { ScreenPlaceholder, screenMetadata } from '@/components/common/screen-placeholder';
+import { screenMetadata } from '@/components/common/screen-placeholder';
+import { requirePermission } from '@/lib/auth/session';
+import { RolesView } from '@/features/org-roles/roles-view';
 
 export const generateMetadata = () => screenMetadata('roles');
 
-export default function Page() {
-  return <ScreenPlaceholder area="org" screen="roles" />;
+export default async function Page() {
+  await requirePermission('users:read');
+  return <RolesView />;
 }

@@ -1,7 +1,10 @@
-import { ScreenPlaceholder, screenMetadata } from '@/components/common/screen-placeholder';
+import { screenMetadata } from '@/components/common/screen-placeholder';
+import { requirePermission } from '@/lib/auth/session';
+import { PaymentsView } from '@/features/org-billing/payments-view';
 
 export const generateMetadata = () => screenMetadata('payments');
 
-export default function Page() {
-  return <ScreenPlaceholder area="org" screen="payments" />;
+export default async function Page() {
+  await requirePermission('billing:read');
+  return <PaymentsView />;
 }
