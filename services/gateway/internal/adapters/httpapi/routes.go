@@ -39,7 +39,10 @@ type Route struct {
 	Binary string
 	// Internal marks service-to-service routes under /internal (bearer token).
 	Internal bool
-	h        http.HandlerFunc
+	// Stub marks a contract-first operation whose handler enforces auth, permission and
+	// tenant scope and then answers 501 until the backend implements it.
+	Stub bool
+	h    http.HandlerFunc
 }
 
 func (s *Server) h(f func(w http.ResponseWriter, r *http.Request) (any, error), status int) http.HandlerFunc {
@@ -510,6 +513,7 @@ func (s *Server) CustomRoutes() []Route {
 	})
 	routes = append(routes, s.V11Routes()...)
 	routes = append(routes, s.PanelRoutes()...)
+	routes = append(routes, s.UI2Routes()...)
 	return routes
 }
 

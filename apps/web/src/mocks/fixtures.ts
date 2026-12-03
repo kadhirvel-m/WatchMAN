@@ -10,6 +10,7 @@ import { toJson } from '@/lib/api/json';
 import { BUILTIN_ROLE_PERMISSIONS, type BuiltinRole } from '@/lib/rbac/permissions';
 import { GATEWAY_PERMISSION_MAP } from '@/lib/rbac/gateway-adapter';
 import { enrichDemoData } from './demo-data';
+import { seedAreas } from './areas/fixtures';
 
 export const id = (group: number, n: number) => `00000000-0000-4000-8${String(group).padStart(3, '0')}-${String(n).padStart(12, '0')}`;
 
@@ -268,6 +269,11 @@ export interface MockDb {
   reconnects: Record<string, number>;
   /** id → technician_id (site_surveys.technician_id). */
   dlq: { subject: string; count: number }[];
+  /**
+   * Per-area mock tables (UI v2). Area fixture files (src/mocks/areas/<area>.fixtures.ts) keep their own
+   * rows here through `areaStore(db, '<area>', init)` instead of adding fields to this interface.
+   */
+  ext: Record<string, unknown>;
 }
 
 export function createMockDb(now = Date.now()): MockDb {
@@ -582,7 +588,7 @@ export function createMockDb(now = Date.now()): MockDb {
     sites, recorders, cameras, cameraHealth, alerts, events, alertDeliveries, alertAcks, vehicles, audit, escalationPolicies, inbox: demoInbox,
   });
 
-  return {
+  const db: MockDb = {
     now, seq: 1000,
     users: MOCK_USERS.map((u) => ({ ...u })),
     memberships,
@@ -643,5 +649,9 @@ export function createMockDb(now = Date.now()): MockDb {
     ],
     payments: [],
     reconnects: {},
+    ext: {},
   };
+  // UI v2 area fixtures (src/mocks/areas/<area>.fixtures.ts) append rows / fill their own stores.
+  seedAreas(db, { now, id, tenants: { lakshmi: TENANT_LAKSHMI, kaveri: TENANT_KAVERI, murugan: TENANT_MURUGAN, freight: TENANT_FREIGHT }, dealer: DEALER_SECURETECH, sites: { tnagar: SITE_TNAGAR, mylapore: SITE_MYLAPORE, peelamedu: SITE_PEELAMEDU, hosur: SITE_HOSUR } });
+  return db;
 }

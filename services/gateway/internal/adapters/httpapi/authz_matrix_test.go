@@ -80,6 +80,11 @@ var crossTenantAllowed = map[string]string{
 	"GET /roles":                       "system roles + custom roles of tenants where the caller has roles:read",
 	"GET /emergency":                   "filtered per row by emergency:read on the row's scope",
 	"GET /rule-definitions":            "global rule catalog (internal rules hidden)",
+	// UI v2 contract-first stubs that are scoped to the caller themself (501 until implemented).
+	"GET /me/sessions":         "caller's own sessions",
+	"DELETE /me/sessions/{id}": "caller's own sessions",
+	"PATCH /me":                "caller's own profile",
+	"GET /status":              "platform status, no tenant data",
 }
 
 // TestNoRouteLeaksAcrossTenants: the owner of tenant B, with MFA, asks every
@@ -125,6 +130,13 @@ func TestNoRouteLeaksAcrossTenants(t *testing.T) {
 		tok := token(t, w.OwnerB, func(c jwt.MapClaims) { c["aal"] = "aal2"; c["session_id"] = "probe-" + rt.OpID })
 		rec := e.do(t, rt.Method, path, tok, body, "X-WM-Tenant-Id", w.TenantA, "Idempotency-Key", "probe-"+rt.OpID)
 		checked++
+		if rec.Code == http.StatusNotImplemented && rt.Stub {
+			if _, ok := crossTenantAllowed[key]; ok {
+				continue // self-scoped contract-first stub: nothing to leak yet
+			}
+			t.Errorf("%s: stub answered 501 before refusing a cross-tenant caller", key)
+			continue
+		}
 		if rec.Code >= 500 {
 			t.Errorf("%s: cross-tenant probe caused %d: %s", key, rec.Code, rec.Body.String())
 			continue

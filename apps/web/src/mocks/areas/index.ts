@@ -1,0 +1,28 @@
+/**
+ * Static registry of the UI v2 area mock routes. Builders never edit this file: each area owns
+ * ./<area>.ts (routes) and ./<area>.fixtures.ts (seed data). `platform` holds the mocks of the
+ * contract additions shared by several areas (live video, playback, rule tests, analytics, …).
+ */
+import type { RouteDef } from '../kit';
+import { handlers as platform } from './platform';
+import { handlers as authShared } from './auth-shared';
+import { handlers as monitor } from './monitor';
+import { handlers as configure } from './configure';
+import { handlers as org } from './org';
+import { handlers as admin } from './admin';
+import { handlers as dealerTech } from './dealer-tech';
+
+export const MOCK_AREAS = ['platform', 'auth-shared', 'monitor', 'configure', 'org', 'admin', 'dealer-tech'] as const;
+export type MockArea = (typeof MOCK_AREAS)[number];
+
+const tag = (area: MockArea, defs: RouteDef[]): RouteDef[] => defs.map((d) => ({ ...d, area }));
+
+export const AREA_ROUTES: RouteDef[] = [
+  ...tag('platform', platform),
+  ...tag('auth-shared', authShared),
+  ...tag('monitor', monitor),
+  ...tag('configure', configure),
+  ...tag('org', org),
+  ...tag('admin', admin),
+  ...tag('dealer-tech', dealerTech),
+];

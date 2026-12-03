@@ -21,6 +21,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/dlq": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dead-letter queue subjects, counts and redacted samples
+         * @description Requires permission `platform:ops` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         */
+        get: operations["list_dlq"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/dlq/replay": {
         parameters: {
             query?: never;
@@ -98,6 +118,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Vision model registry: versions, stages, canary cohorts and eval metrics
+         * @description Requires permission `platform:ops` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         */
+        get: operations["list_models"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/models/{id}/rollout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a model version to shadow / canary (percent or tenant cohort) / GA, or roll back (audited)
+         * @description Requires permission `platform:ops` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         */
+        post: operations["rollout_model"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/overview": {
         parameters: {
             query?: never;
@@ -110,6 +170,26 @@ export interface paths {
          * @description Requires permission `platform:ops` at the target scope.
          */
         get: operations["admin_overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/stream-fleet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * stream-gateway shards: cameras, health, spool
+         * @description Requires permission `platform:ops` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         */
+        get: operations["stream_fleet"];
         put?: never;
         post?: never;
         delete?: never;
@@ -147,6 +227,26 @@ export interface paths {
          * @description Requires permission `platform:ops` at the target scope.
          */
         get: operations["system_capacity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/whatsapp/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * WhatsApp Business phone quality and template approval / delivery health
+         * @description Requires permission `platform:ops` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         */
+        get: operations["whatsapp_templates"];
         put?: never;
         post?: never;
         delete?: never;
@@ -472,6 +572,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/analytics/alerts/heatmap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Alert counts by weekday × hour (IST)
+         * @description Requires permission `alert:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         */
+        get: operations["alert_heatmap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/alerts/timeseries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Alert counts per time bucket grouped by severity, rule, site or camera, with false-alarm and acknowledgement stats
+         * @description Requires permission `alert:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         */
+        get: operations["alert_timeseries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/cameras/uptime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Per-camera uptime %, outages and daily uptime from camera_health
+         * @description Requires permission `camera:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         */
+        get: operations["camera_uptime"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/footfall": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Visitor entries/exits per bucket and site, joined with ERP bills for conversion
+         * @description Requires permission `report:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         */
+        get: operations["footfall"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/response-times": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Acknowledge / resolve latency percentiles and escalation rate per bucket and group
+         * @description Requires permission `alert:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         */
+        get: operations["response_times"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/api-keys": {
         parameters: {
             query?: never;
@@ -787,6 +987,66 @@ export interface paths {
         patch: operations["update_cameras"];
         trace?: never;
     };
+    "/api/v1/cameras/{id}/live-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a browser live view: short-lived signed WebRTC/HLS/MJPEG URL proxied by the gateway, expiry and a snapshot fallback (audited)
+         * @description Requires permission `camera:live_view` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         */
+        post: operations["create_live_session"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cameras/{id}/live-sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End a live view session early (frees the DVR channel)
+         * @description Requires permission `camera:live_view` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         */
+        delete: operations["end_live_session"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cameras/{id}/playback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Signed playback URL (HLS or MP4) for a recorded time range (≤ 2 h; audited)
+         * @description Requires permission `clip:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         */
+        post: operations["create_playback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cameras/{id}/reconnect": {
         parameters: {
             query?: never;
@@ -801,6 +1061,26 @@ export interface paths {
          * @description Requires permission `camera:manage` at the target scope.
          */
         post: operations["reconnect_camera"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cameras/{id}/recordings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recorded segments, gaps and event markers of a camera for a time range (≤ 7 days)
+         * @description Requires permission `clip:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         */
+        get: operations["list_camera_recordings"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1700,6 +1980,26 @@ export interface paths {
         patch: operations["update_integrations"];
         trace?: never;
     };
+    "/api/v1/integrations/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a signed test delivery to a webhook / probe an ERP connector
+         * @description Requires permission `integration:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         */
+        post: operations["test_integration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/integrations/{id}/upload": {
         parameters: {
             query?: never;
@@ -1728,6 +2028,26 @@ export interface paths {
         put?: never;
         /** Reconcile ANPR vehicles against ERP / e-way bills */
         post: operations["reconcile_vehicles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dealer stock and technician parts: connectors, NVRs, cameras and their assignment
+         * @description Requires permission `dealer:read | survey:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         */
+        get: operations["list_inventory"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1843,6 +2163,26 @@ export interface paths {
         put?: never;
         /** Issue invoice (assigns number) */
         post: operations["issue_invoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invoices/{id}/payment-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Razorpay payment link for an issued invoice (allowed while read-only for non-payment)
+         * @description Requires permission `billing:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         */
+        post: operations["create_payment_link"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1999,7 +2339,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Update the caller's profile (name, language, timezone, WhatsApp opt-out)
+         * @description Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         */
+        patch: operations["update_me"];
         trace?: never;
     };
     "/api/v1/me/flags": {
@@ -2048,6 +2392,46 @@ export interface paths {
         /** Mark notification read */
         post: operations["read_notification"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's signed-in sessions and devices
+         * @description Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         */
+        get: operations["list_my_sessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/sessions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Sign out one of the caller's other sessions
+         * @description Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         */
+        delete: operations["revoke_my_session"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2707,6 +3091,46 @@ export interface paths {
         patch: operations["update_rule_definitions"];
         trace?: never;
     };
+    "/api/v1/rules/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dry-run a rule configuration on a stored clip or a camera time range (async job; nothing is alerted)
+         * @description Requires permission `rule:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         */
+        post: operations["create_rule_test"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rules/test/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rule test job: detections, would-fire timeline and verdicts
+         * @description Requires permission `rule:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         */
+        get: operations["get_rule_test"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/schedules": {
         parameters: {
             query?: never;
@@ -3069,9 +3493,33 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post?: never;
+        /**
+         * Enrol face photos of a consented staff member (multipart photos[] ≤ 5; needs an active face_attendance consent; encrypted by vision-worker)
+         * @description Requires permission `face_template:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         */
+        post: operations["enrol_face_templates"];
         /** Delete a staff member's face templates */
         delete: operations["delete_face_templates"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Customer-facing platform status: components, incidents and planned maintenance
+         * @description Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         */
+        get: operations["platform_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3143,6 +3591,26 @@ export interface paths {
          * @description Requires permission `billing:manage` at the target scope.
          */
         patch: operations["update_subscriptions"];
+        trace?: never;
+    };
+    "/api/v1/subscriptions/{id}/plan-change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview (dry_run) or request a plan change with GST proration; downgrades below usage need WatchMAN approval
+         * @description Requires permission `tenant:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         */
+        post: operations["change_plan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/support-ticket-comments": {
@@ -5391,6 +5859,145 @@ export interface operations {
             };
         };
     };
+    list_dlq: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422. */
+                "X-WM-Tenant-Id"?: string;
+                /** @description Support view-as token from POST /admin/impersonations (read-only; staff with platform:impersonate). */
+                "X-WM-View-As"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        at: string;
+                        subjects: {
+                            count: number;
+                            last_error?: string | null;
+                            /** Format: date-time */
+                            newest_at?: string | null;
+                            /** Format: date-time */
+                            oldest_at?: string | null;
+                            origin: string;
+                            samples: {
+                                attempts: number;
+                                error?: string | null;
+                                preview: string;
+                                /** Format: date-time */
+                                received_at: string;
+                                seq: number;
+                                /** Format: uuid */
+                                tenant_id?: string | null;
+                            }[];
+                            subject: string;
+                        }[];
+                        total: number;
+                    };
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (also returned for other tenants' resources) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited / locked out */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     replay_dlq: {
         parameters: {
             query?: never;
@@ -5931,6 +6538,299 @@ export interface operations {
             };
         };
     };
+    list_models: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422. */
+                "X-WM-Tenant-Id"?: string;
+                /** @description Support view-as token from POST /admin/impersonations (read-only; staff with platform:impersonate). */
+                "X-WM-View-As"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            canary_percent: number;
+                            /** Format: date-time */
+                            created_at: string;
+                            id: string;
+                            metrics: {
+                                eval_set?: string | null;
+                                false_alarm_rate?: number | null;
+                                precision?: number | null;
+                                recall?: number | null;
+                            };
+                            name: string;
+                            pinned: boolean;
+                            /** Format: date-time */
+                            promoted_at?: string | null;
+                            /** @enum {string} */
+                            stage: "shadow" | "canary" | "ga" | "retired";
+                            task: string;
+                            tenant_ids: string[];
+                            version: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (also returned for other tenants' resources) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited / locked out */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    rollout_model: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the original response for 24 h; 422 if reused with a different body. */
+                "Idempotency-Key"?: string;
+                /** @description Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422. */
+                "X-WM-Tenant-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    canary_percent?: number;
+                    reason: string;
+                    /** @enum {string} */
+                    stage: "shadow" | "canary" | "ga" | "rollback";
+                    tenant_ids?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        canary_percent: number;
+                        /** Format: date-time */
+                        created_at: string;
+                        id: string;
+                        metrics: {
+                            eval_set?: string | null;
+                            false_alarm_rate?: number | null;
+                            precision?: number | null;
+                            recall?: number | null;
+                        };
+                        name: string;
+                        pinned: boolean;
+                        /** Format: date-time */
+                        promoted_at?: string | null;
+                        /** @enum {string} */
+                        stage: "shadow" | "canary" | "ga" | "retired";
+                        task: string;
+                        tenant_ids: string[];
+                        version: string;
+                    };
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Tenant is read-only/paused for non-payment (P11) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (also returned for other tenants' resources) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited / locked out */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     admin_overview: {
         parameters: {
             query?: never;
@@ -6078,6 +6978,144 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    stream_fleet: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422. */
+                "X-WM-Tenant-Id"?: string;
+                /** @description Support view-as token from POST /admin/impersonations (read-only; staff with platform:impersonate). */
+                "X-WM-View-As"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        at: string;
+                        shards: {
+                            cameras: number;
+                            cameras_online: number;
+                            cpu_percent?: number | null;
+                            index: number;
+                            instance: string;
+                            /** Format: date-time */
+                            last_seen_at?: string | null;
+                            mem_mib?: number | null;
+                            spool_bytes?: number | null;
+                            /** @enum {string} */
+                            status: "ok" | "degraded" | "down";
+                            version?: string | null;
+                        }[];
+                        totals: {
+                            cameras: number;
+                            degraded: number;
+                            offline: number;
+                            online: number;
+                        };
+                    };
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (also returned for other tenants' resources) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited / locked out */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
+            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6336,6 +7374,148 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    whatsapp_templates: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422. */
+                "X-WM-Tenant-Id"?: string;
+                /** @description Support view-as token from POST /admin/impersonations (read-only; staff with platform:impersonate). */
+                "X-WM-View-As"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        at: string;
+                        phone_numbers: {
+                            display_last4: string;
+                            messaging_limit?: string | null;
+                            phone_number_id: string;
+                            /** @enum {string} */
+                            quality_rating: "GREEN" | "YELLOW" | "RED" | "UNKNOWN";
+                        }[];
+                        templates: {
+                            /** @enum {string} */
+                            category: "utility" | "marketing" | "authentication";
+                            delivered_rate?: number | null;
+                            failed_24h: number;
+                            language: string;
+                            last_rejection_reason?: string | null;
+                            name: string;
+                            /** @enum {string} */
+                            quality: "high" | "medium" | "low" | "unknown";
+                            read_rate?: number | null;
+                            sent_24h: number;
+                            /** @enum {string} */
+                            status: "approved" | "pending" | "rejected" | "paused" | "disabled";
+                            /** Format: date-time */
+                            updated_at?: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (also returned for other tenants' resources) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited / locked out */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
+            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8574,6 +9754,767 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    alert_heatmap: {
+        parameters: {
+            query?: {
+                camera_id?: string;
+                from?: string;
+                severity?: string;
+                site_id?: string;
+                tenant_id?: string;
+                to?: string;
+            };
+            header?: {
+                /** @description Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422. */
+                "X-WM-Tenant-Id"?: string;
+                /** @description Support view-as token from POST /admin/impersonations (read-only; staff with platform:impersonate). */
+                "X-WM-View-As"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        cells: {
+                            by_severity: {
+                                [key: string]: number;
+                            };
+                            count: number;
+                            hour: number;
+                            /** @description 0 = Monday (ISO), Asia/Kolkata */
+                            weekday: number;
+                        }[];
+                        /** Format: date-time */
+                        from: string;
+                        max: number;
+                        /** Format: uuid */
+                        tenant_id: string;
+                        timezone: string;
+                        /** Format: date-time */
+                        to: string;
+                    };
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (also returned for other tenants' resources) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited / locked out */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    alert_timeseries: {
+        parameters: {
+            query?: {
+                bucket?: string;
+                camera_id?: string;
+                from?: string;
+                group_by?: string;
+                severity?: string;
+                site_id?: string;
+                tenant_id?: string;
+                to?: string;
+            };
+            header?: {
+                /** @description Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422. */
+                "X-WM-Tenant-Id"?: string;
+                /** @description Support view-as token from POST /admin/impersonations (read-only; staff with platform:impersonate). */
+                "X-WM-View-As"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        bucket: "hour" | "day" | "week";
+                        buckets: {
+                            acknowledged: number;
+                            counts: {
+                                [key: string]: number;
+                            };
+                            false_alarms: number;
+                            median_ack_seconds?: number | null;
+                            /** Format: date-time */
+                            start: string;
+                            total: number;
+                        }[];
+                        /** Format: date-time */
+                        from: string;
+                        /** @enum {string} */
+                        group_by: "severity" | "rule" | "site" | "camera";
+                        groups: {
+                            key: string;
+                            label?: string | null;
+                        }[];
+                        /** Format: uuid */
+                        tenant_id: string;
+                        timezone: string;
+                        /** Format: date-time */
+                        to: string;
+                        totals: {
+                            acknowledged: number;
+                            counts: {
+                                [key: string]: number;
+                            };
+                            false_alarms: number;
+                            median_ack_seconds?: number | null;
+                            total: number;
+                        };
+                    };
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (also returned for other tenants' resources) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited / locked out */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    camera_uptime: {
+        parameters: {
+            query?: {
+                from?: string;
+                site_id?: string;
+                tenant_id?: string;
+                to?: string;
+            };
+            header?: {
+                /** @description Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422. */
+                "X-WM-Tenant-Id"?: string;
+                /** @description Support view-as token from POST /admin/impersonations (read-only; staff with platform:impersonate). */
+                "X-WM-View-As"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        cameras: {
+                            /** Format: uuid */
+                            camera_id: string;
+                            daily: {
+                                /** Format: date */
+                                date: string;
+                                uptime_pct: number | null;
+                            }[];
+                            name: string;
+                            offline_seconds: number;
+                            outages: number;
+                            /** Format: uuid */
+                            site_id: string;
+                            status: string;
+                            uptime_pct: number | null;
+                        }[];
+                        fleet_uptime_pct: number | null;
+                        /** Format: date-time */
+                        from: string;
+                        /** Format: uuid */
+                        tenant_id: string;
+                        timezone: string;
+                        /** Format: date-time */
+                        to: string;
+                    };
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (also returned for other tenants' resources) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited / locked out */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    footfall: {
+        parameters: {
+            query?: {
+                bucket?: string;
+                from?: string;
+                site_id?: string;
+                tenant_id?: string;
+                to?: string;
+            };
+            header?: {
+                /** @description Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422. */
+                "X-WM-Tenant-Id"?: string;
+                /** @description Support view-as token from POST /admin/impersonations (read-only; staff with platform:impersonate). */
+                "X-WM-View-As"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        bucket: "hour" | "day" | "week";
+                        buckets: {
+                            bills?: number | null;
+                            conversion_rate?: number | null;
+                            entries: number;
+                            exits: number;
+                            peak_occupancy?: number | null;
+                            /** Format: uuid */
+                            site_id?: string | null;
+                            /** Format: date-time */
+                            start: string;
+                        }[];
+                        /** Format: date-time */
+                        from: string;
+                        sites: {
+                            name: string;
+                            /** Format: uuid */
+                            site_id: string;
+                        }[];
+                        /** Format: uuid */
+                        tenant_id: string;
+                        timezone: string;
+                        /** Format: date-time */
+                        to: string;
+                        totals: {
+                            bills?: number | null;
+                            conversion_rate?: number | null;
+                            entries: number;
+                            exits: number;
+                            peak_hour?: number | null;
+                        };
+                    };
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (also returned for other tenants' resources) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited / locked out */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    response_times: {
+        parameters: {
+            query?: {
+                bucket?: string;
+                from?: string;
+                group_by?: string;
+                site_id?: string;
+                tenant_id?: string;
+                to?: string;
+            };
+            header?: {
+                /** @description Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422. */
+                "X-WM-Tenant-Id"?: string;
+                /** @description Support view-as token from POST /admin/impersonations (read-only; staff with platform:impersonate). */
+                "X-WM-View-As"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        bucket: "hour" | "day" | "week";
+                        buckets: {
+                            acknowledged: number;
+                            alerts: number;
+                            escalated: number;
+                            p50_ack_seconds?: number | null;
+                            p50_resolve_seconds?: number | null;
+                            p90_ack_seconds?: number | null;
+                            /** Format: date-time */
+                            start: string;
+                        }[];
+                        /** Format: date-time */
+                        from: string;
+                        /** @enum {string} */
+                        group_by: "severity" | "site" | "user";
+                        groups: {
+                            acknowledged: number;
+                            alerts: number;
+                            escalated: number;
+                            key: string;
+                            label?: string | null;
+                            p50_ack_seconds?: number | null;
+                            p50_resolve_seconds?: number | null;
+                            p90_ack_seconds?: number | null;
+                        }[];
+                        /** Format: uuid */
+                        tenant_id: string;
+                        timezone: string;
+                        /** Format: date-time */
+                        to: string;
+                        totals: {
+                            acknowledged: number;
+                            alerts: number;
+                            escalated: number;
+                            p50_ack_seconds?: number | null;
+                            p50_resolve_seconds?: number | null;
+                            p90_ack_seconds?: number | null;
+                        };
+                    };
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (also returned for other tenants' resources) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited / locked out */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
+            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11187,6 +13128,457 @@ export interface operations {
             };
         };
     };
+    create_live_session: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the original response for 24 h; 422 if reused with a different body. */
+                "Idempotency-Key"?: string;
+                /** @description Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422. */
+                "X-WM-Tenant-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    max_seconds?: number;
+                    /** @enum {string} */
+                    mode?: "auto" | "webrtc" | "hls" | "mjpeg";
+                    /** @enum {string} */
+                    quality?: "main" | "sub";
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        camera_id: string;
+                        /** Format: date-time */
+                        expires_at: string;
+                        fallback: {
+                            /** @enum {string|null} */
+                            reason?: "browser_unsupported" | "bandwidth" | "camera_offline" | "max_viewers" | null;
+                            refresh_seconds: number;
+                            snapshot_url: string | null;
+                        };
+                        ice_servers?: {
+                            credential?: string;
+                            urls: string[];
+                            username?: string;
+                        }[];
+                        max_seconds: number;
+                        /** @enum {string} */
+                        mode: "webrtc" | "hls" | "mjpeg" | "snapshot";
+                        /** @enum {string} */
+                        quality: "main" | "sub";
+                        /** Format: uuid */
+                        session_id: string;
+                        /** Format: date-time */
+                        started_at: string;
+                        ttl_seconds: number;
+                        /** @description Short-lived signed URL (WebRTC WHEP endpoint, HLS playlist or MJPEG stream) proxied by the gateway; never the DVR address */
+                        url: string;
+                        viewers?: number;
+                    };
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Tenant is read-only/paused for non-payment (P11) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (also returned for other tenants' resources) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited / locked out */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    end_live_session: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422. */
+                "X-WM-Tenant-Id"?: string;
+            };
+            path: {
+                id: string;
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Tenant is read-only/paused for non-payment (P11) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (also returned for other tenants' resources) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited / locked out */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_playback: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the original response for 24 h; 422 if reused with a different body. */
+                "Idempotency-Key"?: string;
+                /** @description Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422. */
+                "X-WM-Tenant-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    format?: "hls" | "mp4";
+                    /** Format: date-time */
+                    from: string;
+                    /** @enum {string} */
+                    quality?: "main" | "sub";
+                    /** Format: date-time */
+                    to: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        camera_id: string;
+                        coverage_ratio: number;
+                        /** Format: date-time */
+                        expires_at: string;
+                        /** @enum {string} */
+                        format: "hls" | "mp4";
+                        /** Format: date-time */
+                        from: string;
+                        gaps: {
+                            /** Format: date-time */
+                            end: string;
+                            /** @enum {string} */
+                            reason: "offline" | "no_recording" | "retention" | "unknown";
+                            /** Format: date-time */
+                            start: string;
+                        }[];
+                        /** Format: uuid */
+                        playback_id: string;
+                        /** Format: date-time */
+                        to: string;
+                        ttl_seconds: number;
+                        url: string;
+                    };
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Tenant is read-only/paused for non-payment (P11) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (also returned for other tenants' resources) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited / locked out */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     reconnect_camera: {
         parameters: {
             query?: never;
@@ -11293,6 +13685,163 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_camera_recordings: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: {
+                /** @description Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422. */
+                "X-WM-Tenant-Id"?: string;
+                /** @description Support view-as token from POST /admin/impersonations (read-only; staff with platform:impersonate). */
+                "X-WM-View-As"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        camera_id: string;
+                        /** Format: date-time */
+                        earliest_available_at?: string | null;
+                        events: {
+                            /** Format: uuid */
+                            alert_id?: string | null;
+                            /** Format: date-time */
+                            at: string;
+                            /** Format: uuid */
+                            id: string;
+                            rule_id: string;
+                            /** @enum {string} */
+                            severity: "info" | "low" | "medium" | "high" | "critical";
+                        }[];
+                        /** Format: date-time */
+                        from: string;
+                        gaps: {
+                            /** Format: date-time */
+                            end: string;
+                            /** @enum {string} */
+                            reason: "offline" | "no_recording" | "retention" | "unknown";
+                            /** Format: date-time */
+                            start: string;
+                        }[];
+                        retention_days: number;
+                        segments: {
+                            /** Format: date-time */
+                            end: string;
+                            /** @enum {string} */
+                            quality: "main" | "sub";
+                            /** Format: date-time */
+                            start: string;
+                        }[];
+                        /** Format: date-time */
+                        to: string;
+                    };
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (also returned for other tenants' resources) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited / locked out */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
+            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -19436,6 +21985,142 @@ export interface operations {
             };
         };
     };
+    test_integration: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the original response for 24 h; 422 if reused with a different body. */
+                "Idempotency-Key"?: string;
+                /** @description Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422. */
+                "X-WM-Tenant-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error?: string | null;
+                        /** Format: uuid */
+                        integration_id: string;
+                        latency_ms?: number | null;
+                        ok: boolean;
+                        request_id: string;
+                        status_code?: number | null;
+                        /** Format: date-time */
+                        tested_at: string;
+                    };
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Tenant is read-only/paused for non-payment (P11) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (also returned for other tenants' resources) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited / locked out */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     upload_integration_csv: {
         parameters: {
             query?: never;
@@ -19671,6 +22356,147 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_inventory: {
+        parameters: {
+            query?: {
+                dealer_id?: string;
+                kind?: string;
+                status?: string;
+            };
+            header?: {
+                /** @description Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422. */
+                "X-WM-Tenant-Id"?: string;
+                /** @description Support view-as token from POST /admin/impersonations (read-only; staff with platform:impersonate). */
+                "X-WM-View-As"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            dealer_id?: string | null;
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "connector" | "nvr" | "camera" | "poe_switch" | "cable" | "other";
+                            name: string;
+                            serial?: string | null;
+                            /** Format: uuid */
+                            site_id?: string | null;
+                            sku: string;
+                            /** @enum {string} */
+                            status: "in_stock" | "assigned" | "installed" | "rma";
+                            /** Format: uuid */
+                            technician_id?: string | null;
+                            /** Format: uuid */
+                            tenant_id?: string | null;
+                            /** Format: date-time */
+                            updated_at: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (also returned for other tenants' resources) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited / locked out */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
+            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -20523,6 +23349,142 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_payment_link: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the original response for 24 h; 422 if reused with a different body. */
+                "Idempotency-Key"?: string;
+                /** @description Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422. */
+                "X-WM-Tenant-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        amount_paise: number;
+                        /** Format: date-time */
+                        expires_at: string;
+                        /** Format: uuid */
+                        invoice_id: string;
+                        link_id: string;
+                        /** @enum {string} */
+                        provider: "razorpay";
+                        url: string;
+                    };
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Tenant is read-only/paused for non-payment (P11) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (also returned for other tenants' resources) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited / locked out */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
+            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -22002,6 +24964,208 @@ export interface operations {
             };
         };
     };
+    update_me: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Expected version (ETag) for optimistic concurrency; 412 on mismatch. */
+                "If-Match"?: string;
+                /** @description Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422. */
+                "X-WM-Tenant-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    display_name?: string;
+                    /** @enum {string} */
+                    locale?: "en" | "ta";
+                    timezone?: string;
+                    whatsapp_opted_out?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        api_key_id?: string;
+                        auth_method: string;
+                        /** Format: uuid */
+                        default_tenant_id?: string | null;
+                        display_name: string;
+                        grants: {
+                            dealer_id?: string;
+                            /** Format: date-time */
+                            expires_at?: string | null;
+                            permissions: string[];
+                            role: string;
+                            scope_type: string;
+                            site_id?: string;
+                            tenant_id?: string;
+                        }[];
+                        /** Format: uuid */
+                        impersonated_by?: string | null;
+                        is_platform_staff?: boolean;
+                        /** @enum {string} */
+                        locale: "en" | "ta";
+                        mfa_verified?: boolean;
+                        permissions: string[];
+                        phone_last4?: string;
+                        profile?: {
+                            email?: string | null;
+                            full_name?: string | null;
+                            locale?: string | null;
+                            mfa_required?: boolean | null;
+                            phone_e164?: string | null;
+                            timezone?: string | null;
+                            whatsapp_opted_out?: boolean;
+                        };
+                        read_only?: boolean;
+                        roles: string[];
+                        sites: {
+                            name: string;
+                            /** Format: uuid */
+                            site_id: string;
+                            /** Format: uuid */
+                            tenant_id: string;
+                            timezone: string;
+                        }[];
+                        /** Format: uuid */
+                        tenant_id?: string | null;
+                        tenants: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            permissions: string[];
+                            roles: string[];
+                            slug?: string | null;
+                            status?: string;
+                            /** Format: uuid */
+                            tenant_id: string;
+                            vertical: string;
+                        }[];
+                        user_id: string;
+                        verticals: string[];
+                    };
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Tenant is read-only/paused for non-payment (P11) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (also returned for other tenants' resources) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Version mismatch (If-Match) */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited / locked out */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_my_flags: {
         parameters: {
             query?: {
@@ -22344,6 +25508,258 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_my_sessions: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422. */
+                "X-WM-Tenant-Id"?: string;
+                /** @description Support view-as token from POST /admin/impersonations (read-only; staff with platform:impersonate). */
+                "X-WM-View-As"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** @enum {string} */
+                            aal: "aal1" | "aal2";
+                            city?: string | null;
+                            /** Format: date-time */
+                            created_at: string;
+                            current: boolean;
+                            device?: string | null;
+                            id: string;
+                            ip_masked?: string | null;
+                            /** Format: date-time */
+                            last_seen_at: string;
+                            user_agent?: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (also returned for other tenants' resources) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited / locked out */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    revoke_my_session: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422. */
+                "X-WM-Tenant-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Tenant is read-only/paused for non-payment (P11) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (also returned for other tenants' resources) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited / locked out */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
+            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -28940,6 +32356,331 @@ export interface operations {
             };
         };
     };
+    create_rule_test: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the original response for 24 h; 422 if reused with a different body. */
+                "Idempotency-Key"?: string;
+                /** @description Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422. */
+                "X-WM-Tenant-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    camera_id?: string;
+                    /** Format: uuid */
+                    clip_id?: string;
+                    /** Format: date-time */
+                    from?: string;
+                    rule_id: string;
+                    /** @description Rule parameters to test (same shape as rule_configs.thresholds) */
+                    thresholds?: Record<string, never>;
+                    /** Format: date-time */
+                    to?: string;
+                    zone_ids?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        created_at: string;
+                        estimated_seconds?: number;
+                        /** Format: uuid */
+                        job_id: string;
+                        rule_id: string;
+                        /** @enum {string} */
+                        status: "queued" | "running" | "succeeded" | "failed";
+                    };
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Tenant is read-only/paused for non-payment (P11) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (also returned for other tenants' resources) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited / locked out */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_rule_test: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422. */
+                "X-WM-Tenant-Id"?: string;
+                /** @description Support view-as token from POST /admin/impersonations (read-only; staff with platform:impersonate). */
+                "X-WM-View-As"?: string;
+            };
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        created_at: string;
+                        detections: {
+                            /** Format: date-time */
+                            at?: string | null;
+                            bbox: number[];
+                            class: string;
+                            offset_s: number;
+                            score: number;
+                            track_id?: string;
+                            zone_ids?: string[];
+                        }[];
+                        error?: string | null;
+                        /** Format: date-time */
+                        finished_at?: string | null;
+                        /** Format: uuid */
+                        job_id: string;
+                        progress: number;
+                        rule_id: string;
+                        source: {
+                            /** Format: uuid */
+                            camera_id?: string | null;
+                            /** Format: uuid */
+                            clip_id?: string | null;
+                            duration_s?: number | null;
+                            /** Format: date-time */
+                            from?: string | null;
+                            /** Format: date-time */
+                            to?: string | null;
+                        };
+                        /** Format: date-time */
+                        started_at?: string | null;
+                        /** @enum {string} */
+                        status: "queued" | "running" | "succeeded" | "failed";
+                        summary: {
+                            detections: number;
+                            suppressed: number;
+                            would_fire: number;
+                        };
+                        timeline: {
+                            offset_s: number;
+                            reason?: string;
+                            threshold?: number | null;
+                            value?: number | null;
+                            would_fire: boolean;
+                        }[];
+                        verdicts: {
+                            offset_s: number;
+                            /** @enum {string} */
+                            outcome: "would_fire" | "suppressed_cooldown" | "suppressed_schedule" | "below_threshold" | "rejected_by_verifier";
+                            /** @enum {string} */
+                            severity: "info" | "low" | "medium" | "high" | "critical";
+                            title: {
+                                en: string;
+                                ta?: string;
+                            };
+                        }[];
+                    };
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (also returned for other tenants' resources) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited / locked out */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_schedules: {
         parameters: {
             query?: {
@@ -32506,6 +36247,151 @@ export interface operations {
             };
         };
     };
+    enrol_face_templates: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the original response for 24 h; 422 if reused with a different body. */
+                "Idempotency-Key"?: string;
+                /** @description Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422. */
+                "X-WM-Tenant-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    photos: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        accepted: number;
+                        /** Format: uuid */
+                        job_id: string;
+                        rejected: {
+                            index: number;
+                            /** @enum {string} */
+                            reason: "no_face" | "multiple_faces" | "low_quality" | "too_large" | "unsupported_type";
+                        }[];
+                        /** Format: uuid */
+                        staff_id: string;
+                        /** @enum {string} */
+                        status: "queued" | "enrolled" | "failed";
+                    };
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Tenant is read-only/paused for non-payment (P11) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (also returned for other tenants' resources) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited / locked out */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     delete_face_templates: {
         parameters: {
             query?: never;
@@ -32605,6 +36491,170 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    platform_status: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422. */
+                "X-WM-Tenant-Id"?: string;
+                /** @description Support view-as token from POST /admin/impersonations (read-only; staff with platform:impersonate). */
+                "X-WM-View-As"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        components: {
+                            key: string;
+                            name: {
+                                en: string;
+                                ta?: string;
+                            };
+                            /** @enum {string} */
+                            status: "operational" | "degraded" | "partial_outage" | "major_outage" | "maintenance";
+                        }[];
+                        incidents: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            impact: "operational" | "degraded" | "partial_outage" | "major_outage" | "maintenance";
+                            /** Format: date-time */
+                            resolved_at?: string | null;
+                            /** Format: date-time */
+                            started_at: string;
+                            /** @enum {string} */
+                            status: "investigating" | "identified" | "monitoring" | "resolved";
+                            title: {
+                                en: string;
+                                ta?: string;
+                            };
+                            updates: {
+                                /** Format: date-time */
+                                at: string;
+                                body: {
+                                    en: string;
+                                    ta?: string;
+                                };
+                            }[];
+                        }[];
+                        maintenance: {
+                            /** Format: date-time */
+                            ends_at: string;
+                            /** Format: uuid */
+                            id: string;
+                            reason: string;
+                            /** @enum {string} */
+                            scope: "platform" | "tenant" | "site";
+                            /** Format: date-time */
+                            starts_at: string;
+                        }[];
+                        /** @enum {string} */
+                        status: "operational" | "degraded" | "partial_outage" | "major_outage" | "maintenance";
+                        /** Format: date-time */
+                        updated_at: string;
+                    };
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (also returned for other tenants' resources) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited / locked out */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
+            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -33215,6 +37265,161 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    change_plan: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the original response for 24 h; 422 if reused with a different body. */
+                "Idempotency-Key"?: string;
+                /** @description Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422. */
+                "X-WM-Tenant-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    dry_run?: boolean;
+                    /** @enum {string} */
+                    effective?: "now" | "next_cycle";
+                    /** Format: uuid */
+                    plan_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        current_plan_id: string;
+                        /** @enum {string} */
+                        effective: "now" | "next_cycle";
+                        /** Format: date-time */
+                        effective_at: string;
+                        gst_paise: number;
+                        new_monthly_paise: number;
+                        /** Format: uuid */
+                        plan_id: string;
+                        proration_paise: number;
+                        requires_approval: boolean;
+                        /** @enum {string} */
+                        status: "preview" | "requested" | "applied";
+                        /** Format: uuid */
+                        subscription_id: string;
+                        /** Format: uuid */
+                        ticket_id?: string | null;
+                    };
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Tenant is read-only/paused for non-payment (P11) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (also returned for other tenants' resources) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited / locked out */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
+            501: {
                 headers: {
                     [name: string]: unknown;
                 };

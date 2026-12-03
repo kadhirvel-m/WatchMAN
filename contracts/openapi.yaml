@@ -4705,6 +4705,167 @@ paths:
       tags:
         - admin
       x-permission: ai_config:manage (platform)
+  /api/v1/admin/dlq:
+    get:
+      description: 'Requires permission `platform:ops` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      operationId: list_dlq
+      parameters:
+        - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
+          in: header
+          name: X-WM-Tenant-Id
+          required: false
+          schema:
+            format: uuid
+            type: string
+        - description: Support view-as token from POST /admin/impersonations (read-only; staff with platform:impersonate).
+          in: header
+          name: X-WM-View-As
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  at:
+                    format: date-time
+                    type: string
+                  subjects:
+                    items:
+                      additionalProperties: false
+                      properties:
+                        count:
+                          type: integer
+                        last_error:
+                          type:
+                            - string
+                            - "null"
+                        newest_at:
+                          format: date-time
+                          type:
+                            - string
+                            - "null"
+                        oldest_at:
+                          format: date-time
+                          type:
+                            - string
+                            - "null"
+                        origin:
+                          type: string
+                        samples:
+                          items:
+                            additionalProperties: false
+                            properties:
+                              attempts:
+                                type: integer
+                              error:
+                                type:
+                                  - string
+                                  - "null"
+                              preview:
+                                type: string
+                              received_at:
+                                format: date-time
+                                type: string
+                              seq:
+                                type: integer
+                              tenant_id:
+                                format: uuid
+                                type:
+                                  - string
+                                  - "null"
+                            required:
+                              - seq
+                              - received_at
+                              - attempts
+                              - preview
+                            type: object
+                          type: array
+                        subject:
+                          type: string
+                      required:
+                        - subject
+                        - origin
+                        - count
+                        - samples
+                      type: object
+                    type: array
+                  total:
+                    type: integer
+                required:
+                  - at
+                  - total
+                  - subjects
+                type: object
+          description: Success
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Unauthenticated
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not found (also returned for other tenants' resources)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Payload too large
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Validation failed
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Rate limited / locked out
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Internal error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Dependency unavailable
+      summary: Dead-letter queue subjects, counts and redacted samples
+      tags:
+        - admin
+      x-implementation: stub
+      x-permission: platform:ops
   /api/v1/admin/dlq/replay:
     post:
       description: Requires permission `platform:ops` at the target scope.
@@ -5259,6 +5420,370 @@ paths:
       tags:
         - admin
       x-permission: platform:impersonate
+  /api/v1/admin/models:
+    get:
+      description: 'Requires permission `platform:ops` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      operationId: list_models
+      parameters:
+        - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
+          in: header
+          name: X-WM-Tenant-Id
+          required: false
+          schema:
+            format: uuid
+            type: string
+        - description: Support view-as token from POST /admin/impersonations (read-only; staff with platform:impersonate).
+          in: header
+          name: X-WM-View-As
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  items:
+                    items:
+                      additionalProperties: false
+                      properties:
+                        canary_percent:
+                          type: integer
+                        created_at:
+                          format: date-time
+                          type: string
+                        id:
+                          type: string
+                        metrics:
+                          additionalProperties: false
+                          properties:
+                            eval_set:
+                              type:
+                                - string
+                                - "null"
+                            false_alarm_rate:
+                              type:
+                                - number
+                                - "null"
+                            precision:
+                              type:
+                                - number
+                                - "null"
+                            recall:
+                              type:
+                                - number
+                                - "null"
+                          type: object
+                        name:
+                          type: string
+                        pinned:
+                          type: boolean
+                        promoted_at:
+                          format: date-time
+                          type:
+                            - string
+                            - "null"
+                        stage:
+                          enum:
+                            - shadow
+                            - canary
+                            - ga
+                            - retired
+                          type: string
+                        task:
+                          type: string
+                        tenant_ids:
+                          items:
+                            format: uuid
+                            type: string
+                          type: array
+                        version:
+                          type: string
+                      required:
+                        - id
+                        - task
+                        - name
+                        - version
+                        - stage
+                        - canary_percent
+                        - tenant_ids
+                        - pinned
+                        - created_at
+                        - metrics
+                      type: object
+                    type: array
+                required:
+                  - items
+                type: object
+          description: Success
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Unauthenticated
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not found (also returned for other tenants' resources)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Payload too large
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Validation failed
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Rate limited / locked out
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Internal error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Dependency unavailable
+      summary: 'Vision model registry: versions, stages, canary cohorts and eval metrics'
+      tags:
+        - admin
+      x-implementation: stub
+      x-permission: platform:ops
+  /api/v1/admin/models/{id}/rollout:
+    post:
+      description: 'Requires permission `platform:ops` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      operationId: rollout_model
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
+          in: header
+          name: X-WM-Tenant-Id
+          required: false
+          schema:
+            format: uuid
+            type: string
+        - description: Replays the original response for 24 h; 422 if reused with a different body.
+          in: header
+          name: Idempotency-Key
+          required: false
+          schema:
+            maxLength: 255
+            minLength: 8
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              additionalProperties: false
+              properties:
+                canary_percent:
+                  maximum: 100
+                  minimum: 0
+                  type: integer
+                reason:
+                  maxLength: 500
+                  minLength: 3
+                  type: string
+                stage:
+                  enum:
+                    - shadow
+                    - canary
+                    - ga
+                    - rollback
+                  type: string
+                tenant_ids:
+                  items:
+                    format: uuid
+                    pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+                    type: string
+                  maxItems: 200
+                  type: array
+              required:
+                - reason
+                - stage
+              type: object
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  canary_percent:
+                    type: integer
+                  created_at:
+                    format: date-time
+                    type: string
+                  id:
+                    type: string
+                  metrics:
+                    additionalProperties: false
+                    properties:
+                      eval_set:
+                        type:
+                          - string
+                          - "null"
+                      false_alarm_rate:
+                        type:
+                          - number
+                          - "null"
+                      precision:
+                        type:
+                          - number
+                          - "null"
+                      recall:
+                        type:
+                          - number
+                          - "null"
+                    type: object
+                  name:
+                    type: string
+                  pinned:
+                    type: boolean
+                  promoted_at:
+                    format: date-time
+                    type:
+                      - string
+                      - "null"
+                  stage:
+                    enum:
+                      - shadow
+                      - canary
+                      - ga
+                      - retired
+                    type: string
+                  task:
+                    type: string
+                  tenant_ids:
+                    items:
+                      format: uuid
+                      type: string
+                    type: array
+                  version:
+                    type: string
+                required:
+                  - id
+                  - task
+                  - name
+                  - version
+                  - stage
+                  - canary_percent
+                  - tenant_ids
+                  - pinned
+                  - created_at
+                  - metrics
+                type: object
+          description: Success
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Unauthenticated
+        "402":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Tenant is read-only/paused for non-payment (P11)
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not found (also returned for other tenants' resources)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Payload too large
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Validation failed
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Rate limited / locked out
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Internal error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Dependency unavailable
+      summary: Move a model version to shadow / canary (percent or tenant cohort) / GA, or roll back (audited)
+      tags:
+        - admin
+      x-implementation: stub
+      x-permission: platform:ops
   /api/v1/admin/overview:
     get:
       description: Requires permission `platform:ops` at the target scope.
@@ -5463,6 +5988,169 @@ paths:
       summary: WatchMAN ops overview (platform:ops)
       tags:
         - admin
+      x-permission: platform:ops
+  /api/v1/admin/stream-fleet:
+    get:
+      description: 'Requires permission `platform:ops` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      operationId: stream_fleet
+      parameters:
+        - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
+          in: header
+          name: X-WM-Tenant-Id
+          required: false
+          schema:
+            format: uuid
+            type: string
+        - description: Support view-as token from POST /admin/impersonations (read-only; staff with platform:impersonate).
+          in: header
+          name: X-WM-View-As
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  at:
+                    format: date-time
+                    type: string
+                  shards:
+                    items:
+                      additionalProperties: false
+                      properties:
+                        cameras:
+                          type: integer
+                        cameras_online:
+                          type: integer
+                        cpu_percent:
+                          type:
+                            - number
+                            - "null"
+                        index:
+                          type: integer
+                        instance:
+                          type: string
+                        last_seen_at:
+                          format: date-time
+                          type:
+                            - string
+                            - "null"
+                        mem_mib:
+                          type:
+                            - integer
+                            - "null"
+                        spool_bytes:
+                          type:
+                            - integer
+                            - "null"
+                        status:
+                          enum:
+                            - ok
+                            - degraded
+                            - down
+                          type: string
+                        version:
+                          type:
+                            - string
+                            - "null"
+                      required:
+                        - index
+                        - instance
+                        - status
+                        - cameras
+                        - cameras_online
+                      type: object
+                    type: array
+                  totals:
+                    additionalProperties: false
+                    properties:
+                      cameras:
+                        type: integer
+                      degraded:
+                        type: integer
+                      offline:
+                        type: integer
+                      online:
+                        type: integer
+                    required:
+                      - cameras
+                      - online
+                      - degraded
+                      - offline
+                    type: object
+                required:
+                  - at
+                  - shards
+                  - totals
+                type: object
+          description: Success
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Unauthenticated
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not found (also returned for other tenants' resources)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Payload too large
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Validation failed
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Rate limited / locked out
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Internal error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Dependency unavailable
+      summary: 'stream-gateway shards: cameras, health, spool'
+      tags:
+        - admin
+      x-implementation: stub
       x-permission: platform:ops
   /api/v1/admin/sweeps/billing:
     post:
@@ -5754,6 +6442,190 @@ paths:
       summary: GPU utilisation / memory (DCGM), NATS consumer backlog and DLQ size from Prometheus (platform:ops)
       tags:
         - admin
+      x-permission: platform:ops
+  /api/v1/admin/whatsapp/templates:
+    get:
+      description: 'Requires permission `platform:ops` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      operationId: whatsapp_templates
+      parameters:
+        - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
+          in: header
+          name: X-WM-Tenant-Id
+          required: false
+          schema:
+            format: uuid
+            type: string
+        - description: Support view-as token from POST /admin/impersonations (read-only; staff with platform:impersonate).
+          in: header
+          name: X-WM-View-As
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  at:
+                    format: date-time
+                    type: string
+                  phone_numbers:
+                    items:
+                      additionalProperties: false
+                      properties:
+                        display_last4:
+                          type: string
+                        messaging_limit:
+                          type:
+                            - string
+                            - "null"
+                        phone_number_id:
+                          type: string
+                        quality_rating:
+                          enum:
+                            - GREEN
+                            - YELLOW
+                            - RED
+                            - UNKNOWN
+                          type: string
+                      required:
+                        - phone_number_id
+                        - display_last4
+                        - quality_rating
+                      type: object
+                    type: array
+                  templates:
+                    items:
+                      additionalProperties: false
+                      properties:
+                        category:
+                          enum:
+                            - utility
+                            - marketing
+                            - authentication
+                          type: string
+                        delivered_rate:
+                          type:
+                            - number
+                            - "null"
+                        failed_24h:
+                          type: integer
+                        language:
+                          type: string
+                        last_rejection_reason:
+                          type:
+                            - string
+                            - "null"
+                        name:
+                          type: string
+                        quality:
+                          enum:
+                            - high
+                            - medium
+                            - low
+                            - unknown
+                          type: string
+                        read_rate:
+                          type:
+                            - number
+                            - "null"
+                        sent_24h:
+                          type: integer
+                        status:
+                          enum:
+                            - approved
+                            - pending
+                            - rejected
+                            - paused
+                            - disabled
+                          type: string
+                        updated_at:
+                          format: date-time
+                          type:
+                            - string
+                            - "null"
+                      required:
+                        - name
+                        - language
+                        - category
+                        - status
+                        - quality
+                        - sent_24h
+                        - failed_24h
+                      type: object
+                    type: array
+                required:
+                  - at
+                  - phone_numbers
+                  - templates
+                type: object
+          description: Success
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Unauthenticated
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not found (also returned for other tenants' resources)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Payload too large
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Validation failed
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Rate limited / locked out
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Internal error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Dependency unavailable
+      summary: WhatsApp Business phone quality and template approval / delivery health
+      tags:
+        - admin
+      x-implementation: stub
       x-permission: platform:ops
   /api/v1/ai-provider-configs:
     get:
@@ -7860,6 +8732,1051 @@ paths:
       tags:
         - alerts
       x-permission: alert:read + event:read
+  /api/v1/analytics/alerts/heatmap:
+    get:
+      description: 'Requires permission `alert:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      operationId: alert_heatmap
+      parameters:
+        - in: query
+          name: camera_id
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: from
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: severity
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: site_id
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: tenant_id
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: to
+          required: false
+          schema:
+            type: string
+        - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
+          in: header
+          name: X-WM-Tenant-Id
+          required: false
+          schema:
+            format: uuid
+            type: string
+        - description: Support view-as token from POST /admin/impersonations (read-only; staff with platform:impersonate).
+          in: header
+          name: X-WM-View-As
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  cells:
+                    items:
+                      additionalProperties: false
+                      properties:
+                        by_severity:
+                          additionalProperties:
+                            type: integer
+                          type: object
+                        count:
+                          type: integer
+                        hour:
+                          maximum: 23
+                          minimum: 0
+                          type: integer
+                        weekday:
+                          description: 0 = Monday (ISO), Asia/Kolkata
+                          maximum: 6
+                          minimum: 0
+                          type: integer
+                      required:
+                        - weekday
+                        - hour
+                        - count
+                        - by_severity
+                      type: object
+                    type: array
+                  from:
+                    format: date-time
+                    type: string
+                  max:
+                    type: integer
+                  tenant_id:
+                    format: uuid
+                    type: string
+                  timezone:
+                    type: string
+                  to:
+                    format: date-time
+                    type: string
+                required:
+                  - tenant_id
+                  - from
+                  - to
+                  - timezone
+                  - max
+                  - cells
+                type: object
+          description: Success
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Unauthenticated
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not found (also returned for other tenants' resources)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Payload too large
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Validation failed
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Rate limited / locked out
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Internal error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Dependency unavailable
+      summary: Alert counts by weekday × hour (IST)
+      tags:
+        - analytics
+      x-implementation: stub
+      x-permission: alert:read
+  /api/v1/analytics/alerts/timeseries:
+    get:
+      description: 'Requires permission `alert:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      operationId: alert_timeseries
+      parameters:
+        - in: query
+          name: bucket
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: camera_id
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: from
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: group_by
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: severity
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: site_id
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: tenant_id
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: to
+          required: false
+          schema:
+            type: string
+        - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
+          in: header
+          name: X-WM-Tenant-Id
+          required: false
+          schema:
+            format: uuid
+            type: string
+        - description: Support view-as token from POST /admin/impersonations (read-only; staff with platform:impersonate).
+          in: header
+          name: X-WM-View-As
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  bucket:
+                    enum:
+                      - hour
+                      - day
+                      - week
+                    type: string
+                  buckets:
+                    items:
+                      additionalProperties: false
+                      properties:
+                        acknowledged:
+                          type: integer
+                        counts:
+                          additionalProperties:
+                            type: integer
+                          type: object
+                        false_alarms:
+                          type: integer
+                        median_ack_seconds:
+                          type:
+                            - number
+                            - "null"
+                        start:
+                          format: date-time
+                          type: string
+                        total:
+                          type: integer
+                      required:
+                        - start
+                        - total
+                        - counts
+                        - false_alarms
+                        - acknowledged
+                      type: object
+                    type: array
+                  from:
+                    format: date-time
+                    type: string
+                  group_by:
+                    enum:
+                      - severity
+                      - rule
+                      - site
+                      - camera
+                    type: string
+                  groups:
+                    items:
+                      additionalProperties: false
+                      properties:
+                        key:
+                          type: string
+                        label:
+                          type:
+                            - string
+                            - "null"
+                      required:
+                        - key
+                      type: object
+                    type: array
+                  tenant_id:
+                    format: uuid
+                    type: string
+                  timezone:
+                    type: string
+                  to:
+                    format: date-time
+                    type: string
+                  totals:
+                    additionalProperties: false
+                    properties:
+                      acknowledged:
+                        type: integer
+                      counts:
+                        additionalProperties:
+                          type: integer
+                        type: object
+                      false_alarms:
+                        type: integer
+                      median_ack_seconds:
+                        type:
+                          - number
+                          - "null"
+                      total:
+                        type: integer
+                    required:
+                      - total
+                      - counts
+                      - false_alarms
+                      - acknowledged
+                    type: object
+                required:
+                  - tenant_id
+                  - from
+                  - to
+                  - timezone
+                  - bucket
+                  - group_by
+                  - groups
+                  - buckets
+                  - totals
+                type: object
+          description: Success
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Unauthenticated
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not found (also returned for other tenants' resources)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Payload too large
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Validation failed
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Rate limited / locked out
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Internal error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Dependency unavailable
+      summary: Alert counts per time bucket grouped by severity, rule, site or camera, with false-alarm and acknowledgement stats
+      tags:
+        - analytics
+      x-implementation: stub
+      x-permission: alert:read
+  /api/v1/analytics/cameras/uptime:
+    get:
+      description: 'Requires permission `camera:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      operationId: camera_uptime
+      parameters:
+        - in: query
+          name: from
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: site_id
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: tenant_id
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: to
+          required: false
+          schema:
+            type: string
+        - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
+          in: header
+          name: X-WM-Tenant-Id
+          required: false
+          schema:
+            format: uuid
+            type: string
+        - description: Support view-as token from POST /admin/impersonations (read-only; staff with platform:impersonate).
+          in: header
+          name: X-WM-View-As
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  cameras:
+                    items:
+                      additionalProperties: false
+                      properties:
+                        camera_id:
+                          format: uuid
+                          type: string
+                        daily:
+                          items:
+                            additionalProperties: false
+                            properties:
+                              date:
+                                format: date
+                                type: string
+                              uptime_pct:
+                                type:
+                                  - number
+                                  - "null"
+                            required:
+                              - date
+                              - uptime_pct
+                            type: object
+                          type: array
+                        name:
+                          type: string
+                        offline_seconds:
+                          type: integer
+                        outages:
+                          type: integer
+                        site_id:
+                          format: uuid
+                          type: string
+                        status:
+                          type: string
+                        uptime_pct:
+                          type:
+                            - number
+                            - "null"
+                      required:
+                        - camera_id
+                        - site_id
+                        - name
+                        - status
+                        - uptime_pct
+                        - offline_seconds
+                        - outages
+                        - daily
+                      type: object
+                    type: array
+                  fleet_uptime_pct:
+                    type:
+                      - number
+                      - "null"
+                  from:
+                    format: date-time
+                    type: string
+                  tenant_id:
+                    format: uuid
+                    type: string
+                  timezone:
+                    type: string
+                  to:
+                    format: date-time
+                    type: string
+                required:
+                  - tenant_id
+                  - from
+                  - to
+                  - timezone
+                  - fleet_uptime_pct
+                  - cameras
+                type: object
+          description: Success
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Unauthenticated
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not found (also returned for other tenants' resources)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Payload too large
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Validation failed
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Rate limited / locked out
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Internal error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Dependency unavailable
+      summary: Per-camera uptime %, outages and daily uptime from camera_health
+      tags:
+        - analytics
+      x-implementation: stub
+      x-permission: camera:read
+  /api/v1/analytics/footfall:
+    get:
+      description: 'Requires permission `report:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      operationId: footfall
+      parameters:
+        - in: query
+          name: bucket
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: from
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: site_id
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: tenant_id
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: to
+          required: false
+          schema:
+            type: string
+        - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
+          in: header
+          name: X-WM-Tenant-Id
+          required: false
+          schema:
+            format: uuid
+            type: string
+        - description: Support view-as token from POST /admin/impersonations (read-only; staff with platform:impersonate).
+          in: header
+          name: X-WM-View-As
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  bucket:
+                    enum:
+                      - hour
+                      - day
+                      - week
+                    type: string
+                  buckets:
+                    items:
+                      additionalProperties: false
+                      properties:
+                        bills:
+                          type:
+                            - integer
+                            - "null"
+                        conversion_rate:
+                          type:
+                            - number
+                            - "null"
+                        entries:
+                          type: integer
+                        exits:
+                          type: integer
+                        peak_occupancy:
+                          type:
+                            - integer
+                            - "null"
+                        site_id:
+                          format: uuid
+                          type:
+                            - string
+                            - "null"
+                        start:
+                          format: date-time
+                          type: string
+                      required:
+                        - start
+                        - entries
+                        - exits
+                      type: object
+                    type: array
+                  from:
+                    format: date-time
+                    type: string
+                  sites:
+                    items:
+                      additionalProperties: false
+                      properties:
+                        name:
+                          type: string
+                        site_id:
+                          format: uuid
+                          type: string
+                      required:
+                        - site_id
+                        - name
+                      type: object
+                    type: array
+                  tenant_id:
+                    format: uuid
+                    type: string
+                  timezone:
+                    type: string
+                  to:
+                    format: date-time
+                    type: string
+                  totals:
+                    additionalProperties: false
+                    properties:
+                      bills:
+                        type:
+                          - integer
+                          - "null"
+                      conversion_rate:
+                        type:
+                          - number
+                          - "null"
+                      entries:
+                        type: integer
+                      exits:
+                        type: integer
+                      peak_hour:
+                        type:
+                          - integer
+                          - "null"
+                    required:
+                      - entries
+                      - exits
+                    type: object
+                required:
+                  - tenant_id
+                  - from
+                  - to
+                  - timezone
+                  - bucket
+                  - sites
+                  - buckets
+                  - totals
+                type: object
+          description: Success
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Unauthenticated
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not found (also returned for other tenants' resources)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Payload too large
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Validation failed
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Rate limited / locked out
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Internal error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Dependency unavailable
+      summary: Visitor entries/exits per bucket and site, joined with ERP bills for conversion
+      tags:
+        - analytics
+      x-implementation: stub
+      x-permission: report:read
+  /api/v1/analytics/response-times:
+    get:
+      description: 'Requires permission `alert:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      operationId: response_times
+      parameters:
+        - in: query
+          name: bucket
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: from
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: group_by
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: site_id
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: tenant_id
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: to
+          required: false
+          schema:
+            type: string
+        - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
+          in: header
+          name: X-WM-Tenant-Id
+          required: false
+          schema:
+            format: uuid
+            type: string
+        - description: Support view-as token from POST /admin/impersonations (read-only; staff with platform:impersonate).
+          in: header
+          name: X-WM-View-As
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  bucket:
+                    enum:
+                      - hour
+                      - day
+                      - week
+                    type: string
+                  buckets:
+                    items:
+                      additionalProperties: false
+                      properties:
+                        acknowledged:
+                          type: integer
+                        alerts:
+                          type: integer
+                        escalated:
+                          type: integer
+                        p50_ack_seconds:
+                          type:
+                            - number
+                            - "null"
+                        p50_resolve_seconds:
+                          type:
+                            - number
+                            - "null"
+                        p90_ack_seconds:
+                          type:
+                            - number
+                            - "null"
+                        start:
+                          format: date-time
+                          type: string
+                      required:
+                        - start
+                        - alerts
+                        - acknowledged
+                        - escalated
+                      type: object
+                    type: array
+                  from:
+                    format: date-time
+                    type: string
+                  group_by:
+                    enum:
+                      - severity
+                      - site
+                      - user
+                    type: string
+                  groups:
+                    items:
+                      additionalProperties: false
+                      properties:
+                        acknowledged:
+                          type: integer
+                        alerts:
+                          type: integer
+                        escalated:
+                          type: integer
+                        key:
+                          type: string
+                        label:
+                          type:
+                            - string
+                            - "null"
+                        p50_ack_seconds:
+                          type:
+                            - number
+                            - "null"
+                        p50_resolve_seconds:
+                          type:
+                            - number
+                            - "null"
+                        p90_ack_seconds:
+                          type:
+                            - number
+                            - "null"
+                      required:
+                        - key
+                        - alerts
+                        - acknowledged
+                        - escalated
+                      type: object
+                    type: array
+                  tenant_id:
+                    format: uuid
+                    type: string
+                  timezone:
+                    type: string
+                  to:
+                    format: date-time
+                    type: string
+                  totals:
+                    additionalProperties: false
+                    properties:
+                      acknowledged:
+                        type: integer
+                      alerts:
+                        type: integer
+                      escalated:
+                        type: integer
+                      p50_ack_seconds:
+                        type:
+                          - number
+                          - "null"
+                      p50_resolve_seconds:
+                        type:
+                          - number
+                          - "null"
+                      p90_ack_seconds:
+                        type:
+                          - number
+                          - "null"
+                    required:
+                      - alerts
+                      - acknowledged
+                      - escalated
+                    type: object
+                required:
+                  - tenant_id
+                  - from
+                  - to
+                  - timezone
+                  - bucket
+                  - group_by
+                  - buckets
+                  - groups
+                  - totals
+                type: object
+          description: Success
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Unauthenticated
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not found (also returned for other tenants' resources)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Payload too large
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Validation failed
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Rate limited / locked out
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Internal error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Dependency unavailable
+      summary: Acknowledge / resolve latency percentiles and escalation rate per bucket and group
+      tags:
+        - analytics
+      x-implementation: stub
+      x-permission: alert:read
   /api/v1/api-keys:
     get:
       description: Requires permission `api_key:read` at the target scope.
@@ -10529,6 +12446,506 @@ paths:
       tags:
         - cameras
       x-permission: camera:write
+  /api/v1/cameras/{id}/live-sessions:
+    post:
+      description: 'Requires permission `camera:live_view` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      operationId: create_live_session
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
+          in: header
+          name: X-WM-Tenant-Id
+          required: false
+          schema:
+            format: uuid
+            type: string
+        - description: Replays the original response for 24 h; 422 if reused with a different body.
+          in: header
+          name: Idempotency-Key
+          required: false
+          schema:
+            maxLength: 255
+            minLength: 8
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              additionalProperties: false
+              properties:
+                max_seconds:
+                  maximum: 1800
+                  minimum: 30
+                  type: integer
+                mode:
+                  enum:
+                    - auto
+                    - webrtc
+                    - hls
+                    - mjpeg
+                  type: string
+                quality:
+                  enum:
+                    - main
+                    - sub
+                  type: string
+              type: object
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  camera_id:
+                    format: uuid
+                    type: string
+                  expires_at:
+                    format: date-time
+                    type: string
+                  fallback:
+                    additionalProperties: false
+                    properties:
+                      reason:
+                        enum:
+                          - browser_unsupported
+                          - bandwidth
+                          - camera_offline
+                          - max_viewers
+                          - null
+                        type:
+                          - string
+                          - "null"
+                      refresh_seconds:
+                        type: integer
+                      snapshot_url:
+                        type:
+                          - string
+                          - "null"
+                    required:
+                      - snapshot_url
+                      - refresh_seconds
+                    type: object
+                  ice_servers:
+                    items:
+                      additionalProperties: false
+                      properties:
+                        credential:
+                          type: string
+                        urls:
+                          items:
+                            type: string
+                          type: array
+                        username:
+                          type: string
+                      required:
+                        - urls
+                      type: object
+                    type: array
+                  max_seconds:
+                    type: integer
+                  mode:
+                    enum:
+                      - webrtc
+                      - hls
+                      - mjpeg
+                      - snapshot
+                    type: string
+                  quality:
+                    enum:
+                      - main
+                      - sub
+                    type: string
+                  session_id:
+                    format: uuid
+                    type: string
+                  started_at:
+                    format: date-time
+                    type: string
+                  ttl_seconds:
+                    type: integer
+                  url:
+                    description: Short-lived signed URL (WebRTC WHEP endpoint, HLS playlist or MJPEG stream) proxied by the gateway; never the DVR address
+                    type: string
+                  viewers:
+                    type: integer
+                required:
+                  - session_id
+                  - camera_id
+                  - mode
+                  - quality
+                  - url
+                  - expires_at
+                  - ttl_seconds
+                  - max_seconds
+                  - started_at
+                  - fallback
+                type: object
+          description: Success
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Unauthenticated
+        "402":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Tenant is read-only/paused for non-payment (P11)
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not found (also returned for other tenants' resources)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Payload too large
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Validation failed
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Rate limited / locked out
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Internal error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Dependency unavailable
+      summary: 'Start a browser live view: short-lived signed WebRTC/HLS/MJPEG URL proxied by the gateway, expiry and a snapshot fallback (audited)'
+      tags:
+        - cameras
+      x-implementation: stub
+      x-permission: camera:live_view
+  /api/v1/cameras/{id}/live-sessions/{session_id}:
+    delete:
+      description: 'Requires permission `camera:live_view` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      operationId: end_live_session
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: session_id
+          required: true
+          schema:
+            type: string
+        - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
+          in: header
+          name: X-WM-Tenant-Id
+          required: false
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No content
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Unauthenticated
+        "402":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Tenant is read-only/paused for non-payment (P11)
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not found (also returned for other tenants' resources)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Payload too large
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Validation failed
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Rate limited / locked out
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Internal error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Dependency unavailable
+      summary: End a live view session early (frees the DVR channel)
+      tags:
+        - cameras
+      x-implementation: stub
+      x-permission: camera:live_view
+  /api/v1/cameras/{id}/playback:
+    post:
+      description: 'Requires permission `clip:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      operationId: create_playback
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
+          in: header
+          name: X-WM-Tenant-Id
+          required: false
+          schema:
+            format: uuid
+            type: string
+        - description: Replays the original response for 24 h; 422 if reused with a different body.
+          in: header
+          name: Idempotency-Key
+          required: false
+          schema:
+            maxLength: 255
+            minLength: 8
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              additionalProperties: false
+              properties:
+                format:
+                  enum:
+                    - hls
+                    - mp4
+                  type: string
+                from:
+                  format: date-time
+                  type: string
+                quality:
+                  enum:
+                    - main
+                    - sub
+                  type: string
+                to:
+                  format: date-time
+                  type: string
+              required:
+                - from
+                - to
+              type: object
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  camera_id:
+                    format: uuid
+                    type: string
+                  coverage_ratio:
+                    type: number
+                  expires_at:
+                    format: date-time
+                    type: string
+                  format:
+                    enum:
+                      - hls
+                      - mp4
+                    type: string
+                  from:
+                    format: date-time
+                    type: string
+                  gaps:
+                    items:
+                      additionalProperties: false
+                      properties:
+                        end:
+                          format: date-time
+                          type: string
+                        reason:
+                          enum:
+                            - offline
+                            - no_recording
+                            - retention
+                            - unknown
+                          type: string
+                        start:
+                          format: date-time
+                          type: string
+                      required:
+                        - start
+                        - end
+                        - reason
+                      type: object
+                    type: array
+                  playback_id:
+                    format: uuid
+                    type: string
+                  to:
+                    format: date-time
+                    type: string
+                  ttl_seconds:
+                    type: integer
+                  url:
+                    type: string
+                required:
+                  - playback_id
+                  - camera_id
+                  - from
+                  - to
+                  - format
+                  - url
+                  - expires_at
+                  - ttl_seconds
+                  - coverage_ratio
+                  - gaps
+                type: object
+          description: Success
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Unauthenticated
+        "402":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Tenant is read-only/paused for non-payment (P11)
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not found (also returned for other tenants' resources)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Payload too large
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Validation failed
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Rate limited / locked out
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Internal error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Dependency unavailable
+      summary: Signed playback URL (HLS or MP4) for a recorded time range (≤ 2 h; audited)
+      tags:
+        - cameras
+      x-implementation: stub
+      x-permission: clip:read
   /api/v1/cameras/{id}/reconnect:
     post:
       description: Requires permission `camera:manage` at the target scope.
@@ -10642,6 +13059,213 @@ paths:
       tags:
         - cameras
       x-permission: camera:manage
+  /api/v1/cameras/{id}/recordings:
+    get:
+      description: 'Requires permission `clip:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      operationId: list_camera_recordings
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: from
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: to
+          required: false
+          schema:
+            type: string
+        - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
+          in: header
+          name: X-WM-Tenant-Id
+          required: false
+          schema:
+            format: uuid
+            type: string
+        - description: Support view-as token from POST /admin/impersonations (read-only; staff with platform:impersonate).
+          in: header
+          name: X-WM-View-As
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  camera_id:
+                    format: uuid
+                    type: string
+                  earliest_available_at:
+                    format: date-time
+                    type:
+                      - string
+                      - "null"
+                  events:
+                    items:
+                      additionalProperties: false
+                      properties:
+                        alert_id:
+                          format: uuid
+                          type:
+                            - string
+                            - "null"
+                        at:
+                          format: date-time
+                          type: string
+                        id:
+                          format: uuid
+                          type: string
+                        rule_id:
+                          type: string
+                        severity:
+                          enum:
+                            - info
+                            - low
+                            - medium
+                            - high
+                            - critical
+                          type: string
+                      required:
+                        - id
+                        - at
+                        - severity
+                        - rule_id
+                      type: object
+                    type: array
+                  from:
+                    format: date-time
+                    type: string
+                  gaps:
+                    items:
+                      additionalProperties: false
+                      properties:
+                        end:
+                          format: date-time
+                          type: string
+                        reason:
+                          enum:
+                            - offline
+                            - no_recording
+                            - retention
+                            - unknown
+                          type: string
+                        start:
+                          format: date-time
+                          type: string
+                      required:
+                        - start
+                        - end
+                        - reason
+                      type: object
+                    type: array
+                  retention_days:
+                    type: integer
+                  segments:
+                    items:
+                      additionalProperties: false
+                      properties:
+                        end:
+                          format: date-time
+                          type: string
+                        quality:
+                          enum:
+                            - main
+                            - sub
+                          type: string
+                        start:
+                          format: date-time
+                          type: string
+                      required:
+                        - start
+                        - end
+                        - quality
+                      type: object
+                    type: array
+                  to:
+                    format: date-time
+                    type: string
+                required:
+                  - camera_id
+                  - from
+                  - to
+                  - retention_days
+                  - segments
+                  - gaps
+                  - events
+                type: object
+          description: Success
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Unauthenticated
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not found (also returned for other tenants' resources)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Payload too large
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Validation failed
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Rate limited / locked out
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Internal error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Dependency unavailable
+      summary: Recorded segments, gaps and event markers of a camera for a time range (≤ 7 days)
+      tags:
+        - cameras
+      x-implementation: stub
+      x-permission: clip:read
   /api/v1/cameras/{id}/snapshot:
     get:
       description: Requires permission `camera:live_view` at the target scope.
@@ -19341,6 +21965,138 @@ paths:
       tags:
         - integrations
       x-permission: integration:write
+  /api/v1/integrations/{id}/test:
+    post:
+      description: 'Requires permission `integration:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      operationId: test_integration
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
+          in: header
+          name: X-WM-Tenant-Id
+          required: false
+          schema:
+            format: uuid
+            type: string
+        - description: Replays the original response for 24 h; 422 if reused with a different body.
+          in: header
+          name: Idempotency-Key
+          required: false
+          schema:
+            maxLength: 255
+            minLength: 8
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  error:
+                    type:
+                      - string
+                      - "null"
+                  integration_id:
+                    format: uuid
+                    type: string
+                  latency_ms:
+                    type:
+                      - integer
+                      - "null"
+                  ok:
+                    type: boolean
+                  request_id:
+                    type: string
+                  status_code:
+                    type:
+                      - integer
+                      - "null"
+                  tested_at:
+                    format: date-time
+                    type: string
+                required:
+                  - integration_id
+                  - ok
+                  - request_id
+                  - tested_at
+                type: object
+          description: Success
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Unauthenticated
+        "402":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Tenant is read-only/paused for non-payment (P11)
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not found (also returned for other tenants' resources)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Payload too large
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Validation failed
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Rate limited / locked out
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Internal error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Dependency unavailable
+      summary: Send a signed test delivery to a webhook / probe an ERP connector
+      tags:
+        - integrations
+      x-implementation: stub
+      x-permission: integration:write
   /api/v1/integrations/{id}/upload:
     post:
       operationId: upload_integration_csv
@@ -19597,6 +22353,178 @@ paths:
       summary: Reconcile ANPR vehicles against ERP / e-way bills
       tags:
         - integrations
+  /api/v1/inventory:
+    get:
+      description: 'Requires permission `dealer:read | survey:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      operationId: list_inventory
+      parameters:
+        - in: query
+          name: dealer_id
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: kind
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: status
+          required: false
+          schema:
+            type: string
+        - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
+          in: header
+          name: X-WM-Tenant-Id
+          required: false
+          schema:
+            format: uuid
+            type: string
+        - description: Support view-as token from POST /admin/impersonations (read-only; staff with platform:impersonate).
+          in: header
+          name: X-WM-View-As
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  items:
+                    items:
+                      additionalProperties: false
+                      properties:
+                        dealer_id:
+                          format: uuid
+                          type:
+                            - string
+                            - "null"
+                        id:
+                          format: uuid
+                          type: string
+                        kind:
+                          enum:
+                            - connector
+                            - nvr
+                            - camera
+                            - poe_switch
+                            - cable
+                            - other
+                          type: string
+                        name:
+                          type: string
+                        serial:
+                          type:
+                            - string
+                            - "null"
+                        site_id:
+                          format: uuid
+                          type:
+                            - string
+                            - "null"
+                        sku:
+                          type: string
+                        status:
+                          enum:
+                            - in_stock
+                            - assigned
+                            - installed
+                            - rma
+                          type: string
+                        technician_id:
+                          format: uuid
+                          type:
+                            - string
+                            - "null"
+                        tenant_id:
+                          format: uuid
+                          type:
+                            - string
+                            - "null"
+                        updated_at:
+                          format: date-time
+                          type: string
+                      required:
+                        - id
+                        - sku
+                        - name
+                        - kind
+                        - status
+                        - updated_at
+                      type: object
+                    type: array
+                required:
+                  - items
+                type: object
+          description: Success
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Unauthenticated
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not found (also returned for other tenants' resources)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Payload too large
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Validation failed
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Rate limited / locked out
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Internal error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Dependency unavailable
+      summary: 'Dealer stock and technician parts: connectors, NVRs, cameras and their assignment'
+      tags:
+        - dealers
+      x-implementation: stub
+      x-permission: dealer:read | survey:read
   /api/v1/invitations:
     post:
       operationId: invite_user
@@ -20431,6 +23359,134 @@ paths:
       summary: Issue invoice (assigns number)
       tags:
         - invoices
+  /api/v1/invoices/{id}/payment-link:
+    post:
+      description: 'Requires permission `billing:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      operationId: create_payment_link
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
+          in: header
+          name: X-WM-Tenant-Id
+          required: false
+          schema:
+            format: uuid
+            type: string
+        - description: Replays the original response for 24 h; 422 if reused with a different body.
+          in: header
+          name: Idempotency-Key
+          required: false
+          schema:
+            maxLength: 255
+            minLength: 8
+            type: string
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  amount_paise:
+                    type: integer
+                  expires_at:
+                    format: date-time
+                    type: string
+                  invoice_id:
+                    format: uuid
+                    type: string
+                  link_id:
+                    type: string
+                  provider:
+                    enum:
+                      - razorpay
+                    type: string
+                  url:
+                    type: string
+                required:
+                  - invoice_id
+                  - provider
+                  - link_id
+                  - url
+                  - amount_paise
+                  - expires_at
+                type: object
+          description: Success
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Unauthenticated
+        "402":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Tenant is read-only/paused for non-payment (P11)
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not found (also returned for other tenants' resources)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Payload too large
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Validation failed
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Rate limited / locked out
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Internal error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Dependency unavailable
+      summary: Razorpay payment link for an issued invoice (allowed while read-only for non-payment)
+      tags:
+        - invoices
+      x-implementation: stub
+      x-permission: billing:read
   /api/v1/invoices/{id}/payments:
     post:
       description: Requires permission `billing:manage` at the target scope.
@@ -22060,6 +25116,306 @@ paths:
       summary: Current principal, profile and grants
       tags:
         - me
+    patch:
+      description: 'Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      operationId: update_me
+      parameters:
+        - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
+          in: header
+          name: X-WM-Tenant-Id
+          required: false
+          schema:
+            format: uuid
+            type: string
+        - description: Expected version (ETag) for optimistic concurrency; 412 on mismatch.
+          in: header
+          name: If-Match
+          required: false
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              additionalProperties: false
+              properties:
+                display_name:
+                  maxLength: 120
+                  minLength: 1
+                  type: string
+                locale:
+                  enum:
+                    - en
+                    - ta
+                  type: string
+                timezone:
+                  maxLength: 64
+                  type: string
+                whatsapp_opted_out:
+                  type: boolean
+              type: object
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  api_key_id:
+                    type: string
+                  auth_method:
+                    type: string
+                  default_tenant_id:
+                    format: uuid
+                    type:
+                      - string
+                      - "null"
+                  display_name:
+                    type: string
+                  grants:
+                    items:
+                      additionalProperties: false
+                      properties:
+                        dealer_id:
+                          type: string
+                        expires_at:
+                          format: date-time
+                          type:
+                            - string
+                            - "null"
+                        permissions:
+                          items:
+                            type: string
+                          type: array
+                        role:
+                          type: string
+                        scope_type:
+                          type: string
+                        site_id:
+                          type: string
+                        tenant_id:
+                          type: string
+                      required:
+                        - role
+                        - scope_type
+                        - permissions
+                      type: object
+                    type: array
+                  impersonated_by:
+                    format: uuid
+                    type:
+                      - string
+                      - "null"
+                  is_platform_staff:
+                    type: boolean
+                  locale:
+                    enum:
+                      - en
+                      - ta
+                    type: string
+                  mfa_verified:
+                    type: boolean
+                  permissions:
+                    items:
+                      type: string
+                    type: array
+                  phone_last4:
+                    type: string
+                  profile:
+                    additionalProperties: false
+                    properties:
+                      email:
+                        type:
+                          - string
+                          - "null"
+                      full_name:
+                        type:
+                          - string
+                          - "null"
+                      locale:
+                        type:
+                          - string
+                          - "null"
+                      mfa_required:
+                        type:
+                          - boolean
+                          - "null"
+                      phone_e164:
+                        type:
+                          - string
+                          - "null"
+                      timezone:
+                        type:
+                          - string
+                          - "null"
+                      whatsapp_opted_out:
+                        type: boolean
+                    type: object
+                  read_only:
+                    type: boolean
+                  roles:
+                    items:
+                      type: string
+                    type: array
+                  sites:
+                    items:
+                      additionalProperties: false
+                      properties:
+                        name:
+                          type: string
+                        site_id:
+                          format: uuid
+                          type: string
+                        tenant_id:
+                          format: uuid
+                          type: string
+                        timezone:
+                          type: string
+                      required:
+                        - site_id
+                        - tenant_id
+                        - name
+                        - timezone
+                      type: object
+                    type: array
+                  tenant_id:
+                    format: uuid
+                    type:
+                      - string
+                      - "null"
+                  tenants:
+                    items:
+                      additionalProperties: false
+                      properties:
+                        id:
+                          format: uuid
+                          type: string
+                        name:
+                          type: string
+                        permissions:
+                          items:
+                            type: string
+                          type: array
+                        roles:
+                          items:
+                            type: string
+                          type: array
+                        slug:
+                          type:
+                            - string
+                            - "null"
+                        status:
+                          type: string
+                        tenant_id:
+                          format: uuid
+                          type: string
+                        vertical:
+                          type: string
+                      required:
+                        - id
+                        - tenant_id
+                        - name
+                        - vertical
+                        - roles
+                        - permissions
+                      type: object
+                    type: array
+                  user_id:
+                    type: string
+                  verticals:
+                    items:
+                      type: string
+                    type: array
+                required:
+                  - user_id
+                  - auth_method
+                  - display_name
+                  - locale
+                  - roles
+                  - permissions
+                  - tenants
+                  - sites
+                  - grants
+                  - verticals
+                type: object
+          description: Success
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Unauthenticated
+        "402":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Tenant is read-only/paused for non-payment (P11)
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not found (also returned for other tenants' resources)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Version mismatch (If-Match)
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Payload too large
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Validation failed
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Rate limited / locked out
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Internal error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Dependency unavailable
+      summary: Update the caller's profile (name, language, timezone, WhatsApp opt-out)
+      tags:
+        - me
+      x-implementation: stub
   /api/v1/me/flags:
     get:
       operationId: get_my_flags
@@ -22413,6 +25769,232 @@ paths:
       summary: Mark notification read
       tags:
         - me
+  /api/v1/me/sessions:
+    get:
+      description: 'Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      operationId: list_my_sessions
+      parameters:
+        - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
+          in: header
+          name: X-WM-Tenant-Id
+          required: false
+          schema:
+            format: uuid
+            type: string
+        - description: Support view-as token from POST /admin/impersonations (read-only; staff with platform:impersonate).
+          in: header
+          name: X-WM-View-As
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  items:
+                    items:
+                      additionalProperties: false
+                      properties:
+                        aal:
+                          enum:
+                            - aal1
+                            - aal2
+                          type: string
+                        city:
+                          type:
+                            - string
+                            - "null"
+                        created_at:
+                          format: date-time
+                          type: string
+                        current:
+                          type: boolean
+                        device:
+                          type:
+                            - string
+                            - "null"
+                        id:
+                          type: string
+                        ip_masked:
+                          type:
+                            - string
+                            - "null"
+                        last_seen_at:
+                          format: date-time
+                          type: string
+                        user_agent:
+                          type:
+                            - string
+                            - "null"
+                      required:
+                        - id
+                        - current
+                        - aal
+                        - created_at
+                        - last_seen_at
+                      type: object
+                    type: array
+                required:
+                  - items
+                type: object
+          description: Success
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Unauthenticated
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not found (also returned for other tenants' resources)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Payload too large
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Validation failed
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Rate limited / locked out
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Internal error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Dependency unavailable
+      summary: The caller's signed-in sessions and devices
+      tags:
+        - me
+      x-implementation: stub
+  /api/v1/me/sessions/{id}:
+    delete:
+      description: 'Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      operationId: revoke_my_session
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
+          in: header
+          name: X-WM-Tenant-Id
+          required: false
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "204":
+          description: No content
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Unauthenticated
+        "402":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Tenant is read-only/paused for non-payment (P11)
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not found (also returned for other tenants' resources)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Payload too large
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Validation failed
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Rate limited / locked out
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Internal error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Dependency unavailable
+      summary: Sign out one of the caller's other sessions
+      tags:
+        - me
+      x-implementation: stub
   /api/v1/members:
     get:
       operationId: list_members
@@ -29755,6 +33337,441 @@ paths:
       tags:
         - rule_definitions
       x-permission: rule_catalog:write
+  /api/v1/rules/test:
+    post:
+      description: 'Requires permission `rule:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      operationId: create_rule_test
+      parameters:
+        - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
+          in: header
+          name: X-WM-Tenant-Id
+          required: false
+          schema:
+            format: uuid
+            type: string
+        - description: Replays the original response for 24 h; 422 if reused with a different body.
+          in: header
+          name: Idempotency-Key
+          required: false
+          schema:
+            maxLength: 255
+            minLength: 8
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              additionalProperties: false
+              properties:
+                camera_id:
+                  format: uuid
+                  pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+                  type: string
+                clip_id:
+                  format: uuid
+                  pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+                  type: string
+                from:
+                  format: date-time
+                  type: string
+                rule_id:
+                  maxLength: 200
+                  minLength: 3
+                  type: string
+                thresholds:
+                  description: Rule parameters to test (same shape as rule_configs.thresholds)
+                  type: object
+                to:
+                  format: date-time
+                  type: string
+                zone_ids:
+                  items:
+                    format: uuid
+                    pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+                    type: string
+                  maxItems: 20
+                  type: array
+              required:
+                - rule_id
+              type: object
+        required: true
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  created_at:
+                    format: date-time
+                    type: string
+                  estimated_seconds:
+                    type: integer
+                  job_id:
+                    format: uuid
+                    type: string
+                  rule_id:
+                    type: string
+                  status:
+                    enum:
+                      - queued
+                      - running
+                      - succeeded
+                      - failed
+                    type: string
+                required:
+                  - job_id
+                  - status
+                  - rule_id
+                  - created_at
+                type: object
+          description: Success
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Unauthenticated
+        "402":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Tenant is read-only/paused for non-payment (P11)
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not found (also returned for other tenants' resources)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Payload too large
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Validation failed
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Rate limited / locked out
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Internal error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Dependency unavailable
+      summary: Dry-run a rule configuration on a stored clip or a camera time range (async job; nothing is alerted)
+      tags:
+        - rules
+      x-implementation: stub
+      x-permission: rule:write
+  /api/v1/rules/test/{job_id}:
+    get:
+      description: 'Requires permission `rule:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      operationId: get_rule_test
+      parameters:
+        - in: path
+          name: job_id
+          required: true
+          schema:
+            type: string
+        - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
+          in: header
+          name: X-WM-Tenant-Id
+          required: false
+          schema:
+            format: uuid
+            type: string
+        - description: Support view-as token from POST /admin/impersonations (read-only; staff with platform:impersonate).
+          in: header
+          name: X-WM-View-As
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  created_at:
+                    format: date-time
+                    type: string
+                  detections:
+                    items:
+                      additionalProperties: false
+                      properties:
+                        at:
+                          format: date-time
+                          type:
+                            - string
+                            - "null"
+                        bbox:
+                          items:
+                            type: number
+                          type: array
+                        class:
+                          type: string
+                        offset_s:
+                          type: number
+                        score:
+                          type: number
+                        track_id:
+                          type: string
+                        zone_ids:
+                          items:
+                            type: string
+                          type: array
+                      required:
+                        - offset_s
+                        - class
+                        - score
+                        - bbox
+                      type: object
+                    type: array
+                  error:
+                    type:
+                      - string
+                      - "null"
+                  finished_at:
+                    format: date-time
+                    type:
+                      - string
+                      - "null"
+                  job_id:
+                    format: uuid
+                    type: string
+                  progress:
+                    type: number
+                  rule_id:
+                    type: string
+                  source:
+                    additionalProperties: false
+                    properties:
+                      camera_id:
+                        format: uuid
+                        type:
+                          - string
+                          - "null"
+                      clip_id:
+                        format: uuid
+                        type:
+                          - string
+                          - "null"
+                      duration_s:
+                        type:
+                          - number
+                          - "null"
+                      from:
+                        format: date-time
+                        type:
+                          - string
+                          - "null"
+                      to:
+                        format: date-time
+                        type:
+                          - string
+                          - "null"
+                    type: object
+                  started_at:
+                    format: date-time
+                    type:
+                      - string
+                      - "null"
+                  status:
+                    enum:
+                      - queued
+                      - running
+                      - succeeded
+                      - failed
+                    type: string
+                  summary:
+                    additionalProperties: false
+                    properties:
+                      detections:
+                        type: integer
+                      suppressed:
+                        type: integer
+                      would_fire:
+                        type: integer
+                    required:
+                      - would_fire
+                      - suppressed
+                      - detections
+                    type: object
+                  timeline:
+                    items:
+                      additionalProperties: false
+                      properties:
+                        offset_s:
+                          type: number
+                        reason:
+                          type: string
+                        threshold:
+                          type:
+                            - number
+                            - "null"
+                        value:
+                          type:
+                            - number
+                            - "null"
+                        would_fire:
+                          type: boolean
+                      required:
+                        - offset_s
+                        - would_fire
+                      type: object
+                    type: array
+                  verdicts:
+                    items:
+                      additionalProperties: false
+                      properties:
+                        offset_s:
+                          type: number
+                        outcome:
+                          enum:
+                            - would_fire
+                            - suppressed_cooldown
+                            - suppressed_schedule
+                            - below_threshold
+                            - rejected_by_verifier
+                          type: string
+                        severity:
+                          enum:
+                            - info
+                            - low
+                            - medium
+                            - high
+                            - critical
+                          type: string
+                        title:
+                          additionalProperties: false
+                          properties:
+                            en:
+                              type: string
+                            ta:
+                              type: string
+                          required:
+                            - en
+                          type: object
+                      required:
+                        - offset_s
+                        - severity
+                        - outcome
+                        - title
+                      type: object
+                    type: array
+                required:
+                  - job_id
+                  - status
+                  - rule_id
+                  - progress
+                  - source
+                  - created_at
+                  - detections
+                  - timeline
+                  - verdicts
+                  - summary
+                type: object
+          description: Success
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Unauthenticated
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not found (also returned for other tenants' resources)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Payload too large
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Validation failed
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Rate limited / locked out
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Internal error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Dependency unavailable
+      summary: 'Rule test job: detections, would-fire timeline and verdicts'
+      tags:
+        - rules
+      x-implementation: stub
+      x-permission: rule:read
   /api/v1/schedules:
     get:
       description: Requires permission `schedule:read` at the target scope.
@@ -33306,6 +37323,403 @@ paths:
       summary: Delete a staff member's face templates
       tags:
         - staff
+    post:
+      description: 'Requires permission `face_template:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      operationId: enrol_face_templates
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
+          in: header
+          name: X-WM-Tenant-Id
+          required: false
+          schema:
+            format: uuid
+            type: string
+        - description: Replays the original response for 24 h; 422 if reused with a different body.
+          in: header
+          name: Idempotency-Key
+          required: false
+          schema:
+            maxLength: 255
+            minLength: 8
+            type: string
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              additionalProperties: false
+              properties:
+                photos:
+                  items:
+                    description: JPEG/PNG ≤ 5 MB, one face, frontal
+                    format: binary
+                    type: string
+                  type: array
+              required:
+                - photos
+              type: object
+        required: true
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  accepted:
+                    type: integer
+                  job_id:
+                    format: uuid
+                    type: string
+                  rejected:
+                    items:
+                      additionalProperties: false
+                      properties:
+                        index:
+                          type: integer
+                        reason:
+                          enum:
+                            - no_face
+                            - multiple_faces
+                            - low_quality
+                            - too_large
+                            - unsupported_type
+                          type: string
+                      required:
+                        - index
+                        - reason
+                      type: object
+                    type: array
+                  staff_id:
+                    format: uuid
+                    type: string
+                  status:
+                    enum:
+                      - queued
+                      - enrolled
+                      - failed
+                    type: string
+                required:
+                  - staff_id
+                  - job_id
+                  - status
+                  - accepted
+                  - rejected
+                type: object
+          description: Success
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Unauthenticated
+        "402":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Tenant is read-only/paused for non-payment (P11)
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not found (also returned for other tenants' resources)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Payload too large
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Validation failed
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Rate limited / locked out
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Internal error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Dependency unavailable
+      summary: Enrol face photos of a consented staff member (multipart photos[] ≤ 5; needs an active face_attendance consent; encrypted by vision-worker)
+      tags:
+        - staff
+      x-implementation: stub
+      x-permission: face_template:write
+  /api/v1/status:
+    get:
+      description: 'Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      operationId: platform_status
+      parameters:
+        - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
+          in: header
+          name: X-WM-Tenant-Id
+          required: false
+          schema:
+            format: uuid
+            type: string
+        - description: Support view-as token from POST /admin/impersonations (read-only; staff with platform:impersonate).
+          in: header
+          name: X-WM-View-As
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  components:
+                    items:
+                      additionalProperties: false
+                      properties:
+                        key:
+                          type: string
+                        name:
+                          additionalProperties: false
+                          properties:
+                            en:
+                              type: string
+                            ta:
+                              type: string
+                          required:
+                            - en
+                          type: object
+                        status:
+                          enum:
+                            - operational
+                            - degraded
+                            - partial_outage
+                            - major_outage
+                            - maintenance
+                          type: string
+                      required:
+                        - key
+                        - name
+                        - status
+                      type: object
+                    type: array
+                  incidents:
+                    items:
+                      additionalProperties: false
+                      properties:
+                        id:
+                          format: uuid
+                          type: string
+                        impact:
+                          enum:
+                            - operational
+                            - degraded
+                            - partial_outage
+                            - major_outage
+                            - maintenance
+                          type: string
+                        resolved_at:
+                          format: date-time
+                          type:
+                            - string
+                            - "null"
+                        started_at:
+                          format: date-time
+                          type: string
+                        status:
+                          enum:
+                            - investigating
+                            - identified
+                            - monitoring
+                            - resolved
+                          type: string
+                        title:
+                          additionalProperties: false
+                          properties:
+                            en:
+                              type: string
+                            ta:
+                              type: string
+                          required:
+                            - en
+                          type: object
+                        updates:
+                          items:
+                            additionalProperties: false
+                            properties:
+                              at:
+                                format: date-time
+                                type: string
+                              body:
+                                additionalProperties: false
+                                properties:
+                                  en:
+                                    type: string
+                                  ta:
+                                    type: string
+                                required:
+                                  - en
+                                type: object
+                            required:
+                              - at
+                              - body
+                            type: object
+                          type: array
+                      required:
+                        - id
+                        - title
+                        - status
+                        - impact
+                        - started_at
+                        - updates
+                      type: object
+                    type: array
+                  maintenance:
+                    items:
+                      additionalProperties: false
+                      properties:
+                        ends_at:
+                          format: date-time
+                          type: string
+                        id:
+                          format: uuid
+                          type: string
+                        reason:
+                          type: string
+                        scope:
+                          enum:
+                            - platform
+                            - tenant
+                            - site
+                          type: string
+                        starts_at:
+                          format: date-time
+                          type: string
+                      required:
+                        - id
+                        - starts_at
+                        - ends_at
+                        - reason
+                        - scope
+                      type: object
+                    type: array
+                  status:
+                    enum:
+                      - operational
+                      - degraded
+                      - partial_outage
+                      - major_outage
+                      - maintenance
+                    type: string
+                  updated_at:
+                    format: date-time
+                    type: string
+                required:
+                  - status
+                  - updated_at
+                  - components
+                  - incidents
+                  - maintenance
+                type: object
+          description: Success
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Unauthenticated
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not found (also returned for other tenants' resources)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Payload too large
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Validation failed
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Rate limited / locked out
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Internal error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Dependency unavailable
+      summary: 'Customer-facing platform status: components, incidents and planned maintenance'
+      tags:
+        - me
+      x-implementation: stub
   /api/v1/storage/signed-url:
     get:
       description: 'Requires permission `per bucket: clip:read | event:read | evidence:read | report:read | data_request:read | billing:read | survey:read | integration:read` at the target scope.'
@@ -33887,6 +38301,179 @@ paths:
       tags:
         - subscriptions
       x-permission: billing:manage
+  /api/v1/subscriptions/{id}/plan-change:
+    post:
+      description: 'Requires permission `tenant:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      operationId: change_plan
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
+          in: header
+          name: X-WM-Tenant-Id
+          required: false
+          schema:
+            format: uuid
+            type: string
+        - description: Replays the original response for 24 h; 422 if reused with a different body.
+          in: header
+          name: Idempotency-Key
+          required: false
+          schema:
+            maxLength: 255
+            minLength: 8
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              additionalProperties: false
+              properties:
+                dry_run:
+                  type: boolean
+                effective:
+                  enum:
+                    - now
+                    - next_cycle
+                  type: string
+                plan_id:
+                  format: uuid
+                  pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+                  type: string
+              required:
+                - plan_id
+              type: object
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  current_plan_id:
+                    format: uuid
+                    type: string
+                  effective:
+                    enum:
+                      - now
+                      - next_cycle
+                    type: string
+                  effective_at:
+                    format: date-time
+                    type: string
+                  gst_paise:
+                    type: integer
+                  new_monthly_paise:
+                    type: integer
+                  plan_id:
+                    format: uuid
+                    type: string
+                  proration_paise:
+                    type: integer
+                  requires_approval:
+                    type: boolean
+                  status:
+                    enum:
+                      - preview
+                      - requested
+                      - applied
+                    type: string
+                  subscription_id:
+                    format: uuid
+                    type: string
+                  ticket_id:
+                    format: uuid
+                    type:
+                      - string
+                      - "null"
+                required:
+                  - subscription_id
+                  - current_plan_id
+                  - plan_id
+                  - effective
+                  - effective_at
+                  - proration_paise
+                  - new_monthly_paise
+                  - gst_paise
+                  - status
+                  - requires_approval
+                type: object
+          description: Success
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Unauthenticated
+        "402":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Tenant is read-only/paused for non-payment (P11)
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not found (also returned for other tenants' resources)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Payload too large
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Validation failed
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Rate limited / locked out
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Internal error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Dependency unavailable
+      summary: Preview (dry_run) or request a plan change with GST proration; downgrades below usage need WatchMAN approval
+      tags:
+        - subscriptions
+      x-implementation: stub
+      x-permission: tenant:write
   /api/v1/support-ticket-comments:
     get:
       description: Requires permission `support_ticket:read` at the target scope.
@@ -37863,6 +42450,7 @@ tags:
   - name: alert_acks
   - name: alert_deliveries
   - name: alerts
+  - name: analytics
   - name: api_keys
   - name: assistant
   - name: attendance
@@ -37902,6 +42490,7 @@ tags:
   - name: roles
   - name: rule_configs
   - name: rule_definitions
+  - name: rules
   - name: schedules
   - name: site_connectors
   - name: site_surveys
