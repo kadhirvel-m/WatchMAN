@@ -619,7 +619,195 @@
       "verifyLink": "Public verification page"
     }
   },
-  "vehicleLog": {},
+  "vehicleLog": {
+    "title": "Vehicle log",
+    "description": "Every truck the gate camera read: who is inside, for how long, and whether the ERP expected them.",
+    "summary": "Gate summary",
+    "stats": {
+      "onSite": "Inside now",
+      "today": "Entries today",
+      "detained": "Over detention limit",
+      "detainedHint": "Inside longer than {hours} h",
+      "wait": "Average gate wait",
+      "p90": "9 in 10 wait under {time}"
+    },
+    "queue": "Gate queue today",
+    "queueHint": "Trucks waiting at the gate and how long they waited, by hour.",
+    "queueCount": "Trucks waiting",
+    "queueWait": "Longest wait (min)",
+    "queueLabel": "Gate queue by hour today; average wait {wait}",
+    "queueEmpty": "No queue data yet today",
+    "reconcile": "Match with ERP",
+    "reconciled": "{matched} of {seen} vehicles matched an ERP trip · {unknown} unknown",
+    "unknown": "Not in the ERP: {plates}",
+    "lowConfHint": "The camera was not sure of this plate — check the photo",
+    "detained": "Over the detention limit",
+    "status": {
+      "on_site": "Inside",
+      "exited": "Left"
+    },
+    "erp": {
+      "expected": "Expected",
+      "unexpected": "Not expected",
+      "unknown": "Not checked"
+    },
+    "cols": {
+      "plate": "Plate",
+      "entry": "Entered",
+      "exit": "Left",
+      "dwell": "Time inside",
+      "erp": "ERP",
+      "kind": "Vehicle"
+    },
+    "empty": "No vehicles in the last 3 days",
+    "emptyHint": "Vehicles appear here as soon as the gate camera reads a plate.",
+    "visit": {
+      "back": "Back to the vehicle log",
+      "detained": "Detained {time}",
+      "toPack": "Add to evidence pack",
+      "entry": "Entry",
+      "exit": "Exit",
+      "notYet": "not yet",
+      "snapAlt": "{which} photo of {plate}",
+      "noSnap": "No photo",
+      "photos": "Gate photo set",
+      "photosHint": "Front, rear, side, top and the container seal, taken as the truck passed.",
+      "weighbridge": "Weighbridge",
+      "noTickets": "No weighbridge ticket for this visit.",
+      "net": "Net {kg} kg",
+      "match": {
+        "matched": "Matched",
+        "plate_mismatch": "Plate mismatch",
+        "no_vehicle": "No vehicle seen",
+        "double_weigh": "Weighed twice",
+        "unmatched": "Not matched"
+      },
+      "timeline": "Visit",
+      "entered": "Entered the gate",
+      "exited": "Left the gate",
+      "stillInside": "Still inside",
+      "read": "plate read {pct}",
+      "dwell": "Inside for {time}",
+      "erp": "ERP record",
+      "erpType": "Type",
+      "document": "Document",
+      "scheduled": "Scheduled",
+      "dock": "Dock",
+      "consignee": "Consignee",
+      "cartons": "Cartons",
+      "noErp": "No matching ERP trip or e-way bill."
+    },
+    "weighbridge": {
+      "title": "Weighbridge reconciliation",
+      "description": "Weighbridge tickets checked against the gate camera: same plate, one weighing per visit, and a real truck behind every ticket.",
+      "summary": "Weighbridge summary",
+      "match": {
+        "matched": "Matched",
+        "plate_mismatch": "Plate mismatch",
+        "no_vehicle": "No vehicle seen",
+        "double_weigh": "Weighed twice",
+        "unmatched": "Not matched yet"
+      },
+      "source": {
+        "csv": "CSV import",
+        "api": "Weighbridge API"
+      },
+      "cols": {
+        "ticket": "Ticket",
+        "plate": "Plate",
+        "gross": "Gross kg",
+        "tare": "Tare kg",
+        "net": "Net kg",
+        "match": "Check",
+        "source": "Source"
+      },
+      "empty": "No weighbridge tickets this week",
+      "emptyHint": "Connect the weighbridge or upload its CSV under Integrations."
+    },
+    "shipments": {
+      "title": "Load / unload proof",
+      "description": "Proof of every loading and unloading at the docks — stills and a short summary clip you can send the client.",
+      "summary": "Dock summary",
+      "back": "Back to load / unload proof",
+      "stats": {
+        "sessions": "Dock sessions (7 days)",
+        "unmatched": "Without an LR",
+        "unmatchedHint": "Dock activity with no matching lorry receipt",
+        "sent": "Proof sent",
+        "auto": "Auto-send on"
+      },
+      "direction": {
+        "load": "Loading",
+        "unload": "Unloading"
+      },
+      "proof": {
+        "pending": "Preparing",
+        "ready": "Ready",
+        "sent": "Sent",
+        "failed": "Failed"
+      },
+      "matched": {
+        "erp": "ERP",
+        "manual": "By hand",
+        "none": "Not matched"
+      },
+      "noLr": "No LR",
+      "opens": "{count, plural, =0 {Not opened} one {Opened once} other {Opened # times}}",
+      "cols": {
+        "dock": "Dock",
+        "direction": "Type",
+        "lr": "LR number",
+        "client": "Client",
+        "plate": "Vehicle",
+        "cases": "Cases",
+        "proof": "Proof",
+        "opens": "Client opened"
+      },
+      "empty": "No dock sessions this week",
+      "emptyHint": "Dock cameras create a session each time a truck is loaded or unloaded.",
+      "detailTitle": "{dock} · {direction}",
+      "share": "Send proof",
+      "summaryClip": "Summary clip",
+      "clipLabel": "Summary clip of {dock}",
+      "noClip": "The summary clip is still being prepared.",
+      "stills": "{count, plural, =0 {No stills} one {# still} other {# stills}} captured",
+      "sharesTitle": "Sent to",
+      "sharesHint": "Links expire on their own; opens are tracked.",
+      "noShares": "Not sent to anyone yet.",
+      "openedAt": "{count, plural, one {Opened} other {Opened # times}} · {time}",
+      "notOpened": "Not opened",
+      "facts": "Details",
+      "matchedBy": "Matched by",
+      "autoSend": "Auto-send to client",
+      "shareDialog": {
+        "title": "Send proof to the client",
+        "description": "They get a link with the stills and summary clip — no WatchMAN login needed.",
+        "name": "Contact name",
+        "phone": "WhatsApp number",
+        "phoneHint": "Leave empty to send by email or just copy the link.",
+        "phoneBad": "Enter a 10-digit Indian mobile number",
+        "email": "Email",
+        "emailBad": "That email does not look right",
+        "expiry": "Link valid for",
+        "hours": {
+          "24": "1 day",
+          "72": "3 days",
+          "168": "7 days"
+        },
+        "submit": "Send",
+        "sent": "Proof sent",
+        "notReady": "The proof is not ready yet — try again in a minute",
+        "created": "Link created and sent by {channel}.",
+        "channel": {
+          "whatsapp": "WhatsApp",
+          "email": "email",
+          "link": "link only"
+        },
+        "link": "Proof link",
+        "expires": "Valid until {time}"
+      }
+    }
+  },
   "attendance": {},
   "footfall": {},
   "timeline": {},

@@ -83,12 +83,12 @@ export const MONITOR_SCREENS: ScreenDef[] = [
     edge: ['tamper check result (P08)', 'chain of custody list', 'download audited', 'export logged and auto legal hold (BL-08)'],
   },
   {
-    route: '/vehicles', key: 'vehicleLog', title: 'Vehicle log', shell: 'app', perm: 'vehicles:read', status: 'placeholder', bl: ['BL-26', 'BL-31'],
+    route: '/vehicles', key: 'vehicleLog', title: 'Vehicle log', shell: 'app', perm: 'vehicles:read', status: 'v2', bl: ['BL-26', 'BL-31'],
     ops: ['GET /vehicles-seen', 'POST /integrations/reconcile', 'GET /analytics/queues', 'GET /weighbridge-tickets'],
     edge: ['logistics tenants only (vertical)', 'on-site vs exited', 'detention exceeded highlight', 'low plate confidence', 'gate queue length / wait (BL-26)'],
   },
   {
-    route: '/vehicles/[id]', key: 'vehicleVisit', title: 'Vehicle visit', shell: 'app', perm: 'vehicles:read', status: 'placeholder', bl: ['BL-23'],
+    route: '/vehicles/[id]', key: 'vehicleVisit', title: 'Vehicle visit', shell: 'app', perm: 'vehicles:read', status: 'v2', bl: ['BL-23'],
     ops: ['GET /vehicles-seen/{id}', 'GET /erp-records', 'GET /vehicles-seen/{id}/photos'],
     edge: ['entry without exit', 'matched ERP trip / e-way bill', 'gate photo set, seal OCR vs ERP mismatch (BL-23)'],
   },
@@ -169,12 +169,12 @@ export const MONITOR_SCREENS: ScreenDef[] = [
     edge: ['clip window ±2 min with DVR clock-offset correction', 'counter camera missing', '412 conflict'],
   },
   {
-    route: '/shipments', key: 'shipments', title: 'Load / unload proof', shell: 'app', perm: 'vehicles:read', status: 'placeholder', bl: ['BL-24'],
+    route: '/shipments', key: 'shipments', title: 'Load / unload proof', shell: 'app', perm: 'vehicles:read', status: 'v2', bl: ['BL-24'],
     ops: ['GET /shipments', 'POST /shipments/{id}/share'],
     edge: ['logistics tenants only', 'unmatched dock sessions (no LR)', 'auto-send per client'],
   },
   {
-    route: '/shipments/[id]', key: 'shipmentDetail', title: 'Shipment proof', shell: 'app', perm: 'vehicles:read', status: 'placeholder', bl: ['BL-24'],
+    route: '/shipments/[id]', key: 'shipmentDetail', title: 'Shipment proof', shell: 'app', perm: 'vehicles:read', status: 'v2', bl: ['BL-24'],
     ops: ['GET /shipments/{id}', 'POST /shipments/{id}/share', 'GET /clips/{id}/url'],
     edge: ['share needs evidence export', 'proof not ready (409)', 'client opens list'],
   },
@@ -184,7 +184,7 @@ export const MONITOR_SCREENS: ScreenDef[] = [
     edge: ['search by order ID < 5 s', 'clip pending / expired', 'marketplace-friendly export'],
   },
   {
-    route: '/weighbridge', key: 'weighbridge', title: 'Weighbridge reconciliation', shell: 'app', perm: 'vehicles:read', status: 'placeholder', bl: ['BL-31'],
+    route: '/weighbridge', key: 'weighbridge', title: 'Weighbridge reconciliation', shell: 'app', perm: 'vehicles:read', status: 'v2', bl: ['BL-31'],
     ops: ['GET /weighbridge-tickets', 'GET /vehicles-seen/{id}'],
     edge: ['plate mismatch', 'weighed twice without exit', 'no vehicle seen'],
   },
