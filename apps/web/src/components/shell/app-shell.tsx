@@ -6,7 +6,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useQuery } from '@tanstack/react-query';
 import { MotionConfig } from 'motion/react';
 import { BellRing, Languages, LogOut, Menu, Search, SwatchBook } from 'lucide-react';
-import { NAV, visibleNav } from '@/lib/nav';
+import { NAV, visibleAccountNav, visibleNav } from '@/lib/nav';
 import { isMockMode } from '@/lib/env';
 import { api } from '@/lib/api/client';
 import { useLiveUpdates, type LiveAlert, type LiveStatus } from '@/lib/realtime';
@@ -29,6 +29,7 @@ import { ThemeToggle } from '@/components/ds/theme';
 import { toast } from '@/components/ds/toast';
 import { Tooltip } from '@/components/ds/tooltip';
 import { BrandMark, Wordmark } from './brand';
+import { NAV_ICONS } from './icons';
 import { GlobalPalette } from './global-palette';
 import { NotificationsBell } from './notifications';
 import { ScopeSwitcher } from './scope-switcher';
@@ -83,6 +84,7 @@ function useCrumbs(): Crumb[] {
 function TopBar({ onOpenMenu, live }: { onOpenMenu: () => void; live: LiveStatus }) {
   const t = useTranslations('shell');
   const tp = useTranslations('palette');
+  const tna = useTranslations('nav.account');
   const locale = useLocale();
   const router = useRouter();
   const { me, can } = useMe();
@@ -166,6 +168,15 @@ function TopBar({ onOpenMenu, live }: { onOpenMenu: () => void; live: LiveStatus
                 <span className="truncate text-xs text-faint">{me.roles.map((r) => t(`roles.${r}`)).join(', ')}</span>
               </div>
             </div>
+            <DropdownMenuSeparator />
+            {visibleAccountNav(me.permissions).map((item) => {
+              const Icon = NAV_ICONS[item.icon];
+              return (
+                <DropdownMenuItem key={item.href} icon={<Icon aria-hidden />} onSelect={() => router.push(item.href)}>
+                  {tna(item.key)}
+                </DropdownMenuItem>
+              );
+            })}
             <DropdownMenuSeparator />
             {pushSupported() ? (
               <DropdownMenuItem

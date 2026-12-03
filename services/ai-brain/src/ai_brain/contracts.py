@@ -121,6 +121,18 @@ class OutPart(_Base):
             self.storage_bucket = DEFAULT_BUCKET[self.type]  # type: ignore[assignment]
 
 
+class OutButton(_Base):
+    """Quick-reply button on the last text part (contracts/additions/ai-brain.md §2, ≤ 3 per message)."""
+
+    id: str = Field(min_length=1, max_length=256)
+    title: str = Field(min_length=1, max_length=20)
+
+
+OutboundKind = Literal[
+    "assistant", "report", "confirmation", "duty_check", "duty_missed", "closing_checklist", "control_result"
+]
+
+
 class ChatOutbound(_Base):
     schema_version: int = SCHEMA_VERSION
     message_id: str = Field(default_factory=uuid7)
@@ -131,6 +143,12 @@ class ChatOutbound(_Base):
     parts: list[OutPart] = Field(min_length=1, max_length=10)
     locale: Literal["en", "ta"] = "en"
     trace_id: str | None = None
+    # additions (optional; consumers ignore unknown fields): interactive buttons, the outbound kind
+    # (selects the approved template outside the 24 h window, N02) and WhatsApp reply-to context.
+    buttons: list[OutButton] | None = Field(default=None, max_length=3)
+    kind: OutboundKind | None = None
+    context_wa_message_id: str | None = Field(default=None, max_length=256)
+    template_params: list[str] | None = Field(default=None, max_length=8)
 
     def payload(self) -> dict[str, Any]:
         """Wire form: optional fields omitted, but ``reply_to`` (required, nullable) always present."""
@@ -175,6 +193,32 @@ class AlertAck(_Base):
     via: Literal["whatsapp", "web", "mobile", "api", "system"] = "whatsapp"
     at: str
     note: str | None = None
+
+
+class FeedbackEvent(_Base):
+    """``wm.event.feedback.<tenant>`` (BL-05): false-alarm / real-incident feedback with context so
+    vision-worker can propose a learned suppression (region + class). Safety classes are flagged
+    ``suppressible=false`` and must never be suppressed."""
+
+    schema_version: int = SCHEMA_VERSION
+    feedback_id: str
+    tenant_id: str
+    site_id: str | None = None
+    camera_id: str | None = None
+    event_id: str | None = None
+    alert_id: str | None = None
+    incident_id: str | None = None
+    rule_id: str | None = None
+    label: Literal["false_alarm", "real_incident"]
+    source: Literal["alert_ack", "assistant", "web", "mobile"]
+    via: Literal["whatsapp", "web", "mobile", "api", "system"] = "whatsapp"
+    user_id: str | None = None
+    suppressible: bool = True
+    class_hint: str | None = Field(default=None, max_length=64)
+    region: list[list[float]] | None = None
+    objects: list[dict[str, Any]] | None = None
+    note: str | None = Field(default=None, max_length=500)
+    at: str
 
 
 class ConfigChanged(_Base):

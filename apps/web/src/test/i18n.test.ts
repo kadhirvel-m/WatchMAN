@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 // @ts-expect-error -- plain ESM script without type declarations
 import { checkI18n, flatten, placeholders } from '../../scripts/check-i18n.mjs';
 import { MESSAGES } from '@/messages';
-import { NAV } from '@/lib/nav';
+import { ACCOUNT_NAV, NAV } from '@/lib/nav';
+import { SCREENS } from '@/lib/screens';
 import { ROLES } from '@/lib/rbac/permissions';
 import { AI_PROVIDERS, AI_TASKS, CAMERA_STATUSES, EMERGENCY_ACTIONS, RECORDER_VENDORS, SEVERITIES, SITE_CONNECTIONS, ZONE_KINDS } from '@/lib/api/types';
 import { RULE_DEFINITIONS } from '@/mocks/fixtures';
@@ -28,6 +29,8 @@ describe('i18n: English ↔ Tamil parity', () => {
   it('covers every dynamically-built key (enums, nav, roles, rule packs)', () => {
     const need: string[] = [
       ...NAV.flatMap((g) => [`nav.groups.${g.key}`, ...g.items.map((i) => `nav.items.${i.key}`)]),
+      ...ACCOUNT_NAV.map((i) => `nav.account.${i.key}`),
+      ...SCREENS.flatMap((s) => [`screens.${s.key}`, `placeholder.areas.${s.area}`]),
       ...ROLES.map((r) => `shell.roles.${r}`),
       ...SEVERITIES.map((s) => `severity.${s}`),
       ...CAMERA_STATUSES.map((s) => `cameraStatus.${s}`),

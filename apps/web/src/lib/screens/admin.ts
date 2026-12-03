@@ -192,4 +192,15 @@ export const ADMIN_SCREENS: ScreenDef[] = [
     ops: ['GET /admin/health'],
     edge: ['stale service reports', 'NATS disconnected'],
   },
+  // ---- competitor-study backlog (docs/research/07-backlog.json) ----
+  {
+    route: '/admin/operator-console', key: 'operatorConsole', title: 'Operator console', shell: 'app', perm: 'admin:support', status: 'placeholder', bl: ['BL-42'],
+    ops: ['GET /admin/operator/queue', 'POST /admin/operator/queue/{id}/disposition', 'POST /cameras/{id}/live-sessions', 'POST /deterrence/outputs/{id}/trigger'],
+    edge: ['SLA countdown per item', 'per-site SOP card', 'call recording consent', 'dispositions audited'],
+  },
+  {
+    route: '/admin/crime-network', key: 'crimeModeration', title: 'Crime-alert moderation', shell: 'app', perm: 'admin:emergency', status: 'placeholder', bl: ['BL-43'],
+    ops: ['GET /admin/crime-alerts', 'PATCH /admin/crime-alerts/{id}'],
+    edge: ['faces must be blurred before publish', '30-day auto-expiry', 'reject with note'],
+  },
 ];

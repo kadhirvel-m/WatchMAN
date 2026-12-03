@@ -12,7 +12,7 @@ import { createMockBackend, createSupabaseBackend, type AuthBackend } from './ba
 import { authenticate } from './biometric';
 import { selectMode, type AppMode, type ModeSelection } from './roles';
 
-export type AuthStatus = 'loading' | 'signedOut' | 'locked' | 'signedIn';
+export type AuthStatus = 'loading' | 'signedOut' | 'mfa' | 'locked' | 'signedIn';
 
 export type AuthContextValue = {
   status: AuthStatus;
@@ -23,6 +23,7 @@ export type AuthContextValue = {
   sendPhoneOtp(phone: string): Promise<void>;
   verifyPhoneOtp(phone: string, code: string): Promise<void>;
   signInWithEmail(email: string, password: string): Promise<void>;
+  verifyMfa(code: string): Promise<void>;
   signOut(): Promise<void>;
   unlock(prompt: string, cancel: string): Promise<boolean>;
   switchMode(mode: AppMode): void;
@@ -106,6 +107,10 @@ export function AuthProvider({ children, backend: injected, beforeSignOut, onSig
           if (alive) setStatus('signedOut');
           return;
         }
+        if (await backend.mfaRequired().catch(() => false)) {
+          if (alive) setStatus('mfa');
+          return;
+        }
         const m = await loadMe();
         if (!alive || !m) return;
         setStatus(useSettings.getState().biometricEnabled ? 'locked' : 'signedIn');
@@ -135,9 +140,13 @@ export function AuthProvider({ children, backend: injected, beforeSignOut, onSig
   }, [biometricEnabled, lockAfterSeconds]);
 
   const afterSignIn = useCallback(async () => {
+    if (await backend.mfaRequired().catch(() => false)) {
+      setStatus('mfa');
+      return;
+    }
     const m = await loadMe();
     if (m) setStatus('signedIn');
-  }, [loadMe]);
+  }, [loadMe, backend]);
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -152,6 +161,10 @@ export function AuthProvider({ children, backend: injected, beforeSignOut, onSig
       },
       signInWithEmail: async (email, password) => {
         await backend.signInWithEmail(email, password);
+        await afterSignIn();
+      },
+      verifyMfa: async (code) => {
+        await backend.verifyMfa(code);
         await afterSignIn();
       },
       signOut: async () => {

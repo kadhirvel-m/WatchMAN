@@ -29,6 +29,35 @@ class ZoneKind(StrEnum):
     GATE = "gate"
     PPE = "ppe"
     LINE = "line"  # tripwire: 2 points + direction
+    # --- backlog additions (contracts/additions/vision-worker.md §5) ---
+    SHUTTER = "shutter"  # ROI covering a rolling shutter (open / closed / partial), BL-07
+    DOCK_DOOR = "dock_door"  # ROI covering a dock shutter / door, BL-30
+    QUEUE = "queue"  # queue area (trucks at the gate, billing queue), BL-26
+    GUARD = "guard"  # watchman post, BL-22
+    CHECKPOINT = "checkpoint"  # patrol checkpoint, BL-22
+    SEAL = "seal"  # close-up ROI of the container / truck seal, BL-23
+    DISPLAY = "display"  # display / showcase area watched for removed items, BL-44
+    OUTSIDE = "outside"  # pavement outside the shop / shutter front (loitering, recce), BL-12
+    PRIVACY_MASK = "privacy_mask"  # blacked out before any analysis (DPDP, BL-09)
+
+
+# DB ``zones.kind`` spellings (supabase/migrations video_config) -> worker kinds.
+DB_ZONE_KIND_ALIASES: dict[str, str] = {
+    "entrance": "door",
+    "door_line": "line",
+    "gate_line": "line",
+    "dock_door_line": "line",
+    "counter_staff": "staff",
+    "staff_area": "staff",
+    "counter_customer": "customer",
+    "counter_surface": "counter",
+    "gate_lane": "gate",
+    "yard": "generic",
+    "parking": "generic",
+    "walkway": "generic",
+    "perimeter": "outside",
+    "custom": "generic",
+}
 
 
 class Zone(BaseModel):
@@ -45,6 +74,13 @@ class Zone(BaseModel):
     # For LINE zones: which side counts as "in". +1 => crossing from the left of (p0->p1) to the right
     # is "in"; -1 => the reverse.
     in_direction: int = 1
+
+    @field_validator("kind", mode="before")
+    @classmethod
+    def _kind_alias(cls, v: object) -> object:
+        if isinstance(v, str):
+            return DB_ZONE_KIND_ALIASES.get(v, v)
+        return v
 
     @field_validator("polygon", mode="before")
     @classmethod

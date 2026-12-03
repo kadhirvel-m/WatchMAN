@@ -3,7 +3,7 @@ import type { ScreenDef } from './types';
 /** org: people, roles, staff & consent, billing, privacy, audit, support. */
 export const ORG_SCREENS: ScreenDef[] = [
   {
-    route: '/users', key: 'users', title: 'Users', shell: 'app', perm: 'users:read', status: 'v1',
+    route: '/users', key: 'users', title: 'Users', shell: 'app', perm: 'users:read', status: 'v1', bl: ['BL-46'],
     ops: ['GET /members', 'DELETE /memberships/{id}'],
     edge: ['cannot change own membership', 'expiring temporary access', 'masked phones'],
   },
@@ -88,9 +88,9 @@ export const ORG_SCREENS: ScreenDef[] = [
     edge: ['lowering deletes footage → typed confirm (confirm_data_loss)', 'plan limit', 'legal holds keep footage'],
   },
   {
-    route: '/privacy', key: 'privacyRequests', title: 'Privacy (DPDP) requests', shell: 'app', perm: 'privacy:read', status: 'v1',
+    route: '/privacy', key: 'privacyRequests', title: 'Privacy (DPDP) requests', shell: 'app', perm: 'privacy:read', status: 'v1', bl: ['BL-09'],
     ops: ['GET /data-requests', 'GET /retention-policies'],
-    edge: ['due-date SLA', 'overdue'],
+    edge: ['due-date SLA', 'overdue', 'QR intake requests arrive in this queue with SLA'],
   },
   {
     route: '/privacy/new', key: 'privacyRequestNew', title: 'Log privacy request', shell: 'app', perm: 'privacy:manage', status: 'placeholder',
@@ -136,5 +136,21 @@ export const ORG_SCREENS: ScreenDef[] = [
     route: '/support/[id]', key: 'supportTicket', title: 'Support ticket', shell: 'app', perm: 'support:read', status: 'placeholder',
     ops: ['GET /support-tickets/{id}', 'PATCH /support-tickets/{id}', 'GET /support-ticket-comments', 'POST /support-ticket-comments'],
     edge: ['internal notes never shown to customers', 'reopen'],
+  },
+  // ---- competitor-study backlog (docs/research/07-backlog.json) ----
+  {
+    route: '/privacy/signage', key: 'privacySignage', title: 'CCTV signage generator', shell: 'app', perm: 'privacy:read', status: 'placeholder', bl: ['BL-09'],
+    ops: ['POST /privacy/signage', 'GET /sites'],
+    edge: ['A4 / A3, Tamil + English', 'grievance contact', 'QR opens the public intake form'],
+  },
+  {
+    route: '/privacy/register', key: 'privacyRegister', title: 'Purpose & retention register', shell: 'app', perm: 'privacy:read', status: 'placeholder', bl: ['BL-09'],
+    ops: ['GET /privacy/register'],
+    edge: ['PDF export for audits', 'cameras without signage flagged'],
+  },
+  {
+    route: '/sso', key: 'singleSignOn', title: 'Single sign-on', shell: 'app', perm: 'roles:manage', status: 'placeholder', bl: ['BL-46'],
+    ops: ['GET /sso/config', 'PUT /sso/config'],
+    edge: ['client secret write-only', 'enforced SSO keeps a break-glass owner', 'OIDC vs SAML fields', 'SCIM optional'],
   },
 ];

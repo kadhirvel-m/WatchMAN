@@ -4,7 +4,7 @@
  * that, so values are split into chunks under `<key>.<n>` with a `<key>.n` count.
  * Keys are sanitised to SecureStore's allowed alphabet.
  */
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from '@/platform/secureStore';
 
 const CHUNK = 1800;
 const OPTS: SecureStore.SecureStoreOptions = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY };

@@ -98,6 +98,7 @@ pub fn camera(name: &str) -> CameraConfig {
         version: 1,
         recorder_id: None,
         recorder_max_sessions: None,
+        ext: Default::default(),
     }
 }
 

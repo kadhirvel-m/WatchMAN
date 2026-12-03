@@ -92,4 +92,25 @@ export const AUTH_SHARED_SCREENS: ScreenDef[] = [
     ops: ['GET /status'],
     edge: ['major outage banner', 'planned maintenance in tenant timezone', 'stale data marker when status cannot refresh', 'backend 501 until gateway implements /status'],
   },
+  // ---- competitor-study backlog (docs/research/07-backlog.json) ----
+  {
+    route: '/verify', key: 'evidenceVerify', title: 'Verify evidence', shell: 'auth', perm: null, status: 'placeholder', bl: ['BL-08', 'BL-32'],
+    ops: ['client:sha256-in-browser', 'GET /public/verify/{sha256}'],
+    edge: ['file is hashed in the browser and never uploaded', 'match vs no match vs certificate', 'QR deep link ?h=<sha256>', 'large video files hashed in chunks with progress'],
+  },
+  {
+    route: '/share/[token]', key: 'liveShareViewer', title: 'Shared live view', shell: 'auth', perm: null, status: 'placeholder', bl: ['BL-35'],
+    ops: ['POST /public/live-shares/{token}/session'],
+    edge: ['expired / revoked link', 'no download controls', 'mobile low-latency player with snapshot fallback', 'viewer IP logged notice'],
+  },
+  {
+    route: '/proof/[token]', key: 'shipmentProofPublic', title: 'Shipment proof (client view)', shell: 'auth', perm: null, status: 'placeholder', bl: ['BL-24'],
+    ops: ['GET /public/proof/{token}'],
+    edge: ['expired link', 'opens are logged', 'only this shipment is visible'],
+  },
+  {
+    route: '/privacy-request/[code]', key: 'privacyIntake', title: 'Privacy request form', shell: 'auth', perm: null, status: 'placeholder', bl: ['BL-09'],
+    ops: ['POST /public/privacy-requests'],
+    edge: ['Tamil first, English toggle', 'unknown / revoked signage code', 'rate limited', 'reference number and SLA due date shown', 'WhatsApp alternative'],
+  },
 ];

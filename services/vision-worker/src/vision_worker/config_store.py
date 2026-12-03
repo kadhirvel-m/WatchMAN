@@ -16,8 +16,11 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from vision_worker import metrics as m
+from vision_worker.analytics import HeatmapConfig
+from vision_worker.escrow import EscrowConfig
 from vision_worker.face_crypto import TemplateDecryptError, decrypt_template
 from vision_worker.geometry import Zone
+from vision_worker.learned_suppression import SuppressionEntry
 from vision_worker.models.faces import StaffTemplate
 from vision_worker.plates import parse_plate
 from vision_worker.rules.base import CameraContext, RuleConfig
@@ -45,6 +48,11 @@ class CameraConfig(BaseModel):
     rules: list[RuleConfig] = Field(default_factory=list)
     day_night: DayNightConfig = Field(default_factory=DayNightConfig)
     detector: str = "detector-general"
+    # --- competitor backlog (contracts/additions/vision-worker.md §5) ---
+    heatmap: HeatmapConfig = Field(default_factory=HeatmapConfig)  # BL-19 (off by default)
+    escrow: EscrowConfig = Field(default_factory=EscrowConfig)  # BL-01 (active only while armed)
+    quality_enabled: bool = True  # BL-20
+    reference_snapshot_key: str | None = Field(default=None, max_length=512)  # V05 / BL-20 view reference
 
     @model_validator(mode="after")
     def _unique(self) -> CameraConfig:
@@ -71,6 +79,10 @@ class SiteConfig(BaseModel):
     business_hours: Schedule = ALWAYS
     schedules: dict[str, Schedule] = Field(default_factory=dict)
     expected_plates: list[str] | None = None
+    # BL-24: dock zone id (or zone group) -> {shipment_ref, lr_number, ...} currently assigned.
+    dock_assignments: dict[str, dict[str, str]] = Field(default_factory=dict)
+    # BL-23: normalised plate -> expected seal number (ERP / TMS import).
+    expected_seals: dict[str, str] = Field(default_factory=dict)
 
     @field_validator("timezone")
     @classmethod
@@ -99,6 +111,11 @@ class TenantConfig(BaseModel):
     model_pins: dict[str, str] = Field(default_factory=dict)
     sites: dict[str, SiteConfig] = Field(default_factory=dict)
     cameras: list[CameraConfig] = Field(default_factory=list)
+    # BL-05 learned suppressions (``suppression_rules`` rows). ``None`` = not loaded this time
+    # (table missing / transient error): workers keep the entries they already have.
+    suppressions: list[SuppressionEntry] | None = None
+    # BL-11 per-tenant daily cap for custom-rule VLM checks (paise); None = service default.
+    custom_rule_vlm_cap_paise: int | None = Field(default=None, ge=0)
 
     @model_validator(mode="after")
     def _refs(self) -> TenantConfig:
@@ -107,7 +124,20 @@ class TenantConfig(BaseModel):
                 raise ValueError(f"camera {c.id} belongs to another tenant")  # P05 defence in depth
             if c.site_id not in self.sites:
                 raise ValueError(f"camera {c.id}: unknown site {c.site_id}")
+        for e in self.suppressions or []:
+            if e.tenant_id != self.tenant_id:
+                raise ValueError(f"suppression {e.id} belongs to another tenant")  # P05
         return self
+
+    @property
+    def appearance_search(self) -> bool:
+        """BL-15 opt-in (tenant feature flag ``appearance_search``)."""
+        return bool(self.flags.get("appearance_search", False))
+
+    def suppressions_for(self, camera_id: str) -> list[SuppressionEntry] | None:
+        if self.suppressions is None:
+            return None
+        return [e for e in self.suppressions if e.camera_id == camera_id]
 
     def context_for(self, cam: CameraConfig, sightings: Any | None = None) -> CameraContext:
         site = self.sites[cam.site_id]
@@ -122,6 +152,8 @@ class TenantConfig(BaseModel):
             timezone=site.timezone,
             flags=dict(self.flags),
             expected_plates=frozenset(site.expected_plates) if site.expected_plates is not None else None,
+            dock_refs=dict(site.dock_assignments),
+            expected_seals=dict(site.expected_seals),
         )
         if sightings is not None:
             ctx.gate_sightings = sightings
@@ -254,7 +286,8 @@ class SupabaseConfigSource:
                 {
                     **q,
                     "enabled": "eq.true",
-                    "select": "id,site_id,name,role,analysis_fps,priority,day_night,detector",
+                    "select": "id,site_id,name,role,analysis_fps,priority,day_night,detector,"
+                    "heatmap,escrow,reference_snapshot_key",
                 },
             ),
             self._get("zones", {**q, "select": "id,camera_id,name,kind,group_key,polygon,in_direction"}),
@@ -265,14 +298,30 @@ class SupabaseConfigSource:
         try:
             erp = await self._get(
                 "erp_records",
-                {**q, "kind": "eq.trip", "expected_at": f"gte.{since}", "select": "site_id,vehicle_number"},
+                {**q, "kind": "eq.trip", "expected_at": f"gte.{since}", "select": "*"},
             )
         except ConfigError:
             erp = []  # ERP integration optional; unknown-vehicle rule then stays silent
         plates: dict[str, list[str]] = {}
+        seals: dict[str, dict[str, str]] = {}
         for r in erp:
             if r.get("vehicle_number"):
                 plates.setdefault(str(r["site_id"]), []).append(str(r["vehicle_number"]))
+                if r.get("seal_number"):
+                    pp = parse_plate(str(r["vehicle_number"]), max_corrections=0)
+                    key = pp.text if pp else str(r["vehicle_number"]).upper().replace(" ", "")
+                    seals.setdefault(str(r["site_id"]), {})[key] = str(r["seal_number"])
+        suppressions = await self._optional("suppression_rules", {**q, "status": "eq.active", "select": "*"})
+        docks: dict[str, dict[str, dict[str, str]]] = {}
+        for d in (
+            await self._optional(
+                "dock_assignments",
+                {**q, "active": "eq.true", "select": "site_id,dock_key,shipment_ref,lr_number"},
+            )
+            or []
+        ):
+            ref = {k: str(d[k]) for k in ("shipment_ref", "lr_number") if d.get(k)}
+            docks.setdefault(str(d.get("site_id")), {})[str(d.get("dock_key"))] = ref
         raw_flags = {str(f["key"]): bool(f["enabled"]) for f in flags}
         pins = {k.split(":", 1)[1]: v for k, v in _pin_flags(flags).items()}
         raw = {
@@ -287,6 +336,8 @@ class SupabaseConfigSource:
                     "business_hours": s.get("business_hours") or ALWAYS.model_dump(),
                     "schedules": s.get("schedules") or {},
                     "expected_plates": plates.get(str(s["id"])),
+                    "dock_assignments": docks.get(str(s["id"]), {}),
+                    "expected_seals": seals.get(str(s["id"]), {}),
                 }
                 for s in sites
             },
@@ -314,11 +365,27 @@ class SupabaseConfigSource:
                         if str(z.get("camera_id")) == str(c["id"])
                     ],
                     "rules": [r for r in rules if str(r.get("camera_id")) == str(c["id"])],
+                    "heatmap": c.get("heatmap") or {},
+                    "escrow": c.get("escrow") or {},
+                    "reference_snapshot_key": c.get("reference_snapshot_key"),
                 }
                 for c in cams
             ],
+            "suppressions": suppressions,
+            "custom_rule_vlm_cap_paise": _flag_int(flags, "custom_rule_vlm_cap_paise"),
         }
         return validate_tenant(raw)
+
+    async def _optional(self, table: str, params: dict[str, str]) -> list[dict[str, Any]] | None:
+        """Backlog tables may not exist yet in every environment: absent / failing => ``None``."""
+        try:
+            r = await self._client.get(f"{self._base}/{table}", params=params, headers=self._headers)
+            r.raise_for_status()
+            data = r.json()
+            return data if isinstance(data, list) else None
+        except (httpx.HTTPError, ValueError) as e:
+            log.warning("optional_table_unavailable", table=table, error=str(e)[:200])
+            return None
 
     async def staff_templates(self, tenant_id: str) -> list[StaffTemplate]:
         r = await self._client.post(
@@ -360,6 +427,17 @@ def templates_from_rows(
                 "invalid_face_template_skipped", tenant_id=tenant_id, template_id=str(row.get("template_id"))
             )
     return out
+
+
+def _flag_int(flags: list[dict[str, Any]], key: str) -> int | None:
+    for f in flags:
+        if str(f.get("key")) == key and f.get("enabled") is not False:
+            val = f.get("value")
+            if isinstance(val, dict):
+                val = val.get("value")
+            if isinstance(val, int | float | str) and str(val).strip().lstrip("-").isdigit():
+                return int(val)
+    return None
 
 
 def _pin_flags(flags: list[dict[str, Any]]) -> dict[str, str]:

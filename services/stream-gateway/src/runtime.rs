@@ -12,7 +12,7 @@ use chrono::{DateTime, Utc};
 use serde::Serialize;
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, Instant};
 use uuid::Uuid;
@@ -261,6 +261,11 @@ pub struct CameraRuntime {
     main_active: AtomicBool,
     last_input_media: Mutex<Option<MediaInfo>>,
     metrics: Arc<Metrics>,
+    /// BL-21 bandwidth-budget degrade floor (0..=3), set by the bandwidth
+    /// manager; the supervisor runs at max(V09 level, budget level).
+    budget_level: AtomicU8,
+    /// Live viewers (HLS/MJPEG sessions) currently attached.
+    pub live_viewers: AtomicUsize,
 }
 
 impl CameraRuntime {
@@ -314,6 +319,8 @@ impl CameraRuntime {
             main_active: AtomicBool::new(false),
             last_input_media: Mutex::new(None),
             metrics,
+            budget_level: AtomicU8::new(0),
+            live_viewers: AtomicUsize::new(0),
         })
     }
 
@@ -365,6 +372,15 @@ impl CameraRuntime {
                 *m = prev_media;
             }
         }
+    }
+
+    /// BL-21: degrade floor requested by the bandwidth budget (0..=3).
+    pub fn budget_level(&self) -> u8 {
+        self.budget_level.load(Ordering::Relaxed)
+    }
+
+    pub fn set_budget_level(&self, level: u8) -> bool {
+        self.budget_level.swap(level.min(3), Ordering::Relaxed) != level.min(3)
     }
 
     pub fn set_main_active(&self, on: bool) {

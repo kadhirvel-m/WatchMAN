@@ -4,7 +4,15 @@ import { buildCsp } from '@/lib/security/csp';
 import { isMockMode, hasSupabase, publicEnv } from '@/lib/env';
 import { COOKIES, parseMockSession } from '@/lib/cookies';
 
-const PUBLIC_PREFIXES = ['/login', '/auth/', '/offline', '/forbidden'];
+/**
+ * Pre-session and no-login routes. Keep in sync with the `auth`-shell screens of src/lib/screens/auth-shared.ts
+ * (checked by src/lib/screens/screens.test.ts); /mfa and /mfa/setup stay private (they need the first factor).
+ */
+export const PUBLIC_PREFIXES = [
+  '/login', '/auth/', '/offline', '/forbidden',
+  '/forgot-password', '/reset-password', '/invite/', '/session-expired', '/locked',
+  '/verify', '/share/', '/proof/', '/privacy-request/',
+];
 
 export function isPublicPath(pathname: string): boolean {
   return PUBLIC_PREFIXES.some((p) => pathname === p || pathname.startsWith(p.endsWith('/') ? p : `${p}/`)) || pathname === '/auth';

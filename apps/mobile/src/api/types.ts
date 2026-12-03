@@ -72,7 +72,14 @@ export const Me = z.preprocess(renameKeys({ id: 'user_id', name: 'display_name',
   roles: z.array(z.string()).transform((rs) => rs.filter((r): r is Role => (ROLES as readonly string[]).includes(r))),
   permissions: z.array(z.string()).default([]),
   sites: z.array(z.preprocess(renameKeys({ id: 'site_id' }), SiteRef)).default([]),
-  tenants: z.array(z.object({ tenant_id: Uuid, name: z.string(), vertical: z.string().optional() })).default([]),
+  tenants: z.array(z.object({ tenant_id: Uuid, name: z.string(), vertical: z.string().optional(), status: z.string().optional() })).default([]),
+  /** Non-payment: tenant is read-only (P11). Writes are rejected server-side; the app explains why. */
+  read_only: z.boolean().nullable().optional().transform((v) => v ?? false),
+  mfa_verified: z.boolean().nullable().optional().transform((v) => v ?? true),
+  profile: z
+    .object({ email: z.string().nullable().optional(), phone_e164: z.string().nullable().optional(), mfa_required: z.boolean().nullable().optional(), whatsapp_opted_out: z.boolean().optional() })
+    .nullable()
+    .optional(),
 }));
 export type Me = z.infer<typeof Me>;
 
@@ -104,6 +111,15 @@ export const Alert = z.preprocess(renameKeys({ id: 'alert_id', acknowledged_at: 
   created_at: Timestamp,
   acked_by_name: z.string().nullable().optional(),
   acked_at: Timestamp.nullable().optional(),
+  unverified: z.boolean().nullable().optional(),
+  escalation_level: z.number().int().nullable().optional(),
+  next_escalation_at: Timestamp.nullable().optional(),
+  escalation_policy_id: Uuid.nullable().optional(),
+  event_started_at: Timestamp.nullable().optional(),
+  collapsed_count: z.number().int().nullable().optional(),
+  legal_hold: z.boolean().nullable().optional(),
+  /** BL-06: incident thread this alert belongs to (from /alert-threads alert_ids). */
+  thread_id: Uuid.nullable().optional(),
 }));
 export type Alert = z.infer<typeof Alert>;
 
@@ -136,6 +152,11 @@ export const Camera = z.preprocess(renameKeys({ id: 'camera_id', status_reason: 
   last_frame_at: Timestamp.nullable().optional(),
   fps_in: z.number().nullable().optional(),
   analysed: z.boolean().nullable().optional().transform((v) => v ?? true),
+  kind: z.string().nullable().optional(),
+  channel: z.number().int().nullable().optional(),
+  recorder_id: Uuid.nullable().optional(),
+  resolution: z.string().nullable().optional(),
+  codec: z.string().nullable().optional(),
 }));
 export type Camera = z.infer<typeof Camera>;
 export const CameraList = z.object({ items: z.array(Camera) });
@@ -168,7 +189,12 @@ export const DailySummary = z.object({
     false_alarms: z.number().int().default(0),
     camera_uptime_pct: z.number().nullable().optional(),
   }),
-  highlights: z.array(z.object({ alert_id: Uuid, title: Localized, at: Timestamp })).default([]),
+  highlights: z.array(z.object({ alert_id: Uuid, title: Localized.optional(), at: Timestamp, severity: Severity.optional() })).default([]),
+  alerts: z
+    .object({ by_severity: z.record(z.string(), z.number()).default({}), by_rule: z.record(z.string(), z.number()).default({}), false_alarm_rate: z.number().optional(), median_ack_seconds: z.number().optional(), total: z.number().optional() })
+    .optional(),
+  footfall: z.object({ in: z.number(), out: z.number() }).nullable().optional(),
+  vehicles: z.object({ total: z.number(), unexpected: z.number(), avg_dwell_seconds: z.number() }).nullable().optional(),
 });
 export type DailySummary = z.infer<typeof DailySummary>;
 
@@ -293,6 +319,11 @@ export const Job = z.object({
   scheduled_for: Timestamp.nullable().optional(),
   notes: z.string().optional(),
   vertical: z.enum(['jewellery', 'logistics']).default('jewellery'),
+  latitude: z.number().nullable().optional(),
+  longitude: z.number().nullable().optional(),
+  priority: z.enum(['normal', 'urgent']).nullable().optional(),
+  cameras_planned: z.number().int().nullable().optional(),
+  distance_km: z.number().nullable().optional(),
 });
 export type Job = z.infer<typeof Job>;
 export const JobList = z.object({ items: z.array(Job) });

@@ -81,9 +81,19 @@ class CameraContext:
     flags: dict[str, bool] = field(default_factory=dict)
     expected_plates: frozenset[str] | None = None
     gate_sightings: GateSightings = field(default_factory=GateSightings)
+    # Explicit site arm state (``wm.cmd.emergency`` action ``arm`` / ``disarm``, BL-04/BL-07).
+    armed: bool = False
+    # Dock zone id (or zone group) -> active shipment {shipment_ref, lr_number, ...} (BL-24).
+    dock_refs: dict[str, dict[str, str]] = field(default_factory=dict)
+    # Normalised plate -> expected seal number from the ERP / TMS import (BL-23).
+    expected_seals: dict[str, str] = field(default_factory=dict)
 
     def zones_of(self, *kinds: ZoneKind) -> list[Zone]:
         return [z for z in self.zones.values() if z.kind in kinds]
+
+    def is_armed(self, ts: datetime) -> bool:
+        """Armed = explicit arm command, emergency lockdown/panic, or outside business hours."""
+        return self.armed or self.lockdown or not self.schedule.is_open(ts)
 
 
 class Rule(ABC):
@@ -99,6 +109,9 @@ class Rule(ABC):
     always_verify: ClassVar[bool | None] = None  # None => severity-based policy
     # Secondary models the pipeline must run on relevant tracks for this rule.
     needs: ClassVar[frozenset[str]] = frozenset()
+    # Additional rule ids this rule may emit (e.g. an info "record" next to an alerting id); they
+    # must exist in the gateway ``rule_definitions`` catalog too.
+    companion_rule_ids: ClassVar[tuple[str, ...]] = ()
 
     class Params(BaseModel):
         model_config = ConfigDict(extra="forbid")
@@ -191,6 +204,16 @@ class Rule(ABC):
             bypass_suppression=bypass_suppression,
         )
 
+    def capabilities(self) -> frozenset[str]:
+        """Camera-level analyzers / secondary models this rule instance needs (default: ``needs``)."""
+        return self.needs
+
+    def companion(self, cand: Candidate, rule_id: str) -> Candidate:
+        if rule_id not in self.companion_rule_ids:
+            raise ValueError(f"{self.rule_id}: undeclared companion rule id {rule_id}")
+        cand.rule_id = rule_id
+        return cand
+
     def _verification_override(self) -> bool | None:
         if self.cfg.verification == "always":
             return True
@@ -227,6 +250,20 @@ def register(cls: type[Rule]) -> type[Rule]:
         raise RuntimeError(f"duplicate rule id {cls.rule_id}")
     RULES[cls.rule_id] = cls
     return cls
+
+
+# Dynamic rule families: rule ids starting with a prefix resolve to a factory (custom prompt rules).
+RULE_FAMILIES: dict[str, Any] = {}
+
+
+def resolve_rule(rule_id: str) -> type[Rule] | None:
+    cls = RULES.get(rule_id)
+    if cls is not None:
+        return cls
+    for prefix, factory in RULE_FAMILIES.items():
+        if rule_id.startswith(prefix):
+            return factory(rule_id)  # type: ignore[no-any-return]
+    return None
 
 
 # ---------------------------------------------------------------------- reusable state machines

@@ -4700,6 +4700,9 @@ paths:
                         - at
                       type: object
                     type: array
+                  next_cursor:
+                    description: Opaque cursor; absent on the last page
+                    type: string
                 required:
                   - items
                 type: object
@@ -8966,6 +8969,9 @@ paths:
                         - whatsapp_messages
                       type: object
                     type: array
+                  next_cursor:
+                    description: Opaque cursor; absent on the last page
+                    type: string
                 required:
                   - items
                 type: object
@@ -14523,6 +14529,9 @@ paths:
                         - created_at
                       type: object
                     type: array
+                  next_cursor:
+                    description: Opaque cursor; absent on the last page
+                    type: string
                 required:
                   - items
                 type: object
@@ -25187,6 +25196,9 @@ paths:
                         - created_at
                       type: object
                     type: array
+                  next_cursor:
+                    description: Opaque cursor; absent on the last page
+                    type: string
                 required:
                   - items
                 type: object
@@ -35032,6 +35044,9 @@ paths:
                         - source
                       type: object
                     type: array
+                  next_cursor:
+                    description: Opaque cursor; absent on the last page
+                    type: string
                 required:
                   - items
                 type: object
@@ -43488,6 +43503,9 @@ paths:
                         - shares
                       type: object
                     type: array
+                  next_cursor:
+                    description: Opaque cursor; absent on the last page
+                    type: string
                 required:
                   - items
                 type: object
@@ -54210,6 +54228,9 @@ paths:
                         - source
                       type: object
                     type: array
+                  next_cursor:
+                    description: Opaque cursor; absent on the last page
+                    type: string
                 required:
                   - items
                 type: object

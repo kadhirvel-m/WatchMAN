@@ -29,6 +29,9 @@ pub struct Registry {
     cancel: CancellationToken,
     loaded: AtomicBool,
     reload_lock: tokio::sync::Mutex<()>,
+    /// Every recorder of the loaded tenants (built before the shard filter,
+    /// so the owner of `fnv1a(recorder_id)` sees all channels, BL-02).
+    recorders: RwLock<HashMap<Uuid, crate::recorder::RecorderInfo>>,
 }
 
 impl Registry {
@@ -43,6 +46,7 @@ impl Registry {
             cameras: RwLock::new(HashMap::new()),
             cancel,
             loaded: AtomicBool::new(false),
+            recorders: RwLock::new(HashMap::new()),
             reload_lock: tokio::sync::Mutex::new(()),
         }
     }
@@ -76,6 +80,18 @@ impl Registry {
 
     pub fn is_empty(&self) -> bool {
         self.len() == 0
+    }
+
+    /// Recorder index (all shards' cameras), for recorder health and playback.
+    pub fn recorders(&self) -> Vec<crate::recorder::RecorderInfo> {
+        self.recorders
+            .read()
+            .map(|m| m.values().cloned().collect())
+            .unwrap_or_default()
+    }
+
+    pub fn recorder(&self, id: Uuid) -> Option<crate::recorder::RecorderInfo> {
+        self.recorders.read().ok()?.get(&id).cloned()
     }
 
     pub fn cameras_root(&self) -> PathBuf {
@@ -135,6 +151,20 @@ impl Registry {
         let result = self.source.load(tenant).await;
         let loaded = match result {
             Ok(mut l) => {
+                let idx = crate::recorder::recorders_from(
+                    &l.cameras,
+                    self.ctx.cfg.recorder.default_utc_offset_minutes,
+                );
+                if let Ok(mut m) = self.recorders.write() {
+                    if tenant.is_none() {
+                        if !(idx.is_empty() && !m.is_empty() && l.cameras.is_empty()) {
+                            *m = idx;
+                        }
+                    } else {
+                        m.retain(|_, r| Some(r.tenant_id) != tenant);
+                        m.extend(idx);
+                    }
+                }
                 // R9: this replica supervises only the cameras its shard owns.
                 let shard = self.ctx.cfg.shard;
                 l.cameras.retain(|c| shard.owns(&c.id));

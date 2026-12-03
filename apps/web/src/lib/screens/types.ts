@@ -30,10 +30,13 @@ export interface ScreenDef {
   perm: PermissionRequirement | null;
   status: ScreenStatus;
   /**
-   * Contract operations used, as `METHOD /path` of contracts/openapi.yaml (without /api/v1), or a
+   * Contract operations used, as `METHOD /path` of contracts/openapi.yaml (without /api/v1; public no-login
+   * operations keep their root path, e.g. `GET /public/verify/{sha256}`), or a
    * `supabase:` / `client:` / `static:` reference for non-gateway sources. Checked by src/lib/screens/screens.test.ts.
    */
   ops: string[];
   /** Screen-specific edge cases (the universal ones in SCREENS.md §2 apply to every screen as well). */
   edge: string[];
+  /** Competitor-study backlog items this screen delivers (docs/research/07-backlog.json ids, e.g. `BL-01`). */
+  bl?: string[];
 }

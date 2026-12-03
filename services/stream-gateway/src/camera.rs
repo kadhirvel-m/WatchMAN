@@ -138,6 +138,43 @@ pub struct CameraConfig {
     /// Max concurrent RTSP sessions the recorder allows.
     #[serde(default)]
     pub recorder_max_sessions: Option<u32>,
+    /// Recorder API / timezone metadata (v1.3; never part of the connection
+    /// fingerprint, so changes do not restart the stream).
+    #[serde(default)]
+    pub ext: CameraExt,
+}
+
+/// Recorder and site metadata used by playback, recorder health and escrow.
+#[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
+pub struct CameraExt {
+    /// Real recorder vendor (the stream may use `Vendor::Generic` templates).
+    #[serde(default)]
+    pub recorder_vendor: Option<Vendor>,
+    /// Recorder HTTP API port (`recorders.http_port`, default 80).
+    #[serde(default)]
+    pub recorder_http_port: Option<u16>,
+    /// Stored DVR wall-clock offset (`recorders.clock_offset_ms`, DVR minus UTC).
+    #[serde(default)]
+    pub recorder_clock_offset_ms: Option<i64>,
+    /// IANA zone of the site (`sites.timezone`, default Asia/Kolkata).
+    #[serde(default)]
+    pub site_timezone: Option<String>,
+}
+
+/// Fixed UTC offset (minutes) for common IANA zones of the target market.
+/// India and its neighbours have no DST, so a fixed offset is exact.
+pub fn tz_offset_minutes(tz: Option<&str>, default: i32) -> i32 {
+    match tz.map(str::trim) {
+        Some("Asia/Kolkata" | "Asia/Calcutta" | "Asia/Colombo" | "IST") => 330,
+        Some("Asia/Kathmandu" | "Asia/Katmandu") => 345,
+        Some("Asia/Dhaka" | "Asia/Thimphu") => 360,
+        Some("Asia/Karachi" | "Indian/Maldives") => 300,
+        Some("Asia/Dubai" | "Asia/Muscat") => 240,
+        Some("Asia/Riyadh" | "Asia/Qatar" | "Asia/Bahrain" | "Asia/Kuwait") => 180,
+        Some("Asia/Singapore" | "Asia/Kuala_Lumpur") => 480,
+        Some("UTC" | "Etc/UTC" | "GMT") => 0,
+        _ => default,
+    }
 }
 
 fn default_rtsp_port() -> u16 {
@@ -287,6 +324,7 @@ pub(crate) fn test_camera(vendor: Vendor) -> CameraConfig {
         version: 1,
         recorder_id: None,
         recorder_max_sessions: None,
+        ext: CameraExt::default(),
     }
 }
 

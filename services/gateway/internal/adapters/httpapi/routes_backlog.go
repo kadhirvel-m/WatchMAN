@@ -20,7 +20,10 @@ import (
 )
 
 var (
-	tBoolN   = nul("boolean")
+	tBoolN = nul("boolean")
+	paged  = func(row S) S {
+		return obj(S{"items": arr(row), "next_cursor": S{"type": "string", "description": "Opaque cursor; absent on the last page"}}, "items")
+	}
 	tPolygon = arr(arr(tNum))
 	sPolygon = schema.Arr(schema.Arr(schema.Num(0, 1), 2), 64)
 	tGap     = obj(S{"start": tTime, "end": tTime}, "start", "end")
@@ -191,14 +194,14 @@ var (
 		"shipment_id", "link_id", "url", "channel", "expires_at")
 	respPublicProof = obj(S{"shipment_id": tUUID, "lr_number": tStrN, "client_name": tStrN, "direction": enumOf("load", "unload"), "started_at": tTime, "ended_at": tTimeN,
 		"clip_url": tStrN, "stills": tStrArr, "expires_at": tTime}, "shipment_id", "direction", "started_at", "stills", "expires_at")
-	respPackingClips = items(obj(S{"id": tUUID, "tenant_id": tUUID, "order_id": tStr, "station_id": tStr, "station_name": tStr, "camera_id": tUUID, "scanned_at": tTime,
+	respPackingClips = paged(obj(S{"id": tUUID, "tenant_id": tUUID, "order_id": tStr, "station_id": tStr, "station_name": tStr, "camera_id": tUUID, "scanned_at": tTime,
 		"clip_from": tTime, "clip_to": tTime, "clip_id": tUUIDN, "status": enumOf("pending", "ready", "expired"), "source": enumOf("scanner", "erp_webhook", "csv")},
 		"id", "tenant_id", "order_id", "station_id", "station_name", "camera_id", "scanned_at", "clip_from", "clip_to", "status", "source"))
 	respPackingStations = obj(S{"stations": arr(obj(S{"id": tStr, "name": tStr, "camera_id": tUUID, "site_id": tUUID, "pre_s": tInt, "post_s": tInt,
 		"scanner_agent_status": enumOf("online", "offline", "unknown")}, "id", "name", "camera_id", "site_id", "pre_s", "post_s", "scanner_agent_status")), "updated_at": tTimeN}, "stations")
 	reqPackingStations = schema.Obj(schema.S{"stations": schema.Arr(schema.Obj(schema.S{"id": schema.StrMin(1, 64), "name": schema.StrMin(1, 80), "camera_id": schema.UUID(),
 		"site_id": schema.UUID(), "pre_s": schema.Int(0, 300), "post_s": schema.Int(0, 1800)}, "id", "name", "camera_id", "site_id"), 100)}, "stations")
-	respWeighbridge = items(obj(S{"id": tUUID, "tenant_id": tUUID, "site_id": tUUID, "ticket_no": tStr, "plate": tStr, "weighed_at": tTime, "gross_kg": tNumN, "tare_kg": tNumN,
+	respWeighbridge = paged(obj(S{"id": tUUID, "tenant_id": tUUID, "site_id": tUUID, "ticket_no": tStr, "plate": tStr, "weighed_at": tTime, "gross_kg": tNumN, "tare_kg": tNumN,
 		"net_kg": tNumN, "vehicle_seen_id": tUUIDN, "match": enumOf("matched", "plate_mismatch", "no_vehicle", "double_weigh", "unmatched"), "alert_id": tUUIDN, "source": enumOf("csv", "api")},
 		"id", "tenant_id", "site_id", "ticket_no", "plate", "weighed_at", "match", "source"))
 	respVehiclePhotos = obj(S{"vehicle_seen_id": tUUID, "plate": tStrN, "damage_notes": tStrN,
@@ -268,7 +271,7 @@ var (
 		"talk_down": schema.Bool(), "called_customer": schema.Bool()}, "code")
 
 	// ---- BL-41 access events, BL-40 edge boxes, BL-36 placement, BL-46 SSO ------------------------------------------
-	respAccessEvents = items(obj(S{"id": tUUID, "tenant_id": tUUID, "site_id": tUUID, "source": enumOf("access_control", "biometric", "alarm_panel"), "vendor": tStr,
+	respAccessEvents = paged(obj(S{"id": tUUID, "tenant_id": tUUID, "site_id": tUUID, "source": enumOf("access_control", "biometric", "alarm_panel"), "vendor": tStr,
 		"kind": enumOf("door_open", "door_forced", "door_held", "punch", "arm", "disarm", "alarm"), "door": tStrN, "person_ref": tStrN, "at": tTime,
 		"camera_id": tUUIDN, "clip_id": tUUIDN, "alert_id": tUUIDN}, "id", "tenant_id", "site_id", "source", "vendor", "kind", "at"))
 	respEdgeBoxes = items(obj(S{"id": tUUID, "tenant_id": tUUID, "site_id": tUUID, "serial": tStr, "model": tStr, "status": enumOf("online", "offline", "syncing"), "version": tStrN,
@@ -310,7 +313,7 @@ func (s *Server) BacklogRoutes() []Route {
 	// BL-01 evidence escrow
 	add("BL-01", "GET", "/escrow", "escrow_status", "escrow", "clip:read", 0, nil, RespEscrowStatus, []string{"tenant_id", "site_id"},
 		"Evidence escrow status per site: armed keyframe buffer, escrowed cameras, bandwidth cost", ten("escrow_status", "clip:read"))
-	add("BL-01", "GET", "/escrow/objects", "list_escrow_objects", "escrow", "clip:read", 0, nil, items(respEscrowObject), append([]string{"camera_id", "alert_id", "incident_id", "kind", "cursor", "limit"}, rng...),
+	add("BL-01", "GET", "/escrow/objects", "list_escrow_objects", "escrow", "clip:read", 0, nil, paged(respEscrowObject), append([]string{"camera_id", "alert_id", "incident_id", "kind", "cursor", "limit"}, rng...),
 		"Write-once escrowed clips and keyframes with SHA-256 and object-lock expiry", ten("list_escrow_objects", "clip:read"))
 	add("BL-01", "GET", "/sites/{id}/escrow-config", "get_escrow_config", "escrow", "site:read", 0, nil, respEscrowConfig, nil,
 		"Escrow settings of a site (buffer hours, keyframe interval, cameras) with the monthly cost estimate", ten("get_escrow_config", "site:read"))
@@ -332,7 +335,7 @@ func (s *Server) BacklogRoutes() []Route {
 	add("BL-04", "DELETE", "/snoozes/{id}", "cancel_snooze", "alerts", "alert:ack", 204, nil, nil, nil, "Cancel a snooze early", ten("cancel_snooze", "alert:ack"))
 
 	// BL-06 incident threads
-	add("BL-06", "GET", "/alert-threads", "list_alert_threads", "alerts", "alert:read", 0, nil, items(respAlertThread), append([]string{"status", "cursor", "limit"}, rng...),
+	add("BL-06", "GET", "/alert-threads", "list_alert_threads", "alerts", "alert:read", 0, nil, paged(respAlertThread), append([]string{"status", "cursor", "limit"}, rng...),
 		"Related alerts grouped into incident threads (same site, window, track/zone/rule family)", ten("list_alert_threads", "alert:read"))
 	add("BL-06", "GET", "/alert-threads/{id}", "get_alert_thread", "alerts", "alert:read", 0, nil, respAlertThread, nil, "One incident thread", ten("get_alert_thread", "alert:read"))
 	add("BL-06", "POST", "/alert-threads/{id}/ack", "ack_alert_thread", "alerts", "alert:ack", 0, nil, respAlertThread, nil,
@@ -381,7 +384,7 @@ func (s *Server) BacklogRoutes() []Route {
 		"Find similar people/vehicles across a site's cameras by appearance embedding or attributes (no face ID)", ten("appearance_search", "event:read"))
 
 	// BL-16 billing exceptions
-	add("BL-16", "GET", "/billing-exceptions", "list_billing_exceptions", "integrations", "report:read", 0, nil, items(respBillingException), append([]string{"status", "rule_key", "cursor", "limit"}, rng...),
+	add("BL-16", "GET", "/billing-exceptions", "list_billing_exceptions", "integrations", "report:read", 0, nil, paged(respBillingException), append([]string{"status", "rule_key", "cursor", "limit"}, rng...),
 		"ERP billing exceptions with the counter-camera clip window", ten("list_billing_exceptions", "report:read"))
 	add("BL-16", "GET", "/billing-exceptions/{id}", "get_billing_exception", "integrations", "report:read", 0, nil, respBillingException, nil, "One billing exception", ten("get_billing_exception", "report:read"))
 	add("BL-16", "PATCH", "/billing-exceptions/{id}", "review_billing_exception", "integrations", "incident:write", 0, reqBillingException, respBillingException, nil,
@@ -406,7 +409,7 @@ func (s *Server) BacklogRoutes() []Route {
 	add("BL-22", "PUT", "/sites/{id}/patrol-config", "put_patrol_config", "sites", "site:write", 0, reqPatrolConfig, respPatrolConfig, nil, "Update patrol checkpoints and intervals", ten("put_patrol_config", "site:write"))
 
 	// BL-23..26, BL-31 logistics
-	add("BL-24", "GET", "/shipments", "list_shipments", "vehicles", "vehicle:read", 0, nil, items(respShipment), append([]string{"proof_status", "direction", "client", "cursor", "limit"}, rng...),
+	add("BL-24", "GET", "/shipments", "list_shipments", "vehicles", "vehicle:read", 0, nil, paged(respShipment), append([]string{"proof_status", "direction", "client", "cursor", "limit"}, rng...),
 		"Dock sessions matched to LRs with their load/unload proof status", ten("list_shipments", "vehicle:read"))
 	add("BL-24", "GET", "/shipments/{id}", "get_shipment", "vehicles", "vehicle:read", 0, nil, respShipment, nil, "One shipment with its proof and share history", ten("get_shipment", "vehicle:read"))
 	add("BL-24", "POST", "/shipments/{id}/share", "share_shipment_proof", "vehicles", "clip:export", 201, reqShipmentShare, respShipmentShare, nil,

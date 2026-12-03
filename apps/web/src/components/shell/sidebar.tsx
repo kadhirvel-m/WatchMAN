@@ -15,9 +15,15 @@ export function isActivePath(pathname: string, href: string): boolean {
   return pathname === href || (href !== '/admin' && href !== '/dealer' && href !== '/tech' && pathname.startsWith(`${href}/`));
 }
 
+/** The single nav href to highlight: the longest one matching the path (e.g. /admin/ai/cost, not /admin/ai). */
+export function activeHref(pathname: string, hrefs: readonly string[]): string | null {
+  return hrefs.filter((h) => isActivePath(pathname, h)).sort((a, b) => b.length - a.length)[0] ?? null;
+}
+
 export function NavList({ groups, collapsed, counts, onNavigate, layoutId }: { groups: NavGroup[]; collapsed?: boolean; counts?: Record<string, number>; onNavigate?: () => void; layoutId: string }) {
   const t = useTranslations('nav');
   const pathname = usePathname();
+  const current = activeHref(pathname, groups.flatMap((g) => g.items.map((i) => i.href)));
   return (
     <nav aria-label={t('main')} className={cn('grid', collapsed ? 'gap-3' : 'gap-5')}>
       {groups.map((g, gi) => (
@@ -26,7 +32,7 @@ export function NavList({ groups, collapsed, counts, onNavigate, layoutId }: { g
           <ul className="grid gap-px">
             {g.items.map((item) => {
               const Icon = NAV_ICONS[item.icon];
-              const active = isActivePath(pathname, item.href);
+              const active = item.href === current;
               const count = counts?.[item.href] ?? 0;
               const link = (
                 <Link

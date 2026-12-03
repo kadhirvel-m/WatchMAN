@@ -15,13 +15,15 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from pydantic import ValidationError
 
 from ai_brain.agent.agent import Agent
 from ai_brain.agent.clips import PendingClip
 from ai_brain.bus.bus import Bus, Envelope, PermanentError
-from ai_brain.contracts import ChatInbound, ChatOutbound, ClipReady, OutPart
+from ai_brain.contracts import ChatInbound, ChatOutbound, ClipReady, OutButton, OutPart
+from ai_brain.controls.parser import parse_button, parse_control
 from ai_brain.media.media import MediaFetcher, MediaTooLarge, MediaUnavailable, Storage, estimate_duration_s
 from ai_brain.nlp.language import detect_language
 from ai_brain.observability import Metrics, get_logger, mask_phone
@@ -135,6 +137,7 @@ class ChatService:
         media: MediaFetcher | None = None,
         storage: Storage | None = None,
         history_turns: int = 6,
+        controls: Any | None = None,
     ) -> None:
         self._store = store
         self._agent = agent
@@ -146,6 +149,7 @@ class ChatService:
         self._media = media
         self._storage = storage
         self._history = history_turns
+        self.controls = controls  # ControlService (BL-04); optional so older wiring keeps working
         self._done = _LRU()
         self._notified_unregistered = _LRU()
 
@@ -216,6 +220,9 @@ class ChatService:
             await self._store_reply(msg, conv_id, TEXT["sos"][loc], loc, [], None)
             log.warning("chat_sos_keyword", tenant_id=msg.tenant_id, user_id=principal.user_id)
             return out
+        handled = await self._try_controls(msg, principal, text, conv_id, loc)
+        if handled is not None:
+            return handled
         try:
             ans = await self._agent.answer(
                 principal,
@@ -263,6 +270,45 @@ class ChatService:
             ans,
             parts=[p.model_dump(exclude_none=True) for p in parts],
         )
+        return out
+
+    # ------------------------------------------------------------------------------ controls
+    async def _try_controls(
+        self, msg: ChatInbound, principal: Principal, text: str, conv_id: str, loc: str
+    ) -> ChatOutbound | None:
+        """BL-04: alert buttons and arm/disarm/snooze/... commands are deterministic (no LLM).
+
+        Order: button payload -> pending yes/no confirmation -> typed control command. Anything not
+        recognised (or a question) falls through to the agent.
+        """
+        if self.controls is None:
+            return None
+        reply = None
+        try:
+            raw = (msg.button_payload or msg.interactive_id or "").strip()
+            btn = parse_button(raw) if raw and msg.type in ("button", "interactive") else None
+            if btn is not None:
+                reply = await self.controls.handle_button(principal, btn, conv_id, loc)
+            elif msg.type in ("text", "audio"):
+                tz = ZoneInfo(principal.timezone or "Asia/Kolkata")
+                intent = parse_control(text, _reference_time(msg.received_at).astimezone(tz))
+                if intent is not None:
+                    reply = await self.controls.handle_intent(principal, intent, conv_id, loc)
+        except Exception:
+            log.exception("control_failed", tenant_id=msg.tenant_id)
+            reply = None
+            self._metrics.control_actions.labels("unknown", "error").inc()
+        if reply is None:
+            return None
+        out = await self._send(
+            msg,
+            principal,
+            [OutPart(type="text", text=reply.text[:4000])],
+            loc,
+            buttons=reply.buttons or None,
+            kind=reply.kind,
+        )
+        await self._store_reply(msg, conv_id, reply.text, loc, [], None)
         return out
 
     # ------------------------------------------------------------------------------ helpers
@@ -326,9 +372,19 @@ class ChatService:
             return None
 
     async def _send(
-        self, msg: ChatInbound, principal: Principal | None, parts: list[OutPart], loc: str
+        self,
+        msg: ChatInbound,
+        principal: Principal | None,
+        parts: list[OutPart],
+        loc: str,
+        *,
+        buttons: list[OutButton] | None = None,
+        kind: str | None = None,
     ) -> ChatOutbound:
         out = ChatOutbound(
+            buttons=buttons,
+            kind=kind,  # type: ignore[arg-type]
+            context_wa_message_id=msg.wa_message_id if buttons else None,
             reply_to=msg.message_id,
             tenant_id=msg.tenant_id,
             user_id=principal.user_id if principal else None,

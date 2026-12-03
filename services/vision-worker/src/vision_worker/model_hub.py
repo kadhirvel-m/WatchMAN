@@ -10,6 +10,7 @@ from typing import Any
 import structlog
 
 from vision_worker import metrics as m
+from vision_worker.appearance import AppearanceEmbedder, HistogramEmbedder, OnnxAppearanceEmbedder
 from vision_worker.models.detector import Detector, FakeDetector, OnnxDetector
 from vision_worker.models.faces import FaceEngine, OpenCVFaceEngine
 from vision_worker.models.onnx_backend import OnnxSession
@@ -32,7 +33,15 @@ SECONDARY_MODELS = {
     "phone": "attr-phone",
     "plate": "plate-ocr",
     "pose": "pose-rtmpose",
+    "body_pose": "pose-rtmpose",  # same network, run on every person in rule zones (fall, smoking)
+    "smoking": "attr-smoking",  # BL-27
+    "shutter": "attr-shutter-state",  # BL-07 / BL-30 learned override of the CPU heuristic
+    "seal_ocr": "seal-ocr",  # BL-23
 }
+ATTRIBUTE_CAPABILITIES = ("face_cover", "ppe", "phone", "smoking", "shutter")
+OCR_CAPABILITIES = ("plate", "seal_ocr")
+POSE_CAPABILITIES = ("pose", "body_pose")
+APPEARANCE_MODEL = "reid-appearance"  # BL-15 (optional; CPU histogram descriptor otherwise)
 
 
 @dataclass
@@ -44,6 +53,8 @@ class FakeModels:
     plate: PlateReader | None = None
     pose: PoseEstimator | None = None
     face: FaceEngine | None = None
+    seal: PlateReader | None = None
+    appearance: AppearanceEmbedder | None = field(default_factory=HistogramEmbedder)
 
 
 class ModelHub:
@@ -64,6 +75,7 @@ class ModelHub:
         self._threads = intra_op_threads
         self._cache: dict[str, Any] = {}
         self._lock = threading.Lock()
+        self._warned: set[str] = set()
 
     # -------------------------------------------------------------- resolution
     def detector_key(self, name: str, tenant_id: str) -> str:
@@ -79,9 +91,14 @@ class ModelHub:
 
     def secondary(self, capability: str, tenant_id: str) -> Any | None:
         if self.fakes is not None:
-            if capability in ("face_cover", "ppe", "phone"):
+            if capability in ATTRIBUTE_CAPABILITIES:
                 return self.fakes.attributes.get(capability)
-            return {"plate": self.fakes.plate, "pose": self.fakes.pose}.get(capability)
+            return {
+                "plate": self.fakes.plate,
+                "pose": self.fakes.pose,
+                "body_pose": self.fakes.pose,
+                "seal_ocr": self.fakes.seal,
+            }.get(capability)
         assert self.registry is not None
         name = SECONDARY_MODELS.get(capability)
         if name is None or name not in self.registry.names():
@@ -92,9 +109,37 @@ class ModelHub:
             return None
         factories: dict[str, Callable[[ModelSpec, OnnxSession], Any]] = {
             "plate": OnnxPlateReader,
+            "seal_ocr": OnnxPlateReader,
             "pose": OnnxRTMPose,
+            "body_pose": OnnxRTMPose,
         }
-        return self._load(key, factories.get(capability, OnnxAttributeClassifier))
+        try:
+            return self._load(key, factories.get(capability, OnnxAttributeClassifier))
+        except Exception as e:  # optional backlog models: a missing / unverified artifact disables them
+            if capability in ("plate", "pose", "face_cover", "ppe", "phone"):
+                raise
+            self._warn_once(
+                f"secondary:{capability}", "optional_model_unavailable", capability=capability, error=str(e)
+            )
+            return None
+
+    def appearance_embedder(self, tenant_id: str) -> AppearanceEmbedder:
+        """ONNX re-id embedder when registered and verified, else the CPU histogram descriptor."""
+        if self.fakes is not None:
+            return self.fakes.appearance or HistogramEmbedder()
+        assert self.registry is not None
+        if APPEARANCE_MODEL in self.registry.names():
+            try:
+                key = self.registry.resolve(APPEARANCE_MODEL, tenant_id).key
+                return self._load(key, OnnxAppearanceEmbedder)  # type: ignore[no-any-return]
+            except Exception as e:
+                self._warn_once("appearance", "appearance_model_unavailable_using_histogram", error=str(e))
+        return HistogramEmbedder()
+
+    def _warn_once(self, key: str, event: str, **kw: Any) -> None:
+        if key not in self._warned:
+            self._warned.add(key)
+            log.warning(event, **kw)
 
     def face_engine(self, tenant_id: str) -> FaceEngine | None:
         if self.fakes is not None:

@@ -24,6 +24,10 @@ bytes = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
 figment = { version = "0.10", features = ["env"] }
 futures = "0.3"
+base64 = "0.22"
+hmac = "0.12"
+md-5 = "0.10"
+sha1 = "0.10"
 hex = "0.4"
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
 nix = { version = "0.30", features = ["fs", "signal", "process"] }

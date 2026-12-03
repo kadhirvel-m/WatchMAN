@@ -134,6 +134,7 @@ select c.id, c.tenant_id, c.site_id, c.name, c.channel,
        c.use_main_stream,
        (c.config_version + coalesce(r.config_version, 0) + s.config_version)::int8 as version,
        r.id as recorder_id, r.vendor, r.host, r.rtsp_port, r.max_sessions,
+       r.http_port, r.clock_offset_ms, s.timezone as site_timezone,
        s.status as site_status, t.status::text as tenant_status,
        cred.username, cred.password
   from public.cameras c
@@ -274,6 +275,10 @@ pub fn camera_from_parts(
         version,
         recorder_id,
         recorder_max_sessions: max_sessions,
+        ext: crate::camera::CameraExt {
+            recorder_vendor: recorder.as_ref().and_then(|r| r.1.parse().ok()),
+            ..Default::default()
+        },
     };
     cfg.validate().map_err(|e| e.to_string())?;
     Ok(cfg)
@@ -324,7 +329,19 @@ fn row_to_camera(row: &PgRow) -> Result<CameraConfig, (Uuid, Uuid, String)> {
             row.try_get("password").map_err(|e| e.to_string())?,
         )
     };
-    get().map_err(|e| (id, tenant_id, e))
+    get()
+        .map(|mut c| {
+            // v1.3 metadata: tolerant reads (absent columns leave defaults).
+            c.ext.recorder_http_port = row
+                .try_get::<Option<i32>, _>("http_port")
+                .ok()
+                .flatten()
+                .and_then(|p| u16::try_from(p).ok());
+            c.ext.recorder_clock_offset_ms = row.try_get::<Option<i64>, _>("clock_offset_ms").ok().flatten();
+            c.ext.site_timezone = row.try_get::<Option<String>, _>("site_timezone").ok().flatten();
+            c
+        })
+        .map_err(|e| (id, tenant_id, e))
 }
 
 #[async_trait]

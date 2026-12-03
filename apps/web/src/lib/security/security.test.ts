@@ -96,5 +96,11 @@ describe('data hygiene', () => {
     expect(isPublicPath('/loginx')).toBe(false);
     expect(isPublicPath('/dashboard')).toBe(false);
     expect(isPublicPath('/mfa')).toBe(false);
+    expect(isPublicPath('/mfa/setup')).toBe(false);
+    expect(isPublicPath('/invite/abc')).toBe(true);
+    expect(isPublicPath('/verify')).toBe(true);
+    expect(isPublicPath('/share/tok')).toBe(true);
+    expect(isPublicPath('/sharex')).toBe(false);
+    expect(isPublicPath('/proofs')).toBe(false);
   });
 });

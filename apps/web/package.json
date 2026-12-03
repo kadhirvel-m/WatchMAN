@@ -19,6 +19,7 @@
     "test:watch": "vitest",
     "e2e": "playwright test",
     "gen:api": "node scripts/gen-api-types.mjs",
+    "screens:md": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/gen-screens-md.mjs",
     "i18n:check": "node scripts/check-i18n.mjs",
     "icons": "node scripts/gen-icons.mjs",
     "start:standalone": "node scripts/start-standalone.mjs",

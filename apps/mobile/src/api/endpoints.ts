@@ -48,7 +48,53 @@ import {
   type ToggleAction,
 } from './types';
 
+import {
+  AlertThread,
+  AlertThreadPage,
+  AppearanceResults,
+  ArmState,
+  Bandwidth,
+  CameraQuality,
+  ChecklistConfig,
+  ChecklistRunPage,
+  ClipPage,
+  Dashboard,
+  DeliveryPage,
+  DeterrenceMessagePage,
+  DeterrenceTrigger,
+  Drill,
+  DrillPage,
+  EmergencyConfig,
+  EscalationPolicyPage,
+  EscrowObjectPage,
+  EscrowStatus,
+  EventPage,
+  EventRow,
+  EvidencePack,
+  EvidencePackPage,
+  InboxPage,
+  LiveSession,
+  LiveShare,
+  LiveSharePage,
+  PartList,
+  PlacementScore,
+  PlatformStatus,
+  Playback,
+  RecorderHealth,
+  RecorderPage,
+  Recordings,
+  SchedulePage,
+  Schedule,
+  SessionPage,
+  SitePage,
+  SnoozePage,
+  Snooze,
+  Timeseries,
+} from './types-ext';
+
 const enc = encodeURIComponent;
+
+export type AlertFilter = { status?: 'open' | 'all'; site_id?: string; severity?: string; camera_id?: string; from?: string; to?: string; cursor?: string | null; limit?: number };
 
 export type FileRef = { uri: string; name: string; type: string };
 
@@ -101,10 +147,10 @@ export function createApi(client: ApiClient) {
     me: () => client.request('/me', { schema: Me }),
 
     /* Alerts */
-    listAlerts: (p: { cursor?: string | null; limit?: number; status?: 'open' | 'all'; site_id?: string } = {}) =>
+    listAlerts: (p: AlertFilter = {}) =>
       client.request('/alerts', {
         schema: AlertPage,
-        query: { cursor: p.cursor, limit: p.limit ?? 30, status: p.status === 'open' ? 'open' : undefined, site_id: p.site_id },
+        query: { cursor: p.cursor, limit: p.limit ?? 50, status: p.status === 'open' ? 'open' : undefined, site_id: p.site_id, severity: p.severity, camera_id: p.camera_id, from: p.from, to: p.to },
       }),
     getAlert: (id: string) => client.request(`/alerts/${enc(id)}`, { schema: Alert }),
     /** POST /alerts/{id}/{ack|false-alarm|real-incident|escalate}; the response is an untyped Object in the spec. */
@@ -144,6 +190,7 @@ export function createApi(client: ApiClient) {
       await client.request(`/emergency/${enc(panicId)}`, { method: 'DELETE', query: { reason }, schema: z.unknown() });
       return Panic.parse({ ...(await findPanic(panicId)), panic_id: panicId, status: 'cancelled' });
     },
+    emergencyList: () => activeEmergencies(),
     emergencyState: async (siteId: string) => emergencyStateFor(siteId, (await activeEmergencies()).items),
     startEmergency: (req: EmergencyRequest) => client.request('/emergency', { method: 'POST', body: req, schema: z.unknown() }),
     endEmergency: (emergencyId: string, reason: string) =>
@@ -246,6 +293,94 @@ export function createApi(client: ApiClient) {
       client.request('/technician/speed-test', { method: 'POST', body: { payload }, schema: SpeedTestResult, timeoutMs: 60_000, retries: 0 }),
     connectorProvisioning: (jobId: string) =>
       client.request(`/technician/jobs/${enc(jobId)}/connector`, { schema: ConnectorProvisioning }),
+
+    /* ---------------- v2 (ui-rebuild) operations ---------------- */
+    dashboard: () => client.request('/dashboard', { schema: Dashboard }),
+    alertTimeseries: (p: { from: string; to: string; bucket: 'hour' | 'day'; site_id?: string }) =>
+      client.request('/analytics/alerts/timeseries', { schema: Timeseries, query: { ...p, group_by: 'severity' } }),
+    listSites: () => client.request('/sites', { schema: SitePage, query: { limit: 100 } }),
+    resolveAlert: (id: string, note?: string) => client.request(`/alerts/${enc(id)}/resolve`, { method: 'POST', body: note ? { note } : {}, schema: z.unknown() }),
+
+    /* BL-06 incident threads */
+    listThreads: (p: { status?: 'open' | 'acknowledged' | 'resolved'; site_id?: string } = {}) => client.request('/alert-threads', { schema: AlertThreadPage, query: { ...p, limit: 50 } }),
+    getThread: (id: string) => client.request(`/alert-threads/${enc(id)}`, { schema: AlertThread }),
+    ackThread: (id: string, idempotencyKey?: string) =>
+      client.request(`/alert-threads/${enc(id)}/ack`, { method: 'POST', schema: z.unknown(), ...(idempotencyKey ? { idempotencyKey } : {}) }),
+    alertDeliveries: (alertId: string) => client.request('/alert-deliveries', { schema: DeliveryPage, query: { alert_id: alertId, limit: 100 } }),
+    escalationPolicies: (siteId?: string) => client.request('/escalation-policies', { schema: EscalationPolicyPage, query: { site_id: siteId } }),
+
+    /* Live view, recorded playback, recordings index */
+    startLive: (cameraId: string, p: { quality?: 'main' | 'sub'; mode?: 'auto' | 'hls' | 'webrtc' | 'mjpeg'; max_seconds?: number } = {}) =>
+      client.request(`/cameras/${enc(cameraId)}/live-sessions`, { method: 'POST', body: { mode: p.mode ?? 'hls', quality: p.quality ?? 'sub', max_seconds: p.max_seconds ?? 300 }, schema: LiveSession, retries: 1, timeoutMs: 20_000 }),
+    endLive: (cameraId: string, sessionId: string) =>
+      client.request(`/cameras/${enc(cameraId)}/live-sessions/${enc(sessionId)}`, { method: 'DELETE', retries: 0 }),
+    playback: (cameraId: string, p: { from: string; to: string; quality?: 'main' | 'sub' }) =>
+      client.request(`/cameras/${enc(cameraId)}/playback`, { method: 'POST', body: { format: 'hls', quality: p.quality ?? 'sub', from: p.from, to: p.to }, schema: Playback, timeoutMs: 30_000 }),
+    recordings: (cameraId: string, p: { from: string; to: string }) => client.request(`/cameras/${enc(cameraId)}/recordings`, { schema: Recordings, query: p }),
+    reconnectCamera: (cameraId: string) => client.request(`/cameras/${enc(cameraId)}/reconnect`, { method: 'POST', schema: z.unknown() }),
+
+    /* Events, appearance search, clips, evidence, live shares */
+    getEvent: (id: string) => client.request(`/events/${enc(id)}`, { schema: EventRow }),
+    searchEvents: (p: { q?: string; site_id?: string; camera_id?: string; severity?: string; from?: string; to?: string; rule_id?: string; cursor?: string | null }) =>
+      client.request('/events', { schema: EventPage, query: { ...p, limit: 50 } }),
+    appearanceSearch: (p: { kind: 'person' | 'vehicle'; event_id?: string; attributes?: Record<string, string>; site_id?: string; from?: string; to?: string }) =>
+      client.request('/search/appearance', { method: 'POST', body: { ...p, limit: 24 }, schema: AppearanceResults, timeoutMs: 20_000 }),
+    listClips: (p: { site_id?: string; camera_id?: string; status?: string; cursor?: string | null } = {}) => client.request('/clips', { schema: ClipPage, query: { ...p, limit: 50 } }),
+    requestClip: (p: { camera_id: string; from: string; to: string; event_id?: string }) => client.request('/clips', { method: 'POST', body: { ...p, quality: 'main' }, schema: z.unknown() }),
+    listEvidencePacks: () => client.request('/evidence-packs', { schema: EvidencePackPage, query: { limit: 50 } }),
+    createEvidencePack: (p: { title: string; site_id: string; clip_ids: string[]; event_ids: string[]; reason: string; case_ref?: string; legal_hold?: boolean }) =>
+      client.request('/evidence-packs', { method: 'POST', body: p, schema: EvidencePack, timeoutMs: 30_000 }),
+    listLiveShares: () => client.request('/live-shares', { schema: LiveSharePage, query: { status: 'active' } }),
+    createLiveShare: (p: { camera_ids: string[]; expires_minutes: number; label?: string; recipient_phone?: string }) =>
+      client.request('/live-shares', { method: 'POST', body: p, schema: LiveShare }),
+    revokeLiveShare: (id: string) => client.request(`/live-shares/${enc(id)}`, { method: 'DELETE', schema: z.unknown() }),
+
+    /* BL-04 arming, late closing, holiday, snoozes */
+    armState: (siteId: string) => client.request(`/sites/${enc(siteId)}/arm-state`, { schema: ArmState }),
+    setArmState: (siteId: string, p: { state: 'armed' | 'disarmed'; reason?: string }, idempotencyKey?: string) =>
+      client.request(`/sites/${enc(siteId)}/arm-state`, { method: 'PUT', body: p, schema: ArmState, ...(idempotencyKey ? { idempotencyKey } : {}) }),
+    listSchedules: (siteId?: string) => client.request('/schedules', { schema: SchedulePage, query: { site_id: siteId } }),
+    patchSchedule: (id: string, p: Partial<Pick<Schedule, 'exceptions' | 'windows'>>) => client.request(`/schedules/${enc(id)}`, { method: 'PATCH', body: p, schema: z.unknown() }),
+    listSnoozes: (p: { camera_id?: string } = {}) => client.request('/snoozes', { schema: SnoozePage, query: p }),
+    createSnooze: (p: { scope: Snooze['scope']; camera_id?: string; rule_id?: string; minutes: number; alert_id?: string }, idempotencyKey?: string) =>
+      client.request('/snoozes', { method: 'POST', body: { ...p, channel: 'mobile' }, schema: z.unknown(), ...(idempotencyKey ? { idempotencyKey } : {}) }),
+    cancelSnooze: (id: string) => client.request(`/snoozes/${enc(id)}`, { method: 'DELETE' }),
+
+    /* BL-07 opening/closing checklist */
+    siteChecklists: (siteId: string) => client.request(`/sites/${enc(siteId)}/checklists`, { schema: ChecklistConfig }),
+    checklistRuns: (p: { site_id?: string; kind?: 'opening' | 'closing'; from?: string } = {}) => client.request('/checklist-runs', { schema: ChecklistRunPage, query: p }),
+
+    /* BL-01/02/20/21 health */
+    listRecorders: (siteId?: string) => client.request('/recorders', { schema: RecorderPage, query: { site_id: siteId } }),
+    recorderHealth: (recorderId: string) => client.request(`/recorders/${enc(recorderId)}/health`, { schema: RecorderHealth }),
+    escrowStatus: (siteId?: string) => client.request('/escrow', { schema: EscrowStatus, query: { site_id: siteId } }),
+    escrowObjects: (p: { site_id?: string; alert_id?: string } = {}) => client.request('/escrow/objects', { schema: EscrowObjectPage, query: { ...p, limit: 30 } }),
+    cameraQuality: (siteId?: string) => client.request('/analytics/cameras/quality', { schema: CameraQuality, query: { site_id: siteId } }),
+    siteBandwidth: (siteId: string) => client.request(`/sites/${enc(siteId)}/bandwidth`, { schema: Bandwidth }),
+
+    /* BL-36 placement */
+    scorePlacement: (p: { camera_id: string; pack: string; override_reason?: string }) => client.request('/placement-scores', { method: 'POST', body: p, schema: PlacementScore, timeoutMs: 30_000 }),
+
+    /* BL-10 robbery mode / drills, BL-13 deterrence */
+    emergencyConfig: () => client.request('/emergency/config', { schema: EmergencyConfig }),
+    putEmergencyConfig: (p: Partial<EmergencyConfig>) => client.request('/emergency/config', { method: 'PUT', body: p, schema: EmergencyConfig }),
+    listDrills: (siteId?: string) => client.request('/emergency/drills', { schema: DrillPage, query: { site_id: siteId } }),
+    startDrill: (siteId: string) => client.request('/emergency/drills', { method: 'POST', body: { site_id: siteId, scheduled_at: new Date().toISOString() }, schema: Drill }),
+    deterrenceMessages: (language?: string) => client.request('/deterrence/messages', { schema: DeterrenceMessagePage, query: { language } }),
+    triggerDeterrence: (outputId: string, p: { message_id?: string; alert_id?: string; reason: string; duration_s?: number }) =>
+      client.request(`/deterrence/outputs/${enc(outputId)}/trigger`, { method: 'POST', body: p, schema: DeterrenceTrigger }),
+
+    /* Account */
+    platformStatus: () => client.request('/status', { schema: PlatformStatus, retries: 0 }),
+    inbox: (unread?: boolean) => client.request('/me/notifications', { schema: InboxPage, query: { unread: unread ? 'true' : undefined } }),
+    markRead: (id: string) => client.request(`/me/notifications/${enc(id)}/read`, { method: 'POST', schema: z.unknown() }),
+    mySessions: () => client.request('/me/sessions', { schema: SessionPage }),
+    revokeSession: (id: string) => client.request(`/me/sessions/${enc(id)}`, { method: 'DELETE' }),
+
+    /* Technician extras (requested contract additions) */
+    partsCatalog: () => client.request('/inventory', { schema: PartList }),
+    completeJob: (jobId: string, p: { parts: { sku: string; qty: number }[]; signature_svg: string; signed_by: string; checklist: Record<string, boolean>; notes?: string }, idempotencyKey: string) =>
+      client.request(`/technician/jobs/${enc(jobId)}`, { method: 'PATCH', body: { status: 'completed', completion: p }, schema: z.unknown(), idempotencyKey }),
   };
 }
 

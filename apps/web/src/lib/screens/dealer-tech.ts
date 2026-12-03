@@ -13,8 +13,8 @@ export const DEALER_TECH_SCREENS: ScreenDef[] = [
     edge: ['grace / read-only customers', 'site health only (no video)'],
   },
   {
-    route: '/dealer/customers/[id]', key: 'dealerCustomer', title: 'Customer', shell: 'app', perm: 'dealer:customers', status: 'placeholder',
-    ops: ['GET /tenants/{id}', 'GET /sites', 'GET /site-surveys', 'POST /invitations'],
+    route: '/dealer/customers/[id]', key: 'dealerCustomer', title: 'Customer', shell: 'app', perm: 'dealer:customers', status: 'placeholder', bl: ['BL-02', 'BL-20'],
+    ops: ['GET /tenants/{id}', 'GET /sites', 'GET /site-surveys', 'POST /invitations', 'GET /recorders/{id}/health', 'GET /analytics/cameras/quality'],
     edge: ['manage customer users (member manage at dealer scope)', 'unlinked customer → 404'],
   },
   {
@@ -68,9 +68,9 @@ export const DEALER_TECH_SCREENS: ScreenDef[] = [
     edge: ['edit needs dealer write', 'GSTIN / bank details'],
   },
   {
-    route: '/tech', key: 'techJobs', title: 'Jobs', shell: 'app', perm: 'tech:surveys', status: 'v1',
+    route: '/tech', key: 'techJobs', title: 'Jobs', shell: 'app', perm: 'tech:surveys', status: 'v1', bl: ['BL-02', 'BL-20'],
     ops: ['GET /technician/jobs'],
-    edge: ['today / upcoming / done', 'offline cached list'],
+    edge: ['today / upcoming / done', 'offline cached list', 'auto-opened health / image-quality tickets'],
   },
   {
     route: '/tech/jobs/[id]', key: 'techJob', title: 'Job', shell: 'app', perm: 'tech:surveys', status: 'placeholder',
@@ -88,8 +88,8 @@ export const DEALER_TECH_SCREENS: ScreenDef[] = [
     edge: ['required items block completion', 'notes per item', 'offline edits merge'],
   },
   {
-    route: '/tech/jobs/[id]/commissioning', key: 'cameraCommissioning', title: 'Camera commissioning', shell: 'app', perm: 'tech:checklist', status: 'placeholder',
-    ops: ['POST /recorders/test', 'POST /recorders/discover', 'GET /cameras', 'GET /cameras/{id}/snapshot', 'POST /cameras/{id}/reconnect', 'PATCH /cameras/{id}'],
+    route: '/tech/jobs/[id]/commissioning', key: 'cameraCommissioning', title: 'Camera commissioning', shell: 'app', perm: 'tech:checklist', status: 'placeholder', bl: ['BL-21', 'BL-36'],
+    ops: ['POST /recorders/test', 'POST /recorders/discover', 'GET /cameras', 'GET /cameras/{id}/snapshot', 'POST /cameras/{id}/reconnect', 'PATCH /cameras/{id}', 'POST /placement-scores', 'GET /technician/speed-test'],
     edge: ['aiming with live snapshot', 'auth_failed lockout risk (V02)', 'bandwidth test'],
   },
   {
@@ -106,5 +106,11 @@ export const DEALER_TECH_SCREENS: ScreenDef[] = [
     route: '/tech/profile', key: 'techProfile', title: 'Technician profile', shell: 'app', perm: 'tech:surveys', status: 'placeholder',
     ops: ['GET /me', 'PATCH /me'],
     edge: ['language', 'availability'],
+  },
+  // ---- competitor-study backlog (docs/research/07-backlog.json) ----
+  {
+    route: '/tech/jobs/[id]/placement', key: 'placementScorer', title: 'Camera placement scorer', shell: 'app', perm: 'tech:checklist', status: 'placeholder', bl: ['BL-36'],
+    ops: ['POST /placement-scores', 'GET /cameras/{id}/snapshot', 'GET /cameras'],
+    edge: ['pass / warn / fail with reasons', 'override needs a reason', 'works on 360 px with live snapshot'],
   },
 ];

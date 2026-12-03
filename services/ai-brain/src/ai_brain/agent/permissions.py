@@ -18,16 +18,20 @@ READ_ALL = frozenset(
         "report:read",
     }
 )
+# BL-04 / BL-08 / BL-11 / BL-13 control permissions (gateway permission keys, contracts §4 / rbac.md)
+CONTROL_ALL = frozenset(
+    {"alert:ack", "alert:manage", "schedule:write", "emergency:trigger", "rule:write", "evidence:create"}
+)
 ROLE_DEFAULTS: dict[str, frozenset[str]] = {
-    "tenant_owner": READ_ALL | {"alert:ack", "alert:manage"},
-    "tenant_admin": READ_ALL | {"alert:ack", "alert:manage"},
-    "site_manager": READ_ALL | {"alert:ack", "alert:manage"},
+    "tenant_owner": READ_ALL | CONTROL_ALL,
+    "tenant_admin": READ_ALL | CONTROL_ALL,
+    "site_manager": READ_ALL | {"alert:ack", "alert:manage", "schedule:write", "emergency:trigger"},
     "viewer": READ_ALL - {"attendance:read"},
     "auditor": READ_ALL,
     "technician": frozenset({ASSISTANT_USE, "camera:read", "site:read"}),
     "support_agent": READ_ALL,
     "ops_engineer": frozenset({ASSISTANT_USE, "camera:read", "site:read", "alert:read"}),
-    "super_admin": READ_ALL | {"alert:ack", "alert:manage"},
+    "super_admin": READ_ALL | CONTROL_ALL,
 }
 
 

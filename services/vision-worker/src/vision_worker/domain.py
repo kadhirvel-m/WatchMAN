@@ -80,6 +80,26 @@ FIRE = "fire"
 SMOKE = "smoke"
 PLATE = "license_plate"
 CARTON_CLASSES = frozenset({"carton", "bag", "sack", "parcel"})
+CIGARETTE = "cigarette"
+# Items that can be "left behind" (BL-44): bags, luggage, parcels.
+LEFT_OBJECT_CLASSES = frozenset({"bag", "backpack", "handbag", "suitcase", "parcel", "carton", "sack"})
+# Two-wheelers and cars that circle / park in front of a shop during a recce (BL-12).
+RECCE_VEHICLE_CLASSES = frozenset({"motorcycle", "scooter", "bicycle", "car", "auto_rickshaw"})
+# Rules whose candidates are never removed by learned suppression (BL-05 hard rule). Safety first:
+# a false-alarm mark on a fire/smoke, panic or man-down event can never silence the next one.
+NEVER_SUPPRESS_RULES = frozenset(
+    {
+        "logistics.safety.fire_smoke",
+        "platform.emergency.panic",
+        "platform.emergency.lockdown",
+        "platform.safety.man_down",
+    }
+)
+NEVER_SUPPRESS_PREFIXES = ("platform.emergency.",)
+
+
+def never_suppress(rule_id: str) -> bool:
+    return rule_id in NEVER_SUPPRESS_RULES or rule_id.startswith(NEVER_SUPPRESS_PREFIXES)
 
 
 @dataclass(frozen=True, slots=True)
@@ -171,6 +191,12 @@ class Candidate:
     dedupe_key: str = ""  # sub-key for cooldown (e.g. zone or plate)
     require_verification: bool | None = None  # None -> policy decides by severity
     bypass_suppression: bool = False  # summaries / state-change logs that must never be collapsed
+    # Extra evidence (BL-23 gate photo set / seal crop): number of best frames to upload in addition
+    # to the main snapshot, and named ROI crops (normalised xyxy) uploaded as separate images.
+    extra_snapshots: int = 0
+    snapshot_crops: dict[str, BBox] = field(default_factory=dict)
+    # Free-form question for the VLM (custom prompt rules / checklist), forwarded in the verify policy.
+    verify_question: str | None = None
 
 
 def utcnow() -> datetime:

@@ -7097,6 +7097,8 @@ export interface operations {
                             tenant_id: string;
                             vendor: string;
                         }[];
+                        /** @description Opaque cursor; absent on the last page */
+                        next_cursor?: string;
                     };
                 };
             };
@@ -10958,6 +10960,8 @@ export interface operations {
                             };
                             whatsapp_messages: number;
                         }[];
+                        /** @description Opaque cursor; absent on the last page */
+                        next_cursor?: string;
                     };
                 };
             };
@@ -15893,6 +15897,8 @@ export interface operations {
                             /** Format: uuid */
                             tenant_id: string;
                         }[];
+                        /** @description Opaque cursor; absent on the last page */
+                        next_cursor?: string;
                     };
                 };
             };
@@ -25192,6 +25198,8 @@ export interface operations {
                             trigger: "critical_alert" | "armed_buffer" | "recorder_offline";
                             url?: string | null;
                         }[];
+                        /** @description Opaque cursor; absent on the last page */
+                        next_cursor?: string;
                     };
                 };
             };
@@ -34376,6 +34384,8 @@ export interface operations {
                             /** Format: uuid */
                             tenant_id: string;
                         }[];
+                        /** @description Opaque cursor; absent on the last page */
+                        next_cursor?: string;
                     };
                 };
             };
@@ -41990,6 +42000,8 @@ export interface operations {
                             tenant_id: string;
                             vehicle_plate?: string | null;
                         }[];
+                        /** @description Opaque cursor; absent on the last page */
+                        next_cursor?: string;
                     };
                 };
             };
@@ -52184,6 +52196,8 @@ export interface operations {
                             /** Format: date-time */
                             weighed_at: string;
                         }[];
+                        /** @description Opaque cursor; absent on the last page */
+                        next_cursor?: string;
                     };
                 };
             };

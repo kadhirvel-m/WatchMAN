@@ -85,6 +85,48 @@ struct Raw {
     otel_exporter_otlp_endpoint: Option<String>,
     shutdown_grace_secs: u64,
     environment: String,
+    // ---- v1.3 additions (contracts/additions/stream-gateway.md) ----
+    media_token_secret: Option<String>,
+    live_token_ttl_secs: u64,
+    live_idle_secs: u64,
+    live_default_seconds: u64,
+    live_max_seconds: u64,
+    live_max_viewers_per_camera: usize,
+    live_max_viewers_per_tenant: usize,
+    live_max_sessions_total: usize,
+    live_playlist_segments: usize,
+    playback_max_range_secs: u64,
+    playback_token_ttl_secs: u64,
+    playback_dvr_enabled: bool,
+    playback_max_dvr_sessions: usize,
+    xmeye_playback: bool,
+    hikvision_times_are_local: bool,
+    recorder_poll_enabled: bool,
+    recorder_poll_secs: u64,
+    recorder_coverage_poll_secs: u64,
+    recorder_http_timeout_secs: u64,
+    recorder_clock_drift_alert_secs: u64,
+    recorder_recording_lookback_secs: u64,
+    recorder_auth_failure_limit: u32,
+    recorder_lockout_backoff_secs: u64,
+    recorder_default_utc_offset_minutes: i32,
+    escrow_enabled: bool,
+    escrow_bucket: String,
+    snapshots_bucket: String,
+    escrow_after_hours: String,
+    escrow_keyframe_interval_secs: u64,
+    escrow_offline_alarm_secs: u64,
+    escrow_retention_hours: u64,
+    escrow_spool_max_mb: u64,
+    escrow_upload_concurrency: usize,
+    escrow_clip_pre_secs: u64,
+    escrow_clip_post_secs: u64,
+    escrow_manifest_flush_secs: u64,
+    bandwidth_report_secs: u64,
+    bandwidth_default_daily_mb: u64,
+    bandwidth_default_monthly_mb: u64,
+    bandwidth_step_ratios: String,
+    budget_snapshot_interval_secs: u64,
 }
 
 impl Default for Raw {
@@ -144,6 +186,47 @@ impl Default for Raw {
             otel_exporter_otlp_endpoint: None,
             shutdown_grace_secs: 20,
             environment: "production".into(),
+            media_token_secret: None,
+            live_token_ttl_secs: 300,
+            live_idle_secs: 30,
+            live_default_seconds: 1800,
+            live_max_seconds: 7200,
+            live_max_viewers_per_camera: 8,
+            live_max_viewers_per_tenant: 32,
+            live_max_sessions_total: 512,
+            live_playlist_segments: 4,
+            playback_max_range_secs: 7200,
+            playback_token_ttl_secs: 600,
+            playback_dvr_enabled: true,
+            playback_max_dvr_sessions: 8,
+            xmeye_playback: false,
+            hikvision_times_are_local: true,
+            recorder_poll_enabled: true,
+            recorder_poll_secs: 300,
+            recorder_coverage_poll_secs: 3600,
+            recorder_http_timeout_secs: 8,
+            recorder_clock_drift_alert_secs: 120,
+            recorder_recording_lookback_secs: 900,
+            recorder_auth_failure_limit: 1,
+            recorder_lockout_backoff_secs: 3600,
+            recorder_default_utc_offset_minutes: 330,
+            escrow_enabled: true,
+            escrow_bucket: "evidence".into(),
+            snapshots_bucket: "snapshots".into(),
+            escrow_after_hours: "21:00-09:00".into(),
+            escrow_keyframe_interval_secs: 10,
+            escrow_offline_alarm_secs: 15,
+            escrow_retention_hours: 72,
+            escrow_spool_max_mb: 512,
+            escrow_upload_concurrency: 4,
+            escrow_clip_pre_secs: 30,
+            escrow_clip_post_secs: 60,
+            escrow_manifest_flush_secs: 30,
+            bandwidth_report_secs: 300,
+            bandwidth_default_daily_mb: 0,
+            bandwidth_default_monthly_mb: 0,
+            bandwidth_step_ratios: "0.8,0.9,1.0".into(),
+            budget_snapshot_interval_secs: 60,
         }
     }
 }
@@ -207,6 +290,89 @@ pub struct Config {
     pub otel_endpoint: Option<String>,
     pub shutdown_grace: Duration,
     pub environment: String,
+    /// HMAC key for signed media URLs (`WM_MEDIA_TOKEN_SECRET`, else derived
+    /// from the internal token so every shard shares it).
+    pub media_token_key: Secret,
+    pub live: LiveConfig,
+    pub playback: PlaybackConfig,
+    pub recorder: RecorderConfig,
+    pub escrow: EscrowConfig,
+    pub bandwidth: BandwidthConfig,
+}
+
+/// Live video sessions (HLS fMP4 / MJPEG / snapshot), section 1 of the addition.
+#[derive(Debug, Clone)]
+pub struct LiveConfig {
+    pub token_ttl: Duration,
+    pub idle_timeout: Duration,
+    pub default_seconds: u64,
+    pub max_seconds: u64,
+    pub max_viewers_per_camera: usize,
+    pub max_viewers_per_tenant: usize,
+    pub max_sessions_total: usize,
+    pub playlist_segments: usize,
+}
+
+#[derive(Debug, Clone)]
+pub struct PlaybackConfig {
+    pub max_range: Duration,
+    pub token_ttl: Duration,
+    pub dvr_enabled: bool,
+    pub max_dvr_sessions: usize,
+    pub xmeye_playback: bool,
+    pub hikvision_times_are_local: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct RecorderConfig {
+    pub poll_enabled: bool,
+    pub poll_interval: Duration,
+    pub coverage_interval: Duration,
+    pub http_timeout: Duration,
+    pub clock_drift_alert: Duration,
+    pub recording_lookback: Duration,
+    pub auth_failure_limit: u32,
+    pub lockout_backoff: Duration,
+    pub default_utc_offset_minutes: i32,
+}
+
+#[derive(Debug, Clone)]
+pub struct EscrowConfig {
+    pub enabled: bool,
+    pub bucket: String,
+    pub snapshots_bucket: String,
+    /// Default armed window in site-local time, `None` = only explicit arming.
+    pub after_hours: Option<(u32, u32)>,
+    pub keyframe_interval: Duration,
+    pub offline_alarm_after: Duration,
+    pub retention_hours: u64,
+    pub spool_max_bytes: u64,
+    pub upload_concurrency: usize,
+    pub clip_pre: Duration,
+    pub clip_post: Duration,
+    pub manifest_flush: Duration,
+}
+
+#[derive(Debug, Clone)]
+pub struct BandwidthConfig {
+    pub report_interval: Duration,
+    pub default_daily_bytes: u64,
+    pub default_monthly_bytes: u64,
+    /// Usage ratios at which the auto mode steps to degrade level 1, 2, 3.
+    pub step_ratios: [f64; 3],
+    pub snapshot_interval: Duration,
+}
+
+/// Parse `HH:MM-HH:MM` into minutes-of-day (start, end); the window may wrap midnight.
+pub fn parse_time_window(s: &str) -> Option<(u32, u32)> {
+    let (a, b) = s.trim().split_once('-')?;
+    let hm = |x: &str| -> Option<u32> {
+        let (h, m) = x.trim().split_once(':')?;
+        let (h, m): (u32, u32) = (h.parse().ok()?, m.parse().ok()?);
+        (h < 24 && m < 60).then_some(h * 60 + m)
+    };
+    let (a, b) = (hm(a)?, hm(b)?);
+    (a != b).then_some((a, b))
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -420,6 +586,116 @@ impl Config {
             return Err(invalid("WM_LOG_LEVEL must be trace|debug|info|warn|error"));
         }
         let spool_dir = raw.spool_dir.unwrap_or_else(|| raw.data_dir.join("spool"));
+        let media_token_key = match non_empty(raw.media_token_secret) {
+            Some(k) if k.len() < 32 => {
+                return Err(invalid("WM_MEDIA_TOKEN_SECRET must be at least 32 characters"));
+            }
+            Some(k) => Secret::new(k),
+            None => Secret::new(crate::media_token::derive_key(&token)),
+        };
+        for (name, b) in [
+            ("WM_ESCROW_BUCKET", &raw.escrow_bucket),
+            ("WM_SNAPSHOTS_BUCKET", &raw.snapshots_bucket),
+        ] {
+            if b.is_empty() || !b.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+                return Err(invalid(format!("{name} has invalid characters")));
+            }
+        }
+        let after_hours = if raw.escrow_after_hours.trim().is_empty() {
+            None
+        } else {
+            Some(parse_time_window(&raw.escrow_after_hours).ok_or_else(|| {
+                invalid("WM_ESCROW_AFTER_HOURS must be HH:MM-HH:MM (or empty)")
+            })?)
+        };
+        let ratios: Vec<f64> = raw
+            .bandwidth_step_ratios
+            .split(',')
+            .map(|r| r.trim().parse::<f64>())
+            .collect::<Result<_, _>>()
+            .map_err(|_| invalid("WM_BANDWIDTH_STEP_RATIOS must be three numbers"))?;
+        let step_ratios: [f64; 3] = match ratios.as_slice() {
+            [a, b, c] if 0.0 < *a && a <= b && b <= c && *c <= 10.0 => [*a, *b, *c],
+            _ => {
+                return Err(invalid(
+                    "WM_BANDWIDTH_STEP_RATIOS must be three ascending ratios, e.g. 0.8,0.9,1.0",
+                ));
+            }
+        };
+        if raw.live_max_viewers_per_camera == 0
+            || raw.live_max_viewers_per_tenant == 0
+            || raw.live_max_sessions_total == 0
+        {
+            return Err(invalid("live viewer limits must be >= 1"));
+        }
+        if !(60..=86_400).contains(&raw.live_max_seconds)
+            || raw.live_default_seconds == 0
+            || raw.live_default_seconds > raw.live_max_seconds
+        {
+            return Err(invalid(
+                "WM_LIVE_MAX_SECONDS must be 60..=86400 and WM_LIVE_DEFAULT_SECONDS 1..=WM_LIVE_MAX_SECONDS",
+            ));
+        }
+        if !(-720..=840).contains(&raw.recorder_default_utc_offset_minutes) {
+            return Err(invalid("WM_RECORDER_DEFAULT_UTC_OFFSET_MINUTES must be -720..=840"));
+        }
+        if raw.escrow_clip_pre_secs + raw.escrow_clip_post_secs > raw.max_clip_seconds {
+            return Err(invalid(
+                "WM_ESCROW_CLIP_PRE_SECS + WM_ESCROW_CLIP_POST_SECS must be <= WM_MAX_CLIP_SECONDS",
+            ));
+        }
+        let live = LiveConfig {
+            token_ttl: Duration::from_secs(raw.live_token_ttl_secs.clamp(30, 3600)),
+            idle_timeout: Duration::from_secs(raw.live_idle_secs.clamp(5, 600)),
+            default_seconds: raw.live_default_seconds,
+            max_seconds: raw.live_max_seconds,
+            max_viewers_per_camera: raw.live_max_viewers_per_camera,
+            max_viewers_per_tenant: raw.live_max_viewers_per_tenant,
+            max_sessions_total: raw.live_max_sessions_total,
+            playlist_segments: raw.live_playlist_segments.clamp(3, 12),
+        };
+        let playback = PlaybackConfig {
+            max_range: Duration::from_secs(raw.playback_max_range_secs.clamp(60, 86_400)),
+            token_ttl: Duration::from_secs(raw.playback_token_ttl_secs.clamp(30, 3600)),
+            dvr_enabled: raw.playback_dvr_enabled,
+            max_dvr_sessions: raw.playback_max_dvr_sessions.clamp(1, 256),
+            xmeye_playback: raw.xmeye_playback,
+            hikvision_times_are_local: raw.hikvision_times_are_local,
+        };
+        let recorder = RecorderConfig {
+            poll_enabled: raw.recorder_poll_enabled,
+            poll_interval: Duration::from_secs(raw.recorder_poll_secs.max(30)),
+            coverage_interval: Duration::from_secs(raw.recorder_coverage_poll_secs.max(300)),
+            http_timeout: Duration::from_secs(raw.recorder_http_timeout_secs.clamp(1, 60)),
+            clock_drift_alert: Duration::from_secs(raw.recorder_clock_drift_alert_secs.max(1)),
+            recording_lookback: Duration::from_secs(
+                raw.recorder_recording_lookback_secs.clamp(60, 86_400),
+            ),
+            auth_failure_limit: raw.recorder_auth_failure_limit.clamp(1, 3),
+            lockout_backoff: Duration::from_secs(raw.recorder_lockout_backoff_secs.max(60)),
+            default_utc_offset_minutes: raw.recorder_default_utc_offset_minutes,
+        };
+        let escrow = EscrowConfig {
+            enabled: raw.escrow_enabled,
+            bucket: raw.escrow_bucket,
+            snapshots_bucket: raw.snapshots_bucket,
+            after_hours,
+            keyframe_interval: Duration::from_secs(raw.escrow_keyframe_interval_secs.clamp(1, 3600)),
+            offline_alarm_after: Duration::from_secs(raw.escrow_offline_alarm_secs.clamp(3, 600)),
+            retention_hours: raw.escrow_retention_hours.clamp(1, 24 * 400),
+            spool_max_bytes: raw.escrow_spool_max_mb.max(1) * 1024 * 1024,
+            upload_concurrency: raw.escrow_upload_concurrency.clamp(1, 32),
+            clip_pre: Duration::from_secs(raw.escrow_clip_pre_secs),
+            clip_post: Duration::from_secs(raw.escrow_clip_post_secs),
+            manifest_flush: Duration::from_secs(raw.escrow_manifest_flush_secs.clamp(1, 600)),
+        };
+        let bandwidth = BandwidthConfig {
+            report_interval: Duration::from_secs(raw.bandwidth_report_secs.clamp(10, 3600)),
+            default_daily_bytes: raw.bandwidth_default_daily_mb * 1024 * 1024,
+            default_monthly_bytes: raw.bandwidth_default_monthly_mb * 1024 * 1024,
+            step_ratios,
+            snapshot_interval: Duration::from_secs(raw.budget_snapshot_interval_secs.clamp(5, 3600)),
+        };
         Ok(Self {
             http_addr,
             internal_token: Secret::new(token),
@@ -474,6 +750,12 @@ impl Config {
             otel_endpoint: non_empty(raw.otel_exporter_otlp_endpoint),
             shutdown_grace: Duration::from_secs(raw.shutdown_grace_secs.clamp(1, 120)),
             environment: raw.environment,
+            media_token_key,
+            live,
+            playback,
+            recorder,
+            escrow,
+            bandwidth,
         })
     }
 }

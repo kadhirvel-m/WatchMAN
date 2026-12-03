@@ -8,7 +8,7 @@ import { Cctv, Languages, LogOut, MapPin, Monitor, Moon, PanelLeft, Sun, SwatchB
 import { api } from '@/lib/api/client';
 import { useCameras, useSites } from '@/lib/api/hooks';
 import { isMockMode } from '@/lib/env';
-import { visibleNav } from '@/lib/nav';
+import { visibleAccountNav, visibleNav } from '@/lib/nav';
 import { localized } from '@/lib/utils';
 import { setLocale } from '@/i18n/actions';
 import { signOut } from '@/app/actions';
@@ -43,8 +43,12 @@ export function GlobalPalette({ open, onOpenChange }: { open: boolean; onOpenCha
         return { id: i.href, label: tn(`items.${i.key}`), hint: tn(`groups.${g.key}`), icon: <Icon />, onSelect: go(i.href) };
       }),
     );
+    const account = visibleAccountNav(me.permissions).map((i) => {
+      const Icon = NAV_ICONS[i.icon];
+      return { id: i.href, label: tn(`account.${i.key}`), hint: tn('groups.account'), icon: <Icon />, onSelect: go(i.href) };
+    });
     return [
-      { id: 'nav', heading: t('groups.navigate'), items: nav },
+      { id: 'nav', heading: t('groups.navigate'), items: [...nav, ...account] },
       {
         id: 'alerts',
         heading: t('groups.alerts'),

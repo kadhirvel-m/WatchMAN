@@ -47,7 +47,9 @@ class ModelSpec(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     name: str
-    task: Literal["detection", "classification", "ocr", "pose", "face_detection", "face_recognition"]
+    task: Literal[
+        "detection", "classification", "ocr", "pose", "face_detection", "face_recognition", "embedding"
+    ]
     family: str
     version: str = Field(pattern=r"^\d+\.\d+\.\d+([-+][0-9A-Za-z.]+)?$")
     licence: str
@@ -57,7 +59,9 @@ class ModelSpec(BaseModel):
     sha256: str = Field(pattern=r"^[0-9a-f]{64}$|^TBD$")
     input_size: tuple[int, int]  # (height, width)
     input_format: Literal["rgb_imagenet", "rgb_unit", "bgr_raw", "paddle_rec", "rgb_raw"] = "rgb_imagenet"
-    output_format: Literal["detr", "rtdetr_post", "multilabel", "ctc", "simcc", "yunet", "sface"] = "detr"
+    output_format: Literal[
+        "detr", "rtdetr_post", "multilabel", "ctc", "simcc", "yunet", "sface", "embedding"
+    ] = "detr"
     classes: tuple[str, ...] = ()
     class_map: dict[str, str] = Field(default_factory=dict)  # model class -> canonical vocabulary
     status: Literal["stable", "canary", "shadow", "retired"] = "stable"

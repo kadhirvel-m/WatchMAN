@@ -50,6 +50,8 @@ describe('MSW handlers ⊆ openapi.yaml', () => {
 });
 
 let ruleTestJob = '';
+/** First id of list routes whose rows are derived (not stored in the fixture DB); filled before the GET loop. */
+const listed: Record<string, string> = {};
 /** Fills `{param}` segments with an id from the fixture DB so every GET route can be exercised. */
 function sampleParams(path: string): Record<string, string> | null {
   const db = getTestDb();
@@ -66,6 +68,12 @@ function sampleParams(path: string): Record<string, string> | null {
     '/data-requests/{id}/certificate': () => first(db.dataRequests.filter((d) => d.status === 'completed' && d.certificate_sha256)),
     '/assistant/conversations/{id}/messages': () => first(db.conversations), '/dealer-leads/{id}': () => first(db.dealerLeads),
     '/tenants/{id}/retention': () => first(db.tenants), '/cameras/{id}/recordings': () => first(db.cameras),
+    // competitor-backlog (BL-xx) additions
+    '/sites/{id}/escrow-config': () => first(db.sites), '/sites/{id}/checklists': () => first(db.sites), '/sites/{id}/bandwidth': () => first(db.sites),
+    '/sites/{id}/patrol-config': () => first(db.sites), '/sites/{id}/placement-scores': () => first(db.sites), '/recorders/{id}/health': () => first(db.recorders),
+    '/cameras/{id}/privacy-masks': () => first(db.cameras), '/vehicles-seen/{id}/photos': () => first(db.vehicles),
+    '/alert-threads/{id}': () => listed['/alert-threads'] ?? '', '/billing-exceptions/{id}': () => listed['/billing-exceptions'] ?? '',
+    '/shipments/{id}': () => listed['/shipments'] ?? '',
   };
   if (path === '/rules/test/{job_id}') return { job_id: ruleTestJob };
   if (!path.includes('{')) return {};
@@ -79,7 +87,7 @@ const USERS_FOR: [RegExp, string][] = [
   [/^\/dealer-leads/, DEALER],
   [/^\/inventory/, DEALER],
   [/^\/(technician|site-surveys)/, TECH],
-  [/^\/vehicles-seen/, KAVERI_OWNER],
+  [/^\/(vehicles-seen|shipments|packing|weighbridge)/, KAVERI_OWNER],
 ];
 
 describe('mock fixture responses validate against the response schemas', () => {
@@ -92,6 +100,11 @@ describe('mock fixture responses validate against the response schemas', () => {
     const job = await fetch('/api/v1/rules/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rule_id: getTestDb().ruleDefinitions[0]!.id, camera_id: getTestDb().cameras[0]!.id, from: new Date(Date.now() - 600_000).toISOString(), to: new Date(Date.now() - 60_000).toISOString() }) });
     expect(job.status).toBe(202);
     ruleTestJob = ((await job.json()) as { job_id: string }).job_id;
+    for (const [path, user] of [['/alert-threads', OWNER], ['/billing-exceptions', OWNER], ['/shipments', KAVERI_OWNER]] as const) {
+      actAs(user);
+      const list = (await (await fetch(`/api/v1${path}`)).json()) as { items: { id: string }[] };
+      listed[path] = list.items[0]?.id ?? '';
+    }
     for (const r of MOCK_ROUTES.filter((x) => x.method === 'get')) {
       const params = sampleParams(r.path);
       if (!params) {
