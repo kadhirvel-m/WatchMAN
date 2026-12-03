@@ -53,12 +53,12 @@ export const MONITOR_SCREENS: ScreenDef[] = [
     edge: ['verification rejected / unverified', 'bbox overlay on snapshot', 'no snapshot key'],
   },
   {
-    route: '/clips', key: 'clipLibrary', title: 'Clip library', shell: 'app', perm: 'clips:view', status: 'placeholder',
+    route: '/clips', key: 'clipLibrary', title: 'Clip library', shell: 'app', perm: 'clips:view', status: 'v2',
     ops: ['GET /clips', 'GET /clips/{id}/url', 'POST /clips'],
     edge: ['processing / failed / partial clips', 'expiring soon (retention)', 'sha256 shown for integrity'],
   },
   {
-    route: '/clips/[id]', key: 'clipDetail', title: 'Clip', shell: 'app', perm: 'clips:view', status: 'placeholder',
+    route: '/clips/[id]', key: 'clipDetail', title: 'Clip', shell: 'app', perm: 'clips:view', status: 'v2',
     ops: ['GET /clips/{id}', 'GET /clips/{id}/url', 'POST /evidence-packs'],
     edge: ['signed URL expiry mid-playback → refresh', 'download needs evidence export permission'],
   },
@@ -68,17 +68,17 @@ export const MONITOR_SCREENS: ScreenDef[] = [
     edge: ['range > 2 h rejected', 'synchronised multi-camera scrub', 'retention boundary', 'DVR clock skew note (V07)'],
   },
   {
-    route: '/evidence', key: 'evidencePacks', title: 'Evidence packs', shell: 'app', perm: 'evidence:read', status: 'placeholder',
+    route: '/evidence', key: 'evidencePacks', title: 'Evidence packs', shell: 'app', perm: 'evidence:read', status: 'v2',
     ops: ['GET /evidence-packs', 'GET /evidence-packs/{id}/verify'],
     edge: ['sealed vs draft', 'verification failed state'],
   },
   {
-    route: '/evidence/new', key: 'evidenceBuilder', title: 'Evidence-pack builder', shell: 'app', perm: 'evidence:export', status: 'placeholder', bl: ['BL-08', 'BL-23'],
+    route: '/evidence/new', key: 'evidenceBuilder', title: 'Evidence-pack builder', shell: 'app', perm: 'evidence:export', status: 'v2', bl: ['BL-08', 'BL-23'],
     ops: ['GET /events', 'GET /clips', 'POST /clips', 'POST /evidence-packs', 'GET /vehicles-seen/{id}/photos'],
     edge: ['clip still processing when sealing', 'typed confirm before sealing (immutable)', 'reason required', 'Tamil + English AI summary draft, editable (BL-08)'],
   },
   {
-    route: '/evidence/[id]', key: 'evidencePack', title: 'Evidence pack', shell: 'app', perm: 'evidence:read', status: 'placeholder', bl: ['BL-08'],
+    route: '/evidence/[id]', key: 'evidencePack', title: 'Evidence pack', shell: 'app', perm: 'evidence:read', status: 'v2', bl: ['BL-08'],
     ops: ['GET /evidence-packs/{id}', 'GET /evidence-packs/{id}/verify', 'GET /evidence-packs/{id}/download', 'POST /evidence-packs/{id}/certificate'],
     edge: ['tamper check result (P08)', 'chain of custody list', 'download audited', 'export logged and auto legal hold (BL-08)'],
   },
@@ -214,7 +214,7 @@ export const MONITOR_SCREENS: ScreenDef[] = [
     edge: ['expiry 5–120 min', 'link shown once', 'revoke with confirm', 'viewer IP and views'],
   },
   {
-    route: '/evidence/[id]/certificate', key: 'evidenceCertificate', title: 'Court & insurer certificate', shell: 'app', perm: 'evidence:export', status: 'placeholder', bl: ['BL-08'],
+    route: '/evidence/[id]/certificate', key: 'evidenceCertificate', title: 'Court & insurer certificate', shell: 'app', perm: 'evidence:export', status: 'v2', bl: ['BL-08'],
     ops: ['GET /evidence-packs/{id}', 'POST /evidence-packs/{id}/certificate'],
     edge: ['legal review banner before release', 'pack not sealed (409)', 'insurer template field order', 'signer name / designation', 'auto legal hold'],
   },

@@ -354,8 +354,271 @@
       "copyTrace": "Copy trace ID"
     }
   },
-  "clipLibrary": {},
-  "evidencePacks": {},
+  "clipLibrary": {
+    "title": "Clip library",
+    "description": "Every clip you or your rules saved. Ready clips keep their SHA-256 so you can prove they were not edited.",
+    "request": "Save a clip",
+    "summary": "Clip summary",
+    "stats": {
+      "ready": "Ready to watch",
+      "processing": "Being prepared",
+      "expiring": "Expiring in 3 days",
+      "expiringHint": "Add to an evidence pack or place a hold to keep them",
+      "hold": "On legal hold"
+    },
+    "status": {
+      "ready": "Ready",
+      "processing": "Preparing",
+      "queued": "Queued",
+      "partial": "Partial",
+      "failed": "Failed"
+    },
+    "reason": {
+      "manual": "Saved by hand",
+      "event": "Saved by a rule"
+    },
+    "cols": {
+      "expires": "Kept until",
+      "reason": "Saved by"
+    },
+    "empty": "No clips yet",
+    "emptyHint": "Save a clip from the live view, recorded playback or any alert. Rules can also save clips automatically.",
+    "toPack": "{count, plural, one {Add # clip to a pack} other {Add # clips to a pack}}",
+    "pickTitle": "Which camera?",
+    "pickHint": "Choose the camera, then the time window.",
+    "pickCamera": "Choose a camera",
+    "searchCamera": "Search cameras…",
+    "noCamera": "No camera matches",
+    "next": "Next",
+    "detail": {
+      "back": "Back to clips",
+      "title": "Clip from {camera}",
+      "recorder": "Open in recorder",
+      "toPack": "Add to evidence pack",
+      "playerLabel": "Clip from {camera}",
+      "failed": "This clip could not be prepared ({error}). The recorder may have been offline — try saving it again.",
+      "processing": "This clip is still being prepared. It usually takes under a minute; this page updates on its own.",
+      "notInBuffer": "The recorder no longer has the original file, so sample footage is shown. The hash below still proves the saved copy.",
+      "partial": "Part of this window was missing on the recorder; the clip has a gap.",
+      "signed": "Secure link refreshes automatically (next at {time}).",
+      "integrity": "Integrity",
+      "integrityHint": "If even one frame changes, the SHA-256 changes.",
+      "quality": "Quality",
+      "facts": "Details",
+      "requestedBy": "Saved by",
+      "readyAt": "Ready at",
+      "keptHold": "Kept while on legal hold",
+      "event": "Event",
+      "openEvent": "Open the event"
+    }
+  },
+  "evidencePacks": {
+    "title": "Evidence packs",
+    "description": "Sealed bundles of clips and events for the police, a court or your insurer. Sealed packs are hashed and signed, so any change is detectable.",
+    "new": "Build a pack",
+    "back": "Back to evidence packs",
+    "summary": "Evidence summary",
+    "stats": {
+      "sealed": "Sealed packs",
+      "draft": "Drafts",
+      "hold": "On legal hold",
+      "items": "Items in packs"
+    },
+    "status": {
+      "sealed": "Sealed",
+      "draft": "Draft"
+    },
+    "verify": "Check",
+    "verifyOk": "Pack is intact — nothing has changed since sealing",
+    "verifyBad": "Integrity check failed — do not hand this pack over",
+    "intact": "Intact",
+    "tampered": "Changed!",
+    "cols": {
+      "title": "Pack",
+      "case": "Case ref",
+      "items": "Items",
+      "by": "Created by",
+      "sealed": "Sealed",
+      "integrity": "Integrity"
+    },
+    "empty": "No evidence packs yet",
+    "emptyHint": "Build a pack from clips and events when the police or your insurer ask for footage.",
+    "builder": {
+      "title": "Build an evidence pack",
+      "description": "Pick what goes in, describe it, then seal. Sealed packs cannot be changed.",
+      "backCase": "Back to the case",
+      "progress": "Steps",
+      "steps": {
+        "items": "Choose items",
+        "details": "Describe",
+        "review": "Review & seal"
+      },
+      "selected": "{count, plural, =0 {Nothing selected} one {# item selected} other {# items selected}}",
+      "tabs": {
+        "clips": "Clips",
+        "events": "Events",
+        "visits": "Gate visits"
+      },
+      "noClips": "No clips at this site. Save one from playback first.",
+      "noEvents": "No events in the last 7 days.",
+      "noVisits": "No gate visits in the last 7 days.",
+      "onSite": "on site",
+      "clipStatus": {
+        "partial": "Partial",
+        "processing": "Preparing"
+      },
+      "next": "Continue",
+      "back": "Back",
+      "defaultTitle": "Evidence — {title}",
+      "severalSites": "several sites",
+      "summaryTemplate": {
+        "en": "Between {from} and {to} at {where}, {clips, plural, =0 {no clips} one {# clip} other {# clips}} and {events, plural, =0 {no events} one {# event} other {# events}} were recorded in connection with: {reason}. Vehicles: {plates}. All times are IST from the site recorder.",
+        "ta": "{from} முதல் {to} வரை {where}-ல், “{reason}” தொடர்பாக {clips, plural, =0 {கிளிப்புகள் இல்லை} one {# கிளிப்} other {# கிளிப்புகள்}}, {events, plural, =0 {நிகழ்வுகள் இல்லை} one {# நிகழ்வு} other {# நிகழ்வுகள்}} பதிவாகியுள்ளன. வாகனங்கள்: {plates}. அனைத்து நேரங்களும் கிளையின் பதிவியின்படி IST."
+      },
+      "sealed": "Pack sealed. Its hash and signature are recorded.",
+      "fields": {
+        "title": "Pack title",
+        "caseRef": "Case or FIR reference",
+        "reason": "Reason for export"
+      },
+      "errors": {
+        "title": "Use at least 4 characters",
+        "reason": "Please give a short reason (5+ characters)"
+      },
+      "titlePlaceholder": "e.g. Counter 2 chain swap — bill 4471",
+      "caseRefHint": "Police FIR number, insurer claim number or your own case number.",
+      "reasonHint": "Recorded in the chain of custody, e.g. “Requested by T. Nagar police station”.",
+      "summary": "Summary for the police / insurer",
+      "draft": "Draft summary",
+      "summaryHint": "Drafted from your selection — check and edit before sealing.",
+      "summaryEn": "English",
+      "summaryTa": "Tamil",
+      "hold": "Place everything on legal hold",
+      "contents": "Contents",
+      "contentsValue": "{clips, plural, one {# clip} other {# clips}}, {events, plural, one {# event} other {# events}}",
+      "notReady": "{count, plural, one {# clip is} other {# clips are}} still being prepared and will be left out. Wait a minute or continue without {count, plural, one {it} other {them}}.",
+      "partialNote": "{count, plural, one {# clip has} other {# clips have}} a recording gap. That is noted in the manifest.",
+      "sealExplain": "Sealing hashes every item (SHA-256), signs the manifest and starts the chain of custody. After sealing nothing can be added or removed — build a new pack instead.",
+      "seal": "Seal pack",
+      "confirmTitle": "Seal this evidence pack?",
+      "confirmDescription": "“{title}” will be hashed and signed. This cannot be undone.",
+      "sealWord": "SEAL"
+    },
+    "photos": {
+      "title": "Gate photo set",
+      "none": "No gate photos for this visit.",
+      "seal": {
+        "match": "Seal matches ERP",
+        "mismatch": "Seal does not match ERP",
+        "unknown": "Seal not read"
+      },
+      "sealValues": "Camera read {ocr} · ERP says {erp}",
+      "frameAlt": "{kind} photo from {camera}",
+      "kind": {
+        "front": "Front",
+        "rear": "Rear",
+        "side": "Side",
+        "top": "Top",
+        "seal": "Seal"
+      },
+      "damage": "Damage noted: {notes}"
+    },
+    "detail": {
+      "downloadBlocked": "That download link could not be opened safely.",
+      "downloaded": "PDF opened — the download is recorded in the chain of custody",
+      "download": "Download PDF",
+      "certificate": "Certificate",
+      "verifying": "Checking the seal…",
+      "verifyFailed": "Could not run the integrity check right now. Try again before handing the pack over.",
+      "intact": "Intact: the signature ({alg}, key {key}) and every clip hash match what was sealed.",
+      "tampered": "Integrity check failed{reason, select, other { ({reason})}}. {count, plural, =0 {} one {# clip no longer matches its hash.} other {# clips no longer match their hashes.}} Do not hand this pack over; contact support.",
+      "draftNote": "This pack is a draft and has not been sealed, so it carries no integrity guarantee yet.",
+      "contents": "Contents",
+      "clip": "Clip",
+      "hashMismatch": "Hash mismatch",
+      "events": "{count, plural, one {# event included} other {# events included}}",
+      "empty": "This pack is empty.",
+      "fir": "FIR draft",
+      "firHint": "A plain complaint draft to take to the police station. Read it, correct it, and sign it there.",
+      "firLanguage": "Draft language",
+      "seal": "Seal",
+      "manifest": "Manifest SHA-256",
+      "pdf": "PDF SHA-256",
+      "key": "Signing key",
+      "sealedAt": "Sealed at",
+      "createdBy": "Created by",
+      "custody": "Chain of custody",
+      "custodyHint": "Every hand the pack passed through.",
+      "noCustody": "No custody entries yet."
+    },
+    "custody": {
+      "created": "Created",
+      "sealed": "Sealed and signed",
+      "downloaded": "Downloaded",
+      "shared": "Shared",
+      "certificate": "Certificate issued"
+    },
+    "firDraft": {
+      "en": {
+        "to": "To the Station House Officer,",
+        "subject": "Subject: Complaint regarding “{title}” at {business}, {site} (our ref {ref}).",
+        "body": "I, {owner}, of {business}, wish to report the following incident. CCTV footage of the incident has been preserved and sealed.",
+        "evidence": "Evidence: {clips} video clip(s), sealed on {sealed}. Integrity fingerprint (SHA-256): {hash}. A copy will be handed over on request.",
+        "sign": "Yours faithfully, {owner} ({business})"
+      },
+      "ta": {
+        "to": "காவல் நிலைய ஆய்வாளர் அவர்களுக்கு,",
+        "subject": "பொருள்: {business}, {site}-ல் நடந்த “{title}” தொடர்பான புகார் (எங்கள் குறிப்பு {ref}).",
+        "body": "{business} நிறுவனத்தின் {owner} ஆகிய நான் பின்வரும் சம்பவத்தைப் புகார் செய்கிறேன். சம்பவத்தின் CCTV காட்சிகள் பாதுகாக்கப்பட்டு முத்திரையிடப்பட்டுள்ளன.",
+        "evidence": "சான்று: {clips} வீடியோ கிளிப்(கள்), {sealed} அன்று முத்திரையிடப்பட்டது. நம்பகத்தன்மைக் குறியீடு (SHA-256): {hash}. கோரிக்கையின் பேரில் நகல் ஒப்படைக்கப்படும்.",
+        "sign": "தங்கள் உண்மையுள்ள, {owner} ({business})"
+      }
+    },
+    "cert": {
+      "back": "Back to the pack",
+      "title": "Court & insurer certificate",
+      "description": "Certificate for “{title}”.",
+      "legalReview": "Have your lawyer or insurer check the wording before you submit it. WatchMAN prepares the certificate from the sealed record; you remain responsible for what you sign.",
+      "notSealed": "This pack is not sealed yet, so a certificate cannot be issued.",
+      "openPack": "Open the pack",
+      "variant": "Certificate type",
+      "court": "Court (BSA s.63)",
+      "insurer": "Insurer claim",
+      "courtHint": "Electronic record certificate under Section 63 of the Bharatiya Sakshya Adhiniyam.",
+      "insurerHint": "Fields in the order your insurer's claim form expects.",
+      "signer": "Signer's full name",
+      "designation": "Designation",
+      "designationHint": "e.g. Proprietor, Store Manager",
+      "language": "Language",
+      "template": "Insurer form",
+      "templateHint": "Pick your insurer so fields appear in their order.",
+      "templates": {
+        "new_india": "New India Assurance",
+        "united_india": "United India Insurance",
+        "hdfc_ergo": "HDFC ERGO",
+        "icici_lombard": "ICICI Lombard",
+        "generic": "Other insurer"
+      },
+      "errors": {
+        "name": "Enter the signer's full name"
+      },
+      "issue": "Issue certificate",
+      "issued": "Certificate issued and a legal hold placed on the pack",
+      "pack": "Sealed pack",
+      "manifest": "Manifest SHA-256",
+      "sealedAt": "Sealed at",
+      "caseRef": "Case ref",
+      "result": "Certificate",
+      "status": {
+        "draft": "Draft",
+        "ready": "Ready"
+      },
+      "autoHold": "Legal hold placed",
+      "generated": "Generated",
+      "blocked": "That link could not be opened safely.",
+      "verifyLink": "Public verification page"
+    }
+  },
   "vehicleLog": {},
   "attendance": {},
   "footfall": {},

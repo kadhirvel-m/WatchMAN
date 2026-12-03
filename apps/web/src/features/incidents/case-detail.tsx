@@ -7,11 +7,10 @@
  */
 import { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { ArrowRightLeft, Bell, Clapperboard, FileArchive, FolderLock, Lock, MessageSquare, Paperclip, PackagePlus, ShieldCheck, Zap } from 'lucide-react';
-import { ApiError, get, patch, post } from '@/lib/api/client';
+import { ApiError, get, patch } from '@/lib/api/client';
 import { api } from '@/lib/api/client';
 import { useNames } from '@/lib/api/hooks';
 import { useMe } from '@/components/common/me-context';
@@ -23,7 +22,7 @@ import { Button } from '@/components/ds/button';
 import { Card, CardContent } from '@/components/ds/card';
 import { Checkbox, Switch } from '@/components/ds/controls';
 import { ConfirmDialog, Dialog, DialogContent, DialogFooter, DialogHeader } from '@/components/ds/dialog';
-import { Field, Input, Textarea } from '@/components/ds/input';
+import { Field, Textarea } from '@/components/ds/input';
 import { PageHeader } from '@/components/ds/page';
 import { Select } from '@/components/ds/select';
 import { EmptyState, SkeletonRows, useErrorMessage } from '@/components/ds/states';
@@ -60,7 +59,6 @@ export function CaseDetail({ id }: { id: string }) {
   useCrumb(c?.title ?? undefined);
   const [conflict, setConflict] = useState<Patch | null>(null);
   const [holdAsk, setHoldAsk] = useState<boolean | null>(null);
-  const [exportOpen, setExportOpen] = useState(false);
   const [attachOpen, setAttachOpen] = useState(false);
   const members = useQuery({ queryKey: ['members'], queryFn: api.members, enabled: can('users:read'), staleTime: 300_000 });
 
@@ -144,8 +142,10 @@ export function CaseDetail({ id }: { id: string }) {
         actions={
           <>
             {can('evidence:export') ? (
-              <Button size="sm" variant="secondary" onClick={() => setExportOpen(true)} disabled={!canWrite} title={gateHint(tg, gate.reason)} data-testid="export-pack">
-                <PackagePlus aria-hidden /> {t('detail.export')}
+              <Button asChild size="sm" variant="secondary" data-testid="export-pack">
+                <Link href={`/evidence/new?case=${encodeURIComponent(c.id ?? '')}`}>
+                  <PackagePlus aria-hidden /> {t('detail.export')}
+                </Link>
               </Button>
             ) : null}
             <Button size="sm" variant={c.legal_hold ? 'outline' : 'secondary'} onClick={() => setHoldAsk(!c.legal_hold)} disabled={!canWrite} title={gateHint(tg, gate.reason)} data-testid="toggle-hold">
@@ -217,7 +217,6 @@ export function CaseDetail({ id }: { id: string }) {
           setHoldAsk(null);
         }}
       />
-      {exportOpen ? <ExportDialog incident={c} onClose={() => setExportOpen(false)} /> : null}
       {attachOpen ? <AttachDialog incident={c} onClose={() => setAttachOpen(false)} onSave={(ids) => { save({ alert_ids: ids }); setAttachOpen(false); }} /> : null}
     </>
   );
@@ -486,86 +485,5 @@ function CaseEvidence({ incident }: { incident: Incident }) {
         )}
       </Section>
     </div>
-  );
-}
-
-function ExportDialog({ incident, onClose }: { incident: Incident; onClose: () => void }) {
-  const t = useTranslations('incidentCases.exportPack');
-  const tg = useTranslations('monShared');
-  const router = useRouter();
-  const qc = useQueryClient();
-  const errMsg = useErrorMessage();
-  const names = useNames();
-  const fmt = useFmt();
-  const clips = useClips({ site_id: incident.site_id ?? undefined }, Boolean(incident.site_id));
-  const ready = (clips.data ?? []).filter((c) => c.status === 'ready' || c.status === 'partial').slice(0, 20);
-  const [title, setTitle] = useState(() => t('defaultTitle', { title: incident.title ?? '' }).slice(0, 160));
-  const [reason, setReason] = useState('');
-  const [sel, setSel] = useState<ReadonlySet<string>>(() => new Set());
-  const [hold, setHold] = useState(true);
-  const m = useMutation({
-    mutationFn: () => post('/evidence-packs', { body: { title, reason, case_ref: incident.id ?? undefined, clip_ids: [...sel], legal_hold: hold, site_id: incident.site_id ?? undefined } }),
-    onSuccess: (p) => {
-      void addTimeline({ incident_id: incident.id ?? '', kind: 'evidence', body: t('timelineEntry', { title }) }).catch(() => undefined);
-      void qc.invalidateQueries({ queryKey: ['evidence-packs'] });
-      toast.success(t('created'));
-      router.push(`/evidence/${p.id}`);
-    },
-    onError: (e) => {
-      noteWriteError(e);
-      toast.error(errMsg(e));
-    },
-  });
-  return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent size="md">
-        <DialogHeader title={t('title')} description={t('description')} />
-        <div className="grid gap-3">
-          <Field label={t('name')}>{(p) => <Input {...p} value={title} maxLength={160} onChange={(e) => setTitle(e.target.value)} />}</Field>
-          <Field label={t('reason')} hint={t('reasonHint')} error={reason && reason.trim().length < 5 ? t('reasonShort') : undefined}>
-            {(p) => <Textarea {...p} rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />}
-          </Field>
-          <fieldset className="grid gap-1">
-            <legend className="mb-1 text-xs font-medium text-muted-foreground">{t('clips')}</legend>
-            {clips.isPending ? (
-              <SkeletonRows rows={3} />
-            ) : !ready.length ? (
-              <p className="text-xs text-muted-foreground">{t('noClips')}</p>
-            ) : (
-              <ul className="grid max-h-52 gap-1 overflow-y-auto">
-                {ready.map((c) => (
-                  <li key={c.id}>
-                    <label className="flex items-center gap-2 rounded-md px-2 py-1 hover:bg-surface-2">
-                      <Checkbox
-                        checked={sel.has(c.id ?? '')}
-                        onCheckedChange={() =>
-                          setSel((s) => {
-                            const n = new Set(s);
-                            if (n.has(c.id ?? '')) n.delete(c.id ?? '');
-                            else n.add(c.id ?? '');
-                            return n;
-                          })
-                        }
-                      />
-                      <span className="min-w-0 flex-1 truncate text-[13px]">{names.camera(c.camera_id)}</span>
-                      <span className="text-xs text-faint">{fmt.dateTime(c.from_ts)}</span>
-                    </label>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </fieldset>
-          <label className="flex items-center gap-2 text-[13px]">
-            <Switch checked={hold} onCheckedChange={setHold} /> {t('hold')}
-          </label>
-        </div>
-        <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>{tg('cancel')}</Button>
-          <Button loading={m.isPending} disabled={title.trim().length < 4 || reason.trim().length < 5} onClick={() => m.mutate()} data-testid="export-submit">
-            <PackagePlus aria-hidden /> {t('submit')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
