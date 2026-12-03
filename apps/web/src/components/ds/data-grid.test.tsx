@@ -3,9 +3,11 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { NuqsTestingAdapter, type UrlUpdateEvent } from 'nuqs/adapters/testing';
-import en from '@/messages/en.json';
+import { MESSAGES } from '@/messages';
 import { DataGrid, gridColumnHelper, type GridColumnInfo } from './data-grid';
 import { TooltipProvider } from './tooltip';
+
+const en = MESSAGES.en;
 
 const downloadCsv = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/csv', () => ({ downloadCsv }));

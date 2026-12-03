@@ -45,6 +45,19 @@ export const PERMISSION_GROUPS = {
     'emergency:read',
     'emergency:trigger',
     'audit:read',
+    // UI v2 (docs/ui-rebuild/SCREENS.md)
+    'vehicles:read',
+    'attendance:read',
+    'attendance:write',
+    'incidents:read',
+    'incidents:write',
+    'evidence:read',
+    'schedules:read',
+    'schedules:write',
+    'legal_hold:read',
+    'legal_hold:manage',
+    'support:read',
+    'support:create',
   ],
   admin: [
     'admin:overview',
@@ -121,12 +134,12 @@ export const BUILTIN_ROLE_PERMISSIONS: Record<BuiltinRole, readonly Permission[]
     'admin:emergency',
     'admin:flags',
   ],
-  dealer_admin: [...PERMISSION_GROUPS.dealer],
-  dealer_agent: ['dealer:customers', 'dealer:onboard', 'dealer:leads'],
+  dealer_admin: [...PERMISSION_GROUPS.dealer, 'support:read', 'support:create'],
+  dealer_agent: ['dealer:customers', 'dealer:onboard', 'dealer:leads', 'support:read', 'support:create'],
   tenant_owner: [...TENANT_ALL],
   // tenant_admin: no billing / DPDP execution, no retention-tier choice (tenant:write) and no
   // tenant-wide assistant history (conversation:read) — mirrors supabase reference_rbac.
-  tenant_admin: TENANT_ALL.filter((p) => !['billing:manage', 'privacy:manage', 'billing:retention', 'assistant:audit'].includes(p)),
+  tenant_admin: TENANT_ALL.filter((p) => !['billing:manage', 'privacy:manage', 'billing:retention', 'assistant:audit', 'legal_hold:manage'].includes(p)),
   site_manager: [
     'dashboard:view',
     'sites:read',
@@ -149,10 +162,20 @@ export const BUILTIN_ROLE_PERMISSIONS: Record<BuiltinRole, readonly Permission[]
     'notifications:read',
     'emergency:read',
     'emergency:trigger',
+    'vehicles:read',
+    'attendance:read',
+    'attendance:write',
+    'incidents:read',
+    'incidents:write',
+    'evidence:read',
+    'schedules:read',
+    'schedules:write',
+    'support:read',
+    'support:create',
   ],
-  viewer: ['dashboard:view', 'sites:read', 'cameras:read', 'cameras:live', 'alerts:read', 'events:read', 'clips:view', 'assistant:use', 'reports:read'],
+  viewer: ['dashboard:view', 'sites:read', 'cameras:read', 'cameras:live', 'alerts:read', 'events:read', 'clips:view', 'assistant:use', 'reports:read', 'vehicles:read', 'incidents:read', 'evidence:read', 'schedules:read'],
   auditor: [...READ_ONLY_TENANT.filter((p) => p !== 'cameras:live'), 'audit:read'],
-  technician: [...PERMISSION_GROUPS.technician],
+  technician: [...PERMISSION_GROUPS.technician, 'support:read', 'support:create'],
 };
 
 /** Roles that must complete TOTP MFA (AAL2) before using the panel (failure mode P07). */

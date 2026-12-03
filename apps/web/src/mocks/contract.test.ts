@@ -10,7 +10,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { http, HttpResponse } from 'msw';
 import { MOCK_ROUTES, MOCK_ROUTE_HEADER, MOCK_HEADERS } from './handlers';
-import { hasOperation, matchSpecPath, specOperations, validateResponse } from '@/test/contract';
+import { hasOperation, matchSpecPath, specOperations, stubOperations, validateResponse } from '@/test/contract';
 import { actAs, getTestDb, server, takeContractViolations } from '@/test/msw';
 
 const OWNER = '00000000-0000-4000-8009-000000000004';
@@ -24,6 +24,15 @@ describe('MSW handlers ⊆ openapi.yaml', () => {
     expect(MOCK_ROUTES.length).toBeGreaterThan(100);
     const missing = MOCK_ROUTES.filter((r) => !hasOperation(r.method, r.path)).map((r) => `${r.method.toUpperCase()} ${r.path}`);
     expect(missing).toEqual([]);
+  });
+
+  it('every contract-first (stub) operation has a mock, and area routes are tagged with their owner', () => {
+    const stubs = stubOperations();
+    expect(stubs.length).toBeGreaterThanOrEqual(25);
+    const mocked = new Set(MOCK_ROUTES.map((r) => `${r.method} ${r.path}`));
+    expect(stubs.filter((o) => !mocked.has(`${o.method} ${o.path}`)).map((o) => `${o.method.toUpperCase()} ${o.path}`)).toEqual([]);
+    expect(MOCK_ROUTES.every((r) => r.area)).toBe(true);
+    expect(MOCK_ROUTES.filter((r) => r.area === 'platform').length).toBeGreaterThanOrEqual(25);
   });
 
   it('the contract watcher flags schema violations and unmatched requests', async () => {
@@ -40,6 +49,7 @@ describe('MSW handlers ⊆ openapi.yaml', () => {
   });
 });
 
+let ruleTestJob = '';
 /** Fills `{param}` segments with an id from the fixture DB so every GET route can be exercised. */
 function sampleParams(path: string): Record<string, string> | null {
   const db = getTestDb();
@@ -55,8 +65,9 @@ function sampleParams(path: string): Record<string, string> | null {
     '/invoices/{id}/pdf': () => first(db.invoices.filter((i) => i.status !== 'draft' && i.status !== 'void')),
     '/data-requests/{id}/certificate': () => first(db.dataRequests.filter((d) => d.status === 'completed' && d.certificate_sha256)),
     '/assistant/conversations/{id}/messages': () => first(db.conversations), '/dealer-leads/{id}': () => first(db.dealerLeads),
-    '/tenants/{id}/retention': () => first(db.tenants),
+    '/tenants/{id}/retention': () => first(db.tenants), '/cameras/{id}/recordings': () => first(db.cameras),
   };
+  if (path === '/rules/test/{job_id}') return { job_id: ruleTestJob };
   if (!path.includes('{')) return {};
   const f = table[path];
   return f ? { id: f() } : null;
@@ -66,6 +77,7 @@ const USERS_FOR: [RegExp, string][] = [
   [/^\/(admin|feature-flags|ai-provider-configs|ai-usage|incidents|incident-timeline|support-tickets|maintenance-windows|plans|dealers$|tenants)/, ADMIN],
   [/^\/dealers\/\{id\}\/commissions/, DEALER],
   [/^\/dealer-leads/, DEALER],
+  [/^\/inventory/, DEALER],
   [/^\/(technician|site-surveys)/, TECH],
   [/^\/vehicles-seen/, KAVERI_OWNER],
 ];
@@ -77,6 +89,9 @@ describe('mock fixture responses validate against the response schemas', () => {
     actAs(OWNER);
     const pack = await fetch('/api/v1/evidence-packs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: 'Case 1', reason: 'Insurance claim', event_ids: [getTestDb().events[0]!.id] }) });
     expect(pack.status).toBe(201);
+    const job = await fetch('/api/v1/rules/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rule_id: getTestDb().ruleDefinitions[0]!.id, camera_id: getTestDb().cameras[0]!.id, from: new Date(Date.now() - 600_000).toISOString(), to: new Date(Date.now() - 60_000).toISOString() }) });
+    expect(job.status).toBe(202);
+    ruleTestJob = ((await job.json()) as { job_id: string }).job_id;
     for (const r of MOCK_ROUTES.filter((x) => x.method === 'get')) {
       const params = sampleParams(r.path);
       if (!params) {

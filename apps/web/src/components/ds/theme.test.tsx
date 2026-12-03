@@ -3,9 +3,11 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { ThemeProvider } from 'next-themes';
-import en from '@/messages/en.json';
+import { MESSAGES } from '@/messages';
 import { ThemeToggle } from './theme';
 import { TooltipProvider } from './tooltip';
+
+const en = MESSAGES.en;
 
 function App() {
   return (

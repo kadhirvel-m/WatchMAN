@@ -39,6 +39,14 @@ export function specOperations(): { method: SpecMethod; path: string }[] {
   );
 }
 
+/** Contract-first operations (`x-implementation: stub`): specified for UI v2, gateway answers 501 until implemented. */
+export function stubOperations(): { method: SpecMethod; path: string }[] {
+  const paths = (load().spec.paths ?? {}) as Record<string, Record<string, Json>>;
+  return Object.entries(paths).flatMap(([p, ops]) =>
+    p.startsWith('/api/v1/') ? METHODS.filter((m) => ops[m]?.['x-implementation'] === 'stub').map((method) => ({ method, path: p.slice('/api/v1'.length) })) : [],
+  );
+}
+
 export function hasOperation(method: string, path: string): boolean {
   return specOperations().some((o) => o.method === method.toLowerCase() && o.path === path);
 }

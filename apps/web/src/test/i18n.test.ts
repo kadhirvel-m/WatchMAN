@@ -1,16 +1,15 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error -- plain ESM script without type declarations
 import { checkI18n, flatten, placeholders } from '../../scripts/check-i18n.mjs';
-import en from '@/messages/en.json';
-import ta from '@/messages/ta.json';
+import { MESSAGES } from '@/messages';
 import { NAV } from '@/lib/nav';
 import { ROLES } from '@/lib/rbac/permissions';
 import { AI_PROVIDERS, AI_TASKS, CAMERA_STATUSES, EMERGENCY_ACTIONS, RECORDER_VENDORS, SEVERITIES, SITE_CONNECTIONS, ZONE_KINDS } from '@/lib/api/types';
 import { RULE_DEFINITIONS } from '@/mocks/fixtures';
 import { ruleParams } from '@/features/rules/rule-schema';
 
-const EN = flatten(en) as Record<string, string>;
-const TA = flatten(ta) as Record<string, string>;
+const EN = flatten(MESSAGES.en) as Record<string, string>;
+const TA = flatten(MESSAGES.ta) as Record<string, string>;
 
 describe('i18n: English ↔ Tamil parity', () => {
   it('ta.json has exactly the same keys as en.json, no empty strings, matching placeholders, and every literal key used in code exists', () => {

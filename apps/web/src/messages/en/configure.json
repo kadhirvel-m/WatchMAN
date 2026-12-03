@@ -1,0 +1,17 @@
+{
+  "siteSetup": {},
+  "recorders": {},
+  "cameraSetup": {},
+  "diagnostics": {},
+  "zoneEditor": {},
+  "rulePacks": {},
+  "schedules": {},
+  "escalation": {},
+  "quietHours": {},
+  "recipients": {},
+  "notifySettings": {},
+  "connectors": {},
+  "apiKeys": {},
+  "webhooks": {},
+  "tenantEmergency": {}
+}
