@@ -3,22 +3,22 @@ import type { ScreenDef } from './types';
 /** configure: sites, devices, rules, notification routing, integrations, tenant emergency. */
 export const CONFIGURE_SCREENS: ScreenDef[] = [
   {
-    route: '/sites', key: 'sites', title: 'Sites', shell: 'app', perm: 'sites:read', status: 'v1',
+    route: '/sites', key: 'sites', title: 'Sites', shell: 'app', perm: 'sites:read', status: 'v2',
     ops: ['GET /sites', 'GET /sites/{id}/health'],
     edge: ['onboarding / shadow-mode badges', 'site offline (V01/V12)'],
   },
   {
-    route: '/sites/new', key: 'siteNew', title: 'Add site', shell: 'app', perm: 'sites:write', status: 'placeholder',
+    route: '/sites/new', key: 'siteNew', title: 'Add site', shell: 'app', perm: 'sites:write', status: 'v2',
     ops: ['POST /sites'],
     edge: ['duplicate code (422)', 'business hours crossing midnight', 'plan site limit (402/409)'],
   },
   {
-    route: '/sites/[id]', key: 'siteDetail', title: 'Site', shell: 'app', perm: 'sites:read', status: 'v1', bl: ['BL-02', 'BL-21'],
+    route: '/sites/[id]', key: 'siteDetail', title: 'Site', shell: 'app', perm: 'sites:read', status: 'v2', bl: ['BL-02', 'BL-21'],
     ops: ['GET /sites/{id}', 'GET /sites/{id}/health', 'GET /cameras', 'GET /recorders', 'GET /site-connectors', 'GET /maintenance-windows', 'GET /sites/{id}/bandwidth', 'GET /escrow'],
     edge: ['connector offline', 'maintenance window active banner (N06)', 'daily recording coverage % per channel (BL-02)'],
   },
   {
-    route: '/sites/[id]/edit', key: 'siteEdit', title: 'Edit site', shell: 'app', perm: 'sites:write', status: 'placeholder',
+    route: '/sites/[id]/edit', key: 'siteEdit', title: 'Edit site', shell: 'app', perm: 'sites:write', status: 'v2',
     ops: ['GET /sites/{id}', 'PATCH /sites/{id}', 'DELETE /sites/{id}'],
     edge: ['412 conflict', 'decommission with typed confirm', 'timezone change warning'],
   },
@@ -28,17 +28,17 @@ export const CONFIGURE_SCREENS: ScreenDef[] = [
     edge: ['no floor plan uploaded', 'drag cameras (write only with sites:write)', 'keyboard placement'],
   },
   {
-    route: '/recorders', key: 'recorders', title: 'Recorders (DVR/NVR)', shell: 'app', perm: 'cameras:read', status: 'placeholder', bl: ['BL-02'],
+    route: '/recorders', key: 'recorders', title: 'Recorders (DVR/NVR)', shell: 'app', perm: 'cameras:read', status: 'v2', bl: ['BL-02'],
     ops: ['GET /recorders', 'GET /camera-health'],
     edge: ['auth_failed — stop retrying (V02)', 'clock offset (V07)', 'max connections (V03)'],
   },
   {
-    route: '/recorders/new', key: 'recorderNew', title: 'Add recorder', shell: 'app', perm: 'cameras:write', status: 'placeholder',
+    route: '/recorders/new', key: 'recorderNew', title: 'Add recorder', shell: 'app', perm: 'cameras:write', status: 'v2',
     ops: ['POST /recorders/discover', 'POST /recorders/test', 'POST /recorders'],
     edge: ['credentials never re-displayed', 'SSRF-refused hosts (422)', 'discovery ≤ /24', 'channel import partial'],
   },
   {
-    route: '/recorders/[id]', key: 'recorderDetail', title: 'Recorder', shell: 'app', perm: 'cameras:read', status: 'placeholder', bl: ['BL-02'],
+    route: '/recorders/[id]', key: 'recorderDetail', title: 'Recorder', shell: 'app', perm: 'cameras:read', status: 'v2', bl: ['BL-02'],
     ops: ['GET /recorders/{id}', 'PATCH /recorders/{id}', 'DELETE /recorders/{id}', 'POST /recorders/test', 'GET /cameras', 'GET /recorders/{id}/health'],
     edge: ['rotate credentials (write-only)', 'delete with cameras attached → typed confirm'],
   },
@@ -63,7 +63,7 @@ export const CONFIGURE_SCREENS: ScreenDef[] = [
     edge: ['step-by-step checks (TCP, RTSP, auth, stream)', 'bandwidth degraded (V09)', 'frozen stream (V04)', 'H.265 / codec change (V08)'],
   },
   {
-    route: '/cameras/[id]/zones', key: 'zoneEditor', title: 'Zone editor', shell: 'app', perm: 'zones:read', status: 'v1',
+    route: '/cameras/[id]/zones', key: 'zoneEditor', title: 'Zone editor', shell: 'app', perm: 'zones:read', status: 'v2',
     ops: ['GET /zones', 'POST /zones', 'PATCH /zones/{id}', 'DELETE /zones/{id}', 'GET /cameras/{id}/snapshot', 'GET /config-versions', 'POST /config-versions/{id}/rollback'],
     edge: ['self-intersecting polygon', 'lines / tripwires with direction', 'templates + copy to cameras', 'undo/redo', 'rollback (P13)', 'read-only without zones:write'],
   },
@@ -174,7 +174,7 @@ export const CONFIGURE_SCREENS: ScreenDef[] = [
   },
   // ---- competitor-study backlog (docs/research/07-backlog.json) ----
   {
-    route: '/recorders/[id]/health', key: 'recorderHealth', title: 'Recorder health', shell: 'app', perm: 'cameras:read', status: 'placeholder', bl: ['BL-02'],
+    route: '/recorders/[id]/health', key: 'recorderHealth', title: 'Recorder health', shell: 'app', perm: 'cameras:read', status: 'v2', bl: ['BL-02'],
     ops: ['GET /recorders/{id}/health', 'POST /recorders/test'],
     edge: ['HDD error / full', 'recording stopped per channel', 'clock drift > 120 s with fix steps', 'unsupported brand family (ONVIF only)'],
   },

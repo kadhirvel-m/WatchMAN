@@ -286,3 +286,6 @@ export function maskPhone(e164: string | null | undefined) {
   const d = e164.replace(/[^\d+]/g, '');
   return `${d.slice(0, 3)} ${d.slice(3, 5)}••• ••${d.slice(-3)}`;
 }
+
+/** `If-Match` header for optimistic concurrency (empty when the row has no version yet). */
+export const ifMatch = (v: number | string | null | undefined): Record<string, string> => (v === null || v === undefined || v === '' ? {} : { 'If-Match': String(v) });

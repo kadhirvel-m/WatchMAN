@@ -7,5 +7,5 @@ export const generateMetadata = () => screenMetadata('zoneEditor');
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   await requirePermission('zones:read');
   const { id } = await params;
-  return <ZoneEditorV2 cameraId={id} />;
+  return <ZoneEditorV2 id={id} />;
 }

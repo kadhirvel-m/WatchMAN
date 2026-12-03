@@ -1,6 +1,468 @@
 {
-  "siteSetup": {},
-  "recorders": {},
+  "siteSetup": {
+    "backToSites": "All sites",
+    "backToSite": "Back to {name}",
+    "newTitle": "Add a site",
+    "newSubtitle": "A site is one shop, showroom, warehouse or yard. Cameras, recorders, hours and alert routing all belong to a site.",
+    "editTitle": "Edit {name}",
+    "editSubtitle": "Change the site's details, connection and hours. Every save is versioned and can be restored.",
+    "editCrumb": "Edit",
+    "identity": "Site details",
+    "connection": "How cameras connect",
+    "connectionHint": "WatchMAN reaches your DVR/NVR through one of these. You can change it later.",
+    "recommended": "Recommended",
+    "modes": {
+      "connector": {
+        "title": "Secure connector",
+        "desc": "A small box or app at the site opens an encrypted tunnel. No router changes, nothing exposed to the internet."
+      },
+      "port_forward": {
+        "title": "Port forwarding",
+        "desc": "Your router forwards the recorder's ports to the internet. Quick, but the recorder becomes visible to attackers."
+      },
+      "direct_fibre": {
+        "title": "Leased line / fibre",
+        "desc": "A fixed-IP business line with a firewall rule allowing only WatchMAN's addresses."
+      }
+    },
+    "risk": {
+      "title": "Port forwarding exposes your recorder",
+      "p1": "Anyone on the internet can try to log in to the recorder. Weak or default passwords get broken within days.",
+      "p2": "Many DVR firmwares have known security holes that are never patched.",
+      "p3": "Use a strong unique password, update firmware and switch to the secure connector when you can.",
+      "ack": "I understand the risk and accept responsibility for securing the recorder at this site.",
+      "signed": "Risk acknowledged",
+      "missing": "Not signed"
+    },
+    "address": "Address",
+    "hours": "Business hours",
+    "hoursHint": "When the site is open. Rules marked “after hours” and auto-arming use these. A closing time earlier than the opening time runs past midnight.",
+    "operations": "Operations",
+    "create": "Create site",
+    "fixHours": "Fix the highlighted hours before saving.",
+    "tzWarning": "Changing the timezone shifts every schedule, business hour and report at this site. Check them after saving.",
+    "upgrade": "See plans",
+    "planLimit": "Your plan's site limit is reached. Upgrade to add more sites.",
+    "savedToast": "Saved {name}.",
+    "createdToast": "Created {name}. Next: add a recorder and its cameras.",
+    "createdNext": "Site created. Next: add the DVR/NVR, then draw zones on each camera. The site starts in shadow mode so you can review alerts before they go to WhatsApp.",
+    "decommissioned": "{name} was decommissioned. Analysis has stopped there.",
+    "fields": {
+      "name": "Site name",
+      "code": "Short code",
+      "kind": "Type of site",
+      "line1": "Address line 1",
+      "line2": "Address line 2",
+      "city": "City",
+      "state": "State",
+      "pincode": "PIN code",
+      "landmark": "Landmark",
+      "latitude": "Latitude",
+      "longitude": "Longitude",
+      "timezone": "Timezone",
+      "upload": "Tested upload speed (Mbps)",
+      "shadow": "Start in shadow mode"
+    },
+    "hints": {
+      "code": "Letters, numbers, - or _. Shown on alerts and reports, e.g. TNR.",
+      "coords": "Optional. Helps police and guards find the site.",
+      "upload": "From a speed test at the site. We use it to suggest a bandwidth mode.",
+      "shadow": "For 14 days alerts are recorded but not sent, so you can tune rules first."
+    },
+    "placeholders": {
+      "name": "e.g. T. Nagar Showroom"
+    },
+    "errors": {
+      "required": "Required",
+      "tooLong": "Too long",
+      "code": "Use 1–32 letters, numbers, - or _",
+      "duplicate": "Another site already uses this code",
+      "pincode": "PIN code has 6 digits",
+      "latitude": "Between -90 and 90",
+      "longitude": "Between -180 and 180",
+      "upload": "A number between 0 and 10000",
+      "riskAck": "Tick the box to accept the port-forwarding risk",
+      "phone": "Use the international format, e.g. +919876543210"
+    },
+    "kinds": {
+      "shop": "Shop",
+      "showroom": "Showroom",
+      "warehouse": "Warehouse",
+      "yard": "Yard",
+      "hub": "Hub",
+      "office": "Office",
+      "workshop": "Workshop"
+    },
+    "statuses": {
+      "onboarding": "Onboarding",
+      "shadow": "Shadow mode",
+      "active": "Active",
+      "paused": "Paused",
+      "decommissioned": "Decommissioned"
+    },
+    "health": {
+      "healthy": "Healthy",
+      "degraded": "Needs attention",
+      "offline": "Offline",
+      "unknown": "No cameras"
+    },
+    "danger": {
+      "title": "Decommission site",
+      "desc": "Stops analysis and alerts at this site and detaches its cameras. Recordings and audit history are kept for the retention period.",
+      "action": "Decommission",
+      "confirmTitle": "Decommission {name}?",
+      "confirmDesc": "Cameras stop being analysed immediately and no alerts will be sent for this site."
+    },
+    "listTitle": "Sites",
+    "listSubtitle": "Every shop, showroom, warehouse and yard with live camera health, connection and opening status.",
+    "add": "Add site",
+    "search": "Search sites by name, code or city",
+    "empty": "No sites yet",
+    "emptyHint": "Add your first site to start connecting cameras.",
+    "pause": "Pause analysis",
+    "resume": "Resume",
+    "bulkPaused": "{count, plural, one {# site paused} other {# sites paused}}",
+    "bulkResumed": "{count, plural, one {# site resumed} other {# sites resumed}}",
+    "camsOnline": "{online}/{total} online",
+    "openNow": "Open now",
+    "closedNow": "Closed now",
+    "cols": {
+      "health": "Health",
+      "kind": "Type",
+      "connection": "Connection",
+      "open": "Hours"
+    },
+    "kpi": {
+      "sites": "Sites",
+      "onboarding": "{count} onboarding",
+      "healthy": "Healthy sites",
+      "attention": "Need attention",
+      "cameras": "Cameras online",
+      "recorders": "Recorders",
+      "upload": "Upload speed",
+      "heartbeat": "Last heartbeat"
+    },
+    "shadowUntil": "Shadow mode until {date}",
+    "editSite": "Edit site",
+    "tabsLabel": "Site sections",
+    "tabs": {
+      "overview": "Overview",
+      "cameras": "Cameras",
+      "recorders": "Recorders",
+      "health": "Health",
+      "hours": "Hours",
+      "contacts": "Contacts"
+    },
+    "issues": "Open issues",
+    "viewAll": "View all",
+    "noIssues": "No open issues at this site",
+    "setup": "Site setup",
+    "setupHint": "Everything that makes this site's alerts accurate.",
+    "links": {
+      "floorPlan": {
+        "title": "Floor plan & camera map",
+        "desc": "Place cameras on the layout"
+      },
+      "escrow": {
+        "title": "Evidence escrow",
+        "desc": "Keep footage off-site if the DVR is stolen"
+      },
+      "checklists": {
+        "title": "Opening & closing checks",
+        "desc": "Shutter, lights, safe and auto-arm"
+      },
+      "patrol": {
+        "title": "Guard patrol",
+        "desc": "Checkpoints, rounds and sleeping guard"
+      },
+      "bandwidth": {
+        "title": "Bandwidth",
+        "desc": "Monthly data and saver modes"
+      },
+      "placement": {
+        "title": "Camera placement scores",
+        "desc": "Is each camera good enough for its rules?"
+      },
+      "schedules": {
+        "title": "Schedules",
+        "desc": "When rules are active"
+      },
+      "escalation": {
+        "title": "Escalation chains",
+        "desc": "Who is called, in what order"
+      }
+    },
+    "connector": {
+      "status": "Connector",
+      "online": "Online",
+      "offline": "Offline",
+      "pending": "Pending",
+      "none": "Not installed",
+      "serial": "Serial",
+      "handshake": "Last handshake",
+      "offlineHelp": "The connector has not checked in. Check power and internet at the site; cameras will show offline until it reconnects."
+    },
+    "manage": "Manage",
+    "escrowState": "Status",
+    "escrowStatus": {
+      "ok": "Running",
+      "degraded": "Degraded",
+      "recorder_offline": "Recorder offline",
+      "disabled": "Off"
+    },
+    "escrowCams": "Cameras covered",
+    "escrowCost": "This month",
+    "escrowOff": "Escrow is off for this site.",
+    "bwMode": "Mode",
+    "bwModes": {
+      "normal": "Normal",
+      "saver": "Saver",
+      "event_only": "Events only"
+    },
+    "bwUsed": "{used} GB used of {cap} GB",
+    "maintenanceTitle": "Maintenance windows",
+    "noCameras": "No cameras at this site",
+    "noCamerasHint": "Add a recorder and choose which channels to analyse.",
+    "addCamera": "Add cameras",
+    "channel": "Channel {n}",
+    "analysisOff": "analysis off",
+    "noRecorders": "No recorders at this site",
+    "noRecordersHint": "Add the DVR/NVR so WatchMAN can read its cameras and health.",
+    "addRecorder": "Add recorder",
+    "recorderHealth": "Health",
+    "since": "Since",
+    "cameraHealth": "Camera health",
+    "weekOverview": "Week at a glance",
+    "hoursSaved": "Business hours saved.",
+    "holidays": "Holidays and festival days",
+    "holidaysHint": "Dates when the site is closed or opens at different times override the weekly hours.",
+    "arming": {
+      "title": "Arming schedule",
+      "desc": "After-hours rules (intrusion, shutter, safe) switch on when the site is armed.",
+      "auto": "Arm automatically",
+      "autoDesc": "Arms after closing time and disarms before opening.",
+      "manual": "Arm manually",
+      "manualDesc": "Staff arm and disarm from WhatsApp or the app.",
+      "after": "Arm minutes after closing",
+      "before": "Disarm minutes before opening"
+    },
+    "contacts": {
+      "title": "Site contacts",
+      "desc": "People to call about this site: manager, security agency, landlord, police beat.",
+      "add": "Add contact",
+      "empty": "No contacts yet",
+      "emptyHint": "Add the manager and security agency so guards and support can reach them quickly.",
+      "name": "Name",
+      "role": "Role",
+      "rolePlaceholder": "e.g. Store manager",
+      "phone": "Phone",
+      "escalation": "Can be in escalation",
+      "remove": "Remove {name}",
+      "note": "Phone numbers are visible only to people with access to this site."
+    },
+    "contactsSaved": "Contacts saved."
+  },
+  "recorders": {
+    "status": {
+      "online": "Online",
+      "offline": "Offline",
+      "degraded": "Degraded",
+      "auth_failed": "Login failed",
+      "unreachable": "Unreachable",
+      "unknown": "Unknown",
+      "max_connections": "Too many viewers"
+    },
+    "listTitle": "Recorders (DVR / NVR)",
+    "listSubtitle": "The DVRs and NVRs your cameras record to — login health, clock drift and channel use.",
+    "add": "Add recorder",
+    "search": "Search by name, host or site",
+    "empty": "No recorders yet",
+    "emptyHint": "Add your DVR or NVR to bring in its cameras.",
+    "channelsUsed": "{used}/{total} channels",
+    "driftS": "{s} s",
+    "cols": {
+      "channels": "Channels used",
+      "drift": "Clock drift",
+      "host": "Address",
+      "seen": "Last seen"
+    },
+    "kpi": {
+      "total": "Recorders",
+      "attention": "Need attention",
+      "channels": "Channels analysed",
+      "drift": "Clock off > 1 min",
+      "coverage": "Recording coverage (24 h)",
+      "recording": "Channels recording",
+      "disks": "Healthy disks",
+      "clock": "Clock drift"
+    },
+    "authFailedBanner": "A recorder rejected WatchMAN's login. We stopped retrying so the DVR doesn't lock the account — update its credentials.",
+    "back": "All recorders",
+    "newTitle": "Add a recorder",
+    "newSubtitle": "Connect a DVR or NVR. WatchMAN only reads video; nothing on the recorder is changed.",
+    "startOver": "Start over",
+    "resumed": "We restored your unfinished set-up (the password is never saved — you'll enter it again).",
+    "stepsLabel": "Recorder set-up steps",
+    "steps": {
+      "connection": "Connection",
+      "details": "Recorder",
+      "test": "Test",
+      "channels": "Cameras"
+    },
+    "connTitle": "Where is the recorder and how do we reach it?",
+    "connHint": "Pick the site, then how WatchMAN connects. The site's default is selected.",
+    "chooseSite": "Choose a site…",
+    "conn": {
+      "connector": {
+        "title": "Secure connector",
+        "desc": "Encrypted tunnel from a small box at the site. Nothing is opened on your router."
+      },
+      "port_forward": {
+        "title": "Port forwarding",
+        "desc": "Your router exposes the recorder to the internet. Needs a risk acknowledgement."
+      },
+      "direct_fibre": {
+        "title": "Fibre / leased line",
+        "desc": "Fixed IP with a firewall that only allows WatchMAN."
+      },
+      "connectorNote": "Use the recorder's local address (e.g. 192.168.1.64). The connector reaches it inside the shop.",
+      "fibreNote": "Allow WatchMAN's addresses on your firewall for the RTSP and HTTP ports before testing."
+    },
+    "risk": {
+      "title": "This exposes the recorder to the internet",
+      "body": "Attackers scan for DVRs all the time. Use a strong unique password, keep firmware updated and move to the secure connector when possible.",
+      "ack": "I accept the risk of port forwarding for this recorder."
+    },
+    "detailsTitle": "Recorder details",
+    "fields": {
+      "name": "Recorder name",
+      "httpPort": "HTTP port",
+      "rtspPort": "RTSP port",
+      "channels": "Channels",
+      "maxSessions": "Max viewer sessions",
+      "firmware": "Firmware"
+    },
+    "hints": {
+      "maxSessions": "How many streams the recorder allows at once. WatchMAN uses one per analysed channel."
+    },
+    "placeholders": {
+      "name": "e.g. Ground-floor DVR"
+    },
+    "hostHintConnector": "The recorder's address inside the shop network.",
+    "errors": {
+      "host": "Letters, numbers, dots, colons or dashes only",
+      "cidr": "A private subnet no larger than /24, e.g. 192.168.1.0/24",
+      "required": "Required"
+    },
+    "testAndContinue": "Test connection",
+    "discoverTitle": "Find recorders on the network",
+    "discoverHint": "Scans the shop network through the connector for ONVIF / RTSP devices.",
+    "cidr": "Subnet to scan",
+    "cidrHint": "Leave empty to probe the address above only.",
+    "scan": "Scan network",
+    "scanned": "Scanned {scanned} addresses · found {found}",
+    "testTitle": "Testing the connection",
+    "checks": {
+      "reach": "Recorder reachable",
+      "auth": "Login accepted",
+      "stream": "Video stream opens",
+      "channels": "Channels detected"
+    },
+    "checkOk": "passed",
+    "checkFail": "failed",
+    "checkSkipped": "not checked",
+    "testOk": "Connected to {model} in {ms} ms — {channels} channels found.",
+    "refused": "The address was refused for security reasons (private or blocked host).",
+    "retest": "Test again",
+    "create": "Save recorder",
+    "passwordAgain": "Enter the password again on the previous step to re-test.",
+    "channelsTitle": "Choose cameras from {name}",
+    "channelsHint": "Tick the channels to analyse and give each a name staff will recognise. You can add more later.",
+    "channelN": "Channel {n}",
+    "imported": "{count, plural, =0 {No cameras added} one {# camera added} other {# cameras added}}",
+    "importPartial": "{count, plural, one {# channel could not be added:} other {# channels could not be added:}}",
+    "openRecorder": "Open recorder",
+    "skipImport": "Skip for now",
+    "importN": "{count, plural, =0 {Add cameras} one {Add # camera} other {Add # cameras}}",
+    "healthLink": "Recorder health",
+    "authFailed": "Login failed {n} times. WatchMAN stopped retrying to avoid locking the account. Rotate the credentials below.",
+    "driftBanner": "The recorder clock is {s} s off. Timestamps on clips will not match real time — set the DVR to use NTP.",
+    "tabs": {
+      "overview": "Overview",
+      "cameras": "Channels",
+      "settings": "Settings"
+    },
+    "details": "Details",
+    "credentials": "Login",
+    "credentialsSet": "Saved (changed {when})",
+    "credentialsMissing": "Not set",
+    "testNow": "Test now",
+    "testOkShort": "Connected in {ms} ms",
+    "healthStatus": {
+      "ok": "Healthy",
+      "warning": "Warning",
+      "critical": "Critical",
+      "unknown": "Unknown"
+    },
+    "issuesCount": "{count, plural, =0 {No issues} one {# issue} other {# issues}}",
+    "escrowTitle": "Evidence escrow",
+    "escrow": {
+      "ok": "Running",
+      "degraded": "Degraded",
+      "recorder_offline": "Recorder offline",
+      "disabled": "Off"
+    },
+    "escrowBuffer": "Buffer",
+    "hours": "{n} h",
+    "escrowKeyframe": "Last keyframe",
+    "escrowCost": "This month",
+    "escrowOff": "Escrow is off for this site — footage is lost if the DVR is stolen.",
+    "channelMap": "Channel map",
+    "channelMapHint": "{used} of {total} channels are analysed.",
+    "unused": "Not analysed",
+    "settings": "Connection settings",
+    "saved": "Recorder saved.",
+    "rotateTitle": "Rotate login",
+    "rotateHint": "The current password is never shown. Enter a new login; WatchMAN tests it on the next connection.",
+    "newUsername": "New username",
+    "newPassword": "New password",
+    "rotate": "Save new login",
+    "rotated": "Login updated. Retrying the connection.",
+    "deleteTitle": "Remove recorder",
+    "deleteHint": "Removes the recorder. Its cameras stay but stop streaming until moved to another recorder.",
+    "deleteAttached": "{count, plural, one {# camera is attached and will stop streaming.} other {# cameras are attached and will stop streaming.}}",
+    "delete": "Remove recorder",
+    "deleteConfirm": "Remove {name}?",
+    "deleted": "Removed {name}.",
+    "healthCrumb": "Health",
+    "healthTitle": "{name} — health",
+    "healthSubtitle": "Recording coverage, hard disks and clock, read from the recorder every few minutes.",
+    "checkedAt": "Checked",
+    "coverageTitle": "Recording coverage, last 24 hours",
+    "coverageHint": "Red marks show gaps where the recorder was not recording.",
+    "gapsLabel": "{n, plural, =0 {No gaps} one {# gap} other {# gaps}} in the last 24 hours",
+    "notRecording": "Stopped",
+    "disksTitle": "Hard disks",
+    "noDisks": "No disk information from this recorder",
+    "disk": "Disk {n}",
+    "hdd": {
+      "ok": "OK",
+      "error": "Error",
+      "unformatted": "Unformatted",
+      "missing": "Missing"
+    },
+    "diskUsed": "{free} GB free",
+    "issuesTitle": "Issues and fixes",
+    "noHealthIssues": "No issues found",
+    "issue": {
+      "recording_stopped": "Recording stopped",
+      "hdd_error": "Hard disk error",
+      "hdd_full": "Hard disk full",
+      "clock_drift": "Clock is wrong"
+    },
+    "since": "Since",
+    "ticket": "Ticket"
+  },
   "cameraSetup": {},
   "diagnostics": {},
   "zoneEditor": {

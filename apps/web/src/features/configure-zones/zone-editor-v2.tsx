@@ -46,7 +46,7 @@ function safeUrl(url: string | null | undefined): string | null {
 
 const nativeSelect = 'h-8 min-w-0 flex-1 rounded-md border border-input bg-inset px-2 text-[13px] text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25 disabled:opacity-50';
 
-export function ZoneEditorV2({ cameraId }: { cameraId: string }) {
+export function ZoneEditorV2({ id: cameraId }: { id: string }) {
   const t = useTranslations('zoneEditor');
   const tz = useTranslations('zones');
   const cam = useCamera(cameraId);
