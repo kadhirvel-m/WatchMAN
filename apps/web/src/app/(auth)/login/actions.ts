@@ -92,7 +92,8 @@ export async function sendPhoneOtp(_prev: AuthResult | null, form: FormData): Pr
     try {
       const { createSupabaseServerClient } = await import('@/lib/supabase/server');
       const supabase = await createSupabaseServerClient();
-      const { error } = await supabase.auth.signInWithOtp({ phone: parsed.data.phone, options: { shouldCreateUser: false } });
+      const channel = form.get('channel') === 'whatsapp' ? 'whatsapp' : 'sms';
+      const { error } = await supabase.auth.signInWithOtp({ phone: parsed.data.phone, options: { shouldCreateUser: false, channel } });
       if (error?.status === 429) return { ok: false, error: 'rateLimited' };
     } catch (err) {
       log.error('otp_backend_error', { err: String(err) });

@@ -1,10 +1,13 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
+import { ShieldCheck } from 'lucide-react';
 import { isMockMode } from '@/lib/env';
 import { getAuthContext } from '@/lib/auth/session';
 import { safeNext } from '@/lib/validation/auth';
-import { MfaForm } from './mfa-form';
+import { AuthFrame } from '@/features/auth-shared-ui/frames';
+import { AuthHeading } from '@/features/auth-shared-ui/heading';
+import { MfaView } from '@/features/auth-signin/mfa-view';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations('mfa'))('title') };
@@ -26,14 +29,13 @@ export default async function MfaPage({ searchParams }: { searchParams: Promise<
     const { data } = await supabase.auth.mfa.listFactors();
     factorId = data?.totp.find((f) => f.status === 'verified')?.id ?? null;
   }
+  // P07: no verified authenticator yet → enrolment is required before the panel opens.
+  if (!factorId) redirect(`/mfa/setup?next=${encodeURIComponent(next)}`);
 
   return (
-    <div className="grid gap-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t('title')}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{factorId ? t('challengeSubtitle') : t('enrollSubtitle')}</p>
-      </div>
-      <MfaForm factorId={factorId} next={next} />
-    </div>
+    <AuthFrame>
+      <AuthHeading icon={<ShieldCheck />} title={t('title')} subtitle={t('challengeSubtitle')} />
+      <MfaView factorId={factorId} next={next} />
+    </AuthFrame>
   );
 }
