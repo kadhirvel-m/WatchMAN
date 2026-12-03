@@ -4,7 +4,7 @@ import { can } from '@/lib/rbac/check';
 export type NavIcon =
   | 'gauge' | 'building' | 'cctv' | 'shapes' | 'sliders' | 'bell' | 'history' | 'bot' | 'chart' | 'users' | 'plug' | 'megaphone'
   | 'shield' | 'wallet' | 'lock' | 'siren' | 'scroll' | 'globe' | 'store' | 'tag' | 'receipt' | 'flag' | 'cpu' | 'alert' | 'life'
-  | 'server' | 'wrench' | 'eye' | 'handshake' | 'coins' | 'target' | 'clipboard';
+  | 'server' | 'wrench' | 'eye' | 'handshake' | 'coins' | 'target' | 'clipboard' | 'wall';
 
 export interface NavItem {
   href: string;
@@ -41,6 +41,7 @@ export const NAV: NavGroup[] = [
     key: 'monitor',
     items: [
       { href: '/dashboard', key: 'dashboard', icon: 'gauge', perm: 'dashboard:view' },
+      { href: '/live', key: 'liveWall', icon: 'wall', perm: 'cameras:live' },
       { href: '/alerts', key: 'alerts', icon: 'bell', perm: 'alerts:read' },
       { href: '/events', key: 'events', icon: 'history', perm: 'events:read' },
       { href: '/cameras', key: 'cameras', icon: 'cctv', perm: 'cameras:read' },

@@ -2,7 +2,9 @@
 import { useState, type ReactNode } from 'react';
 import { QueryCache, QueryClient, QueryClientProvider, MutationCache } from '@tanstack/react-query';
 import { ThemeProvider } from 'next-themes';
-import { Toaster } from 'sonner';
+import { NuqsAdapter } from 'nuqs/adapters/next/app';
+import { Toaster } from '@/components/ds/toast';
+import { TooltipProvider } from '@/components/ds/tooltip';
 import { ApiError } from '@/lib/api/client';
 
 export function makeQueryClient() {
@@ -29,10 +31,14 @@ export function makeQueryClient() {
 export function Providers({ children, nonce }: { children: ReactNode; nonce?: string | undefined }) {
   const [client] = useState(makeQueryClient);
   return (
-    <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange nonce={nonce}>
+    <ThemeProvider attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange nonce={nonce}>
       <QueryClientProvider client={client}>
-        {children}
-        <Toaster richColors closeButton position="top-right" toastOptions={{ duration: 5000 }} />
+        <NuqsAdapter>
+          <TooltipProvider delayDuration={350} skipDelayDuration={200}>
+            {children}
+            <Toaster />
+          </TooltipProvider>
+        </NuqsAdapter>
       </QueryClientProvider>
     </ThemeProvider>
   );

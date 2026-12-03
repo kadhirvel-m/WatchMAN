@@ -1,86 +1,191 @@
 'use client';
-import { useCallback, useState, useTransition, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, useTransition, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
-import { useTheme } from 'next-themes';
 import { useQuery } from '@tanstack/react-query';
-import { toast } from 'sonner';
-import { Dialog as D } from 'radix-ui';
-import { BellRing, Eye, FlaskConical, Languages, LogOut, Menu, Monitor, Moon, Radio, Siren, Sun, X } from 'lucide-react';
-import { visibleNav, type NavGroup } from '@/lib/nav';
+import { MotionConfig } from 'motion/react';
+import { BellRing, Languages, LogOut, Menu, Search, SwatchBook } from 'lucide-react';
+import { NAV, visibleNav } from '@/lib/nav';
 import { isMockMode } from '@/lib/env';
 import { api } from '@/lib/api/client';
-import { useLiveUpdates, type LiveAlert } from '@/lib/realtime';
+import { useLiveUpdates, type LiveAlert, type LiveStatus } from '@/lib/realtime';
 import { useNames } from '@/lib/api/hooks';
 import { enablePush, pushSupported } from '@/lib/push';
 import { setLocale } from '@/i18n/actions';
-import { endViewAs, signOut, switchTenant } from '@/app/actions';
-import { localized, cn } from '@/lib/utils';
-import { Button } from '@/components/ui/button';
-import { Select } from '@/components/ui/input';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { endViewAs, signOut } from '@/app/actions';
+import { cn, localized } from '@/lib/utils';
 import { useMe } from '@/components/common/me-context';
-import { NAV_ICONS } from './icons';
+import { Avatar } from '@/components/ds/avatar';
+import { StatusDot, type StatusTone } from '@/components/ds/badge';
+import { Banner } from '@/components/ds/banner';
+import { Button, IconButton } from '@/components/ds/button';
+import { useHydrated } from '@/components/ds/client-only';
+import { Kbd } from '@/components/ds/kbd';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ds/menu';
+import { Breadcrumbs, type Crumb } from '@/components/ds/page';
+import { Sheet, SheetContent } from '@/components/ds/sheet';
+import { ThemeToggle } from '@/components/ds/theme';
+import { toast } from '@/components/ds/toast';
+import { Tooltip } from '@/components/ds/tooltip';
+import { BrandMark, Wordmark } from './brand';
+import { GlobalPalette } from './global-palette';
+import { NotificationsBell } from './notifications';
+import { ScopeSwitcher } from './scope-switcher';
+import { ShellProvider, useShell } from './shell-context';
+import { NavList, Sidebar, isActivePath } from './sidebar';
 
-function NavList({ groups, onNavigate }: { groups: NavGroup[]; onNavigate?: () => void }) {
-  const t = useTranslations('nav');
-  const pathname = usePathname();
-  const isActive = (href: string) => pathname === href || (href !== '/admin' && href !== '/dealer' && href !== '/tech' && pathname.startsWith(`${href}/`));
-  return (
-    <nav aria-label={t('main')} className="grid gap-5">
-      {groups.map((g) => (
-        <div key={g.key}>
-          <p className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{t(`groups.${g.key}`)}</p>
-          <ul className="grid gap-0.5">
-            {g.items.map((item) => {
-              const Icon = NAV_ICONS[item.icon];
-              const active = isActive(item.href);
-              return (
-                <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    onClick={onNavigate}
-                    aria-current={active ? 'page' : undefined}
-                    className={cn(
-                      'flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm transition-colors',
-                      active ? 'bg-accent font-medium text-primary' : 'text-foreground/80 hover:bg-surface-2 hover:text-foreground',
-                    )}
-                  >
-                    <Icon className="size-4 shrink-0" aria-hidden />
-                    <span className="truncate">{t(`items.${item.key}`)}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
-    </nav>
-  );
-}
+const LIVE_TONE: Record<LiveStatus, StatusTone> = { live: 'online', polling: 'online', offline: 'offline', connecting: 'idle' };
 
-function Brand() {
-  return (
-    <Link href="/" className="flex items-center gap-2 px-3 font-semibold tracking-tight">
-      <span aria-hidden className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground">
-        <Eye className="size-4" />
-      </span>
-      <span>
-        Watch<span className="text-primary">MAN</span>
-      </span>
-    </Link>
-  );
-}
-
-function LiveIndicator({ status }: { status: ReturnType<typeof useLiveUpdates> }) {
+function LiveIndicator({ status, compact }: { status: LiveStatus; compact?: boolean }) {
   const t = useTranslations('shell.live');
-  const tone = status === 'live' ? 'bg-success' : status === 'polling' ? 'bg-warning' : status === 'offline' ? 'bg-destructive' : 'bg-muted-foreground';
   return (
-    <span className="hidden items-center gap-1.5 text-xs text-muted-foreground sm:inline-flex" role="status" aria-live="polite">
-      <span aria-hidden className={cn('size-2 rounded-full', tone)} />
-      {t(status)}
-    </span>
+    <Tooltip content={t(`${status}Hint`)} side={compact ? 'right' : 'bottom'}>
+      <span tabIndex={0} role="status" aria-live="polite" data-testid="live-indicator" data-status={status} className={cn('inline-flex h-7 items-center gap-1.5 rounded-md text-xs text-muted-foreground outline-none focus-visible:outline-2 focus-visible:outline-ring', compact ? 'w-9 justify-center' : 'px-1.5')}>
+        <StatusDot tone={LIVE_TONE[status]} pulse={status === 'live' || status === 'polling'} />
+        <span className={compact ? 'sr-only' : undefined}>{t(status)}</span>
+      </span>
+    </Tooltip>
+  );
+}
+
+function useOnline(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      window.addEventListener('online', cb);
+      window.addEventListener('offline', cb);
+      return () => {
+        window.removeEventListener('online', cb);
+        window.removeEventListener('offline', cb);
+      };
+    },
+    () => navigator.onLine,
+    () => true,
+  );
+}
+
+function useCrumbs(): Crumb[] {
+  const tn = useTranslations('nav');
+  const pathname = usePathname();
+  const { crumb } = useShell();
+  return useMemo(() => {
+    for (const g of NAV) {
+      const item = [...g.items].sort((a, b) => b.href.length - a.href.length).find((i) => isActivePath(pathname, i.href));
+      if (!item) continue;
+      const out: Crumb[] = [{ label: tn(`groups.${g.key}`) }, { label: tn(`items.${item.key}`), href: item.href }];
+      if (pathname !== item.href) out.push({ label: crumb ?? '…' });
+      return out;
+    }
+    return [];
+  }, [pathname, crumb, tn]);
+}
+
+function TopBar({ onOpenMenu, live }: { onOpenMenu: () => void; live: LiveStatus }) {
+  const t = useTranslations('shell');
+  const tp = useTranslations('palette');
+  const locale = useLocale();
+  const router = useRouter();
+  const { me, can } = useMe();
+  const { openPalette } = useShell();
+  const crumbs = useCrumbs();
+  const [pending, start] = useTransition();
+  const next = locale === 'en' ? 'ta' : 'en';
+  const tenantScope = can('dashboard:view');
+  return (
+    <header className="sticky top-0 z-40 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background/85 px-3 backdrop-blur-md sm:px-4 lg:px-6">
+      <IconButton label={t('openMenu')} tooltip={false} className="lg:hidden" onClick={onOpenMenu}>
+        <Menu aria-hidden />
+      </IconButton>
+      <Link href="/" className="flex items-center gap-2 lg:hidden" aria-label="WatchMAN">
+        <BrandMark className="size-7" />
+        <Wordmark className="hidden min-[420px]:inline" />
+      </Link>
+      <Breadcrumbs items={crumbs} label={t('breadcrumbs')} className="hidden lg:block" />
+
+      <div className="ms-auto flex items-center gap-0.5 sm:gap-1">
+        <button
+          type="button"
+          onClick={openPalette}
+          data-testid="palette-trigger"
+          aria-label={tp('label')}
+          aria-keyshortcuts="Meta+K Control+K"
+          className="me-1 hidden h-8 w-56 items-center gap-2 rounded-md border border-border bg-surface px-2.5 text-start text-[13px] text-faint outline-none transition-colors hover:border-border-strong hover:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:flex xl:w-72"
+        >
+          <Search className="size-3.5 shrink-0" aria-hidden />
+          <span className="min-w-0 flex-1 truncate">{tp('trigger')}</span>
+          <Kbd>⌘K</Kbd>
+        </button>
+        <IconButton label={tp('label')} tooltip={false} className="md:hidden" onClick={openPalette}>
+          <Search aria-hidden />
+        </IconButton>
+        {tenantScope ? (
+          <span className="hidden sm:inline-flex">
+            <LiveIndicator status={live} />
+          </span>
+        ) : null}
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={pending}
+          data-testid="locale-toggle"
+          className="px-2"
+          onClick={() =>
+            start(async () => {
+              await setLocale(next);
+              router.refresh();
+            })
+          }
+        >
+          <Languages aria-hidden />
+          <span className="sr-only">{t('switchLanguage')}: </span>
+          <span lang={next}>{next === 'ta' ? 'தமிழ்' : 'EN'}</span>
+        </Button>
+        <ThemeToggle />
+        {tenantScope ? <NotificationsBell /> : null}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              data-testid="account-menu"
+              aria-label={`${t('account')}: ${me.user.full_name}`}
+              className="ms-1 rounded-full outline-none ring-offset-2 ring-offset-background transition-shadow hover:ring-2 hover:ring-border-strong focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:ring-2 data-[state=open]:ring-border-strong"
+            >
+              <Avatar name={me.user.full_name} size="md" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className="w-60">
+            <div className="flex items-center gap-2.5 px-2 py-2">
+              <Avatar name={me.user.full_name} size="md" />
+              <div className="grid min-w-0">
+                <span className="truncate text-[13px] font-medium">{me.user.full_name}</span>
+                <span className="truncate text-xs text-faint">{me.roles.map((r) => t(`roles.${r}`)).join(', ')}</span>
+              </div>
+            </div>
+            <DropdownMenuSeparator />
+            {pushSupported() ? (
+              <DropdownMenuItem
+                icon={<BellRing aria-hidden />}
+                onSelect={async () => {
+                  const r = await enablePush(me.user.locale).catch(() => 'denied' as const);
+                  (r === 'granted' ? toast.success : toast.info)(t(`push.${r}`));
+                }}
+              >
+                {t('push.enable')}
+              </DropdownMenuItem>
+            ) : null}
+            {isMockMode || can('admin:overview') ? (
+              <DropdownMenuItem icon={<SwatchBook aria-hidden />} onSelect={() => router.push('/styleguide')}>
+                {tp('styleguide')}
+              </DropdownMenuItem>
+            ) : null}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem icon={<LogOut aria-hidden />} onSelect={() => start(() => signOut())} data-testid="sign-out">
+              {t('signOut')}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </header>
   );
 }
 
@@ -89,220 +194,147 @@ export function AppShell({ children }: { children: ReactNode }) {
   const tn = useTranslations('nav');
   const locale = useLocale();
   const router = useRouter();
-  const { theme, setTheme } = useTheme();
-  const { me, can, readOnly, activeTenant } = useMe();
+  const pathname = usePathname();
+  const { me, can } = useMe();
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [pending, startTransition] = useTransition();
-  const groups = visibleNav(me.permissions);
-  const hasTenantScope = can('dashboard:view');
-  const names = useNames(hasTenantScope);
+  const groups = useMemo(() => visibleNav(me.permissions), [me.permissions]);
+  const tenantScope = can('dashboard:view');
+  const names = useNames(tenantScope);
+  const online = useOnline();
+  const hydrated = useHydrated();
 
-  const emergency = useQuery({
-    queryKey: ['emergency', 'active'],
-    queryFn: () => api.emergencies(),
-    enabled: can('emergency:read') && hasTenantScope,
-    refetchInterval: 30_000,
-  });
+  const emergency = useQuery({ queryKey: ['emergency', 'active'], queryFn: () => api.emergencies(), enabled: can('emergency:read') && tenantScope, refetchInterval: 30_000 });
+  const dash = useQuery({ queryKey: ['dashboard'], queryFn: api.dashboard, enabled: tenantScope && can('alerts:read'), refetchInterval: 30_000 });
 
   const onAlert = useCallback(
     (a: LiveAlert) => {
       const fn = a.severity === 'critical' || a.severity === 'high' ? toast.error : toast.info;
-      fn(localized(a.title, locale), {
-        description: names.camera(a.camera_id),
-        action: { label: t('view'), onClick: () => router.push(`/alerts/${a.id}`) },
-      });
+      fn(localized(a.title, locale), { description: names.camera(a.camera_id), action: { label: t('view'), onClick: () => router.push(`/alerts/${a.id}`) } });
     },
     [locale, router, t, names],
   );
-  const live = useLiveUpdates(hasTenantScope ? me.active_tenant_id : null, onAlert, can('alerts:read'));
+  const live = useLiveUpdates(tenantScope ? me.active_tenant_id : null, onAlert, can('alerts:read'));
+  const openPalette = useCallback(() => setPaletteOpen(true), []);
 
-  const changeLocale = (next: string) =>
-    startTransition(async () => {
-      await setLocale(next);
-      router.refresh();
-    });
+  // "/" focuses search like most ops tools (ignored while typing)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
+      e.preventDefault();
+      setPaletteOpen(true);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
-  const activeEmergencies = emergency.data?.items ?? [];
+  const activeEmergencies = hydrated ? (emergency.data?.items ?? []) : [];
+  const counts = { '/alerts': hydrated ? (dash.data?.alerts.open_total ?? 0) : 0 };
 
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
-      <a href="#main" className="sr-only z-[60] rounded-md bg-primary px-3 py-2 text-primary-foreground focus:not-sr-only focus:fixed focus:start-2 focus:top-2">
-        {t('skipToContent')}
-      </a>
+    <MotionConfig reducedMotion="user">
+      <ShellProvider live={live} openPalette={openPalette}>
+        <ShellFrame
+          skipLabel={t('skipToContent')}
+          sidebar={(collapsed, setCollapsed) => (
+            <Sidebar
+              groups={groups}
+              collapsed={collapsed}
+              onCollapsedChange={setCollapsed}
+              counts={counts}
+              header={tenantScope ? <ScopeSwitcher collapsed={collapsed} enabled={tenantScope} /> : undefined}
+              footer={tenantScope ? <LiveIndicator status={live} compact={collapsed} /> : <span />}
+            />
+          )}
+        >
+          <TopBar onOpenMenu={() => setMobileOpen(true)} live={live} />
 
-      <div className="hidden border-e bg-surface lg:block">
-        <aside className="sticky top-0 flex h-dvh flex-col gap-6 overflow-y-auto py-4">
-          <Brand />
-          <div className="px-2">
-            <NavList groups={groups} />
-          </div>
-        </aside>
-      </div>
-
-      <div className="flex min-w-0 flex-col">
-        <header className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b bg-surface/95 px-3 backdrop-blur sm:px-4">
-          <D.Root open={mobileOpen} onOpenChange={setMobileOpen}>
-            <D.Trigger asChild>
-              <Button variant="ghost" size="icon" className="lg:hidden" aria-label={t('openMenu')}>
-                <Menu aria-hidden />
-              </Button>
-            </D.Trigger>
-            <D.Portal>
-              <D.Overlay className="fixed inset-0 z-50 bg-black/40 lg:hidden" />
-              <D.Content className="fixed inset-y-0 start-0 z-50 flex w-[min(18rem,85vw)] flex-col gap-4 overflow-y-auto bg-surface py-4 shadow-pop lg:hidden">
-                <D.Title className="sr-only">{tn('main')}</D.Title>
-                <D.Description className="sr-only">{tn('main')}</D.Description>
-                <div className="flex items-center justify-between pe-2">
-                  <Brand />
-                  <D.Close asChild>
-                    <Button variant="ghost" size="icon" aria-label={t('closeMenu')}>
-                      <X aria-hidden />
+          <div aria-live="polite">
+            {!online || live === 'offline' ? (
+              <Banner kind="offline" data-testid="offline-banner">
+                {t('offlineBanner')}
+              </Banner>
+            ) : null}
+            {isMockMode ? <Banner kind="demo">{t('mockMode')}</Banner> : null}
+            {me.view_as ? (
+              <Banner
+                kind="viewas"
+                data-testid="view-as-banner"
+                action={
+                  <form action={endViewAs}>
+                    <Button type="submit" size="xs" variant="outline">
+                      {t('viewAs.end')}
                     </Button>
-                  </D.Close>
-                </div>
-                <div className="px-2">
-                  <NavList groups={groups} onNavigate={() => setMobileOpen(false)} />
-                </div>
-              </D.Content>
-            </D.Portal>
-          </D.Root>
-
-          <div className="lg:hidden">
-            <span className="font-semibold">
-              Watch<span className="text-primary">MAN</span>
-            </span>
-          </div>
-
-          {me.tenants.length > 1 && !readOnly ? (
-            <div className="hidden min-w-0 max-w-56 sm:block">
-              <label htmlFor="tenant-switch" className="sr-only">
-                {t('tenant')}
-              </label>
-              <Select
-                id="tenant-switch"
-                value={me.active_tenant_id ?? ''}
-                onChange={(e) =>
-                  startTransition(async () => {
-                    await switchTenant(e.target.value);
-                    router.refresh();
-                  })
+                  </form>
                 }
-                className="h-9"
               >
-                {me.tenants.map((tn2) => (
-                  <option key={tn2.id} value={tn2.id}>
-                    {tn2.name}
-                  </option>
-                ))}
-              </Select>
-            </div>
-          ) : activeTenant ? (
-            <span className="hidden truncate text-sm font-medium sm:inline">{activeTenant.name}</span>
-          ) : null}
-
-          <div className="ms-auto flex items-center gap-1 sm:gap-2">
-            {hasTenantScope ? <LiveIndicator status={live} /> : null}
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => changeLocale(locale === 'en' ? 'ta' : 'en')}
-              disabled={pending}
-              data-testid="locale-toggle"
-            >
-              <Languages aria-hidden />
-              <span className="sr-only">{t('switchLanguage')}: </span>
-              <span lang={locale === 'en' ? 'ta' : 'en'}>{locale === 'en' ? 'தமிழ்' : 'English'}</span>
-            </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" aria-label={t('theme.label')}>
-                  {theme === 'dark' ? <Moon aria-hidden /> : theme === 'light' ? <Sun aria-hidden /> : <Monitor aria-hidden />}
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => setTheme('light')}>
-                  <Sun aria-hidden /> {t('theme.light')}
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setTheme('dark')}>
-                  <Moon aria-hidden /> {t('theme.dark')}
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setTheme('system')}>
-                  <Monitor aria-hidden /> {t('theme.system')}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="max-w-40" data-testid="account-menu">
-                  <span aria-hidden className="grid size-6 place-items-center rounded-full bg-accent text-xs font-semibold text-primary">
-                    {me.user.full_name.slice(0, 1)}
-                  </span>
-                  <span className="sr-only">{t('account')}: </span>
-                  <span className="sr-only sm:not-sr-only sm:truncate">{me.user.full_name}</span>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuLabel>
-                  <span className="block truncate text-sm text-foreground">{me.user.full_name}</span>
-                  <span className="block truncate font-normal">{me.roles.map((r) => t(`roles.${r}`)).join(', ')}</span>
-                </DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                {pushSupported() ? (
-                  <DropdownMenuItem
-                    onSelect={async () => {
-                      const r = await enablePush(me.user.locale).catch(() => 'denied' as const);
-                      (r === 'granted' ? toast.success : toast.info)(t(`push.${r}`));
-                    }}
-                  >
-                    <BellRing aria-hidden /> {t('push.enable')}
-                  </DropdownMenuItem>
-                ) : null}
-                <DropdownMenuItem onSelect={() => startTransition(() => signOut())} data-testid="sign-out">
-                  <LogOut aria-hidden /> {t('signOut')}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+                {t('viewAs.banner', { tenant: me.view_as.tenant_name })}
+              </Banner>
+            ) : null}
+            {activeEmergencies.length > 0 ? (
+              <Banner
+                kind="emergency"
+                data-testid="emergency-banner"
+                action={
+                  <Link href="/emergency" className="underline underline-offset-2">
+                    {t('manage')}
+                  </Link>
+                }
+              >
+                <span className="font-semibold">{t('emergencyActive', { count: activeEmergencies.length })}</span>
+                <span className="hidden sm:inline"> · {activeEmergencies.map((e) => t(`emergencyAction.${e.action}`)).join(', ')}</span>
+              </Banner>
+            ) : null}
           </div>
-        </header>
 
-        <div aria-live="polite">
-          {isMockMode ? (
-            <div className="flex items-center gap-2 border-b bg-warning-bg px-4 py-1.5 text-xs text-warning">
-              <FlaskConical className="size-3.5" aria-hidden />
-              {t('mockMode')}
+          <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1520px] flex-1 px-4 py-5 focus:outline-none sm:px-6 lg:px-8 lg:py-6">
+            <div key={pathname} className="animate-enter">
+              {children}
             </div>
-          ) : null}
-          {me.view_as ? (
-            <div className="flex flex-wrap items-center gap-2 border-b bg-sev-info/10 px-4 py-2 text-sm text-sev-info" data-testid="view-as-banner">
-              <Eye className="size-4" aria-hidden />
-              <span>{t('viewAs.banner', { tenant: me.view_as.tenant_name })}</span>
-              <form action={endViewAs} className="ms-auto">
-                <Button type="submit" size="sm" variant="outline">
-                  {t('viewAs.end')}
-                </Button>
-              </form>
-            </div>
-          ) : null}
-          {activeEmergencies.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-2 border-b bg-destructive px-4 py-2 text-sm text-destructive-foreground" role="alert" data-testid="emergency-banner">
-              <Siren className="size-4 animate-pulse" aria-hidden />
-              <span className="font-medium">{t('emergencyActive', { count: activeEmergencies.length })}</span>
-              <span className="hidden sm:inline">· {activeEmergencies.map((e) => t(`emergencyAction.${e.action}`)).join(', ')}</span>
-              <Link href="/emergency" className="ms-auto underline underline-offset-2">
-                {t('manage')}
-              </Link>
-            </div>
-          ) : null}
-        </div>
+          </main>
+          <footer className="px-4 pb-4 pt-2 text-2xs text-faint sm:px-6 lg:px-8">{t('footer')}</footer>
+        </ShellFrame>
 
-        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-5 focus:outline-none sm:px-6 lg:py-6">
-          {children}
-        </main>
-        <footer className="flex items-center gap-2 border-t px-4 py-3 text-xs text-muted-foreground sm:px-6">
-          <Radio className="size-3" aria-hidden />
-          {t('footer')}
-        </footer>
-      </div>
+        <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+          <SheetContent side="start" title={tn('main')} hideHeader className="w-[min(19rem,88vw)] lg:hidden">
+            <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border-subtle px-4">
+              <span className="flex items-center gap-2.5">
+                <BrandMark className="size-7" />
+                <Wordmark />
+              </span>
+            </div>
+            {tenantScope ? (
+              <div className="border-b border-border-subtle p-2.5">
+                <ScopeSwitcher enabled={tenantScope} />
+              </div>
+            ) : null}
+            <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto p-2.5">
+              <NavList groups={groups} counts={counts} onNavigate={() => setMobileOpen(false)} layoutId="nav-active-mobile" />
+            </div>
+            {tenantScope ? (
+              <div className="border-t border-border-subtle px-2.5 py-2">
+                <LiveIndicator status={live} />
+              </div>
+            ) : null}
+          </SheetContent>
+        </Sheet>
+        <GlobalPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+      </ShellProvider>
+    </MotionConfig>
+  );
+}
+
+function ShellFrame({ sidebar, skipLabel, children }: { sidebar: (collapsed: boolean, setCollapsed: (v: boolean) => void) => ReactNode; skipLabel: string; children: ReactNode }) {
+  const { collapsed, setCollapsed } = useShell();
+  return (
+    <div className="flex min-h-dvh">
+      <a href="#main" className="sr-only z-[100] rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground focus:not-sr-only focus:fixed focus:start-2 focus:top-2">
+        {skipLabel}
+      </a>
+      {sidebar(collapsed, setCollapsed)}
+      <div className="flex min-w-0 flex-1 flex-col">{children}</div>
     </div>
   );
 }

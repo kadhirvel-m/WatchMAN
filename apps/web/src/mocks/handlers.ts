@@ -627,6 +627,8 @@ export function createHandlers(getDb: () => MockDb) {
       if (!a) return notFound();
       const b = await body();
       if (b.note !== undefined && (typeof b.note !== 'string' || b.note.length > 2000)) return invalid('note must be a string ≤ 2000 chars');
+      // Edit conflict: a teammate already gave this exact response (the UI rolls back its optimistic update and reloads).
+      if (a.status === status && a.acknowledged_by && a.acknowledged_by !== ctx.user.id) return problem(409, 'alert_already_handled', 'This alert was already handled by someone else. Reload to see the latest.');
       a.status = status;
       a.updated_at = nowIso();
       if (action === 'resolve') {

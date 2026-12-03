@@ -9,6 +9,7 @@ import type * as T from '@/lib/api/types';
 import { toJson } from '@/lib/api/json';
 import { BUILTIN_ROLE_PERMISSIONS, type BuiltinRole } from '@/lib/rbac/permissions';
 import { GATEWAY_PERMISSION_MAP } from '@/lib/rbac/gateway-adapter';
+import { enrichDemoData } from './demo-data';
 
 export const id = (group: number, n: number) => `00000000-0000-4000-8${String(group).padStart(3, '0')}-${String(n).padStart(12, '0')}`;
 
@@ -574,6 +575,13 @@ export function createMockDb(now = Date.now()): MockDb {
       checklist: checklist([item('locker', 'checklist', 'Re-mount locker camera (tamper)', 'லாக்கர் கேமராவை மீண்டும் பொருத்தவும் (சேதம்)', false)]) },
   ];
 
+  const demoInbox: T.InboxItem[] = [];
+  enrichDemoData({
+    now, id, tenants: { lakshmi: TENANT_LAKSHMI, kaveri: TENANT_KAVERI }, users: { owner: id(9, 4), manager: id(9, 5), viewer: id(9, 6), kaveriOwner: id(9, 8) },
+    siteIds: { tnagar: SITE_TNAGAR, mylapore: SITE_MYLAPORE, peelamedu: SITE_PEELAMEDU },
+    sites, recorders, cameras, cameraHealth, alerts, events, alertDeliveries, alertAcks, vehicles, audit, escalationPolicies, inbox: demoInbox,
+  });
+
   return {
     now, seq: 1000,
     users: MOCK_USERS.map((u) => ({ ...u })),
@@ -617,7 +625,7 @@ export function createMockDb(now = Date.now()): MockDb {
     audit, flags, aiConfigs, aiUsage, incidents, incidentTimeline, tickets,
     maintenance: [{ id: id(24, 1), tenant_id: TENANT_LAKSHMI, site_id: SITE_MYLAPORE, camera_id: null, starts_at: minutesAhead(now, 60 * 20), ends_at: minutesAhead(now, 60 * 23), reason: 'DVR firmware upgrade', allow_critical: true, created_by: id(9, 3), cancelled_at: null, created_at: created, updated_at: created }],
     surveys,
-    inbox: [{ id: id(41, 1), tenant_id: TENANT_LAKSHMI, user_id: id(9, 4), kind: 'digest', title: L('Daily summary ready', 'தினசரி சுருக்கம் தயார்'), body: L('5 open alerts, 1 camera offline.', '5 திறந்த எச்சரிக்கைகள், 1 கேமரா இணைப்பில் இல்லை.'), link: '/dashboard', alert_id: null, read_at: null, created_at: minutesAgo(now, 60 * 3) }],
+    inbox: [...demoInbox, { id: id(41, 1), tenant_id: TENANT_LAKSHMI, user_id: id(9, 4), kind: 'digest', title: L('Daily summary ready', 'தினசரி சுருக்கம் தயார்'), body: L('5 open alerts, 1 camera offline.', '5 திறந்த எச்சரிக்கைகள், 1 கேமரா இணைப்பில் இல்லை.'), link: '/dashboard', alert_id: null, read_at: null, created_at: minutesAgo(now, 60 * 3) }],
     dlq: [{ subject: 'wm.dlq.wm.alert.raise', count: 2 }],
     conversations: [
       { id: id(15, 1), tenant_id: TENANT_LAKSHMI, user_id: id(9, 4), channel: 'web', locale: 'en', status: 'open', summary: null, started_at: minutesAgo(now, 60 * 26), last_message_at: minutesAgo(now, 60 * 24), own: true },

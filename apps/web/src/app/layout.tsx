@@ -5,7 +5,13 @@ import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { Providers } from '@/components/common/providers';
 import { SwRegister } from '@/components/common/sw-register';
+import localFont from 'next/font/local';
 import './globals.css';
+
+// Self-hosted variable fonts (SIL OFL 1.1, see ./fonts/OFL-*.txt): no third-party requests, CSP stays 'self'.
+const inter = localFont({ src: './fonts/inter-latin-wght-normal.woff2', variable: '--font-inter', weight: '100 900', display: 'swap' });
+const interExt = localFont({ src: './fonts/inter-latin-ext-wght-normal.woff2', variable: '--font-inter-ext', weight: '100 900', display: 'swap', preload: false });
+const tamil = localFont({ src: './fonts/noto-sans-tamil-tamil-wght-normal.woff2', variable: '--font-tamil', weight: '100 900', display: 'swap', preload: false });
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('meta');
@@ -26,7 +32,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   themeColor: [
     { media: '(prefers-color-scheme: light)', color: '#0f766e' },
-    { media: '(prefers-color-scheme: dark)', color: '#0c1114' },
+    { media: '(prefers-color-scheme: dark)', color: '#080b0d' },
   ],
 };
 
@@ -34,7 +40,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const locale = await getLocale();
   const nonce = (await headers()).get('x-nonce') ?? undefined;
   return (
-    <html lang={locale} suppressHydrationWarning>
+    <html lang={locale} className={`${inter.variable} ${interExt.variable} ${tamil.variable}`} suppressHydrationWarning>
       <body>
         <NextIntlClientProvider>
           <Providers nonce={nonce}>

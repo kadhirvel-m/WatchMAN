@@ -7,6 +7,7 @@ import { renderWithProviders, testMe } from '@/test/render';
 import { server, getTestDb } from '@/test/msw';
 
 const VIEWER = '00000000-0000-4000-8009-000000000006';
+const LAKSHMI = '00000000-0000-4000-8001-000000000001';
 
 describe('Alerts inbox', () => {
   it('lists open alerts and acknowledges one optimistically', async () => {
@@ -16,7 +17,7 @@ describe('Alerts inbox', () => {
     expect(rows).toHaveLength(5);
     const first = rows[0]!;
     await user.click(within(first).getByRole('button', { name: /OK, seen/ }));
-    await waitFor(() => expect(getTestDb().alerts.filter((a) => a.status === 'open')).toHaveLength(4));
+    await waitFor(() => expect(getTestDb().alerts.filter((a) => a.tenant_id === LAKSHMI && a.status === 'open')).toHaveLength(4));
     await waitFor(() => expect(screen.getAllByTestId('alert-row')).toHaveLength(4));
   });
 
