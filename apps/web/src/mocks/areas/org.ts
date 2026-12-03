@@ -78,7 +78,7 @@ export const handlers: RouteDef[] = [
   mockRoute('get', '/invoice-lines', ['billing:read', 'plan:manage', 'billing:manage'], ({ ctx, db, query, reply }) =>
     reply(paginate(byQuery(scope(orgStore(db).invoiceLines, ctx, query, true), query, ['invoice_id']), query, 200))),
   mockRoute('get', '/payments', ['billing:read', 'billing:manage'], ({ ctx, db, query, reply }) =>
-    reply(paginate(newest(byQuery(scope(db.payments, ctx, query, true), query, ['invoice_id', 'status']), 'created_at'), query, 100))),
+    reply(paginate(newest(byQuery(scope([...db.payments, ...orgStore(db).payments], ctx, query, true), query, ['invoice_id', 'status']), 'created_at'), query, 100))),
 
   // ---------------- privacy (P09) ----------------
   mockRoute('get', '/data-requests/{id}', 'data_request:read', ({ ctx, db, params, reply }) => {

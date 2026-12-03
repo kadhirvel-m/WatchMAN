@@ -24,12 +24,14 @@ export interface OrgStore {
   legalHolds: T.Schemas['LegalHolds'][];
   comments: T.Schemas['SupportTicketComments'][];
   attendance: T.Schemas['Attendance'][];
+  /** Seeded payment history (kept apart from db.payments so the admin ledger starts empty). */
+  payments: T.Payment[];
   /** staff id → number of enrolled face templates (vision-worker state, not in the contract). */
   faceTemplates: Record<string, number>;
 }
 
 export const orgStore = (db: MockDb) =>
-  areaStore<OrgStore>(db, 'org', () => ({ invoiceLines: [], legalHolds: [], comments: [], attendance: [], faceTemplates: {} }));
+  areaStore<OrgStore>(db, 'org', () => ({ invoiceLines: [], legalHolds: [], comments: [], attendance: [], payments: [], faceTemplates: {} }));
 
 const ago = (now: number, min: number) => new Date(now - min * 60_000).toISOString();
 const ahead = (now: number, min: number) => new Date(now + min * 60_000).toISOString();
@@ -204,7 +206,7 @@ export const seed: AreaSeed = (db, c) => {
     captured_at: capturedAgo === null ? null : ago(now, capturedAgo), failure_reason: failure, refunded_paise: refunded, created_at: ago(now, capturedAgo ?? 6 * DAY), updated_at: ago(now, capturedAgo ?? 6 * DAY),
   });
   const coreInv = (num: string) => db.invoices.find((i) => i.number === num)?.id ?? c.id(14, 2);
-  db.payments.push(
+  store.payments.push(
     pay(1, L, coreInv('WM/2026-27/00141'), Math.round(1_499_000 * 1.18), 'captured', 'upi_autopay', 'razorpay', 32 * DAY),
     pay(2, L, coreInv('WM/2026-27/00142'), Math.round(1_499_000 * 1.18), 'captured', 'upi_autopay', 'razorpay', 62 * DAY),
     pay(3, L, oid(8406, 1), Math.round(1_499_000 * 1.18), 'captured', 'upi_autopay', 'razorpay', 92 * DAY),
