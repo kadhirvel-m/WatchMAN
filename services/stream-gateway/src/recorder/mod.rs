@@ -161,7 +161,10 @@ pub fn recorders_from(
             username: c.username.clone(),
             password: c.password.clone(),
             channels: Vec::new(),
-            utc_offset_minutes: tz_offset_minutes(c.ext.site_timezone.as_deref(), default_utc_offset),
+            utc_offset_minutes: tz_offset_minutes(
+                c.ext.site_timezone.as_deref(),
+                default_utc_offset,
+            ),
             stored_clock_offset_ms: c.ext.recorder_clock_offset_ms.unwrap_or(0),
         });
         if c.tenant_id == e.tenant_id {
@@ -174,6 +177,9 @@ pub fn recorders_from(
     }
     out
 }
+
+/// A `[start, end)` time span.
+pub type Span = (DateTime<Utc>, DateTime<Utc>);
 
 /// Merge spans of one channel (touching within 2 s) and clip to [from, to].
 pub fn merge_spans(
@@ -203,9 +209,12 @@ pub fn gaps_and_coverage(
     from: DateTime<Utc>,
     to: DateTime<Utc>,
     min_gap: chrono::Duration,
-) -> (Vec<(DateTime<Utc>, DateTime<Utc>)>, f64) {
+) -> (Vec<Span>, f64) {
     let total = (to - from).num_milliseconds().max(1) as f64;
-    let covered: i64 = merged.iter().map(|(s, e)| (*e - *s).num_milliseconds()).sum();
+    let covered: i64 = merged
+        .iter()
+        .map(|(s, e)| (*e - *s).num_milliseconds())
+        .sum();
     let mut gaps = Vec::new();
     let mut cursor = from;
     for (s, e) in merged {
@@ -253,13 +262,19 @@ pub fn playback_url(
                 f(l_from),
                 f(l_to)
             );
-            (format!("rtsp://{auth}{hp}{path}"), format!("rtsp://{red}{hp}{path}"))
+            (
+                format!("rtsp://{auth}{hp}{path}"),
+                format!("rtsp://{red}{hp}{path}"),
+            )
         }
         Vendor::Hikvision => {
             let (a, b) = if hik_local_times {
                 (l_from, l_to)
             } else {
-                (clock.to_dvr_utc(from).naive_utc(), clock.to_dvr_utc(to).naive_utc())
+                (
+                    clock.to_dvr_utc(from).naive_utc(),
+                    clock.to_dvr_utc(to).naive_utc(),
+                )
             };
             let f = |t: NaiveDateTime| t.format("%Y%m%dT%H%M%SZ").to_string();
             let track = n * 100 + if quality == StreamQuality::Main { 1 } else { 2 };
@@ -268,13 +283,22 @@ pub fn playback_url(
                 f(a),
                 f(b)
             );
-            (format!("rtsp://{auth}{hp}{path}"), format!("rtsp://{red}{hp}{path}"))
+            (
+                format!("rtsp://{auth}{hp}{path}"),
+                format!("rtsp://{red}{hp}{path}"),
+            )
         }
         Vendor::Uniview => {
             // UNV replay uses UTC epoch seconds (device clock corrected).
-            let (a, b) = (clock.to_dvr_utc(from).timestamp(), clock.to_dvr_utc(to).timestamp());
+            let (a, b) = (
+                clock.to_dvr_utc(from).timestamp(),
+                clock.to_dvr_utc(to).timestamp(),
+            );
             let path = format!("/c{n}/b{a}/e{b}/replay/");
-            (format!("rtsp://{auth}{hp}{path}"), format!("rtsp://{red}{hp}{path}"))
+            (
+                format!("rtsp://{auth}{hp}{path}"),
+                format!("rtsp://{red}{hp}{path}"),
+            )
         }
         Vendor::Xmeye if xmeye_enabled => {
             // Unverified across firmware families (enable per lab test).
@@ -337,7 +361,10 @@ mod tests {
         assert!(u.expose().ends_with(
             "/cam/playback?channel=3&subtype=0&starttime=2026_12_03_09_59_30&endtime=2026_12_03_10_04_30"
         ), "{}", u.expose());
-        assert!(u.expose().contains("admin:p%40ss%3Aw%2Frd%231@192.168.1.10:554"));
+        assert!(
+            u.expose()
+                .contains("admin:p%40ss%3Aw%2Frd%231@192.168.1.10:554")
+        );
         assert!(!u.redacted().contains("p%40ss"));
         cam.vendor = Vendor::Hikvision;
         let u = playback_url(&cam, StreamQuality::Main, f, to, &c, false, true).unwrap();
@@ -348,7 +375,10 @@ mod tests {
         assert!(u.expose().contains("tracks/302?starttime=20261203T042930Z"));
         cam.vendor = Vendor::Uniview;
         let u = playback_url(&cam, StreamQuality::Main, f, to, &c, false, true).unwrap();
-        assert!(u.expose().contains(&format!("/c3/b{}/e", f.timestamp() - 30)));
+        assert!(
+            u.expose()
+                .contains(&format!("/c3/b{}/e", f.timestamp() - 30))
+        );
         cam.vendor = Vendor::Xmeye;
         assert!(playback_url(&cam, StreamQuality::Main, f, to, &c, false, true).is_none());
         assert!(playback_url(&cam, StreamQuality::Main, f, to, &c, true, true).is_some());
@@ -375,7 +405,10 @@ mod tests {
         assert_eq!(m.len(), 2);
         let (gaps, cov) = gaps_and_coverage(&m, from, to, chrono::Duration::seconds(60));
         assert_eq!(gaps.len(), 2);
-        assert_eq!(gaps[0], (t("2026-12-03T00:20:00Z"), t("2026-12-03T00:40:00Z")));
+        assert_eq!(
+            gaps[0],
+            (t("2026-12-03T00:20:00Z"), t("2026-12-03T00:40:00Z"))
+        );
         assert_eq!(gaps[1].1, to);
         assert!((cov - 0.5).abs() < 0.001, "{cov}");
     }

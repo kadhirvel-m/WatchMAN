@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.watchman.in/v1/additions/notifier/alert.raise.additions.json",
+  "title": "AlertRaiseAdditions",
+  "description": "Optional properties added to contracts/schemas/alert.raise.json (additionalProperties is already true, so existing producers are unaffected). The gateway fills deterrence from the site's deterrence configuration (deterrence_outputs) when the rule enables automatic talk-down.",
+  "type": "object",
+  "properties": {
+    "deterrence": {
+      "type": "object",
+      "description": "BL-13: the notifier calls POST /internal/v1/actions kind=deterrence.trigger once for a verified (flags.unverified=false), live (not shadow/resolved/storm) alert of severity >= high, at most once per site per cooldown. A false_alarm or resolve ack before the call cancels it.",
+      "required": [
+        "auto"
+      ],
+      "properties": {
+        "auto": {
+          "type": "boolean"
+        },
+        "output_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "maxItems": 8
+        },
+        "message_key": {
+          "type": "string",
+          "enum": [
+            "warning_recorded",
+            "police_informed",
+            "shop_closed",
+            "move_away_vehicle",
+            "staff_coming",
+            "fire_evacuate"
+          ],
+          "description": "ai-brain talk-down library key (GET /v1/talkdown/library)"
+        },
+        "cooldown_s": {
+          "type": "integer",
+          "minimum": 30,
+          "maximum": 3600,
+          "default": 120
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

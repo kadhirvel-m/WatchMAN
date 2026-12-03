@@ -12,9 +12,9 @@ use crate::fmp4;
 use crate::media::tools::run_tool;
 use crate::segments::{MediaInfo, SegmentMeta};
 use bytes::Bytes;
-use chrono::{DateTime, Utc};
 #[cfg(test)]
 use chrono::TimeZone;
+use chrono::{DateTime, Utc};
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::ffi::OsString;
 use std::fmt::Write as _;
@@ -221,16 +221,10 @@ pub fn master_playlist(variants: &[Variant]) -> String {
 }
 
 pub fn remux_fmp4_args(ts: &Path, hevc: bool) -> Vec<OsString> {
-    let mut a: Vec<OsString> = [
-        "-hide_banner",
-        "-nostdin",
-        "-loglevel",
-        "error",
-        "-i",
-    ]
-    .iter()
-    .map(OsString::from)
-    .collect();
+    let mut a: Vec<OsString> = ["-hide_banner", "-nostdin", "-loglevel", "error", "-i"]
+        .iter()
+        .map(OsString::from)
+        .collect();
     a.push(ts.as_os_str().to_owned());
     for s in [
         "-map",
@@ -368,7 +362,9 @@ impl FragmentCache {
             i.bytes += size;
         }
         while i.bytes > self.max_bytes {
-            let Some(old) = i.order.pop_front() else { break };
+            let Some(old) = i.order.pop_front() else {
+                break;
+            };
             if let Some(f) = i.map.remove(&old) {
                 i.bytes = i.bytes.saturating_sub(f.media.len() as u64);
             }
@@ -479,8 +475,14 @@ mod tests {
         assert!(p.starts_with("#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-TARGETDURATION:3\n"));
         assert!(p.contains("#EXT-X-SERVER-CONTROL:CAN-BLOCK-RELOAD=YES,HOLD-BACK=9.0"));
         assert!(p.contains("#EXT-X-MEDIA-SEQUENCE:10\n#EXT-X-DISCONTINUITY-SEQUENCE:3\n"));
-        assert_eq!(p.matches("#EXT-X-MAP:URI=\"live/sub/init-h264_640x360.mp4\"").count(), 1);
-        assert!(p.contains("#EXT-X-PROGRAM-DATE-TIME:2023-11-14T22:13:20.000Z\n#EXTINF:2.000,\nlive/sub/10.m4s\n"));
+        assert_eq!(
+            p.matches("#EXT-X-MAP:URI=\"live/sub/init-h264_640x360.mp4\"")
+                .count(),
+            1
+        );
+        assert!(p.contains(
+            "#EXT-X-PROGRAM-DATE-TIME:2023-11-14T22:13:20.000Z\n#EXTINF:2.000,\nlive/sub/10.m4s\n"
+        ));
         assert!(p.contains("#EXTINF:2.100,\nlive/sub/11.m4s\n"));
         assert!(!p.contains("ENDLIST"));
     }

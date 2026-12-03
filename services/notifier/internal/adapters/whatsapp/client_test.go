@@ -132,3 +132,51 @@ func TestErrorClassification(t *testing.T) {
 		t.Fatal("network errors are transient")
 	}
 }
+
+// TestRichPayloads: list messages, video headers and reply context (BL-03/04/06).
+func TestRichPayloads(t *testing.T) {
+	f := &fakeGraph{}
+	ts := httptest.NewServer(f)
+	defer ts.Close()
+	c := New(ts.URL+"/v21.0", "123", "tok")
+	ctx := context.Background()
+	rows := []ports.ListRow{{ID: "SNZ30:a1", Title: "Snooze camera 30 min — very long title", Description: "d"}, {ID: "CALL:a1", Title: "Call"}}
+	if _, err := c.SendInteractive(ctx, ports.InteractiveMessage{To: "+919800000010", Body: "More actions", ListButton: "Actions", ListRows: rows, ReplyTo: "wamid.FIRST"}); err != nil {
+		t.Fatal(err)
+	}
+	r := f.requests[0]
+	if r["context"].(map[string]any)["message_id"] != "wamid.FIRST" {
+		t.Fatalf("reply context missing: %v", r)
+	}
+	in := r["interactive"].(map[string]any)
+	sec := in["action"].(map[string]any)["sections"].([]any)[0].(map[string]any)
+	row0 := sec["rows"].([]any)[0].(map[string]any)
+	if in["type"] != "list" || len([]rune(row0["title"].(string))) > 24 || row0["id"] != "SNZ30:a1" {
+		t.Fatalf("list payload: %v", in)
+	}
+	if _, err := c.SendInteractive(ctx, ports.InteractiveMessage{To: "+919800000010", HeaderType: "video", HeaderMediaID: "vid1", Body: "b", Buttons: []ports.Button{{ID: "ACK:a1", Title: "OK"}}}); err != nil {
+		t.Fatal(err)
+	}
+	h := f.requests[1]["interactive"].(map[string]any)["header"].(map[string]any)
+	if h["type"] != "video" || h["video"].(map[string]any)["id"] != "vid1" {
+		t.Fatalf("video header: %v", h)
+	}
+	if _, err := c.SendMediaReply(ctx, "+919800000010", "video", "vid1", "clip", "wamid.FIRST"); err != nil {
+		t.Fatal(err)
+	}
+	if f.requests[2]["type"] != "video" || f.requests[2]["context"] == nil {
+		t.Fatalf("media reply: %v", f.requests[2])
+	}
+	if _, err := c.SendTemplateReply(ctx, ports.TemplateMessage{To: "+919800000010", Name: "wm_clip_v1", Language: "en", HeaderType: "video", HeaderMediaID: "vid1", BodyParams: []string{"a"}}, "wamid.FIRST"); err != nil {
+		t.Fatal(err)
+	}
+	tr := f.requests[3]
+	comps := tr["template"].(map[string]any)["components"].([]any)
+	hp := comps[0].(map[string]any)["parameters"].([]any)[0].(map[string]any)
+	if hp["type"] != "video" || tr["context"] == nil {
+		t.Fatalf("template video header + context: %v", tr)
+	}
+	if _, err := c.SendTextReply(ctx, "+919800000010", "update", ""); err != nil || f.requests[4]["context"] != nil {
+		t.Fatal("no context when replyTo is empty", err)
+	}
+}

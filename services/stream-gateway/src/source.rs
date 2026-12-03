@@ -337,8 +337,14 @@ fn row_to_camera(row: &PgRow) -> Result<CameraConfig, (Uuid, Uuid, String)> {
                 .ok()
                 .flatten()
                 .and_then(|p| u16::try_from(p).ok());
-            c.ext.recorder_clock_offset_ms = row.try_get::<Option<i64>, _>("clock_offset_ms").ok().flatten();
-            c.ext.site_timezone = row.try_get::<Option<String>, _>("site_timezone").ok().flatten();
+            c.ext.recorder_clock_offset_ms = row
+                .try_get::<Option<i64>, _>("clock_offset_ms")
+                .ok()
+                .flatten();
+            c.ext.site_timezone = row
+                .try_get::<Option<String>, _>("site_timezone")
+                .ok()
+                .flatten();
             c
         })
         .map_err(|e| (id, tenant_id, e))

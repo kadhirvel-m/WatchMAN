@@ -30,7 +30,7 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore, broadcast};
 use uuid::Uuid;
 
 pub const TENANT_HEADER: &str = "x-wm-tenant-id";
-const BOUNDARY: &str = "wmframe";
+pub(crate) const BOUNDARY: &str = "wmframe";
 
 #[derive(Clone)]
 pub struct AppState {
@@ -42,6 +42,7 @@ pub struct AppState {
     pub mjpeg_total: Arc<Semaphore>,
     pub emergency: Arc<crate::emergency::EmergencyState>,
     pub shutting_down: Arc<std::sync::atomic::AtomicBool>,
+    pub media: Arc<crate::media_http::MediaServices>,
 }
 
 /// RFC 9457 problem+json error.
@@ -53,7 +54,7 @@ pub struct Problem {
 }
 
 impl Problem {
-    fn new(status: StatusCode, title: &'static str, detail: impl Into<String>) -> Self {
+    pub(crate) fn new(status: StatusCode, title: &'static str, detail: impl Into<String>) -> Self {
         Self {
             status,
             title,
@@ -61,10 +62,10 @@ impl Problem {
             retry_after: None,
         }
     }
-    fn not_found() -> Self {
+    pub(crate) fn not_found() -> Self {
         Self::new(StatusCode::NOT_FOUND, "Not Found", "camera not found")
     }
-    fn retry(mut self, secs: u64) -> Self {
+    pub(crate) fn retry(mut self, secs: u64) -> Self {
         self.retry_after = Some(secs);
         self
     }
@@ -100,6 +101,7 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/cameras/{camera_id}/reconnect", post(reconnect))
         .route("/v1/clips", post(create_clip))
         .route("/v1/emergency", get(list_emergencies))
+        .merge(crate::media_http::api_routes())
         .route_layer(middleware::from_fn_with_state(state.clone(), require_token));
 
     let metrics_route = if state.cfg.metrics_require_auth {
@@ -115,6 +117,7 @@ pub fn router(state: AppState) -> Router {
         .route("/readyz", get(readyz))
         .merge(metrics_route)
         .merge(api)
+        .merge(crate::media_http::media_routes())
         .fallback(|| async { Problem::new(StatusCode::NOT_FOUND, "Not Found", "no such route") })
         .layer(middleware::from_fn_with_state(state.clone(), observe))
         .layer(tower_http::limit::RequestBodyLimitLayer::new(64 * 1024))
@@ -199,7 +202,7 @@ async fn require_token(State(st): State<AppState>, req: Request, next: Next) -> 
     next.run(req).await
 }
 
-fn tenant_scope(headers: &HeaderMap) -> Result<Option<Uuid>, Problem> {
+pub(crate) fn tenant_scope(headers: &HeaderMap) -> Result<Option<Uuid>, Problem> {
     match headers.get(TENANT_HEADER) {
         None => Ok(None),
         Some(v) => v
@@ -219,7 +222,11 @@ fn tenant_scope(headers: &HeaderMap) -> Result<Option<Uuid>, Problem> {
 
 /// Resolve a camera, enforcing the optional tenant scope (404 on mismatch
 /// so other tenants' camera ids are not disclosed).
-fn camera(st: &AppState, id: &str, headers: &HeaderMap) -> Result<Arc<CameraRuntime>, Problem> {
+pub(crate) fn camera(
+    st: &AppState,
+    id: &str,
+    headers: &HeaderMap,
+) -> Result<Arc<CameraRuntime>, Problem> {
     let id = Uuid::parse_str(id).map_err(|_| Problem::not_found())?;
     let scope = tenant_scope(headers)?;
     let h = st.registry.get(id).ok_or_else(Problem::not_found)?;
@@ -296,7 +303,11 @@ struct SnapshotQuery {
     max_age_s: Option<u64>,
 }
 
-fn jpeg_response(jpeg: Bytes, ts: chrono::DateTime<Utc>, quality: StreamQuality) -> Response {
+pub(crate) fn jpeg_response(
+    jpeg: Bytes,
+    ts: chrono::DateTime<Utc>,
+    quality: StreamQuality,
+) -> Response {
     let mut r = Response::new(Body::from(jpeg));
     let h = r.headers_mut();
     h.insert(header::CONTENT_TYPE, HeaderValue::from_static("image/jpeg"));
@@ -387,6 +398,7 @@ struct MjpegState {
     first: Option<Frame>,
     throttle: FpsThrottle,
     width: Option<u32>,
+    hook: Option<FrameHook>,
     rt: Arc<CameraRuntime>,
     _global: OwnedSemaphorePermit,
     idle_timeout: Duration,
@@ -398,7 +410,7 @@ impl Drop for MjpegState {
     }
 }
 
-fn mjpeg_part(jpeg: &[u8], ts: chrono::DateTime<Utc>) -> Bytes {
+pub(crate) fn mjpeg_part(jpeg: &[u8], ts: chrono::DateTime<Utc>) -> Bytes {
     let mut b = BytesMut::with_capacity(jpeg.len() + 160);
     b.put_slice(format!(
         "--{BOUNDARY}\r\nContent-Type: image/jpeg\r\nContent-Length: {}\r\nX-WM-Frame-Ts: {}\r\n\r\n",
@@ -434,6 +446,20 @@ async fn mjpeg(
             "width must be 64..3840",
         ));
     }
+    mjpeg_response(&st, rt, fps, q.width, None)
+}
+
+/// Per-frame hook (live session activity / byte accounting).
+pub(crate) type FrameHook = Arc<dyn Fn(usize) + Send + Sync>;
+
+/// MJPEG stream from the shared frame hub (no extra DVR session, V03).
+pub(crate) fn mjpeg_response(
+    st: &AppState,
+    rt: Arc<CameraRuntime>,
+    fps: u32,
+    width: Option<u32>,
+    hook: Option<FrameHook>,
+) -> Result<Response, Problem> {
     let global = st.mjpeg_total.clone().try_acquire_owned().map_err(|_| {
         Problem::new(
             StatusCode::SERVICE_UNAVAILABLE,
@@ -459,7 +485,8 @@ async fn mjpeg(
             .latest()
             .filter(|f| (Utc::now() - f.received_at).num_seconds() < 5),
         throttle: FpsThrottle::new(fps),
-        width: q.width,
+        width,
+        hook,
         rt: rt.clone(),
         _global: global,
         idle_timeout: Duration::from_secs(60),
@@ -489,6 +516,9 @@ async fn mjpeg(
                 _ => frame.jpeg.clone(),
             };
             let part = mjpeg_part(&jpeg, frame.received_at);
+            if let Some(h) = &s.hook {
+                h(part.len());
+            }
             return Some((Ok::<Bytes, std::io::Error>(part), s));
         }
     });

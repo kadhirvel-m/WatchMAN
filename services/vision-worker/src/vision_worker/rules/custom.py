@@ -7,11 +7,16 @@ as a ``rule_configs`` row whose ``rule_id`` is ``custom.prompt.<key>`` and whose
 ``thresholds = {"spec": {...}}``; zones, schedule, severity and cooldown use the ordinary
 ``rule_configs`` columns. Every ``custom.`` rule id resolves to a :class:`CustomRule` subclass.
 
+ai-brain's ``POST /v1/rules/compile`` reply (``rule`` object: ``trigger`` / ``vlm_question{en,ta}``,
+contracts/additions/schemas/ai-brain/rules.compile.response.json) is accepted as-is in
+``thresholds.spec`` too and converted by :meth:`CustomRuleSpec.from_compiled`.
+
 VLM: when the spec has a ``vlm`` block the candidate always goes to ai-brain ``/v1/verify`` with
-the question in ``policy.question`` (detector-gated keyframes only). The per-tenant daily cost cap
-and the per-camera rate (<= 1 VLM call per ``min_interval_s``) are enforced by :class:`VlmBudget`
-before the call; when exhausted the candidate is treated like "verifier unavailable" (``unverified``;
-the rule's ``on_verifier_unavailable`` decides; default drop below high).
+``rule_source = "prompt"`` and the question in ``vlm_question`` (detector-gated keyframes only). The
+per-tenant daily cost cap and the per-camera rate (<= 1 VLM call per ``min_interval_s``) are
+enforced by :class:`VlmBudget` before the call (ai-brain enforces its own prompt-rule cap as well);
+when exhausted a high/critical candidate is published ``unverified`` (A01) and a lower one is
+dropped (``wm_vw_vlm_budget_denied_total``).
 
 Shadow mode: prompt rules start in shadow for 48 h (``shadow_until``): events carry
 ``attributes.shadow_mode = true`` and the gateway records them without notifying (flags.shadow_mode),
@@ -96,12 +101,84 @@ class CustomRuleSpec(BaseModel):
     shadow_until: datetime | None = None
     compiled_by: str | None = None  # e.g. "ai-brain/gemini-2.5-flash"
 
+    zone_kind: ZoneKind | None = None  # used when the rule config names no zone_ids
+
+    @model_validator(mode="before")
+    @classmethod
+    def _compiled(cls, data: Any) -> Any:
+        if isinstance(data, dict) and "trigger" in data:
+            return cls.compiled_to_spec(data)
+        return data
+
+    @staticmethod
+    def compiled_to_spec(rule: dict[str, Any]) -> dict[str, Any]:
+        """ai-brain ``rules.compile`` ``rule`` object -> spec fields (see module docstring)."""
+        trig = rule["trigger"]
+        classes: list[str] = []
+        filters: dict[str, dict[str, float]] = {}
+        for c in trig.get("classes") or []:
+            mapped = _COMPILED_CLASSES.get(c)
+            if mapped is None:
+                raise ValueError(f"unsupported compiled class {c!r}")
+            if c == "helmet":
+                filters["helmet"] = {"gte": 0.5}
+            classes.extend(x for x in mapped if x not in classes)
+        cond = {"presence": "present", "count_gte": "present", "dwell": "dwell", "absence": "absent"}
+        condition = cond.get(trig.get("condition") or trig.get("detector") or "presence")
+        if condition is None:
+            raise ValueError(f"unsupported compiled condition {trig.get('condition')!r}")
+        name = rule.get("name")
+        q = rule.get("vlm_question")
+        out: dict[str, Any] = {
+            "name": (name.get("en") if isinstance(name, dict) else name) or "custom rule",
+            "prompt": rule.get("prompt"),
+            "language": rule.get("language"),
+            "classes": classes[:8],
+            "condition": condition,
+            "min_count": int(trig.get("min_count") or 1),
+            "duration_s": float(trig.get("min_duration_s") or 0),
+            "attribute_filters": filters,
+            "severity": rule.get("severity", "medium"),
+            "compiled_by": "ai-brain",
+        }
+        zk = trig.get("zone_kind")
+        if zk:
+            out["zone_kind"] = _COMPILED_ZONE_KINDS.get(zk, zk)
+        if isinstance(q, dict) and q.get("en"):
+            out["vlm"] = {"question": q["en"]}
+        elif isinstance(q, str) and q:
+            out["vlm"] = {"question": q}
+        if rule.get("shadow_until"):
+            out["shadow_until"] = rule["shadow_until"]
+        return out
+
     @model_validator(mode="after")
     def _check(self) -> CustomRuleSpec:
         if self.condition == "count_at_most" and self.max_count is None:
             raise ValueError("count_at_most needs max_count")
         return self
 
+
+# ai-brain compiled vocabulary -> detector classes
+_COMPILED_CLASSES: dict[str, tuple[str, ...]] = {
+    "person": ("person",),
+    "helmet": ("person",),  # person wearing a helmet: attribute filter
+    "cell_phone": ("phone",),
+    "vehicle": ("car", "truck", "motorcycle", "van", "tempo", "auto_rickshaw", "bus"),
+    "bag": ("bag", "backpack", "handbag", "suitcase"),
+    "fire": ("fire",),
+    "smoke": ("smoke",),
+    "tray": ("tray",),
+    "animal": ("dog", "cat", "cow"),
+}
+_COMPILED_ZONE_KINDS = {
+    "cash_counter": "counter",
+    "entrance": "door",
+    "backroom": "restricted",
+    "parking": "generic",
+    "loading_dock": "dock",
+    "terrace": "outside",
+}
 
 # capability needed on matching tracks for an attribute filter
 _ATTR_CAPS = {
@@ -147,6 +224,10 @@ class CustomRule(Rule):
         s = self.spec
         objs = [t for t in obs.tracks if self._match(t)]
         zones = self.zones(ctx)
+        if not zones and not self.cfg.zone_ids and s.zone_kind is not None:
+            zones = ctx.zones_of(s.zone_kind)
+            if not zones:
+                return []  # "in the safe" on a camera without a safe zone never means "anywhere"
         area: list[Zone | None] = [z for z in zones if z.kind is not ZoneKind.LINE] or [None]
         out: list[Candidate] = []
         if s.condition == "cross_line":

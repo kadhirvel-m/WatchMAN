@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.watchman.in/v1/additions/notifier/deterrence.trigger.request.json",
+  "title": "DeterrenceTriggerRequest",
+  "description": "The notifier's POST {WM_GATEWAY_URL}/internal/v1/actions body for BL-13: an instance of ai-brain/gateway.action.request.json with source=system, actor_user_id=null, kind=deterrence.trigger, confirmed=true. Headers: Authorization: Bearer <WM_GATEWAY_ACTION_TOKEN>, X-WM-Tenant-Id, Idempotency-Key=action_id (uuid5 of '<alert_id>:deterrence:auto').",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "action_id",
+    "tenant_id",
+    "actor_user_id",
+    "source",
+    "kind",
+    "site_id",
+    "alert_id",
+    "params",
+    "confirmed",
+    "reason",
+    "requested_at"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "action_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "tenant_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "actor_user_id": {
+      "type": "null"
+    },
+    "source": {
+      "const": "system"
+    },
+    "kind": {
+      "const": "deterrence.trigger"
+    },
+    "site_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "camera_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "alert_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "params": {
+      "type": "object",
+      "required": [
+        "trigger"
+      ],
+      "properties": {
+        "trigger": {
+          "type": "string",
+          "enum": [
+            "auto_verified",
+            "one_tap"
+          ]
+        },
+        "output_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "message_key": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "confirmed": {
+      "const": true
+    },
+    "reason": {
+      "type": "string",
+      "maxLength": 500
+    },
+    "requested_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "additionalProperties": false
+}

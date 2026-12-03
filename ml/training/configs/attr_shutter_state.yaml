@@ -1,0 +1,14 @@
+# Crop-level multi-label attribute classifier (see attr_phone.yaml for the shared recipe).
+# Backbone: torchvision MobileNetV3-Small (BSD-3-Clause, ImageNet weights); head trained in-house.
+# Run: python ml/training/train_attr.py --config ml/training/configs/attr_shutter_state.yaml
+model: {backbone: mobilenet_v3_small, pretrained: imagenet, input_size: [224, 224], dropout: 0.2}
+labels: [shutter_open, shutter_closed, shutter_partial]   # mutually exclusive; trained with softmax-equivalent BCE
+dataset:
+  format: roi_classification     # crops of SHUTTER / DOCK_DOOR zones exported from configured cameras
+  root: /data/watchman/attributes/shutter_state/v1
+  split_policy: by_site_and_date
+train: {seed: 1337, epochs: 30, batch_size: 128, lr: 3.0e-4, loss: bce_with_logits, pos_weight: auto, amp: true}
+eval:
+  primary_metric: macro_f1
+  slices: [day, ir_night, rain, partial_occlusion]
+export: {opset: 17, dynamic_batch: true, registry_name: attr-shutter-state}

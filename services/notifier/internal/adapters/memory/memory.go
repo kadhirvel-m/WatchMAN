@@ -95,6 +95,8 @@ type State struct {
 	session map[string]time.Time
 	phones  map[string]string
 	digests map[string][]ports.DigestItem
+	docs    map[string]doc
+	seq     uint64
 	Now     func() time.Time
 }
 
@@ -218,6 +220,8 @@ type Sent struct {
 	Channel, To, Kind, Text string
 	Template                *ports.TemplateMessage
 	Buttons                 []ports.Button
+	Rows                    []ports.ListRow
+	ReplyTo, Header         string
 }
 
 // Providers is a scriptable fake for all channels.
@@ -383,4 +387,98 @@ func (d *Directory) RevokePush(_ context.Context, id, _ string) error {
 		d.Policies[k] = p
 	}
 	return nil
+}
+
+// GetJSON implements ports.JSONState.
+func (s *State) GetJSON(_ context.Context, key string, v any) (uint64, bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	d, ok := s.docs[key]
+	if !ok {
+		return 0, false, nil
+	}
+	return d.rev, true, json.Unmarshal(d.data, v)
+}
+
+// PutJSON implements ports.JSONState (compare-and-set on revision).
+func (s *State) PutJSON(_ context.Context, key string, v any, rev uint64) (uint64, error) {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return 0, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.docs == nil {
+		s.docs = map[string]doc{}
+	}
+	cur := s.docs[key]
+	if cur.rev != rev {
+		return 0, ports.ErrConflict
+	}
+	s.seq++
+	s.docs[key] = doc{rev: s.seq, data: b}
+	return s.seq, nil
+}
+
+type doc struct {
+	rev  uint64
+	data []byte
+}
+
+// SendInteractive implements ports.WhatsAppRich.
+func (p *Providers) SendInteractive(_ context.Context, m ports.InteractiveMessage) (string, error) {
+	kind := "buttons"
+	if len(m.ListRows) > 0 {
+		kind = "list"
+	}
+	return p.rec(Sent{Channel: "whatsapp", To: m.To, Kind: kind, Text: m.Body, Buttons: m.Buttons, Rows: m.ListRows, ReplyTo: m.ReplyTo, Header: m.HeaderType})
+}
+
+// SendTextReply implements ports.WhatsAppRich.
+func (p *Providers) SendTextReply(_ context.Context, to, text, replyTo string) (string, error) {
+	return p.rec(Sent{Channel: "whatsapp", To: to, Kind: "text", Text: text, ReplyTo: replyTo})
+}
+
+// SendMediaReply implements ports.WhatsAppRich.
+func (p *Providers) SendMediaReply(_ context.Context, to, kind, _, caption, replyTo string) (string, error) {
+	return p.rec(Sent{Channel: "whatsapp", To: to, Kind: kind, Text: caption, ReplyTo: replyTo})
+}
+
+// SendTemplateReply implements ports.WhatsAppRich.
+func (p *Providers) SendTemplateReply(_ context.Context, m ports.TemplateMessage, replyTo string) (string, error) {
+	return p.rec(Sent{Channel: "whatsapp", To: m.To, Kind: "template", Text: strings.Join(m.BodyParams, "|"), Template: &m, ReplyTo: replyTo})
+}
+
+// Commands is a fake gateway command client.
+type Commands struct {
+	mu       sync.Mutex
+	Requests []ports.DeterrenceRequest
+	Err      error
+}
+
+// TriggerDeterrence implements ports.Commands.
+func (c *Commands) TriggerDeterrence(_ context.Context, r ports.DeterrenceRequest) (string, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.Requests = append(c.Requests, r)
+	if c.Err != nil {
+		return "", c.Err
+	}
+	return "applied", nil
+}
+
+// Transcoder is a fake transcoder (records calls, returns a fixed mp4).
+type Transcoder struct {
+	Calls int
+	Out   []byte
+	Err   error
+}
+
+// Transcode implements ports.Transcoder.
+func (t *Transcoder) Transcode(_ context.Context, _ []byte, _ string, _ int64) ([]byte, string, error) {
+	t.Calls++
+	if t.Err != nil {
+		return nil, "", t.Err
+	}
+	return t.Out, "video/mp4", nil
 }

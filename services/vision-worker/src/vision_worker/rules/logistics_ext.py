@@ -82,6 +82,7 @@ class Smoking(Rule):
         self._gestures: dict[str, list[float]] = {}
         self._cig: dict[str, list[float]] = {}
         self._in_gesture: dict[str, bool] = {}
+        self._fired: dict[str, float] = {}
 
     def step(self, obs: FrameObservation, ctx: CameraContext) -> list[Candidate]:
         p = self.p(obs)
@@ -118,6 +119,10 @@ class Smoking(Rule):
                 evidence = "gesture"
             if evidence is None:
                 continue
+            last = self._fired.get(tid)
+            if last is not None and obs.t - last < p.window_s:
+                continue  # one candidate per person per window (engine cooldown does the rest)
+            self._fired[tid] = obs.t
             self._gestures.pop(tid, None)
             self._cig.pop(tid, None)
             out.append(
@@ -141,6 +146,8 @@ class Smoking(Rule):
                 del hist[k]
         for k in [k for k in self._in_gesture if k not in seen and len(self._in_gesture) > 200]:
             del self._in_gesture[k]
+        for k in [k for k, v in self._fired.items() if obs.t - v > p.window_s]:
+            del self._fired[k]
         return out
 
 

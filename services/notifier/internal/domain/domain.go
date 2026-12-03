@@ -206,3 +206,31 @@ func NextDigestTime(p ports.NotifyPolicy, quietEnd, now time.Time) time.Time {
 	}
 	return now.Add(time.Hour)
 }
+
+// lifeSafetyMarkers: rules that are never suppressed by quiet hours, snooze or
+// learned suppression (BL-04/BL-05, N04) and never grouped into a different
+// incident family.
+var lifeSafetyMarkers = []string{"fire", "smoke", "platform.emergency.", "man_down", "fall_detect", "fight"}
+
+// LifeSafety reports whether a rule is a life-safety rule.
+func LifeSafety(ruleID string) bool {
+	r := strings.ToLower(ruleID)
+	for _, m := range lifeSafetyMarkers {
+		if strings.Contains(r, m) {
+			return true
+		}
+	}
+	return false
+}
+
+// RuleFamily is the first two segments of a rule id ("jewellery.security").
+func RuleFamily(ruleID string) string {
+	parts := strings.SplitN(ruleID, ".", 3)
+	if len(parts) < 2 {
+		return ruleID
+	}
+	return parts[0] + "." + parts[1]
+}
+
+// SeverityRank exposes the severity order (info=0 .. critical=4).
+func SeverityRank(s string) int { return sevRank[s] }

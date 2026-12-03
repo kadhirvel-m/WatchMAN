@@ -1,0 +1,224 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.watchman.in/v1/additions/vision-worker/cmd.rule_test.request.json",
+  "title": "RuleTestRequest",
+  "description": "Subject wm.cmd.rule_test.request.<tenant_id>, core NATS (no stream; it is not covered by WM_CMD's wm.cmd.clip.request.> filter). vision-worker subscribes with queue group vision-worker-rule-test, so exactly one replica runs each job. Producer: api-gateway (rule editor 'Test on clip') or ai-brain (after compiling a prompt rule, BL-11). A time range on a camera is first turned into a clip with the existing wm.cmd.clip.request flow, then sent as source.kind=clip. No redelivery: the requester retries when no wm.event.rule_test.result arrives within its timeout (WM_RULE_TEST_TIMEOUT_S, default 300 s); job_id makes results idempotent.",
+  "type": "object",
+  "required": [
+    "job_id",
+    "tenant_id",
+    "camera_id",
+    "rule",
+    "source"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "job_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "tenant_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "camera_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "rule": {
+      "type": "object",
+      "required": [
+        "rule_id"
+      ],
+      "properties": {
+        "rule_id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "zone_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "schedule_mode": {
+          "enum": [
+            "always",
+            "during",
+            "outside",
+            null
+          ]
+        },
+        "severity": {
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "info",
+                "low",
+                "medium",
+                "high",
+                "critical"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "thresholds": {
+          "type": "object"
+        },
+        "cooldown_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "description": "a rule_configs row (thresholds.spec carries a custom rule spec, see custom.rule.spec.json)"
+    },
+    "zones": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "polygon"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "group": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "polygon": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 64,
+            "items": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          },
+          "in_direction": {
+            "enum": [
+              1,
+              -1
+            ]
+          }
+        }
+      },
+      "description": "draft zones from the editor; defaults to the camera's saved zones"
+    },
+    "source": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "frames"
+          ],
+          "properties": {
+            "kind": {
+              "const": "frames"
+            },
+            "frames": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 600,
+              "items": {
+                "type": "string",
+                "contentEncoding": "base64",
+                "contentMediaType": "image/jpeg"
+              }
+            },
+            "fps": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 15
+            },
+            "start_at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "storage_key"
+          ],
+          "properties": {
+            "kind": {
+              "const": "clip"
+            },
+            "storage_bucket": {
+              "const": "clips"
+            },
+            "storage_key": {
+              "type": "string",
+              "maxLength": 1024
+            },
+            "start_at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "fps": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 5,
+      "default": 2
+    },
+    "max_frames": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3600,
+      "default": 600
+    },
+    "ignore_schedule": {
+      "type": "boolean",
+      "default": true
+    },
+    "requested_by": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 64
+    }
+  }
+}

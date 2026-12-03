@@ -149,13 +149,15 @@ def describe(img_crop: ImageArray, track: Track, others: Sequence[Track]) -> dic
         body = strip_head(img_crop)
         mid = int(body.shape[0] * 0.45)
         bag = any(o.cls in LEFT_OBJECT_CLASSES and iou(o.bbox, track.bbox) > 0.02 for o in others)
+        # keys match ai-brain's search filter (contracts/additions/schemas/ai-brain/search.request.json)
         attrs: dict[str, object] = {
             "upper_color": dominant_colour(body[:mid]),
             "lower_color": dominant_colour(body[mid:]),
-            "has_bag": bag,
         }
-        if "helmet" in track.attributes:
-            attrs["helmet"] = track.attr("helmet") >= 0.5
+        if bag:
+            attrs["carrying"] = "bag"
+        if "helmet" in track.attributes and track.attr("helmet") >= 0.5:
+            attrs["headwear"] = "helmet"
         return attrs
     return {"vehicle_type": track.cls, "vehicle_color": dominant_colour(img_crop)}
 

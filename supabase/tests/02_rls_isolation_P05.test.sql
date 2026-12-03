@@ -27,7 +27,7 @@ select is(coalesce(n, 0), 0::bigint, 'P05 anon sees 0 rows of tenant A in ' || t
 select is(n, 0::bigint, 'P05 owner A cannot delete tenant B rows in ' || tbl) from d_ab;
 
 select is((select string_agg(tbl, ',') from v_aa where coalesce(n, 0) = 0
-            and tbl not in ('commissions','storage_purge_queue','idempotency_keys')), null,
+            and tbl not in ('commissions','storage_purge_queue','idempotency_keys','assistant_pending_actions')), null,
           'owner A sees own data in every tenant table (except service-only / dealer-only)');
 
 -- site-level isolation inside a tenant

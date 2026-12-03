@@ -6,7 +6,9 @@
 
 use super::client::{RecError, RecorderHttp};
 use super::vendors::{self, Onvif};
-use super::{Api, DiskInfo, DiskStatus, DvrClock, RecSpan, RecorderInfo, gaps_and_coverage, merge_spans};
+use super::{
+    Api, DiskInfo, DiskStatus, DvrClock, RecSpan, RecorderInfo, gaps_and_coverage, merge_spans,
+};
 use crate::bus::{OutboundMessage, Publisher};
 use crate::config::Config;
 use crate::metrics::Metrics;
@@ -212,7 +214,10 @@ impl RecorderHub {
     /// V02: may we send credentials to this recorder now?
     fn allowed(&self, info: &RecorderInfo) -> Result<(), RecError> {
         let fp = info.fingerprint();
-        let mut st = self.state.lock().map_err(|_| RecError::Parse("state".into()))?;
+        let mut st = self
+            .state
+            .lock()
+            .map_err(|_| RecError::Parse("state".into()))?;
         let s = st.entry(info.recorder_id).or_default();
         if s.fingerprint != fp {
             // credentials or host changed: lift any stop
@@ -241,7 +246,9 @@ impl RecorderHub {
     }
 
     fn note_error(&self, info: &RecorderInfo, e: &RecError) {
-        let Ok(mut st) = self.state.lock() else { return };
+        let Ok(mut st) = self.state.lock() else {
+            return;
+        };
         let s = st.entry(info.recorder_id).or_default();
         match e {
             RecError::Auth => {
@@ -264,7 +271,9 @@ impl RecorderHub {
             .ext
             .recorder_poll_stopped
             .with_label_values(&[&info.tenant_id.to_string(), &info.recorder_id.to_string()])
-            .set(i64::from(s.stopped || s.locked_until.is_some_and(|u| Instant::now() < u)));
+            .set(i64::from(
+                s.stopped || s.locked_until.is_some_and(|u| Instant::now() < u),
+            ));
     }
 
     fn note_ok(&self, info: &RecorderInfo) {
@@ -384,7 +393,9 @@ impl RecorderHub {
                         disks = vendors::hik_parse_storage(&r.body)?;
                     }
                     Api::DahuaCgi => {
-                        let r = http.get("/cgi-bin/magicBox.cgi?action=getDeviceType").await?;
+                        let r = http
+                            .get("/cgi-bin/magicBox.cgi?action=getDeviceType")
+                            .await?;
                         vendors::check_status(r.status)?;
                         model = vendors::kv_lines(&r.body)
                             .into_iter()
@@ -397,7 +408,9 @@ impl RecorderHub {
                             .into_iter()
                             .find(|(k, _)| k == "version")
                             .map(|(_, v)| v);
-                        let r = http.get("/cgi-bin/global.cgi?action=getCurrentTime").await?;
+                        let r = http
+                            .get("/cgi-bin/global.cgi?action=getCurrentTime")
+                            .await?;
                         let t1 = Utc::now();
                         if r.status == 200 {
                             let t = vendors::dahua_parse_time(&r.body, &self.clock(info))?;
@@ -443,7 +456,11 @@ impl RecorderHub {
                     // a channel records if its newest recording ends within 5 min
                     let tolerance = chrono::Duration::minutes(5);
                     for ch in &channels {
-                        let last = spans.iter().filter(|s| s.channel == *ch).map(|s| s.end).max();
+                        let last = spans
+                            .iter()
+                            .filter(|s| s.channel == *ch)
+                            .map(|s| s.end)
+                            .max();
                         recording.insert(*ch, (last.is_some_and(|l| now - l <= tolerance), last));
                     }
                 }
@@ -458,7 +475,10 @@ impl RecorderHub {
                 let mut cov = HashMap::new();
                 for ch in &channels {
                     let merged = merge_spans(
-                        spans.iter().filter(|s| s.channel == *ch).map(|s| (s.start, s.end)),
+                        spans
+                            .iter()
+                            .filter(|s| s.channel == *ch)
+                            .map(|s| (s.start, s.end)),
                         from,
                         now,
                     );
@@ -647,7 +667,11 @@ impl RecorderHub {
         let labels = [info.tenant_id.to_string(), info.recorder_id.to_string()];
         let lv = [labels[0].as_str(), labels[1].as_str()];
         if let Some(r) = free_ratio {
-            self.metrics.ext.recorder_hdd_free_ratio.with_label_values(&lv).set(r);
+            self.metrics
+                .ext
+                .recorder_hdd_free_ratio
+                .with_label_values(&lv)
+                .set(r);
         }
         if let Some(o) = offset {
             self.metrics
@@ -666,8 +690,8 @@ impl RecorderHub {
             .recorder_polls
             .with_label_values(&[api.as_str(), status])
             .inc();
-        let next = now
-            + chrono::Duration::from_std(self.cfg.recorder.poll_interval).unwrap_or_default();
+        let next =
+            now + chrono::Duration::from_std(self.cfg.recorder.poll_interval).unwrap_or_default();
         RecorderHealth {
             schema_version: 1,
             tenant_id: info.tenant_id,
@@ -747,7 +771,9 @@ impl RecorderHub {
             let now = Instant::now();
             for info in self.owned() {
                 let (due, coverage) = {
-                    let Ok(mut st) = self.state.lock() else { continue };
+                    let Ok(mut st) = self.state.lock() else {
+                        continue;
+                    };
                     let s = st.entry(info.recorder_id).or_default();
                     // first poll spread over 0..60 s to avoid a thundering herd
                     let jitter = Duration::from_millis(rand::random::<u64>() % 60_000);
@@ -764,7 +790,8 @@ impl RecorderHub {
                     let j = Duration::from_millis(rand::random::<u64>() % 10_000);
                     s.next_poll = Some(Instant::now() + self.cfg.recorder.poll_interval + j);
                     if coverage {
-                        s.next_coverage = Some(Instant::now() + self.cfg.recorder.coverage_interval);
+                        s.next_coverage =
+                            Some(Instant::now() + self.cfg.recorder.coverage_interval);
                     }
                 }
                 self.publish(&h).await;

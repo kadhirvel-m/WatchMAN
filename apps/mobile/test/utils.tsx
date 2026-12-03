@@ -9,7 +9,8 @@ import type { Role } from '@/api/types';
 import { AuthProvider } from '@/auth/AuthProvider';
 import type { AuthBackend } from '@/auth/backend';
 import { i18n, initI18n } from '@/i18n';
-import { ThemeProvider } from '@/theme';
+import { ToastProvider } from '@/ds/Toast';
+import { ThemeProvider } from '@/ds/theme';
 
 /** A signed-in fake auth backend for a given role (talks to the in-process mock gateway). */
 export function fakeBackend(role: Role | null): AuthBackend {
@@ -25,6 +26,8 @@ export function fakeBackend(role: Role | null): AuthBackend {
     signInWithEmail: async () => {
       token = mockTokenForRole('tenant_owner');
     },
+    mfaRequired: async () => false,
+    verifyMfa: async () => undefined,
     signOut: async () => {
       token = null;
     },
@@ -41,8 +44,10 @@ export function Providers({ children, role = 'tenant_owner', client, backend }: 
   return (
     <I18nextProvider i18n={i18n}>
       <QueryClientProvider client={client ?? newTestQueryClient()}>
-        <ThemeProvider forceScheme="light">
-          <AuthProvider backend={backend ?? fakeBackend(role)}>{children}</AuthProvider>
+        <ThemeProvider forceScheme="dark">
+          <ToastProvider>
+            <AuthProvider backend={backend ?? fakeBackend(role)}>{children}</AuthProvider>
+          </ToastProvider>
         </ThemeProvider>
       </QueryClientProvider>
     </I18nextProvider>

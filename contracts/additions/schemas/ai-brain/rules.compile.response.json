@@ -1,0 +1,331 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.watchman.in/v1/additions/ai-brain/rules.compile.response.json",
+  "title": "RulesCompileResponse",
+  "description": "200 {ok:true,...} (superset of the gateway's respRuleCompile) or 422 {ok:false, rejected_reason, message{en,ta}}.",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "ok",
+        "rule",
+        "explanation",
+        "warnings",
+        "estimated_daily_cost_paise",
+        "shadow_hours"
+      ],
+      "properties": {
+        "ok": {
+          "const": true
+        },
+        "rule": {
+          "type": "object",
+          "required": [
+            "name",
+            "severity",
+            "cooldown_s",
+            "trigger",
+            "schedule",
+            "vlm_question",
+            "source"
+          ],
+          "properties": {
+            "name": {
+              "type": "object",
+              "required": [
+                "en",
+                "ta"
+              ],
+              "properties": {
+                "en": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "ta": {
+                  "type": "string",
+                  "maxLength": 80
+                }
+              },
+              "additionalProperties": false
+            },
+            "severity": {
+              "enum": [
+                "low",
+                "medium",
+                "high",
+                "critical"
+              ]
+            },
+            "cooldown_s": {
+              "type": "integer",
+              "minimum": 60
+            },
+            "trigger": {
+              "type": "object",
+              "required": [
+                "detector",
+                "classes",
+                "zone_kind",
+                "min_duration_s",
+                "condition"
+              ],
+              "properties": {
+                "detector": {
+                  "enum": [
+                    "presence",
+                    "count",
+                    "dwell",
+                    "absence"
+                  ]
+                },
+                "classes": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "enum": [
+                      "person",
+                      "cell_phone",
+                      "vehicle",
+                      "bag",
+                      "fire",
+                      "smoke",
+                      "helmet",
+                      "tray",
+                      "animal"
+                    ]
+                  }
+                },
+                "zone_kind": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "safe",
+                    "cash_counter",
+                    "counter",
+                    "entrance",
+                    "backroom",
+                    "parking",
+                    "loading_dock",
+                    "terrace",
+                    null
+                  ]
+                },
+                "min_duration_s": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 14400
+                },
+                "min_count": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "condition": {
+                  "enum": [
+                    "presence",
+                    "count_gte",
+                    "dwell",
+                    "absence"
+                  ]
+                }
+              }
+            },
+            "schedule": {
+              "type": "object",
+              "required": [
+                "kind",
+                "windows"
+              ],
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "always",
+                    "business_hours",
+                    "armed",
+                    "custom"
+                  ]
+                },
+                "windows": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "start",
+                      "end"
+                    ],
+                    "properties": {
+                      "start": {
+                        "type": "string",
+                        "pattern": "^\\d{2}:\\d{2}$"
+                      },
+                      "end": {
+                        "type": "string",
+                        "pattern": "^\\d{2}:\\d{2}$"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "vlm_question": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "en",
+                    "ta"
+                  ],
+                  "properties": {
+                    "en": {
+                      "type": "string",
+                      "maxLength": 300
+                    },
+                    "ta": {
+                      "type": "string",
+                      "maxLength": 300
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "source": {
+              "const": "prompt"
+            },
+            "prompt": {
+              "type": "string"
+            },
+            "language": {
+              "enum": [
+                "en",
+                "ta"
+              ]
+            }
+          }
+        },
+        "explanation": {
+          "type": "object",
+          "required": [
+            "en",
+            "ta"
+          ],
+          "properties": {
+            "en": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "ta": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          "additionalProperties": false
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "en",
+              "ta"
+            ],
+            "properties": {
+              "en": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "ta": {
+                "type": "string",
+                "maxLength": 2000
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "estimated_daily_cost_paise": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "estimated_triggers_per_day": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "shadow_hours": {
+          "type": "integer"
+        },
+        "needs_vlm": {
+          "type": "boolean"
+        },
+        "transcript": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "daily_cap_paise": {
+          "type": "integer"
+        },
+        "spent_today_paise": {
+          "type": "integer"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "ok",
+        "rejected_reason",
+        "message"
+      ],
+      "properties": {
+        "ok": {
+          "const": false
+        },
+        "rejected_reason": {
+          "enum": [
+            "injection",
+            "face_recognition",
+            "protected_attribute",
+            "audio_surveillance",
+            "covert_tracking",
+            "disable_safety",
+            "weapon_detection",
+            "emotion_or_intent",
+            "age_estimation",
+            "ocr_or_text",
+            "no_subject",
+            "over_cap"
+          ]
+        },
+        "message": {
+          "type": "object",
+          "required": [
+            "en",
+            "ta"
+          ],
+          "properties": {
+            "en": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "ta": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          "additionalProperties": false
+        },
+        "transcript": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -102,7 +102,7 @@ func (e *Engine) sendAlert(ctx context.Context, j ports.Job, pol ports.NotifyPol
 			if a.Flags.Resolved {
 				id, err = e.WA.SendText(ctx, j.Phone, "*"+title+"*\n"+body)
 			} else {
-				id, err = e.WA.SendButtons(ctx, j.Phone, media, clip("*"+title+"*\n"+body, 1024), "WatchMAN", e.buttons(a.AlertID, j.Locale))
+				id, err = e.sendSessionButtons(ctx, j, media, clip("*"+title+"*\n"+body, 1024), e.buttons(a.AlertID, j.Locale))
 			}
 			if pe, ok := ports.AsProviderError(err); !ok || pe.Code != "131047" {
 				return id, err
@@ -126,13 +126,22 @@ func (e *Engine) sendAlert(ctx context.Context, j ports.Job, pol ports.NotifyPol
 		if media == "" {
 			tpl, header = e.Cat.WhatsApp["alert_text"], ""
 		}
+		buttons := e.buttons(a.AlertID, j.Locale)
+		if e.Cfg.TemplatesV2 && e.V2 != nil && snoozable(a) && !a.Flags.Resolved {
+			// BL-04: snooze/call quick replies outside the window (never for life-safety)
+			v2 := e.V2.Templates["alert_v2"]
+			if media == "" {
+				v2 = e.V2.Templates["alert_text_v2"]
+			}
+			tpl.Name, buttons = v2.Name, e.v2AlertButtons(a.AlertID, j.Locale)
+		}
 		if a.Flags.Resolved {
-			tpl, header = e.Cat.WhatsApp["notice"], ""
+			tpl = e.Cat.WhatsApp["notice"]
 			return e.WA.SendTemplate(ctx, ports.TemplateMessage{To: j.Phone, Name: tpl.Name, Language: lang, BodyParams: []string{clip(title, 60), clip(body, 900)}})
 		}
-		return e.WA.SendTemplate(ctx, ports.TemplateMessage{To: j.Phone, Name: tpl.Name, Language: lang, HeaderType: header, HeaderMediaID: media,
+		return e.sendTemplate(ctx, ports.TemplateMessage{To: j.Phone, Name: tpl.Name, Language: lang, HeaderType: header, HeaderMediaID: media,
 			BodyParams: []string{clip(title, 60), clip(site, 60), clip(camera, 60), a.CreatedAt.In(ist).Format("02 Jan 15:04"), clip(body, 700)},
-			Buttons:    e.buttons(a.AlertID, j.Locale)})
+			Buttons:    buttons}, e.threadRoot(ctx, j))
 	case "sms":
 		if e.SMS == nil || j.Phone == "" {
 			return "", errNoChannel
@@ -288,37 +297,33 @@ func (e *Engine) processChat(ctx context.Context, j ports.Job) error {
 	}
 	var sendErr error
 	if domain.InSession(last, ok, e.now()) {
-		for _, p := range m.Parts {
+		// buttons ride on the last text part (or a trailing prompt when none)
+		lastText := -1
+		for i, p := range m.Parts {
+			if p.Type == "text" {
+				lastText = i
+			}
+		}
+		for i, p := range m.Parts {
 			switch p.Type {
 			case "text":
-				_, sendErr = e.WA.SendText(ctx, m.PhoneE164, clip(p.Text, 4096))
+				sendErr = e.sendChatText(ctx, m, p.Text, i == lastText)
 			case "image", "video", "audio":
-				bucket := map[string]string{"image": "snapshots", "video": "clips", "audio": "assistant"}[p.Type]
-				if p.StorageBucket != "" {
-					bucket = p.StorageBucket
-				}
-				if !strings.HasPrefix(p.StorageKey, m.TenantID+"/") {
-					sendErr = &ports.ProviderError{Provider: "notifier", Code: "foreign_media", Message: "media outside tenant prefix", Permanent: true}
-					break
-				}
-				var u string
-				u, sendErr = e.Media.SignedURL(ctx, bucket, p.StorageKey, 10*time.Minute)
-				if sendErr == nil {
-					var data []byte
-					var mime string
-					data, mime, sendErr = e.Media.Fetch(ctx, u, 16<<20)
-					if sendErr == nil {
-						var id string
-						if id, sendErr = e.WA.UploadMedia(ctx, data, mime); sendErr == nil {
-							_, sendErr = e.WA.SendMedia(ctx, m.PhoneE164, p.Type, id, clip(p.Caption, 1024))
-						}
-					}
+				var id string
+				if id, sendErr = e.uploadPart(ctx, m, p); sendErr == nil {
+					_, sendErr = e.WA.SendMedia(ctx, m.PhoneE164, p.Type, id, clip(p.Caption, 1024))
 				}
 			}
 			if sendErr != nil {
 				break
 			}
 		}
+		if sendErr == nil && lastText == -1 && len(m.Buttons) > 0 {
+			sendErr = e.sendChatText(ctx, m, map[string]string{"en": "Choose an option:", "ta": "ஒரு தேர்வைத் தேர்ந்தெடுக்கவும்:"}[orEn(m.Locale)], true)
+		}
+	} else if handled, err := e.kindTemplate(ctx, m); handled {
+		// N02: the approved template for this outbound kind
+		sendErr = err
 	} else {
 		// N02: outside the 24 h window only an approved template may be sent.
 		text := ""

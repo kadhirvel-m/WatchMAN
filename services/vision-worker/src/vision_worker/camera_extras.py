@@ -115,9 +115,11 @@ class CameraExtras:
         self._shutters: dict[str, ShutterStateModel] = {}
         self._roi: dict[str, RoiChangeModel] = {}
         self.seal_reader = seal_reader
+        self.shutter_classifier: Any = None  # optional ``attr-shutter-state`` (AttributeClassifier)
         self._seal_votes: PlateVoter | None = None
         self._seal_last_vehicle = 0.0
         self._hits_last = 0.0
+        self.index_enabled = False
         self.zones = zones
 
     # ------------------------------------------------------------------ config
@@ -165,11 +167,19 @@ class CameraExtras:
             fx.signals["quality"] = self.last_quality.to_dict()
         if "shutter_state" in needs:
             sig: dict[str, Any] = {}
-            for z in self.zones:
-                if z.kind not in (ZoneKind.SHUTTER, ZoneKind.DOCK_DOOR):
-                    continue
+            szones = [z for z in self.zones if z.kind in (ZoneKind.SHUTTER, ZoneKind.DOCK_DOOR)]
+            learned: list[dict[str, float] | None] = [None] * len(szones)
+            if self.shutter_classifier is not None and szones:
+                try:
+                    probs = self.shutter_classifier.classify(
+                        [crop(img, zone_bbox(z), pad=0.0) for z in szones]
+                    )
+                    learned = [_shutter_probs(p) for p in probs]
+                except Exception as e:  # learned override is optional: fall back to the CPU heuristic
+                    log.warning("shutter_classifier_failed", camera_id=self.camera_id, error=str(e))
+            for z, lp in zip(szones, learned, strict=True):
                 model = self._shutters.get(z.id) or self._shutters.setdefault(z.id, ShutterStateModel(z))
-                sig[z.id] = model.classify(img).as_signal()
+                sig[z.id] = model.classify(img, lp).as_signal()
             fx.signals["shutter_state"] = sig
         return fx
 
@@ -203,6 +213,7 @@ class CameraExtras:
             self._seal(img, tracks, t, fx)
         if self.indexer is not None and ("appearance" in needs or index_appearance):
             self.indexer.observe(img, tracks, t)
+            self.index_enabled = index_appearance
             for rec in self.indexer.finalize(t):
                 if index_appearance:
                     fx.out.append(self._appearance_msg(rec))
@@ -393,7 +404,20 @@ class CameraExtras:
         hits = self.suppressor.drain_hits()
         if hits:
             out.append(self._hits_msg(hits, now))
+        if self.indexer is not None and self.index_enabled:
+            out.extend(self._appearance_msg(r) for r in self.indexer.finalize(now.timestamp(), force=True))
         return out
+
+
+def _shutter_probs(attrs: dict[str, float]) -> dict[str, float] | None:
+    """``attr-shutter-state`` labels are ``shutter_open|shutter_closed|shutter_partial`` (or bare)."""
+    out = {}
+    for k in ("open", "closed", "partial"):
+        v = attrs.get(f"shutter_{k}", attrs.get(k))
+        if v is None:
+            return None
+        out[k] = float(v)
+    return out
 
 
 def _overlap(a: tuple[float, float, float, float], b: tuple[float, float, float, float]) -> bool:

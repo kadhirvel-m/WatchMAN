@@ -1,0 +1,300 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.watchman.in/v1/additions/stream-gateway/health.recorder.json",
+  "title": "RecorderHealth",
+  "description": "Subject wm.health.recorder.<tenant_id> (BL-02). Producer stream-gateway (the shard owning fnv1a(recorder_id) % N); consumers gateway (persist latest per recorder, persist clock.offset_ms to recorders.clock_offset_ms, raise alerts from issues[].rule_id) and notifier. Published after every poll (WM_RECORDER_POLL_SECS). Also served by GET /v1/recorders/{id}/health.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "tenant_id",
+    "site_id",
+    "recorder_id",
+    "vendor",
+    "api",
+    "status",
+    "issues",
+    "at"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "site_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "recorder_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "vendor": {
+      "enum": [
+        "xmeye",
+        "dahua",
+        "hikvision",
+        "uniview",
+        "generic"
+      ]
+    },
+    "api": {
+      "enum": [
+        "hikvision_isapi",
+        "dahua_cgi",
+        "onvif",
+        "none"
+      ]
+    },
+    "status": {
+      "enum": [
+        "ok",
+        "degraded",
+        "error",
+        "auth_stopped",
+        "locked",
+        "unreachable",
+        "unsupported"
+      ]
+    },
+    "model": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "firmware": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "disks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "error",
+              "unformatted",
+              "missing",
+              "maintenance"
+            ]
+          },
+          "raw_status": {
+            "type": "string"
+          },
+          "capacity_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "free_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "storage": {
+      "type": "object",
+      "properties": {
+        "capacity_bytes": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "free_bytes": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "free_ratio": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      }
+    },
+    "clock": {
+      "type": "object",
+      "properties": {
+        "dvr_time": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "offset_ms": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "DVR wall clock minus true UTC, ms (V07)."
+        },
+        "time_mode": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "utc_offset_minutes": {
+          "type": "integer"
+        }
+      }
+    },
+    "channels": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "channel",
+          "camera_id"
+        ],
+        "properties": {
+          "channel": {
+            "type": "integer"
+          },
+          "camera_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "recording": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "last_recording_end": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "coverage_24h_ratio": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          },
+          "gaps_24h": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "start": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "end": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          "stream_state": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "code",
+          "rule_id",
+          "severity",
+          "detail"
+        ],
+        "properties": {
+          "code": {
+            "enum": [
+              "api_auth_failed",
+              "account_locked",
+              "unreachable",
+              "api_error",
+              "unsupported",
+              "hdd_missing",
+              "hdd_error",
+              "hdd_unformatted",
+              "clock_drift",
+              "recording_stopped",
+              "recording_gap"
+            ]
+          },
+          "rule_id": {
+            "type": "string",
+            "pattern": "^platform\\.health\\.[a-z0-9_]+$"
+          },
+          "severity": {
+            "enum": [
+              "info",
+              "low",
+              "medium",
+              "high",
+              "critical"
+            ]
+          },
+          "channel": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "camera_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "detail": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      }
+    },
+    "shard": {
+      "type": "integer"
+    },
+    "polled_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "next_poll_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "trace_id": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": true
+}

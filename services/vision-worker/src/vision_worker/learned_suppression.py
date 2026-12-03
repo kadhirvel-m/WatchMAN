@@ -247,6 +247,8 @@ class SuppressionFeedback(BaseModel):
     actor_id: str | None = None
     time_scoped: bool = False
     note: str | None = Field(default=None, max_length=500)
+    class_hint: str | None = Field(default=None, max_length=32)  # mannequin, poster, reflection...
+    source: str = "cmd"  # cmd (wm.cmd.suppression) | feedback (wm.event.feedback)
 
 
 def build_proposal(
@@ -292,6 +294,68 @@ def build_proposal(
         "time_of_day": tod,
         "time_of_day_local": local.strftime("%H:%M"),
         "suggested_expires_at": iso_ms(now + timedelta(days=ttl_days)),
+        "reason": fb.class_hint,
+        "note": fb.note,
+        "source": fb.source,
         "proposed_by": fb.actor_id,
         "proposed_at": iso_ms(now),
     }
+
+
+def feedback_from_event(
+    payload: dict[str, Any],
+    recent: Any | None = None,
+) -> SuppressionFeedback | None:
+    """Turn a ``wm.event.feedback`` message (ai-brain / notifier, schema
+    ``contracts/additions/schemas/ai-brain/event.feedback.json``) into a proposal request.
+
+    Only ``label = false_alarm`` with ``suppressible = true`` and a camera qualifies; ``recent`` is
+    the worker's remembered event (rule, objects, detection time) when the feedback names one.
+    Returns ``None`` when the feedback cannot (or must not) produce a suppression."""
+    if payload.get("label") != "false_alarm" or payload.get("suppressible") is not True:
+        return None
+    if payload.get("class_hint") == "known_staff":
+        return None  # staff are explained by the roster, never by a region suppression
+    camera_id = payload.get("camera_id")
+    rule_id = payload.get("rule_id") or (recent.rule_id if recent is not None else None)
+    if not camera_id or not rule_id or never_suppress(str(rule_id)):
+        return None
+    objects: list[dict[str, Any]] = []
+    if recent is not None and recent.objects:
+        for cls, (x1, y1, x2, y2) in recent.objects:
+            objects.append({"class": cls, "bbox": (x1, y1, x2 - x1, y2 - y1)})
+    else:
+        for o in payload.get("objects") or []:
+            if isinstance(o, dict) and "class" in o and isinstance(o.get("bbox"), list | tuple):
+                objects.append({"class": o["class"], "bbox": tuple(o["bbox"])[:4]})
+    region = None
+    poly = payload.get("region")
+    if isinstance(poly, list) and len(poly) >= 3:
+        xs = [float(p[0]) for p in poly]
+        ys = [float(p[1]) for p in poly]
+        region = (min(xs), min(ys), max(xs), max(ys))
+    detected_at = recent.detected_at if recent is not None else payload.get("at")
+    try:
+        return SuppressionFeedback.model_validate(
+            {
+                "feedback_id": payload["feedback_id"],
+                "tenant_id": payload["tenant_id"],
+                "site_id": payload.get("site_id"),
+                "camera_id": camera_id,
+                "event_id": payload.get("event_id"),
+                "rule_id": rule_id,
+                "severity": recent.severity if recent is not None else None,
+                "objects": objects,
+                "region": region,
+                "snapshot_key": recent.snapshot_key if recent is not None else None,
+                "detected_at": detected_at,
+                "actor_id": payload.get("user_id"),
+                # light / shadow false alarms recur at the same hour: scope them to it
+                "time_scoped": payload.get("class_hint") == "light_shadow",
+                "note": payload.get("note"),
+                "class_hint": payload.get("class_hint"),
+                "source": "feedback",
+            }
+        )
+    except (KeyError, ValueError):
+        return None

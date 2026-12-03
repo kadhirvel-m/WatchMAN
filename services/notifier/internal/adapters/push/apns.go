@@ -135,7 +135,7 @@ func (a *APNs) post(ctx context.Context, token string, body []byte, collapse str
 	if err != nil {
 		return "", &ports.ProviderError{Provider: "apns", Code: "network", Message: err.Error()}
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 	if resp.StatusCode == http.StatusOK {
 		return resp.Header.Get("apns-id"), nil

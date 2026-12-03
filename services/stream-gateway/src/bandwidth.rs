@@ -143,7 +143,14 @@ pub fn level_for(
             None => (0, "no_budget"),
             Some(r) => {
                 let l = steps.iter().filter(|s| r >= **s).count() as u8;
-                (l, if l == 0 { "within_budget" } else { "budget_auto" })
+                (
+                    l,
+                    if l == 0 {
+                        "within_budget"
+                    } else {
+                        "budget_auto"
+                    },
+                )
             }
         },
     }
@@ -160,9 +167,13 @@ fn local_keys(now: DateTime<Utc>, offset_min: i32) -> (String, String, f64) {
             .and_then(|n| Some((n - chrono::NaiveDate::from_ymd_opt(y, m, 1)?).num_days()))
             .unwrap_or(30)
     };
-    let elapsed = f64::from(local.day0())
-        + f64::from(local.num_seconds_from_midnight_compat()) / 86_400.0;
-    (day, month, (elapsed / days_in_month as f64).clamp(1.0 / 720.0, 1.0))
+    let elapsed =
+        f64::from(local.day0()) + f64::from(local.num_seconds_from_midnight_compat()) / 86_400.0;
+    (
+        day,
+        month,
+        (elapsed / days_in_month as f64).clamp(1.0 / 720.0, 1.0),
+    )
 }
 
 trait SecsFromMidnight {
@@ -307,8 +318,10 @@ impl BandwidthManager {
                     *deltas.entry(*site).or_default() += d;
                 }
             }
-            let live: std::collections::HashSet<Uuid> =
-                sites.values().flat_map(|(_, hs)| hs.iter().map(|h| h.runtime.id)).collect();
+            let live: std::collections::HashSet<Uuid> = sites
+                .values()
+                .flat_map(|(_, hs)| hs.iter().map(|h| h.runtime.id))
+                .collect();
             last.retain(|k, _| live.contains(k));
         }
         if let Ok(mut e) = self.extra.lock() {
@@ -323,7 +336,12 @@ impl BandwidthManager {
         for (site, (tenant, hs)) in &sites {
             let tz = hs
                 .first()
-                .map(|h| tz_offset_minutes(h.config().ext.site_timezone.as_deref(), self.cfg.recorder.default_utc_offset_minutes))
+                .map(|h| {
+                    tz_offset_minutes(
+                        h.config().ext.site_timezone.as_deref(),
+                        self.cfg.recorder.default_utc_offset_minutes,
+                    )
+                })
                 .unwrap_or(self.cfg.recorder.default_utc_offset_minutes);
             let (day, month, month_frac) = local_keys(now, tz);
             let delta = deltas.get(site).copied().unwrap_or(0);
@@ -376,9 +394,8 @@ impl BandwidthManager {
                 ),
                 |b| (b.daily_bytes, b.monthly_bytes, b.mode),
             );
-            let ratio_of = |used: u64, cap: u64| {
-                (cap > 0).then(|| used as f64 / (cap as f64 * share))
-            };
+            let ratio_of =
+                |used: u64, cap: u64| (cap > 0).then(|| used as f64 / (cap as f64 * share));
             let day_ratio = ratio_of(u.day_bytes, daily);
             let month_ratio = ratio_of(u.month_bytes, monthly);
             let ratio = match (day_ratio, month_ratio) {
@@ -386,11 +403,14 @@ impl BandwidthManager {
                 (a, b) => a.or(b),
             };
             let emergency = hs.iter().any(|h| {
-                self.emergency
-                    .is_critical(h.runtime.tenant_id, h.runtime.site_id, h.runtime.id, now)
+                self.emergency.is_critical(
+                    h.runtime.tenant_id,
+                    h.runtime.site_id,
+                    h.runtime.id,
+                    now,
+                )
             });
-            let (level, reason) =
-                level_for(mode, ratio, self.cfg.bandwidth.step_ratios, emergency);
+            let (level, reason) = level_for(mode, ratio, self.cfg.bandwidth.step_ratios, emergency);
             let mut events = Vec::new();
             if level > u.level {
                 events.push("step_down");
@@ -399,18 +419,17 @@ impl BandwidthManager {
             }
             u.level = level;
             let warn_at = self.cfg.bandwidth.step_ratios[0];
-            if month_ratio.is_some_and(|r| r >= warn_at) && u.warned_month.as_deref() != Some(&month)
+            if month_ratio.is_some_and(|r| r >= warn_at)
+                && u.warned_month.as_deref() != Some(&month)
             {
                 u.warned_month = Some(month.clone());
                 events.push("budget_80");
             }
-            if month_ratio.is_some_and(|r| r >= 1.0)
-                && u.exceeded_month.as_deref() != Some(&month)
+            if month_ratio.is_some_and(|r| r >= 1.0) && u.exceeded_month.as_deref() != Some(&month)
             {
                 u.exceeded_month = Some(month.clone());
                 events.push("budget_exceeded");
-            } else if day_ratio.is_some_and(|r| r >= 1.0)
-                && u.exceeded_day.as_deref() != Some(&day)
+            } else if day_ratio.is_some_and(|r| r >= 1.0) && u.exceeded_day.as_deref() != Some(&day)
             {
                 u.exceeded_day = Some(day.clone());
                 events.push("budget_exceeded");
@@ -421,7 +440,11 @@ impl BandwidthManager {
                 }
             }
             for e in &events {
-                self.metrics.ext.bandwidth_events.with_label_values(&[e]).inc();
+                self.metrics
+                    .ext
+                    .bandwidth_events
+                    .with_label_values(&[e])
+                    .inc();
             }
             self.metrics
                 .ext
@@ -610,7 +633,10 @@ mod tests {
         assert_eq!(level_for(BudgetMode::Auto, Some(0.85), steps, false).0, 1);
         assert_eq!(level_for(BudgetMode::Auto, Some(0.95), steps, false).0, 2);
         assert_eq!(level_for(BudgetMode::Auto, Some(1.2), steps, false).0, 3);
-        assert_eq!(level_for(BudgetMode::Auto, Some(1.2), steps, true), (0, "emergency_override"));
+        assert_eq!(
+            level_for(BudgetMode::Auto, Some(1.2), steps, true),
+            (0, "emergency_override")
+        );
         assert_eq!(level_for(BudgetMode::Saver, None, steps, false).0, 1);
         assert_eq!(level_for(BudgetMode::EventOnly, None, steps, false).0, 3);
         assert_eq!(level_for(BudgetMode::Normal, Some(5.0), steps, false).0, 0);

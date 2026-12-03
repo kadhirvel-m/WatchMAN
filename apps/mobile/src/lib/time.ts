@@ -36,3 +36,24 @@ export function formatRelative(iso: string, t: TFunction, now: number = Date.now
   if (h < 24) return t('time.hoursAgo', { count: h });
   return formatIst(iso);
 }
+
+/** "16:05" in IST. */
+export function timeIst(iso: string | null | undefined): string {
+  const p = iso ? toIstParts(iso) : null;
+  return p ? `${pad(p.h)}:${pad(p.mi)}` : '—';
+}
+
+/** "3 Dec" in IST. */
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export function dayIst(iso: string | null | undefined): string {
+  const p = iso ? toIstParts(iso) : null;
+  return p ? `${p.d} ${MONTHS[p.mo - 1]}` : '—';
+}
+
+/** "1:05" / "12:30:04" — durations for timers and clips. */
+export function clock(totalSeconds: number): string {
+  const s = Math.max(0, Math.floor(totalSeconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`;
+}

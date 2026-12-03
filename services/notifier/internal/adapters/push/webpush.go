@@ -148,7 +148,7 @@ func (w *WebPush) SendTarget(ctx context.Context, t ports.PushTarget, title, bod
 		return &ports.ProviderError{Provider: "webpush", Code: code, Message: msg, Permanent: true}
 	}
 	u, err := url.Parse(t.Token)
-	if err != nil || u.Host == "" || (u.Scheme != "https" && !(w.AllowHTTP && u.Scheme == "http")) {
+	if err != nil || u.Host == "" || (u.Scheme != "https" && (!w.AllowHTTP || u.Scheme != "http")) {
 		return "", &ports.ProviderError{Provider: "webpush", Code: "bad_endpoint", Message: "subscription endpoint must be an https URL", Permanent: true, Invalid: true}
 	}
 	uaPub, err1 := b64(t.Keys["p256dh"])
@@ -203,7 +203,7 @@ func (w *WebPush) SendTarget(ctx context.Context, t ports.PushTarget, title, bod
 	if err != nil {
 		return "", &ports.ProviderError{Provider: "webpush", Code: "network", Message: err.Error()}
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	msg, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 	switch {
 	case resp.StatusCode >= 200 && resp.StatusCode < 300:

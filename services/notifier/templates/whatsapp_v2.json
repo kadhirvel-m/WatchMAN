@@ -1,0 +1,299 @@
+{
+  "version": 2,
+  "description": "WhatsApp templates and buttons added for the competitor backlog (BL-03/04/06/07/13/22, digests). Kept separate from catalog.json, which must stay byte-identical to the gateway copy. Every template must be submitted to Meta in both en and ta (language codes en, ta) with the exact body text below; {{n}} are positional body parameters. Spec: contracts/additions/notifier.md §5.",
+  "buttons": {
+    "ack": {
+      "en": "✅ OK seen",
+      "ta": "✅ பார்த்தேன்"
+    },
+    "real_incident": {
+      "en": "🚨 Real issue",
+      "ta": "🚨 உண்மைச் சிக்கல்"
+    },
+    "false_alarm": {
+      "en": "❌ False alarm",
+      "ta": "❌ தவறான எச்சரிக்கை"
+    },
+    "snooze_30m": {
+      "en": "🔕 Snooze 30m",
+      "ta": "🔕 30 நிமி நிறுத்து"
+    },
+    "snooze_2h": {
+      "en": "🔕 Snooze 2h",
+      "ta": "🔕 2 மணி நிறுத்து"
+    },
+    "snooze_today": {
+      "en": "🔕 Snooze today",
+      "ta": "🔕 இன்று நிறுத்து"
+    },
+    "call": {
+      "en": "📞 Call",
+      "ta": "📞 அழை"
+    },
+    "talkdown": {
+      "en": "🔊 Warn (speaker)",
+      "ta": "🔊 எச்சரிக்கை ஒலி"
+    },
+    "more": {
+      "en": "More actions",
+      "ta": "மேலும்"
+    },
+    "duty_ok": {
+      "en": "✅ All OK",
+      "ta": "✅ எல்லாம் சரி"
+    },
+    "closing_ok": {
+      "en": "✅ All done",
+      "ta": "✅ முடிந்தது"
+    },
+    "closing_issue": {
+      "en": "⚠️ Issue",
+      "ta": "⚠️ சிக்கல்"
+    },
+    "arm": {
+      "en": "🛡️ Arm now",
+      "ta": "🛡️ இப்போது ஆர்ம்"
+    },
+    "confirm": {
+      "en": "✅ Yes, do it",
+      "ta": "✅ ஆம், செய்"
+    },
+    "cancel": {
+      "en": "❌ Cancel",
+      "ta": "❌ வேண்டாம்"
+    }
+  },
+  "rows": {
+    "snooze_30m": {
+      "en": "Snooze camera 30 min",
+      "ta": "கேமரா 30 நிமி நிறுத்து"
+    },
+    "snooze_2h": {
+      "en": "Snooze camera 2 hours",
+      "ta": "கேமரா 2 மணி நிறுத்து"
+    },
+    "snooze_today": {
+      "en": "Snooze type for today",
+      "ta": "இன்று இந்த வகை வேண்டாம்"
+    },
+    "call": {
+      "en": "Show contacts / call",
+      "ta": "தொடர்புகள் / அழைப்பு"
+    },
+    "talkdown": {
+      "en": "Warn on speaker",
+      "ta": "ஸ்பீக்கர் எச்சரிக்கை"
+    }
+  },
+  "templates": {
+    "alert_v2": {
+      "name": "wm_alert_v2",
+      "category": "UTILITY",
+      "header": "image",
+      "body_params": [
+        "title",
+        "site",
+        "camera",
+        "time",
+        "body"
+      ],
+      "buttons": [
+        "ack",
+        "real_incident",
+        "false_alarm",
+        "snooze_30m",
+        "snooze_2h",
+        "snooze_today",
+        "call"
+      ],
+      "body": {
+        "en": "🚨 *{{1}}*\nSite: {{2}}\nCamera: {{3}}\nTime: {{4}}\n{{5}}",
+        "ta": "🚨 *{{1}}*\nதளம்: {{2}}\nகேமரா: {{3}}\nநேரம்: {{4}}\n{{5}}"
+      },
+      "footer": {
+        "en": "WatchMAN – reply STOP to opt out",
+        "ta": "WatchMAN – நிறுத்த STOP அனுப்பவும்"
+      }
+    },
+    "alert_text_v2": {
+      "name": "wm_alert_text_v2",
+      "category": "UTILITY",
+      "header": "none",
+      "body_params": [
+        "title",
+        "site",
+        "camera",
+        "time",
+        "body"
+      ],
+      "buttons": [
+        "ack",
+        "real_incident",
+        "false_alarm",
+        "snooze_30m",
+        "snooze_2h",
+        "snooze_today",
+        "call"
+      ],
+      "body": {
+        "en": "🚨 *{{1}}*\nSite: {{2}}\nCamera: {{3}}\nTime: {{4}}\n{{5}}",
+        "ta": "🚨 *{{1}}*\nதளம்: {{2}}\nகேமரா: {{3}}\nநேரம்: {{4}}\n{{5}}"
+      },
+      "footer": {
+        "en": "WatchMAN – reply STOP to opt out",
+        "ta": "WatchMAN – நிறுத்த STOP அனுப்பவும்"
+      }
+    },
+    "alert_video": {
+      "name": "wm_alert_video_v1",
+      "category": "UTILITY",
+      "header": "video",
+      "body_params": [
+        "title",
+        "site",
+        "camera",
+        "time",
+        "body"
+      ],
+      "buttons": [
+        "ack",
+        "real_incident",
+        "false_alarm"
+      ],
+      "body": {
+        "en": "🎥 *{{1}}*\nSite: {{2}}\nCamera: {{3}}\nTime: {{4}}\n{{5}}",
+        "ta": "🎥 *{{1}}*\nதளம்: {{2}}\nகேமரா: {{3}}\nநேரம்: {{4}}\n{{5}}"
+      }
+    },
+    "clip": {
+      "name": "wm_clip_v1",
+      "category": "UTILITY",
+      "header": "video",
+      "body_params": [
+        "title",
+        "site",
+        "time"
+      ],
+      "buttons": [
+        "ack",
+        "real_incident",
+        "false_alarm"
+      ],
+      "body": {
+        "en": "🎥 Video clip for *{{1}}* at {{2}} ({{3}}).",
+        "ta": "🎥 *{{1}}* – {{2}} ({{3}}) காணொளி."
+      }
+    },
+    "clip_link": {
+      "name": "wm_clip_link_v1",
+      "category": "UTILITY",
+      "header": "none",
+      "body_params": [
+        "title",
+        "site",
+        "time",
+        "link"
+      ],
+      "buttons": [],
+      "body": {
+        "en": "🎥 The clip for *{{1}}* at {{2}} ({{3}}) is too large for WhatsApp. Watch it here (link valid 24 h): {{4}}",
+        "ta": "🎥 *{{1}}* – {{2}} ({{3}}) காணொளி WhatsApp-க்கு பெரியது. இங்கே பார்க்கவும் (24 மணி நேரம் செல்லும்): {{4}}"
+      }
+    },
+    "incident_update": {
+      "name": "wm_incident_update_v1",
+      "category": "UTILITY",
+      "header": "none",
+      "body_params": [
+        "count",
+        "site",
+        "summary"
+      ],
+      "buttons": [
+        "ack"
+      ],
+      "body": {
+        "en": "➕ {{1}} more alert(s) in the same incident at {{2}}:\n{{3}}\nOne OK acknowledges all.",
+        "ta": "➕ {{2}}-இல் அதே சம்பவத்தில் மேலும் {{1}} எச்சரிக்கை(கள்):\n{{3}}\nஒரு சரி அனைத்தையும் ஏற்கும்."
+      }
+    },
+    "report": {
+      "name": "wm_report_v1",
+      "category": "UTILITY",
+      "header": "image",
+      "body_params": [
+        "site",
+        "events"
+      ],
+      "buttons": [],
+      "body": {
+        "en": "📊 WatchMAN report for {{1}}: {{2}} events. Reply to see the full summary.",
+        "ta": "📊 {{1}} WatchMAN அறிக்கை: {{2}} நிகழ்வுகள். முழு சுருக்கத்தைப் பார்க்க பதிலளிக்கவும்."
+      }
+    },
+    "duty_check": {
+      "name": "wm_duty_check_v1",
+      "category": "UTILITY",
+      "header": "none",
+      "body_params": [
+        "site",
+        "time"
+      ],
+      "buttons": [
+        "duty_ok"
+      ],
+      "body": {
+        "en": "🌙 Night check – {{1}} ({{2}}). Please walk around and tap All OK.",
+        "ta": "🌙 இரவு சோதனை – {{1}} ({{2}}). சுற்றிப் பார்த்து எல்லாம் சரி என்பதைத் தட்டவும்."
+      }
+    },
+    "duty_missed": {
+      "name": "wm_duty_missed_v1",
+      "category": "UTILITY",
+      "header": "none",
+      "body_params": [
+        "site",
+        "time"
+      ],
+      "buttons": [],
+      "body": {
+        "en": "⚠️ {{1}}: the {{2}} check was not answered. Please call the staff on duty.",
+        "ta": "⚠️ {{1}}: {{2}} சோதனைக்கு பதில் இல்லை. பணியில் உள்ளவரை அழைக்கவும்."
+      }
+    },
+    "closing_checklist": {
+      "name": "wm_closing_check_v1",
+      "category": "UTILITY",
+      "header": "none",
+      "body_params": [
+        "site",
+        "time"
+      ],
+      "buttons": [
+        "closing_ok",
+        "closing_issue",
+        "arm"
+      ],
+      "body": {
+        "en": "🔒 Closing checklist – {{1}} ({{2}}): trays in safe, safe locked, cash cleared, staff out, alarm on. Tap when done.",
+        "ta": "🔒 கடை மூடும் சரிபார்ப்பு – {{1}} ({{2}}): தட்டுகள் பெட்டகத்தில், பெட்டகம் பூட்டு, பணம், ஊழியர்கள் வெளியே, அலாரம். முடிந்ததும் தட்டவும்."
+      }
+    },
+    "confirmation": {
+      "name": "wm_confirm_v1",
+      "category": "UTILITY",
+      "header": "none",
+      "body_params": [
+        "summary"
+      ],
+      "buttons": [
+        "confirm",
+        "cancel"
+      ],
+      "body": {
+        "en": "Please confirm: {{1}}",
+        "ta": "உறுதிப்படுத்தவும்: {{1}}"
+      }
+    }
+  }
+}

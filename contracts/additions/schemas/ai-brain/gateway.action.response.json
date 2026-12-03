@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.watchman.in/v1/additions/ai-brain/gateway.action.response.json",
+  "title": "GatewayActionResponse",
+  "description": "Response of POST /internal/v1/actions. HTTP 200 with status; 403 forbidden, 404 unknown site/camera/alert, 409 conflict (e.g. already armed is a 200 noop instead), 422 invalid params, 501 kind not implemented (ai-brain replies 'use the app').",
+  "type": "object",
+  "required": [
+    "action_id",
+    "status"
+  ],
+  "properties": {
+    "action_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "applied",
+        "noop",
+        "rejected"
+      ]
+    },
+    "result": {
+      "type": "object",
+      "description": "site.status: {armed, armed_mode, snoozes[{label,camera_name,rule_id,until}], muted_until}; contacts.list: {contacts[{name, role, phone_e164}]}; deterrence.trigger: {outputs_triggered, cooldown_until_local}; snooze.create: {snooze_id, until}"
+    },
+    "audit_id": {
+      "type": "string"
+    },
+    "error": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "additionalProperties": true
+}

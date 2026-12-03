@@ -130,6 +130,28 @@ impl InputFactory for TestInputs {
         }
         RtspInputFactory.input(cam, q, cfg)
     }
+
+    /// Recorded playback from the camera's test file (stands in for the DVR).
+    fn playback_input(
+        &self,
+        cam: &CameraConfig,
+        _q: StreamQuality,
+        _from: chrono::DateTime<chrono::Utc>,
+        _to: chrono::DateTime<chrono::Utc>,
+        _clock: &stream_gateway::recorder::DvrClock,
+        _cfg: &Config,
+    ) -> Result<Option<InputSource>, String> {
+        Ok(self
+            .files
+            .lock()
+            .unwrap()
+            .get(&cam.id)
+            .map(|p| InputSource::File {
+                url: SecretUrl::public(p.to_string_lossy().into_owned()),
+                realtime: false,
+                looped: false,
+            }))
+    }
 }
 
 #[derive(Default)]
@@ -354,6 +376,20 @@ impl TestApp {
         self.http
             .get(format!("{}{path}", self.base))
             .bearer_auth(TOKEN)
+    }
+    pub fn put(&self, path: &str) -> reqwest::RequestBuilder {
+        self.http
+            .put(format!("{}{path}", self.base))
+            .bearer_auth(TOKEN)
+    }
+    pub fn delete(&self, path: &str) -> reqwest::RequestBuilder {
+        self.http
+            .delete(format!("{}{path}", self.base))
+            .bearer_auth(TOKEN)
+    }
+    /// Unauthenticated GET (media URLs carry their own token).
+    pub fn raw_get(&self, path: &str) -> reqwest::RequestBuilder {
+        self.http.get(format!("{}{path}", self.base))
     }
     pub fn post(&self, path: &str) -> reqwest::RequestBuilder {
         self.http

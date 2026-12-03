@@ -38,6 +38,34 @@ pub trait InputFactory: Send + Sync {
     fn dials_network(&self) -> bool {
         false
     }
+
+    /// Input for recorded playback of `[from, to)` from the recorder archive.
+    /// `Ok(None)`: the vendor has no known playback URL. The default builds
+    /// the vendor RTSP playback URL (`recorder::playback_url`).
+    fn playback_input(
+        &self,
+        cam: &CameraConfig,
+        q: StreamQuality,
+        from: chrono::DateTime<chrono::Utc>,
+        to: chrono::DateTime<chrono::Utc>,
+        clock: &crate::recorder::DvrClock,
+        cfg: &Config,
+    ) -> Result<Option<InputSource>, String> {
+        Ok(crate::recorder::playback_url(
+            cam,
+            q,
+            from,
+            to,
+            clock,
+            cfg.playback.xmeye_playback,
+            cfg.playback.hikvision_times_are_local,
+        )
+        .map(|url| InputSource::Rtsp {
+            url,
+            transport: cam.transport,
+            timeout: cfg.rtsp_timeout,
+        }))
+    }
 }
 
 pub struct RtspInputFactory;
@@ -312,10 +340,8 @@ impl Supervisor {
                 }
                 AttemptOutcome::Polled => {
                     self.apply(Event::StreamUp).await;
-                    self.apply(Event::Degraded(
-                        "bandwidth_budget: snapshot polling".into(),
-                    ))
-                    .await;
+                    self.apply(Event::Degraded("bandwidth_budget: snapshot polling".into()))
+                        .await;
                     wait = Some(self.ctx.cfg.bandwidth.snapshot_interval);
                 }
                 AttemptOutcome::Failed {
@@ -624,7 +650,13 @@ impl Supervisor {
             }),
             stats_period: Duration::from_secs(2),
         };
-        let mut task = spawn_pipeline(&app, spec, self.rt.clone(), StreamQuality::Sub, token.clone());
+        let mut task = spawn_pipeline(
+            &app,
+            spec,
+            self.rt.clone(),
+            StreamQuality::Sub,
+            token.clone(),
+        );
         let mut done = false;
         let deadline = Instant::now() + app.rtsp_timeout + Duration::from_secs(10);
         let got_frame = |rt: &CameraRuntime| rt.frames.latest().map(|f| f.seq) != before;

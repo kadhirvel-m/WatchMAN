@@ -126,6 +126,41 @@ models:
     output_format: multilabel
     classes: [phone_in_hand, none]
     status: stable
+  # ---- competitor backlog additions (contracts/additions/vision-worker.md §7). Optional: when the
+  # artifact is missing or unverified the worker disables the capability and falls back to the
+  # CPU path named in each entry's notes, so CPU-only tests and small sites keep working.
+  - name: attr-smoking
+    task: classification
+    family: mobilenetv3-small-multilabel
+    version: 1.0.0
+    licence: Apache-2.0
+    weights_licence: Proprietary-WatchMAN
+    source: in-house (ml/training/configs/attr_smoking.yaml; person crops, upper body)
+    file: attr-smoking/1.0.0/model.onnx
+    sha256: TBD
+    input_size: [224, 224]
+    input_format: rgb_imagenet
+    output_format: multilabel
+    classes: [smoking, none]
+    status: stable
+    notes: BL-27 smoking/vaping in no-smoking zones. Fallback without it - cigarette detections plus
+      hand-to-mouth gestures from pose-rtmpose (logistics.safety.smoking evidence=gesture).
+  - name: attr-shutter-state
+    task: classification
+    family: mobilenetv3-small-multilabel
+    version: 1.0.0
+    licence: Apache-2.0
+    weights_licence: Proprietary-WatchMAN
+    source: in-house (ml/training/configs/attr_shutter_state.yaml; shutter / dock-door ROI crops, day + IR)
+    file: attr-shutter-state/1.0.0/model.onnx
+    sha256: TBD
+    input_size: [224, 224]
+    input_format: rgb_imagenet
+    output_format: multilabel
+    classes: [shutter_open, shutter_closed, shutter_partial]
+    status: stable
+    notes: BL-07 / BL-30 learned override. Fallback - CPU slat-band heuristic plus learned closed
+      reference (vision_worker.scene.ShutterStateModel).
 
   # ---------------------------------------------------------------- OCR / pose / faces
   - name: plate-ocr
@@ -158,6 +193,41 @@ models:
     classes: [nose, left_eye, right_eye, left_ear, right_ear, left_shoulder, right_shoulder, left_elbow,
       right_elbow, left_wrist, right_wrist, left_hip, right_hip, left_knee, right_knee, left_ankle, right_ankle]
     status: stable
+  - name: seal-ocr
+    task: ocr
+    family: paddleocr-ppocrv4-rec
+    version: 1.0.0
+    licence: Apache-2.0
+    weights_licence: Apache-2.0
+    source: https://github.com/PaddlePaddle/PaddleOCR (PP-OCRv4 en rec, fine-tuned on container / truck seal tags)
+    file: seal-ocr/1.0.0/model.onnx
+    sha256: TBD
+    input_size: [48, 320]
+    input_format: paddle_rec
+    output_format: ctc
+    classes: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P,
+      Q, R, S, T, U, V, W, X, Y, Z]
+    status: stable
+    notes: BL-23 seal number read at the gate. Fallback - no seal text; the gate photo set still carries
+      the seal close-up crops for manual check (logistics.gate.photo_set).
+  - name: reid-appearance
+    task: embedding
+    family: osnet-x0_25-reid
+    version: 1.0.0
+    licence: MIT
+    weights_licence: Proprietary-WatchMAN
+    source: in-house training of the OSNet architecture (https://github.com/KaiyangZhou/deep-person-reid, MIT) on
+      licensed WatchMAN body / vehicle crops; head region removed before training and inference
+    file: reid-appearance/1.0.0/model.onnx
+    sha256: TBD
+    input_size: [256, 128]
+    input_format: rgb_imagenet
+    output_format: embedding
+    status: stable
+    notes: BL-12 re-entry counting and BL-15 opt-in appearance search. 256-d unit vectors of body / vehicle
+      crops with the head stripped - never face identity. Fallback - hsv-parts-v1 CPU descriptor
+      (vision_worker.appearance.HistogramEmbedder). Public re-id weights trained on Market-1501 / MSMT17
+      are research-only and must not be used.
   - name: face-yunet
     task: face_detection
     family: yunet

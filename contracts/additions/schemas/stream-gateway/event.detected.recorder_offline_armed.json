@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.watchman.in/v1/additions/stream-gateway/event.detected.recorder_offline_armed.json",
+  "title": "EventDetected (recorder_offline_armed)",
+  "description": "Specialisation of contracts/schemas/event.detected.json published by stream-gateway on wm.event.detected.<tenant_id> when an armed camera's video stops for WM_ESCROW_OFFLINE_ALARM_SECS (BL-01). One event per recorder outage (grouped by recorder_id; re-armed when all its cameras recover). msg_id recorder-offline-armed-<event_id>.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "event_id",
+    "tenant_id",
+    "site_id",
+    "camera_id",
+    "rule_id",
+    "pack",
+    "severity",
+    "started_at",
+    "detected_at",
+    "confidence"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "event_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "site_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "camera_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "rule_id": {
+      "const": "platform.health.recorder_offline_armed"
+    },
+    "pack": {
+      "const": "platform.health"
+    },
+    "severity": {
+      "const": "critical"
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "ended_at": {
+      "type": "null"
+    },
+    "detected_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "confidence": {
+      "const": 1.0
+    },
+    "verification": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "const": "skipped"
+        },
+        "provider": {
+          "const": "stream-gateway"
+        }
+      }
+    },
+    "attributes": {
+      "type": "object",
+      "required": [
+        "cameras_affected",
+        "arm_source",
+        "escrow_keys"
+      ],
+      "properties": {
+        "recorder_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "group_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "cameras_affected": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "arm_source": {
+          "enum": [
+            "emergency",
+            "override",
+            "schedule"
+          ]
+        },
+        "camera_state": {
+          "type": "string"
+        },
+        "last_frame_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "escrow_bucket": {
+          "type": "string"
+        },
+        "escrow_keys": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "snapshot_bucket": {
+          "type": "string"
+        },
+        "budget_level": {
+          "type": "integer"
+        }
+      }
+    },
+    "snapshot_key": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Last good frame in bucket `snapshots`: <tenant>/<site>/<camera>/<yyyy>/<mm>/<dd>/<event_id>.jpg"
+    },
+    "clip_request_id": {
+      "type": "null"
+    },
+    "trace_id": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": true
+}

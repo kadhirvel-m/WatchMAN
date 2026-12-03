@@ -1,14 +1,19 @@
-import { Redirect, type Href } from 'expo-router';
+import { Redirect } from 'expo-router';
 
 import { useAuth } from '@/auth/AuthProvider';
-import { Loading } from '@/components/ui';
+import { useSettings } from '@/settings/store';
+import { BootScreen } from '@/screens/auth/BootScreen';
 
-/** Entry: routes by auth status and role-derived mode. */
+/** Entry: routes to the right place for the current auth state and mode. */
 export default function Index() {
   const { status, selection } = useAuth();
-  if (status === 'loading') return <Loading />;
-  if (status === 'signedOut') return <Redirect href="/login" />;
+  const onboarded = useSettings((s) => s.onboarded);
+  if (status === 'loading') return <BootScreen />;
+  if (status === 'signedOut') return <Redirect href="/sign-in" />;
+  if (status === 'mfa') return <Redirect href="/mfa" />;
   if (status === 'locked') return <Redirect href="/lock" />;
-  if (!selection || selection.kind === 'unsupported') return <Redirect href="/unsupported" />;
-  return <Redirect href={(selection.mode === 'technician' ? '/jobs' : '/alerts') as Href} />;
+  if (selection?.kind === 'unsupported') return <Redirect href="/unsupported" />;
+  if (selection?.kind === 'mode' && selection.mode === 'technician') return <Redirect href="/jobs" />;
+  if (!onboarded) return <Redirect href="/onboarding" />;
+  return <Redirect href="/home" />;
 }

@@ -119,3 +119,37 @@ func TestR1_KVBucketsNotCreatedWithoutAutoCreate(t *testing.T) {
 		t.Fatalf("bind to provisioned buckets: %v", err)
 	}
 }
+
+// TestJSONStateCompareAndSet: incident documents use revision CAS so two
+// replicas grouping alerts concurrently cannot overwrite each other (BL-06).
+func TestJSONStateCompareAndSet(t *testing.T) {
+	ctx := context.Background()
+	j, stop := js(t, t.TempDir())
+	defer stop()
+	s, err := kv.Open(ctx, j, time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var v map[string]int
+	if _, ok, err := s.GetJSON(ctx, "inc.open.t.s", &v); err != nil || ok {
+		t.Fatalf("absent doc: ok=%v err=%v", ok, err)
+	}
+	rev, err := s.PutJSON(ctx, "inc.open.t.s", map[string]int{"n": 1}, 0)
+	if err != nil || rev == 0 {
+		t.Fatal("create", err)
+	}
+	if _, err := s.PutJSON(ctx, "inc.open.t.s", map[string]int{"n": 9}, 0); err != ports.ErrConflict {
+		t.Fatal("second create must conflict", err)
+	}
+	rev2, err := s.PutJSON(ctx, "inc.open.t.s", map[string]int{"n": 2}, rev)
+	if err != nil {
+		t.Fatal("update", err)
+	}
+	if _, err := s.PutJSON(ctx, "inc.open.t.s", map[string]int{"n": 3}, rev); err != ports.ErrConflict {
+		t.Fatal("stale update must conflict", err)
+	}
+	got, ok, err := s.GetJSON(ctx, "inc.open.t.s", &v)
+	if err != nil || !ok || got != rev2 || v["n"] != 2 {
+		t.Fatalf("got rev=%d v=%v ok=%v err=%v", got, v, ok, err)
+	}
+}

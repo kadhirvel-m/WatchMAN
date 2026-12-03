@@ -238,7 +238,10 @@ impl RecorderHttp {
             }
             None => format!("{}:{}", self.host, self.port),
         };
-        Ok((format!("http://{authority}"), format!("{}:{}", self.host, self.port)))
+        Ok((
+            format!("http://{authority}"),
+            format!("{}:{}", self.host, self.port),
+        ))
     }
 
     async fn send_once(
@@ -347,14 +350,20 @@ impl RecorderHttp {
                 return Err(RecError::Auth);
             }
             let Some((basic, ch, stale)) = www.as_deref().and_then(parse_challenge) else {
-                return Err(if carried { RecError::Auth } else { RecError::Unsupported });
+                return Err(if carried {
+                    RecError::Auth
+                } else {
+                    RecError::Unsupported
+                });
             };
             if carried && fresh {
                 if !stale {
                     return Err(RecError::Auth);
                 }
                 if retried_stale {
-                    return Err(RecError::Unreachable("digest nonce keeps going stale".into()));
+                    return Err(RecError::Unreachable(
+                        "digest nonce keeps going stale".into(),
+                    ));
                 }
                 retried_stale = true;
             }
@@ -392,7 +401,10 @@ mod tests {
         assert!(c.qop_auth && !c.sha256);
         assert_eq!(c.opaque.as_deref(), Some("xyz"));
         assert!(parse_challenge("Basic realm=\"dvr\"").unwrap().0);
-        assert!(parse_challenge("Digest stale=true").is_none(), "no realm/nonce");
+        assert!(
+            parse_challenge("Digest stale=true").is_none(),
+            "no realm/nonce"
+        );
         assert!(parse_challenge("Bearer x").is_none());
         let (_, _, stale) = parse_challenge(r#"Digest realm="r", nonce="n", stale=TRUE"#).unwrap();
         assert!(stale);
@@ -417,7 +429,10 @@ mod tests {
             "/dir/index.html",
             "0a4f113b",
         );
-        assert!(h.contains("response=\"6629fae49393a05397450978507c4ef1\""), "{h}");
+        assert!(
+            h.contains("response=\"6629fae49393a05397450978507c4ef1\""),
+            "{h}"
+        );
         assert!(h.contains("nc=00000001"));
         let h2 = digest_header(&mut c, "Mufasa", "Circle Of Life", "GET", "/", "x");
         assert!(h2.contains("nc=00000002"));

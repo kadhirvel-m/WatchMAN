@@ -16,7 +16,8 @@ import structlog
 
 from vision_worker import metrics as m
 from vision_worker.bus import Bus, BusUnavailable, NatsBus
-from vision_worker.camera_worker import CameraWorker, WorkerDeps
+from vision_worker.camera_extras import ExtrasConfig
+from vision_worker.camera_worker import CameraWorker, WorkerDeps, decode_jpeg
 from vision_worker.config import ConfigSourceKind, InferenceBackend, MembershipMode, Settings
 from vision_worker.config_store import (
     CameraConfig,
@@ -30,10 +31,18 @@ from vision_worker.emergency import EmergencyState
 from vision_worker.face_crypto import parse_keyring
 from vision_worker.health import HealthServer
 from vision_worker.intake.mjpeg import JpegFrame, MjpegSource
+from vision_worker.learned_suppression import (
+    SuppressionEntry,
+    SuppressionFeedback,
+    build_proposal,
+    feedback_from_event,
+)
 from vision_worker.model_hub import FakeModels, ModelHub
 from vision_worker.models.faces import StaffGallery
 from vision_worker.models.registry import ModelRegistry
 from vision_worker.publisher import EventPublisher, SchemaValidator, SnapshotStore
+from vision_worker.rule_test import QUEUE_GROUP, REQUEST_SUBJECT, RuleTestRequest, RuleTestRunner
+from vision_worker.rules.custom import VlmBudget
 from vision_worker.scheduler import BatchScheduler, SchedulerUnhealthy
 from vision_worker.sharding import Membership, shard_key, stream_gateway_url
 from vision_worker.spool import DiskSpool
@@ -147,6 +156,22 @@ class Service:
             verify_max_frames=settings.verify_max_frames,
             tamper_interval_s=settings.tamper_check_interval_s,
             frame_ring_size=settings.frame_ring_size,
+            pose_interval_s=settings.pose_interval_s,
+            extras=ExtrasConfig(
+                quality_interval_s=settings.quality_interval_s,
+                quality_enabled=settings.quality_enabled,
+                hits_flush_s=settings.suppression_hits_flush_s,
+                state_dir=settings.state_dir,
+            ),
+            vlm_budget=VlmBudget(settings.custom_rule_vlm_cap_paise, settings.custom_rule_vlm_est_paise),
+        )
+        self.snapshots = snapshots
+        self.rule_tests = RuleTestRunner(
+            self._rule_test_worker,
+            self._fetch_object if snapshots is not None else None,
+            max_inline_frames=settings.rule_test_max_inline_frames,
+            max_clip_bytes=settings.rule_test_max_clip_bytes,
+            timeout_s=settings.rule_test_timeout_s,
         )
 
     # ------------------------------------------------------------------ factories
@@ -216,6 +241,12 @@ class Service:
         # R1: per-replica fan-out through ephemeral ordered consumers on WM_CTRL.
         await self.bus.subscribe("wm.cmd.config.changed.*", self._on_config_changed, stream="WM_CTRL")
         await self.bus.subscribe("wm.cmd.emergency.*", self._on_emergency, stream="WM_CTRL")
+        if self.s.learned_suppression_enabled:
+            # BL-05: every replica sees these; only the one owning the camera acts on them.
+            await self.bus.subscribe("wm.cmd.suppression.*", self._on_suppression, stream="WM_CTRL")
+            await self.bus.subscribe("wm.event.feedback.*", self._on_feedback, stream="WM_EVENTS")
+        if self.s.rule_test_enabled:
+            await self.bus.subscribe(REQUEST_SUBJECT, self._on_rule_test, queue=QUEUE_GROUP)
         if self.membership.dynamic:
             await self.bus.subscribe("wm.health.service.vision-worker", self._on_heartbeat)
         self.scheduler.start()
@@ -246,6 +277,7 @@ class Service:
             t.cancel()
         await asyncio.gather(*self._bg, *self.tasks.values(), return_exceptions=True)
         deadline = self.s.shutdown_grace_s
+        await asyncio.gather(*(w.flush() for w in self.workers.values()), return_exceptions=True)
         await asyncio.gather(*(w.drain(deadline) for w in self.workers.values()), return_exceptions=True)
         await self.scheduler.stop()
         await self.publisher.stop()
@@ -364,6 +396,8 @@ class Service:
                 await t
         w = self.workers.pop(cam_id, None)
         if w:
+            with contextlib.suppress(Exception):
+                await w.flush()
             await w.drain(5.0)
         self.scheduler.unregister(cam_id)
         log.info("camera_released", camera_id=cam_id)
@@ -496,3 +530,170 @@ class Service:
                 continue
             self.gallery.set(tid, templates)
             log.info("staff_templates_loaded", tenant_id=tid, count=len(templates))
+
+    # ------------------------------------------------------------------ learned suppression (BL-05)
+    def _owned_worker(self, tenant_id: str, camera_id: Any) -> CameraWorker | None:
+        w = self.workers.get(str(camera_id)) if camera_id else None
+        if w is None or w.tenant.tenant_id != tenant_id:
+            return None  # another replica owns it (or a cross-tenant message): ignore
+        return w
+
+    async def _on_suppression(self, subject: str, data: bytes, headers: dict[str, str]) -> None:
+        tenant_id = subject.rsplit(".", 1)[-1]
+        try:
+            payload = json.loads(data)
+        except ValueError:
+            log.warning("suppression_cmd_bad_payload")
+            return
+        if not isinstance(payload, dict) or str(payload.get("tenant_id", tenant_id)) != tenant_id:
+            log.warning("suppression_cmd_tenant_mismatch", subject_tenant=tenant_id)
+            return
+        action = payload.get("action")
+        try:
+            if action == "propose":
+                fb = SuppressionFeedback.model_validate({**payload, "tenant_id": tenant_id})
+                w = self._owned_worker(tenant_id, fb.camera_id)
+                if w is not None:
+                    await self._propose(w, fb)
+            elif action == "upsert":
+                entry = SuppressionEntry.model_validate({**payload["suppression"], "tenant_id": tenant_id})
+                w = self._owned_worker(tenant_id, entry.camera_id)
+                if w is not None:
+                    w.extras.suppressor.upsert(entry)
+                    log.info("suppression_upserted", suppression_id=entry.id, camera_id=entry.camera_id)
+            elif action == "revoke":
+                w = self._owned_worker(tenant_id, payload.get("camera_id"))
+                if w is not None and w.extras.suppressor.revoke(str(payload["suppression_id"])):
+                    log.info("suppression_revoked", suppression_id=payload["suppression_id"])
+            else:
+                log.warning("suppression_cmd_unknown_action", action=action)
+        except (KeyError, ValueError) as e:
+            log.warning("suppression_cmd_invalid", action=action, error=str(e)[:500])
+
+    async def _on_feedback(self, subject: str, data: bytes, headers: dict[str, str]) -> None:
+        tenant_id = subject.rsplit(".", 1)[-1]
+        try:
+            payload = json.loads(data)
+        except ValueError:
+            return
+        if not isinstance(payload, dict) or str(payload.get("tenant_id", "")) != tenant_id:
+            return
+        w = self._owned_worker(tenant_id, payload.get("camera_id"))
+        if w is None:
+            return
+        recent = w.recent_events.get(str(payload.get("event_id"))) if payload.get("event_id") else None
+        fb = feedback_from_event(payload, recent)
+        if fb is not None:
+            await self._propose(w, fb)
+
+    async def _propose(self, w: CameraWorker, fb: SuppressionFeedback) -> None:
+        exemplars: list[Any] = []
+        recent = w.recent_events.get(fb.event_id) if fb.event_id else None
+        if recent is not None and recent.exemplars:
+            exemplars = recent.exemplars
+        elif fb.snapshot_key and fb.objects and self.snapshots is not None:
+            try:
+                jpeg = await self.snapshots.download(fb.snapshot_key, max_bytes=self.s.max_frame_bytes)
+                exemplars = await asyncio.to_thread(_embed_snapshot, w, jpeg, fb)
+            except Exception as e:  # region + class proposal still useful without exemplars
+                log.warning("suppression_snapshot_unavailable", error=str(e)[:300])
+        proposal = build_proposal(fb, exemplars, w.ctx.timezone, datetime.now(UTC))
+        if proposal is None:
+            m.SUPPRESSION_PROPOSALS.labels(result="refused").inc()
+            log.info("suppression_not_proposed", rule_id=fb.rule_id, feedback_id=fb.feedback_id)
+            return
+        m.SUPPRESSION_PROPOSALS.labels(result="exemplar" if exemplars else "region_only").inc()
+        await self.publisher.send(
+            f"wm.event.suppression_proposed.{fb.tenant_id}",
+            proposal,
+            f"sp:{fb.feedback_id}",
+            False,
+            None,
+        )
+
+    # ------------------------------------------------------------------ rule test-on-clip (BL-11)
+    def _rule_test_worker(self, cam: CameraConfig, tenant: TenantConfig, key: str) -> CameraWorker:
+        w = CameraWorker(cam, tenant, self.deps)
+        w.sched_key = key
+        return w
+
+    async def _fetch_object(self, bucket: str, key: str) -> bytes:
+        assert self.snapshots is not None
+        return await self.snapshots.download(key, bucket=bucket, max_bytes=self.s.rule_test_max_clip_bytes)
+
+    async def _on_rule_test(self, subject: str, data: bytes, headers: dict[str, str]) -> None:
+        tenant_id = subject.rsplit(".", 1)[-1]
+        try:
+            raw = json.loads(data)
+        except ValueError:
+            log.warning("rule_test_bad_json")
+            return
+        try:
+            req = RuleTestRequest.model_validate(raw)
+        except ValueError as e:
+            log.warning("rule_test_bad_request", error=str(e)[:500])
+            job = raw.get("job_id") if isinstance(raw, dict) else None
+            if isinstance(job, str) and isinstance(raw, dict) and raw.get("tenant_id") == tenant_id:
+                await self._rule_test_reject(tenant_id, job, raw, f"invalid request: {str(e)[:300]}")
+            return
+        if req.tenant_id != tenant_id:
+            log.warning("rule_test_tenant_mismatch", subject_tenant=tenant_id)
+            return
+        tenant = self.tenants.get(tenant_id)
+        if tenant is None:
+            await self._rule_test_reject(tenant_id, req.job_id, raw, "tenant not served")
+            return
+        self._bg.append(asyncio.create_task(self._run_rule_test(req, tenant), name=f"rule-test-{req.job_id}"))
+        self._bg = [t for t in self._bg if not t.done()]
+
+    async def _run_rule_test(self, req: RuleTestRequest, tenant: TenantConfig) -> None:
+        try:
+            result = await self.rule_tests.run(req, tenant)
+        except Exception as e:
+            log.exception("rule_test_crashed", job_id=req.job_id)
+            result = _rule_test_error(req.tenant_id, req.job_id, req.camera_id, req.rule.rule_id, str(e))
+        await self.publisher.send(
+            f"wm.event.rule_test.result.{req.tenant_id}", result, f"rt:{req.job_id}", False, None
+        )
+        log.info("rule_test_done", job_id=req.job_id, status=result["status"], fires=result.get("summary"))
+
+    async def _rule_test_reject(self, tenant_id: str, job_id: str, raw: Any, why: str) -> None:
+        cam = raw.get("camera_id") if isinstance(raw, dict) else None
+        rule = (
+            raw.get("rule", {}).get("rule_id")
+            if isinstance(raw, dict) and isinstance(raw.get("rule"), dict)
+            else None
+        )
+        result = _rule_test_error(tenant_id, job_id, cam, rule, why, status="rejected")
+        with contextlib.suppress(Exception):
+            await self.publisher.send(
+                f"wm.event.rule_test.result.{tenant_id}", result, f"rt:{job_id}", False, None
+            )
+
+
+def _rule_test_error(
+    tenant_id: str, job_id: str, camera_id: Any, rule_id: Any, error: str, status: str = "error"
+) -> dict[str, Any]:
+    now = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    return {
+        "schema_version": 1,
+        "job_id": job_id,
+        "tenant_id": tenant_id,
+        "camera_id": camera_id if isinstance(camera_id, str) else None,
+        "rule_id": rule_id if isinstance(rule_id, str) else None,
+        "status": status,
+        "error": error[:500],
+        "started_at": now,
+        "finished_at": now,
+        "processing_s": 0.0,
+    }
+
+
+def _embed_snapshot(w: CameraWorker, jpeg: bytes, fb: SuppressionFeedback) -> list[Any]:
+    img = decode_jpeg(jpeg)
+    if img is None:
+        return []
+    if w.extras.masker.active:
+        img = w.extras.masker.apply(img)
+    objs = [(o.cls, (o.bbox[0], o.bbox[1], o.bbox[0] + o.bbox[2], o.bbox[1] + o.bbox[3])) for o in fb.objects]
+    return w.extras.embed_crops(img, objs)

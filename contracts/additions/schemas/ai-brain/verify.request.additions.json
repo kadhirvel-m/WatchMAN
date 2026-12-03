@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.watchman.in/v1/additions/ai-brain/verify.request.additions.json",
+  "title": "VerifyRequestAdditions",
+  "description": "Optional fields added to POST /v1/verify for BL-11 prompt rules. rule_source=prompt requires vlm_question (screened for injection); the call counts against WM_PROMPT_RULE_VLM_DAILY_CAP_PAISE (table prompt_rule_vlm_spend); over the cap the response is status=unverified reason 'prompt-rule daily VLM cap reached' without a VLM call.",
+  "type": "object",
+  "properties": {
+    "rule_source": {
+      "enum": [
+        "catalog",
+        "prompt"
+      ]
+    },
+    "vlm_question": {
+      "type": "string",
+      "minLength": 5,
+      "maxLength": 300
+    }
+  },
+  "additionalProperties": true
+}

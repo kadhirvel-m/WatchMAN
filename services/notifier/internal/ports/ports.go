@@ -46,6 +46,18 @@ type Job struct {
 	Digest     []DigestItem            `json:"digest,omitempty"`
 	LastError  string                  `json:"last_error,omitempty"`
 	IsFallback bool                    `json:"is_fallback,omitempty"`
+	// IncidentID groups alerts of one site/time window into one WhatsApp
+	// thread (BL-06); Clip is the clip to deliver for KindClip (BL-03).
+	IncidentID string   `json:"incident_id,omitempty"`
+	Clip       *ClipRef `json:"clip,omitempty"`
+}
+
+// ClipRef points at a stored clip (wm.cmd.clip.ready).
+type ClipRef struct {
+	Bucket    string  `json:"bucket"`
+	Key       string  `json:"key"`
+	DurationS float64 `json:"duration_s,omitempty"`
+	SHA256    string  `json:"sha256,omitempty"`
 }
 
 // JobStore persists jobs (JetStream KV in production).
@@ -192,4 +204,83 @@ func AsProviderError(err error) (*ProviderError, bool) {
 	var pe *ProviderError
 	ok := errors.As(err, &pe)
 	return pe, ok
+}
+
+// ---------------------------------------------------------------------------
+// Backlog additions (contracts/additions/notifier.md). Optional capabilities
+// are separate interfaces so existing adapters and fakes keep compiling; the
+// engine type-asserts and degrades gracefully when one is missing.
+
+// Job kinds added for the backlog features.
+const (
+	KindIncidentUpdate = "incident_update" // BL-06 threaded update for grouped alerts
+	KindClip           = "clip"            // BL-03 clip delivery after wm.cmd.clip.ready
+	KindDeterrence     = "deterrence"      // BL-13 automatic talk-down / siren after verification
+)
+
+// ListRow is one row of an interactive list message.
+type ListRow struct {
+	ID          string
+	Title       string // <= 24 chars
+	Description string // <= 72 chars
+}
+
+// InteractiveMessage is a session (24 h window) interactive message: reply
+// buttons (<= 3) or a list (<= 10 rows), optionally with a media/text header
+// and a reply-to context (WhatsApp "context.message_id").
+type InteractiveMessage struct {
+	To            string
+	HeaderType    string // image | video | text | "" (none)
+	HeaderMediaID string
+	HeaderText    string
+	Body          string
+	Footer        string
+	Buttons       []Button
+	ListButton    string // list opener label (list messages only)
+	ListRows      []ListRow
+	ReplyTo       string // WhatsApp message id to thread under ("" = none)
+}
+
+// WhatsAppRich adds interactive lists, media headers and reply context.
+type WhatsAppRich interface {
+	SendInteractive(ctx context.Context, m InteractiveMessage) (string, error)
+	SendTextReply(ctx context.Context, to, text, replyTo string) (string, error)
+	SendMediaReply(ctx context.Context, to, kind, mediaID, caption, replyTo string) (string, error)
+	SendTemplateReply(ctx context.Context, m TemplateMessage, replyTo string) (string, error)
+}
+
+// JSONState stores small JSON documents with optimistic concurrency (incident
+// grouping, alert metadata for clips/feedback). Revision 0 means "absent".
+type JSONState interface {
+	GetJSON(ctx context.Context, key string, v any) (rev uint64, ok bool, err error)
+	// PutJSON writes v when the stored revision equals rev (0 = create only).
+	// It returns ErrConflict when another writer won.
+	PutJSON(ctx context.Context, key string, v any, rev uint64) (uint64, error)
+}
+
+// ErrConflict is returned by JSONState.PutJSON on a lost compare-and-set.
+var ErrConflict = errors.New("state: revision conflict")
+
+// Transcoder makes a clip WhatsApp-compatible (H.264/AAC mp4 under maxBytes).
+type Transcoder interface {
+	Transcode(ctx context.Context, data []byte, mime string, maxBytes int64) ([]byte, string, error)
+}
+
+// DeterrenceRequest asks the gateway to play a talk-down clip / pulse a DVR
+// alarm output or IP speaker for an alert (BL-13).
+type DeterrenceRequest struct {
+	ActionID   string
+	TenantID   string
+	SiteID     string
+	CameraID   string
+	AlertID    string
+	OutputIDs  []string
+	MessageKey string
+	Trigger    string // auto_verified | one_tap
+	Reason     string
+}
+
+// Commands calls gateway control actions (POST /internal/v1/actions).
+type Commands interface {
+	TriggerDeterrence(ctx context.Context, r DeterrenceRequest) (status string, err error)
 }

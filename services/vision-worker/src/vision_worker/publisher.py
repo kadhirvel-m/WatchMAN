@@ -212,6 +212,24 @@ class SnapshotStore:
         d = ts.astimezone(UTC)
         return f"{tenant_id}/{site_id}/{camera_id}/{d:%Y/%m/%d}/{event_id}.jpg"
 
+    async def download(
+        self, key: str, bucket: str | None = None, max_bytes: int = 256 * 1024 * 1024
+    ) -> bytes:
+        """Read an object (suppression exemplar snapshot, rule-test clip). Service-role only."""
+        if ".." in key or key.startswith("/"):
+            raise ValueError("invalid storage key")
+        url = f"{self._base}/storage/v1/object/{bucket or self.bucket}/{key}"
+        async with self._client.stream(
+            "GET", url, headers={"Authorization": f"Bearer {self._key}", "apikey": self._key}
+        ) as r:
+            r.raise_for_status()
+            buf = bytearray()
+            async for chunk in r.aiter_bytes():
+                buf += chunk
+                if len(buf) > max_bytes:
+                    raise ValueError("object too large")
+        return bytes(buf)
+
     async def upload(self, key: str, jpeg: bytes) -> None:
         url = f"{self._base}/storage/v1/object/{self.bucket}/{key}"
         r = await self._client.post(

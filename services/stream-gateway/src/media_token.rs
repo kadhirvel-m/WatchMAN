@@ -58,6 +58,9 @@ pub enum TokenError {
     Expired,
     #[error("token does not match the requested resource")]
     Mismatch,
+    /// Valid token, but its session was closed / reaped / expired.
+    #[error("session closed")]
+    Revoked,
 }
 
 pub fn mint(key: &str, claims: &Claims) -> String {
@@ -142,10 +145,7 @@ mod tests {
         let c = claims(1000);
         let tok = mint(&key, &c);
         assert_eq!(verify(&key, &tok, 1000), Err(TokenError::Expired));
-        assert_eq!(
-            verify("other-key", &tok, 10),
-            Err(TokenError::BadSignature)
-        );
+        assert_eq!(verify("other-key", &tok, 10), Err(TokenError::BadSignature));
         // swap the claims for another camera, keep the signature
         let mut forged = c.clone();
         forged.c = Uuid::new_v4();

@@ -33,8 +33,13 @@ class Bus(Protocol):
         """Durable publish (JetStream ack). Raises :class:`BusUnavailable` on failure."""
         ...
 
-    async def subscribe(self, subject: str, handler: Handler, stream: str | None = None) -> None:
-        """Fan-out subscription (every worker replica receives every message); ``stream`` selects an
+    async def subscribe(
+        self, subject: str, handler: Handler, stream: str | None = None, queue: str | None = None
+    ) -> None:
+        """``queue``: core-NATS queue group (one replica of the group gets each message; used for
+        request/response jobs such as rule test-on-clip, no stream involved).
+
+        Fan-out subscription (every worker replica receives every message); ``stream`` selects an
         ephemeral ordered JetStream consumer on that stream."""
         ...
 
@@ -59,7 +64,7 @@ class NatsBus:
         self._on_reconnect = on_reconnect
         self._nc: Any = None
         self._js: Any = None
-        self._subs_wanted: list[tuple[str, Handler, str | None]] = []
+        self._subs_wanted: list[tuple[str, Handler, str | None, str | None]] = []
         self._retry_task: asyncio.Task[None] | None = None
         self._connect_budget_s = 8.0
 
@@ -117,8 +122,8 @@ class NatsBus:
             return False
         self._nc = nc
         self._js = nc.jetstream(timeout=self._timeout)
-        for subject, handler, stream in list(self._subs_wanted):
-            await self._do_subscribe(subject, handler, stream)
+        for subject, handler, stream, queue in list(self._subs_wanted):
+            await self._do_subscribe(subject, handler, stream, queue)
         return True
 
     async def _retry_loop(self) -> None:
@@ -142,18 +147,26 @@ class NatsBus:
         if getattr(ack, "duplicate", False):
             log.debug("nats_duplicate_ack", subject=subject)
 
-    async def subscribe(self, subject: str, handler: Handler, stream: str | None = None) -> None:
-        self._subs_wanted.append((subject, handler, stream))
+    async def subscribe(
+        self, subject: str, handler: Handler, stream: str | None = None, queue: str | None = None
+    ) -> None:
+        self._subs_wanted.append((subject, handler, stream, queue))
         if self._nc is not None:
-            await self._do_subscribe(subject, handler, stream)
+            await self._do_subscribe(subject, handler, stream, queue)
 
-    async def _do_subscribe(self, subject: str, handler: Handler, stream: str | None = None) -> None:
+    async def _do_subscribe(
+        self, subject: str, handler: Handler, stream: str | None = None, queue: str | None = None
+    ) -> None:
         async def _cb(msg: Any) -> None:
             try:
                 await handler(msg.subject, msg.data, dict(msg.headers or {}))
             except Exception:
                 log.exception("subscription_handler_failed", subject=msg.subject)
 
+        if queue is not None:
+            await self._nc.subscribe(subject, queue=queue, cb=_cb)
+            log.info("queue_subscription_started", subject=subject, queue=queue)
+            return
         if stream is not None and self._js is not None:
             from nats.js.api import DeliverPolicy
 
@@ -196,6 +209,7 @@ class InMemoryBus:
     _subs: list[tuple[str, Handler]] = field(default_factory=list)
     _seen_ids: set[str] = field(default_factory=set)
     streams: dict[str, str] = field(default_factory=dict)
+    queues: dict[str, str] = field(default_factory=dict)
 
     @property
     def connected(self) -> bool:
@@ -218,10 +232,14 @@ class InMemoryBus:
             if subject_matches(pattern, subject):
                 await h(subject, data, dict(headers or {}))
 
-    async def subscribe(self, subject: str, handler: Handler, stream: str | None = None) -> None:
+    async def subscribe(
+        self, subject: str, handler: Handler, stream: str | None = None, queue: str | None = None
+    ) -> None:
         self._subs.append((subject, handler))
         if stream is not None:
             self.streams[subject] = stream
+        if queue is not None:
+            self.queues[subject] = queue
 
     async def close(self) -> None:
         self.up = False

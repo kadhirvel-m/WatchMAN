@@ -196,8 +196,10 @@ async def test_e2e_config_reload_and_emergency_pause(env):
     assert await wait_for(lambda: svc.tenants[TENANT].version == 3, timeout=5)
     assert svc.tasks[CAM] is task_before
     assert await wait_for(
-        lambda: [r.rule_id for r in svc.workers[CAM].engine.rules][-2:]
-        == ["platform.health.camera_tamper", "platform.health.image_quality"]
+        lambda: (
+            [r.rule_id for r in svc.workers[CAM].engine.rules][-2:]
+            == ["platform.health.camera_tamper", "platform.health.image_quality"]
+        )
     )
     assert "logistics.safety.intrusion" in [r.rule_id for r in svc.workers[CAM].engine.rules]
     # emergency pause stops analysis for this tenant

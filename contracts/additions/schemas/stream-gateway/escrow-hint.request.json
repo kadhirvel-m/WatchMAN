@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.watchman.in/v1/additions/stream-gateway/escrow-hint.request.json",
+  "title": "EscrowHintRequest",
+  "description": "POST /v1/cameras/{camera_id}/escrow/hints (BL-01): vision-worker/gateway hint that starts the keyframe trail for ttl_secs even when not armed, optionally a key clip (WM_ESCROW_CLIP_PRE_SECS before .. WM_ESCROW_CLIP_POST_SECS after; published as cmd.clip.ready with reason evidence). Response 202 {camera_id, trail_until, clip_request_id, interval_seconds}.",
+  "type": "object",
+  "required": [
+    "kind"
+  ],
+  "properties": {
+    "kind": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.]{1,64}$"
+    },
+    "ttl_secs": {
+      "type": "integer",
+      "minimum": 10,
+      "maximum": 900
+    },
+    "clip": {
+      "type": "boolean"
+    },
+    "event_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "trace_id": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,3 +1,1 @@
-import { LockScreen } from '@/features/auth/LoginScreen';
-
-export default LockScreen;
+export { LockScreen as default } from '@/screens/auth/LockScreen';

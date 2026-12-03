@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.watchman.in/v1/additions/stream-gateway/arm-state.request.json",
+  "title": "ArmStateRequest",
+  "description": "PUT /v1/sites/{site_id}/arm-state (BL-01). The gateway sends it to EVERY shard (overrides are in memory per shard; re-send after a shard restart). armed=null clears the override so the WM_ESCROW_AFTER_HOURS schedule applies. Panic/lockdown always arms.",
+  "type": "object",
+  "required": [
+    "tenant_id",
+    "armed"
+  ],
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "armed": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "until": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "reason": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "actor": {
+      "type": "string",
+      "maxLength": 128
+    }
+  },
+  "additionalProperties": false
+}

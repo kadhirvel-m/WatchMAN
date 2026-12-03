@@ -293,10 +293,9 @@ impl LiveManager {
         let now = Utc::now();
         let up = matches!(status.state, CameraState::Online | CameraState::Degraded);
         let frames_fresh = up
-            && rt
-                .frames
-                .latest()
-                .is_some_and(|f| (now - f.received_at).to_std().unwrap_or_default() <= LIVE_FRAME_FRESH);
+            && rt.frames.latest().is_some_and(|f| {
+                (now - f.received_at).to_std().unwrap_or_default() <= LIVE_FRAME_FRESH
+            });
         let seg_window = Duration::from_secs(u64::from(self.cfg.segment_seconds) * 3 + 6);
         let fresh = |q: StreamQuality| {
             rt.store(q).lock().ok().and_then(|s| {
@@ -305,14 +304,20 @@ impl LiveManager {
                     .map(|n| (now - n.end).to_std().unwrap_or_default() <= seg_window)
             })
         };
-        let main_kbps = rt.store(StreamQuality::Main).lock().map(|s| s.bitrate_kbps()).unwrap_or(0);
+        let main_kbps = rt
+            .store(StreamQuality::Main)
+            .lock()
+            .map(|s| s.bitrate_kbps())
+            .unwrap_or(0);
         StreamFacts {
             frames_fresh,
             sub_segments_fresh: up && fresh(StreamQuality::Sub).unwrap_or(false),
             main_available: up && rt.main_active() && fresh(StreamQuality::Main).unwrap_or(false),
             main_kbps,
             budget_level: rt.budget_level(),
-            emergency: self.emergency.is_critical(rt.tenant_id, rt.site_id, rt.id, now),
+            emergency: self
+                .emergency
+                .is_critical(rt.tenant_id, rt.site_id, rt.id, now),
         }
     }
 
@@ -387,8 +392,9 @@ impl LiveManager {
     }
 
     fn mint(&self, s: &LiveSession) -> (String, DateTime<Utc>) {
-        let exp = (Utc::now() + chrono::Duration::from_std(self.cfg.live.token_ttl).unwrap_or_default())
-            .min(s.expires_at);
+        let exp = (Utc::now()
+            + chrono::Duration::from_std(self.cfg.live.token_ttl).unwrap_or_default())
+        .min(s.expires_at);
         let token = media_token::mint(
             self.cfg.media_token_key.expose(),
             &Claims {
@@ -476,7 +482,10 @@ impl LiveManager {
             return Err(LiveError::Invalid("viewer_ref too long".into()));
         }
         let purpose = req.purpose.clone().unwrap_or_else(|| "live_view".into());
-        if !matches!(purpose.as_str(), "live_view" | "share_link" | "operator" | "panic") {
+        if !matches!(
+            purpose.as_str(),
+            "live_view" | "share_link" | "operator" | "panic"
+        ) {
             return Err(LiveError::Invalid(format!("invalid purpose '{purpose}'")));
         }
         let (cam_n, ten_n, total) = self.counts(rt.id, rt.tenant_id);
@@ -490,7 +499,13 @@ impl LiveManager {
         }
         let limit_hit = cam_n >= self.cfg.live.max_viewers_per_camera
             || ten_n >= self.cfg.live.max_viewers_per_tenant;
-        let d = decide(mode, quality, req.client_bandwidth_kbps, self.facts(rt), limit_hit);
+        let d = decide(
+            mode,
+            quality,
+            req.client_bandwidth_kbps,
+            self.facts(rt),
+            limit_hit,
+        );
         if let Some(r) = d.reason {
             let label = match r {
                 FallbackReason::MaxViewers => "max_viewers",
@@ -551,7 +566,12 @@ impl LiveManager {
         Ok(self.view(&s, &h.runtime))
     }
 
-    pub fn close(&self, camera: Uuid, id: Uuid, reason: &str) -> Result<Arc<LiveSession>, LiveError> {
+    pub fn close(
+        &self,
+        camera: Uuid,
+        id: Uuid,
+        reason: &str,
+    ) -> Result<Arc<LiveSession>, LiveError> {
         let removed = self.sessions.write().ok().and_then(|mut m| {
             if m.get(&id).is_some_and(|s| s.camera_id == camera) {
                 m.remove(&id)
@@ -589,7 +609,7 @@ impl LiveManager {
         let s = self
             .get(c.sid)
             .filter(|s| s.tenant_id == c.t && s.camera_id == c.c && s.expires_at > Utc::now())
-            .ok_or(crate::media_token::TokenError::Mismatch)?;
+            .ok_or(crate::media_token::TokenError::Revoked)?;
         s.touch();
         s.requests.fetch_add(1, Ordering::Relaxed);
         Ok(s)
@@ -652,7 +672,10 @@ impl LiveManager {
                 }
             }
         }
-        self.metrics.ext.media_cache_bytes.set(self.cache.bytes() as i64);
+        self.metrics
+            .ext
+            .media_cache_bytes
+            .set(self.cache.bytes() as i64);
         self.update_gauges();
         gone.len()
     }
@@ -720,7 +743,10 @@ mod tests {
         f.frames_fresh = false;
         f.sub_segments_fresh = false;
         let d = decide("auto", "auto", None, f, false);
-        assert_eq!((d.mode, d.reason), (LiveMode::Snapshot, Some(FallbackReason::CameraOffline)));
+        assert_eq!(
+            (d.mode, d.reason),
+            (LiveMode::Snapshot, Some(FallbackReason::CameraOffline))
+        );
         let mut f = facts();
         f.budget_level = 3;
         assert_eq!(
@@ -733,6 +759,9 @@ mod tests {
         let mut f = facts();
         f.sub_segments_fresh = false;
         assert_eq!(decide("auto", "auto", None, f, false).mode, LiveMode::Mjpeg);
-        assert_eq!(decide("mjpeg", "auto", None, facts(), false).mode, LiveMode::Mjpeg);
+        assert_eq!(
+            decide("mjpeg", "auto", None, facts(), false).mode,
+            LiveMode::Mjpeg
+        );
     }
 }

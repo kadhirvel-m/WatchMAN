@@ -718,7 +718,8 @@ class GuardPostEmpty(Rule):
 
     def __init__(self, cfg: Any, ctx: CameraContext) -> None:
         super().__init__(cfg, ctx)
-        self._s = KeyedSustained(gap_s=0.0, ttl_s=86400)
+        # tolerate frame gaps (low analysis fps, superseded frames); a returning guard resets it
+        self._s = KeyedSustained(gap_s=30.0, ttl_s=86400)
 
     def step(self, obs: FrameObservation, ctx: CameraContext) -> list[Candidate]:
         p = self.p(obs)
@@ -821,7 +822,7 @@ class PatrolMissed(Rule):
         super().__init__(cfg, ctx)
         self._round_start: float | None = None
         self._visited: set[str] = set()
-        self._s = KeyedSustained(gap_s=2.0, ttl_s=7200)
+        self._s = KeyedSustained(gap_s=6.0, ttl_s=7200)
         self._round_no = 0
 
     def step(self, obs: FrameObservation, ctx: CameraContext) -> list[Candidate]:

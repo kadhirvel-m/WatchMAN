@@ -50,7 +50,10 @@ fn o(name: &str, help: &str) -> Opts {
 }
 
 fn cv(r: &Registry, name: &str, help: &str, labels: &[&str]) -> IntCounterVec {
-    reg(r, IntCounterVec::new(o(name, help), labels).expect("metric"))
+    reg(
+        r,
+        IntCounterVec::new(o(name, help), labels).expect("metric"),
+    )
 }
 
 fn gv(r: &Registry, name: &str, help: &str, labels: &[&str]) -> IntGaugeVec {

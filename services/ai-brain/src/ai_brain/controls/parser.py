@@ -126,18 +126,25 @@ _NO = re.compile(
     _I,
 )
 _STATUS = re.compile(
-    r"^\s*(?:status|site status|shop status|நிலை|நிலவரம்|nilai|status (?:enna|sollu|please)|"
+    r"^\s*(?:status|site status|shop status|நிலை|நிலவரம்|என்ன நிலைமை|nilai|nilaimai|enna nilaimai|status (?:enna|sollu|please)|"
     r"(?:shop|kadai|கடை) status)\s*[.!?]*\s*$",
     _I,
 )
+# Tamil vowel signs / virama are not ``\w`` in ``re``, so ``\b`` fails after Tamil words; use explicit
+# boundaries that treat the Tamil block as word characters.
+_WB_L = r"(?<![\w\u0B80-\u0BFF])"
+_WB_R = r"(?![\w\u0B80-\u0BFF])"
 _ARM = re.compile(
-    r"\b(?:arm|re-?arm|activate (?:the )?(?:alarm|security)|(?:alarm|security) on|turn on (?:the )?(?:alarm|security)|"
-    r"ஆர்ம்|அலாரம் ஆன்|பாதுகாப்பு (?:ஆன்|இயக்கு)|arm pannu|alarm on pannu|security on pannu|alarm podu)\b",
+    _WB_L
+    + r"(?:arm|re-?arm|activate (?:the )?(?:alarm|security)|(?:alarm|security) on|turn on (?:the )?(?:alarm|security)|"
+    r"ஆர்ம்|அலாரம் (?:ஆன்|போடு|வை)|பாதுகாப்பு (?:ஆன்|இயக்கு)|arm pannu|alarm on pannu|security on pannu|alarm podu)"
+    + _WB_R,
     _I,
 )
 _DISARM = re.compile(
-    r"\b(?:dis-?arm|deactivate (?:the )?(?:alarm|security)|(?:alarm|security) off|turn off (?:the )?(?:alarm|security)|"
-    r"டிஸ்ஆர்ம்|அலாரம் ஆஃப்|பாதுகாப்பு (?:ஆஃப்|நிறுத்து)|disarm pannu|alarm off pannu)\b",
+    _WB_L
+    + r"(?:dis-?arm|deactivate (?:the )?(?:alarm|security)|(?:alarm|security) off|turn off (?:the )?(?:alarm|security)|"
+    r"டிஸ்ஆர்ம்|அலாரம் (?:ஆஃப்|நிறுத்து)|பாதுகாப்பு (?:ஆஃப்|நிறுத்து)|disarm pannu|alarm off pannu)" + _WB_R,
     _I,
 )
 _EXTEND = re.compile(

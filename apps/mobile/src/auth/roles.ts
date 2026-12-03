@@ -31,14 +31,20 @@ export type Permission =
   | 'emergency:pause'
   | 'emergency:lockdown'
   | 'assistant:use'
-  | 'cameras:read';
+  | 'cameras:read'
+  | 'camera:live_view'
+  | 'clip:export'
+  | 'evidence:create'
+  | 'schedule:write'
+  | 'alert_policy:write'
+  | 'deterrence:trigger';
 
 /** Role defaults used only when the server did not send explicit permissions. Server-side RBAC is authoritative. */
 const ROLE_DEFAULTS: Partial<Record<Role, readonly Permission[]>> = {
-  tenant_owner: ['alerts:ack', 'emergency:panic', 'emergency:mute', 'emergency:pause', 'emergency:lockdown', 'assistant:use', 'cameras:read'],
-  tenant_admin: ['alerts:ack', 'emergency:panic', 'emergency:mute', 'emergency:pause', 'assistant:use', 'cameras:read'],
-  site_manager: ['alerts:ack', 'emergency:panic', 'emergency:mute', 'assistant:use', 'cameras:read'],
-  viewer: ['emergency:panic', 'cameras:read'],
+  tenant_owner: ['alerts:ack', 'emergency:panic', 'emergency:mute', 'emergency:pause', 'emergency:lockdown', 'assistant:use', 'cameras:read', 'camera:live_view', 'clip:export', 'evidence:create', 'schedule:write', 'alert_policy:write', 'deterrence:trigger'],
+  tenant_admin: ['alerts:ack', 'emergency:panic', 'emergency:mute', 'emergency:pause', 'assistant:use', 'cameras:read', 'camera:live_view', 'clip:export', 'evidence:create', 'schedule:write', 'alert_policy:write', 'deterrence:trigger'],
+  site_manager: ['alerts:ack', 'emergency:panic', 'emergency:mute', 'assistant:use', 'cameras:read', 'camera:live_view', 'clip:export', 'evidence:create', 'schedule:write'],
+  viewer: ['emergency:panic', 'cameras:read', 'camera:live_view'],
 };
 
 export function hasPermission(me: Pick<Me, 'roles' | 'permissions'> | null | undefined, p: Permission): boolean {

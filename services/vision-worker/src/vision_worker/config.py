@@ -143,6 +143,20 @@ class Settings(BaseSettings):
     shutdown_grace_s: float = Field(default=20.0, gt=0)
     feature_flags: dict[str, bool] = Field(default_factory=dict)
 
+    # --- competitor backlog (contracts/additions/vision-worker.md §6) ---------------------
+    quality_enabled: bool = True  # BL-20 image-quality health
+    quality_interval_s: float = Field(default=300.0, ge=10, le=86400)
+    suppression_hits_flush_s: float = Field(default=60.0, ge=5, le=3600)  # BL-05 audit counters
+    learned_suppression_enabled: bool = True  # BL-05 (wm.cmd.suppression / wm.event.feedback)
+    custom_rule_vlm_cap_paise: int = Field(default=5000, ge=0)  # BL-11 per-tenant daily default
+    custom_rule_vlm_est_paise: int = Field(default=10, ge=1)  # reserved per call until settled
+    pose_interval_s: float = Field(default=0.5, gt=0, le=10)  # body pose cadence per person
+    rule_test_enabled: bool = True  # BL-11 test-on-clip worker (core NATS queue group)
+    rule_test_timeout_s: float = Field(default=300.0, ge=10, le=1800)
+    rule_test_max_inline_frames: int = Field(default=120, ge=1, le=600)
+    rule_test_max_clip_bytes: int = Field(default=200 * 1024 * 1024, ge=1024 * 1024)
+    clip_bucket: str = "clips"
+
     @field_validator("nats_url", "tenant_ids", "onnx_providers", mode="before")
     @classmethod
     def _csv(cls, v: Any) -> Any:

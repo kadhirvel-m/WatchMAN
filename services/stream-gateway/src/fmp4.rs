@@ -34,7 +34,10 @@ fn read_box(buf: &[u8], at: usize) -> Result<BoxHdr, Fmp4Error> {
             let l = buf.get(at + 8..at + 16).ok_or(Fmp4Error::Malformed)?;
             let mut b = [0u8; 8];
             b.copy_from_slice(l);
-            (usize::try_from(u64::from_be_bytes(b)).map_err(|_| Fmp4Error::Malformed)?, 16)
+            (
+                usize::try_from(u64::from_be_bytes(b)).map_err(|_| Fmp4Error::Malformed)?,
+                16,
+            )
         }
         n => (n, 8),
     };
@@ -74,7 +77,10 @@ pub fn split_init(buf: &[u8]) -> Result<(Vec<u8>, Vec<u8>), Fmp4Error> {
     let mut media = Vec::with_capacity(buf.len() - init_end);
     for b in &top[moov + 1..] {
         // keep fragments only (drop trailing mfra/free boxes)
-        if matches!(&b.kind, b"moof" | b"mdat" | b"styp" | b"sidx" | b"prft" | b"emsg") {
+        if matches!(
+            &b.kind,
+            b"moof" | b"mdat" | b"styp" | b"sidx" | b"prft" | b"emsg"
+        ) {
             media.extend_from_slice(&buf[b.start..b.start + b.size]);
         }
     }
@@ -90,9 +96,24 @@ pub fn timescale(init: &[u8]) -> Result<u32, Fmp4Error> {
             .ok_or(Fmp4Error::Missing("mdhd"))
     };
     let moov = find(init, 0, init.len(), b"moov")?;
-    let trak = find(init, moov.start + moov.header, moov.start + moov.size, b"trak")?;
-    let mdia = find(init, trak.start + trak.header, trak.start + trak.size, b"mdia")?;
-    let mdhd = find(init, mdia.start + mdia.header, mdia.start + mdia.size, b"mdhd")?;
+    let trak = find(
+        init,
+        moov.start + moov.header,
+        moov.start + moov.size,
+        b"trak",
+    )?;
+    let mdia = find(
+        init,
+        trak.start + trak.header,
+        trak.start + trak.size,
+        b"mdia",
+    )?;
+    let mdhd = find(
+        init,
+        mdia.start + mdia.header,
+        mdia.start + mdia.size,
+        b"mdhd",
+    )?;
     let body = mdhd.start + mdhd.header;
     let version = *init.get(body).ok_or(Fmp4Error::Malformed)?;
     // full box: version(1) flags(3) then creation/modification (4 or 8 each)
@@ -136,10 +157,9 @@ pub fn retime(media: &mut [u8], offset_ticks: u64, seq: u32) -> Result<usize, Fm
                             slot.copy_from_slice(&v.to_be_bytes());
                         } else {
                             let slot = media.get_mut(off..off + 4).ok_or(Fmp4Error::Malformed)?;
-                            let v = u64::from(u32::from_be_bytes([
-                                slot[0], slot[1], slot[2], slot[3],
-                            ]))
-                            .saturating_add(offset_ticks);
+                            let v =
+                                u64::from(u32::from_be_bytes([slot[0], slot[1], slot[2], slot[3]]))
+                                    .saturating_add(offset_ticks);
                             let v = u32::try_from(v).map_err(|_| Fmp4Error::Malformed)?;
                             slot.copy_from_slice(&v.to_be_bytes());
                         }
@@ -206,7 +226,10 @@ pub(crate) mod tests {
         assert!(init.starts_with(&[0, 0, 0, 16]));
         assert_eq!(&init[4..8], b"ftyp");
         assert_eq!(&media[4..8], b"moof");
-        assert!(!media.windows(4).any(|w| w == b"mfra"), "trailing boxes dropped");
+        assert!(
+            !media.windows(4).any(|w| w == b"mfra"),
+            "trailing boxes dropped"
+        );
         assert_eq!(timescale(&init).unwrap(), 90_000);
         assert_eq!(retime(&mut media, 90_000 * 3600, 42).unwrap(), 1);
         assert_eq!(read_tfdt(&media), 1000 + 90_000 * 3600);

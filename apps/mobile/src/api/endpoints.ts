@@ -176,10 +176,10 @@ export function createApi(client: ApiClient) {
       client.request('/reports/summary', { schema: DailySummary, query: { ...p, period: 'day' } }),
 
     /* Emergency (POST /emergency, DELETE /emergency/{id}) */
-    triggerPanic: (siteId: string, idempotencyKey: string) =>
+    triggerPanic: (siteId: string, idempotencyKey: string, reason = 'SOS from WatchMAN mobile app') =>
       client.request('/emergency', {
         method: 'POST',
-        body: { action: 'panic', scope: 'site', site_id: siteId, reason: 'SOS from WatchMAN mobile app', duration_minutes: 30 } satisfies EmergencyRequest,
+        body: { action: 'panic', scope: 'site', site_id: siteId, reason, duration_minutes: 30 } satisfies EmergencyRequest,
         schema: Panic,
         idempotencyKey,
         timeoutMs: 10_000,

@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.watchman.in/v1/additions/notifier/alert.incident.json",
+  "title": "AlertIncident",
+  "description": "wm.alert.incident.<tenant_id> (stream WM_ALERTS, publisher: notifier). BL-06 incident lifecycle: alerts of one site within WM_INCIDENT_WINDOW that share a rule family (first two rule_id segments) or a camera form one incident with one WhatsApp thread. Nats-Msg-Id = <incident_id>.<status>.<alert count>. Consumers: gateway (persist alerts.incident_id, incident timeline in the app), ai-brain (summaries).",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "incident_id",
+    "tenant_id",
+    "site_id",
+    "status",
+    "alert_ids",
+    "alert_id",
+    "max_severity",
+    "family",
+    "opened_at",
+    "at"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "incident_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "tenant_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "site_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "opened",
+        "updated",
+        "acknowledged"
+      ]
+    },
+    "alert_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "minItems": 1,
+      "maxItems": 200,
+      "description": "every alert of the incident, oldest first"
+    },
+    "alert_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+      "description": "the alert that caused this status change (the acked alert for acknowledged)"
+    },
+    "max_severity": {
+      "type": "string",
+      "enum": [
+        "info",
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ]
+    },
+    "family": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "opened_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "ack_action": {
+      "type": "string",
+      "enum": [
+        "ack",
+        "false_alarm",
+        "real_incident",
+        "resolve"
+      ]
+    },
+    "acked_by": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    }
+  },
+  "additionalProperties": false
+}

@@ -4,6 +4,7 @@
 
 pub mod app;
 pub mod backoff;
+pub mod bandwidth;
 pub mod bus;
 pub mod camera;
 pub mod circuit;
@@ -12,15 +13,18 @@ pub mod config;
 pub mod dest_guard;
 pub mod disk;
 pub mod emergency;
+pub mod escrow;
 pub mod ext_metrics;
 pub mod fmp4;
 pub mod hls;
-pub mod live;
 pub mod http;
+pub mod live;
 pub mod media;
+pub mod media_http;
 pub mod media_token;
 pub mod metrics;
 pub mod nats;
+pub mod playback;
 pub mod recorder;
 pub mod registry;
 pub mod rtsp_url;

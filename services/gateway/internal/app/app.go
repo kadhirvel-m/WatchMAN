@@ -79,6 +79,12 @@ type App struct {
 	// NetGuard is the outbound-destination (SSRF) policy for tenant-supplied
 	// hosts; nil means netguard.Default().
 	NetGuard *netguard.Guard
+	// Streams is the stream-gateway media/control API (live, playback, arm, budget, recorder health).
+	Streams ports.MediaGateway
+	// AI is the ai-brain feature API (prompt rules, narratives, search).
+	AI ports.AIFeatures
+	// Payments creates hosted payment links (Razorpay).
+	Payments ports.PaymentLinker
 }
 
 // netGuard returns the configured SSRF policy or the default one.

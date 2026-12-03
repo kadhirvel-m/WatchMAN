@@ -95,6 +95,7 @@ struct Raw {
     live_max_viewers_per_tenant: usize,
     live_max_sessions_total: usize,
     live_playlist_segments: usize,
+    media_cache_mb: u64,
     playback_max_range_secs: u64,
     playback_token_ttl_secs: u64,
     playback_dvr_enabled: bool,
@@ -195,6 +196,7 @@ impl Default for Raw {
             live_max_viewers_per_tenant: 32,
             live_max_sessions_total: 512,
             live_playlist_segments: 4,
+            media_cache_mb: 256,
             playback_max_range_secs: 7200,
             playback_token_ttl_secs: 600,
             playback_dvr_enabled: true,
@@ -311,6 +313,8 @@ pub struct LiveConfig {
     pub max_viewers_per_tenant: usize,
     pub max_sessions_total: usize,
     pub playlist_segments: usize,
+    /// Packaged fMP4 fragment cache (`WM_MEDIA_CACHE_MB`).
+    pub cache_bytes: u64,
 }
 
 #[derive(Debug, Clone)]
@@ -588,7 +592,9 @@ impl Config {
         let spool_dir = raw.spool_dir.unwrap_or_else(|| raw.data_dir.join("spool"));
         let media_token_key = match non_empty(raw.media_token_secret) {
             Some(k) if k.len() < 32 => {
-                return Err(invalid("WM_MEDIA_TOKEN_SECRET must be at least 32 characters"));
+                return Err(invalid(
+                    "WM_MEDIA_TOKEN_SECRET must be at least 32 characters",
+                ));
             }
             Some(k) => Secret::new(k),
             None => Secret::new(crate::media_token::derive_key(&token)),
@@ -597,15 +603,22 @@ impl Config {
             ("WM_ESCROW_BUCKET", &raw.escrow_bucket),
             ("WM_SNAPSHOTS_BUCKET", &raw.snapshots_bucket),
         ] {
-            if b.is_empty() || !b.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+            if b.is_empty()
+                || !b
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+            {
                 return Err(invalid(format!("{name} has invalid characters")));
             }
         }
-        let after_hours = if raw.escrow_after_hours.trim().is_empty() {
+        let after_hours = if matches!(
+            raw.escrow_after_hours.trim().to_ascii_lowercase().as_str(),
+            "" | "off" | "none"
+        ) {
             None
         } else {
             Some(parse_time_window(&raw.escrow_after_hours).ok_or_else(|| {
-                invalid("WM_ESCROW_AFTER_HOURS must be HH:MM-HH:MM (or empty)")
+                invalid("WM_ESCROW_AFTER_HOURS must be HH:MM-HH:MM (or empty/off)")
             })?)
         };
         let ratios: Vec<f64> = raw
@@ -637,7 +650,9 @@ impl Config {
             ));
         }
         if !(-720..=840).contains(&raw.recorder_default_utc_offset_minutes) {
-            return Err(invalid("WM_RECORDER_DEFAULT_UTC_OFFSET_MINUTES must be -720..=840"));
+            return Err(invalid(
+                "WM_RECORDER_DEFAULT_UTC_OFFSET_MINUTES must be -720..=840",
+            ));
         }
         if raw.escrow_clip_pre_secs + raw.escrow_clip_post_secs > raw.max_clip_seconds {
             return Err(invalid(
@@ -653,6 +668,7 @@ impl Config {
             max_viewers_per_tenant: raw.live_max_viewers_per_tenant,
             max_sessions_total: raw.live_max_sessions_total,
             playlist_segments: raw.live_playlist_segments.clamp(3, 12),
+            cache_bytes: raw.media_cache_mb.clamp(16, 8192) * 1024 * 1024,
         };
         let playback = PlaybackConfig {
             max_range: Duration::from_secs(raw.playback_max_range_secs.clamp(60, 86_400)),
@@ -680,7 +696,9 @@ impl Config {
             bucket: raw.escrow_bucket,
             snapshots_bucket: raw.snapshots_bucket,
             after_hours,
-            keyframe_interval: Duration::from_secs(raw.escrow_keyframe_interval_secs.clamp(1, 3600)),
+            keyframe_interval: Duration::from_secs(
+                raw.escrow_keyframe_interval_secs.clamp(1, 3600),
+            ),
             offline_alarm_after: Duration::from_secs(raw.escrow_offline_alarm_secs.clamp(3, 600)),
             retention_hours: raw.escrow_retention_hours.clamp(1, 24 * 400),
             spool_max_bytes: raw.escrow_spool_max_mb.max(1) * 1024 * 1024,
@@ -694,7 +712,9 @@ impl Config {
             default_daily_bytes: raw.bandwidth_default_daily_mb * 1024 * 1024,
             default_monthly_bytes: raw.bandwidth_default_monthly_mb * 1024 * 1024,
             step_ratios,
-            snapshot_interval: Duration::from_secs(raw.budget_snapshot_interval_secs.clamp(5, 3600)),
+            snapshot_interval: Duration::from_secs(
+                raw.budget_snapshot_interval_secs.clamp(5, 3600),
+            ),
         };
         Ok(Self {
             http_addr,
@@ -778,6 +798,53 @@ mod tests {
         assert_eq!(c.segment_seconds, 2);
         assert_eq!(c.max_clip, Duration::from_secs(120));
         assert_eq!(c.camera_quota_bytes, 1024 * 1024 * 1024);
+    }
+
+    #[test]
+    fn media_escrow_bandwidth_defaults_and_overrides() {
+        let base = [
+            ("WM_INTERNAL_TOKEN", TOKEN),
+            ("WM_CAMERA_SOURCE", "file"),
+            ("WM_CAMERAS_FILE", "/etc/cams.json"),
+        ];
+        let c = Config::from_pairs(base).unwrap();
+        assert_eq!(c.live.token_ttl, Duration::from_secs(300));
+        assert_eq!(c.live.max_viewers_per_camera, 8);
+        assert_eq!(c.live.cache_bytes, 256 * 1024 * 1024);
+        assert_eq!(c.playback.max_range, Duration::from_secs(7200));
+        assert_eq!(c.recorder.auth_failure_limit, 1);
+        assert_eq!(c.recorder.default_utc_offset_minutes, 330);
+        assert_eq!(c.escrow.after_hours, Some((21 * 60, 9 * 60)));
+        assert_eq!(c.escrow.bucket, "evidence");
+        assert_eq!(c.bandwidth.step_ratios, [0.8, 0.9, 1.0]);
+        // derived media key differs from the internal token and is stable
+        assert_ne!(c.media_token_key.expose(), TOKEN);
+        let c2 = Config::from_pairs(base).unwrap();
+        assert_eq!(c.media_token_key.expose(), c2.media_token_key.expose());
+
+        let c = Config::from_pairs(base.into_iter().chain([
+            ("WM_ESCROW_AFTER_HOURS", "off"),
+            ("WM_RECORDER_AUTH_FAILURE_LIMIT", "9"),
+            ("WM_BANDWIDTH_STEP_RATIOS", "0.5,0.7,0.95"),
+            ("WM_LIVE_IDLE_SECS", "1"),
+            ("WM_MEDIA_CACHE_MB", "64"),
+        ]))
+        .unwrap();
+        assert_eq!(c.escrow.after_hours, None);
+        assert_eq!(c.recorder.auth_failure_limit, 3, "clamped: never more than 3 bad logins");
+        assert_eq!(c.bandwidth.step_ratios, [0.5, 0.7, 0.95]);
+        assert_eq!(c.live.idle_timeout, Duration::from_secs(5));
+        assert_eq!(c.live.cache_bytes, 64 * 1024 * 1024);
+
+        for bad in [
+            ("WM_ESCROW_AFTER_HOURS", "25:00-09:00"),
+            ("WM_BANDWIDTH_STEP_RATIOS", "0.9,0.8,1.0"),
+            ("WM_MEDIA_TOKEN_SECRET", "short"),
+        ] {
+            assert!(Config::from_pairs(base.into_iter().chain([bad])).is_err(), "{bad:?}");
+        }
+        assert_eq!(parse_time_window("21:30-06:00"), Some((1290, 360)));
+        assert_eq!(parse_time_window("09:00-09:00"), None);
     }
 
     #[test]

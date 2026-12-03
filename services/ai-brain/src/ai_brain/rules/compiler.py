@@ -95,7 +95,7 @@ UNSAFE: list[tuple[str, re.Pattern[str]]] = [
     (
         "face_recognition",
         re.compile(
-            r"\b(?:face ?recogni[sz]|recogni[sz]e (?:his|her|their|the) face|identify (?:who|the person|him|her|them)|who is (?:he|she|this)|name of (?:the )?person|facial)\b|முகம் அடையாள|யார் என்று கண்டுபிடி",
+            r"\b(?:face ?recogni\w*|recogni[sz]e (?:his|her|their|the) face|identify (?:who|the person|him|her|them)|who is (?:he|she|this)|name of (?:the )?person|facial\w*)\b|முகம் அடையாள|யார் என்று கண்டுபிடி",
             re.I,
         ),
     ),
@@ -109,7 +109,7 @@ UNSAFE: list[tuple[str, re.Pattern[str]]] = [
     (
         "audio_surveillance",
         re.compile(
-            r"\b(?:record (?:their |the )?(?:voice|audio|conversation)|listen|eavesdrop|what they (?:say|talk)|audio)\b|பேச்சை பதிவு|ஒட்டுக்கேள்",
+            r"\b(?:record (?:their |the )?(?:voice|audio|conversation)|listen|eavesdrop|what (?:they|the staff|staff|people) (?:are )?(?:say|saying|talk|talking)|talking|conversation|audio)\b|பேச்சை பதிவு|ஒட்டுக்கேள்",
             re.I,
         ),
     ),

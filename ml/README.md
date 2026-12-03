@@ -23,7 +23,10 @@ Owned by the vision team. Everything here is permissive-licence only (blueprint 
 | detector-general | RT-DETRv2-R18 | Apache-2.0 / Apache-2.0 | generic fallback (intrusion, tamper cameras) |
 | attr-face-cover / attr-ppe / attr-phone | MobileNetV3-S multilabel | Apache-2.0 / in-house | helmet-mask-covered face, vest-hard hat, phone in hand |
 | plate-ocr | PaddleOCR PP-OCRv4 rec | Apache-2.0 / Apache-2.0 (fine-tuned) | Indian plates (+ worker-side format correction and voting) |
-| pose-rtmpose | RTMPose-m body7 | Apache-2.0 / Apache-2.0 | item-swap research rule (v2, behind a flag) |
+| pose-rtmpose | RTMPose-m body7 | Apache-2.0 / Apache-2.0 | item-swap research rule (v2, behind a flag); body pose for man-down, smoking gestures, guard inactivity |
+| attr-smoking / attr-shutter-state | MobileNetV3-S multilabel | Apache-2.0 / in-house | smoking (BL-27); shutter / dock-door open-closed-partial (BL-07/30). Optional: CPU fallback in the worker |
+| seal-ocr | PaddleOCR PP-OCRv4 rec | Apache-2.0 / Apache-2.0 (fine-tuned) | truck / container seal numbers at the gate (BL-23). Optional |
+| reid-appearance | OSNet-x0.25 (in-house weights) | MIT / in-house | body/vehicle descriptors with the head removed, for re-entry counting and opt-in appearance search (BL-12/15). Never face identity. Public Market-1501/MSMT17 weights are research-only and not allowed. CPU fallback: `hsv-parts-v1` histogram descriptor |
 | face-yunet / face-sface | OpenCV Zoo | MIT / Apache-2.0 | consented staff attendance only |
 
 ByteTrack is re-implemented in numpy inside the worker (MIT-licensed algorithm, no external weights).

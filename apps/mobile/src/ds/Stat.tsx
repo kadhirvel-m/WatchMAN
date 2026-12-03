@@ -1,4 +1,4 @@
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { Sparkline } from './charts';
 import { Icon, I, type LucideIcon } from './icons';
@@ -10,12 +10,14 @@ import { radius } from './tokens';
 export function Stat({ label, value, suffix, foot, trend, delta, deltaGood, icon, tone, onPress, testID }: { label: string; value: string; suffix?: string; foot?: string; trend?: number[]; delta?: string; deltaGood?: boolean; icon?: LucideIcon; tone?: string; onPress?: () => void; testID?: string }) {
   const { c } = useTheme();
   return (
-    <View
+    <Pressable
       testID={testID}
       accessible
+      disabled={!onPress}
+      onPress={onPress}
       accessibilityLabel={[label, value + (suffix ?? ''), delta, foot].filter(Boolean).join(', ')}
-      {...(onPress ? { accessibilityRole: 'button' as const, onTouchEnd: onPress } : {})}
-      style={{ flex: 1, minWidth: 150, backgroundColor: c.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: c.border, padding: 14, gap: 4 }}
+      {...(onPress ? { accessibilityRole: 'button' as const } : {})}
+      style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1, flex: 1, minWidth: 140, backgroundColor: c.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: c.border, padding: 14, gap: 4 })}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Text variant="label" tone="muted" numberOfLines={1} style={{ flex: 1 }}>{label}</Text>
@@ -37,6 +39,6 @@ export function Stat({ label, value, suffix, foot, trend, delta, deltaGood, icon
         ) : null}
         {foot ? <Text variant="caption" tone="faint" numberOfLines={2} style={{ flexShrink: 1 }}>{foot}</Text> : null}
       </View>
-    </View>
+    </Pressable>
   );
 }

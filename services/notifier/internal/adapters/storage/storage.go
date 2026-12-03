@@ -61,7 +61,7 @@ func (c *Client) Fetch(ctx context.Context, raw string, maxBytes int64) ([]byte,
 	if err != nil {
 		return nil, "", err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		return nil, "", fmt.Errorf("media fetch: status %d", resp.StatusCode)
 	}
@@ -100,7 +100,7 @@ func (c *Client) SignedURL(ctx context.Context, bucket, key string, ttl time.Dur
 	if err != nil {
 		return "", err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode >= 300 {
 		return "", fmt.Errorf("sign: status %d", resp.StatusCode)
 	}
