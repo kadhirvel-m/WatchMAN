@@ -18,6 +18,7 @@ type MockEmergency = {
   callees?: { name: string; role: string; phone_last4?: string; channel: string; status: string }[]; clips_requested?: number; polls?: number;
 };
 
+type SchedException = { date: string; closed?: boolean; start?: string; end?: string; note?: string };
 type MockState = {
   alerts: Alert[];
   threads: ReturnType<typeof seedThreads>;
@@ -27,7 +28,7 @@ type MockState = {
   prefs: unknown;
   snoozes: { id: string; tenant: TenantKey; scope: string; camera_id: string | null; rule_id: string | null; expires_at: string; created_at: string; set_by_name: string; channel: string }[];
   arm: Map<string, { state: string; source: string; changed_at: string; changed_by_name: string | null }>;
-  schedules: Map<string, { exceptions: { date: string; closed?: boolean; start?: string; end?: string; note?: string }[] }>;
+  schedules: Map<string, { exceptions: SchedException[] }>;
   shares: { id: string; tenant: TenantKey; camera_ids: string[]; label: string | null; url: string; status: string; expires_at: string; created_at: string; views: number; last_viewer_ip_masked: string | null }[];
   evidence: ReturnType<typeof seedEvidence>;
   inboxRead: Set<string>;
@@ -439,7 +440,7 @@ export function createMockFetch(opts: MockFetchOptions = {}): FetchLike {
       const idx = Number(id1().slice(-2)) - 1 - (tenant === 'kaveri' ? 10 : 0);
       const site = SITES.filter((s) => s.tenant === tenant)[idx];
       if (!site) return problem(404, 'Not found');
-      mockState.schedules.set(site.site_id, { exceptions: (body.exceptions as MockState['schedules'] extends Map<string, infer V> ? V['exceptions'] : never) ?? [] });
+      mockState.schedules.set(site.site_id, { exceptions: (body.exceptions as SchedException[] | undefined) ?? [] });
       return remember({ id: id1(), ok: true });
     }
     if (method === 'GET' && path === '/snoozes') return json(200, { items: mockState.snoozes.filter(mine).filter((s) => Date.parse(s.expires_at) > Date.now()).filter((s) => !q('camera_id') || s.camera_id === q('camera_id')).map(({ tenant: _t, ...s }) => ({ ...s, tenant_id: T.id })) });

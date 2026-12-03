@@ -27,7 +27,7 @@ export type SettingsState = {
   /** Data saver: live view starts on the sub-stream and snapshots refresh slower. */
   dataSaver: boolean;
   hydrated: boolean;
-  setLanguage: (l: Language) => void;
+  setLanguage: (l: Language | null) => void;
   setTheme: (t: ThemePref) => void;
   setReduceMotion: (m: MotionPref) => void;
   setHaptics: (b: boolean) => void;

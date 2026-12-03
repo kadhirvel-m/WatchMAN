@@ -831,7 +831,10 @@ mod tests {
         ]))
         .unwrap();
         assert_eq!(c.escrow.after_hours, None);
-        assert_eq!(c.recorder.auth_failure_limit, 3, "clamped: never more than 3 bad logins");
+        assert_eq!(
+            c.recorder.auth_failure_limit, 3,
+            "clamped: never more than 3 bad logins"
+        );
         assert_eq!(c.bandwidth.step_ratios, [0.5, 0.7, 0.95]);
         assert_eq!(c.live.idle_timeout, Duration::from_secs(5));
         assert_eq!(c.live.cache_bytes, 64 * 1024 * 1024);
@@ -841,7 +844,10 @@ mod tests {
             ("WM_BANDWIDTH_STEP_RATIOS", "0.9,0.8,1.0"),
             ("WM_MEDIA_TOKEN_SECRET", "short"),
         ] {
-            assert!(Config::from_pairs(base.into_iter().chain([bad])).is_err(), "{bad:?}");
+            assert!(
+                Config::from_pairs(base.into_iter().chain([bad])).is_err(),
+                "{bad:?}"
+            );
         }
         assert_eq!(parse_time_window("21:30-06:00"), Some((1290, 360)));
         assert_eq!(parse_time_window("09:00-09:00"), None);

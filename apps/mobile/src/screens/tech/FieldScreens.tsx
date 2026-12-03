@@ -14,14 +14,15 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { DVR_BRANDS, getApi, type ChecklistItem, type DvrBrand, type DvrTestResult, type Job, type PlacementScore } from '@/api';
+import { DVR_BRANDS, getApi, type ChecklistItem, type DvrBrand, type DvrTestResult, type Job } from '@/api';
+import type { PlacementScore } from '@/api/types-ext';
 import { useCameras, useJob, useParts, useRecorderHealth, useRecorders } from '@/data/queries';
 import { Badge } from '@/ds/Badge';
 import { Banner } from '@/ds/Banner';
 import { Button } from '@/ds/Button';
 import { Card } from '@/ds/Card';
 import { Chip, ChipRow, Group, ListRow, ProgressBar, Segmented, SwitchRow, TextField } from '@/ds/controls';
-import { Icon, I } from '@/ds/icons';
+import { Icon, I, type LucideIcon } from '@/ds/icons';
 import { CardSkeleton, EmptyState, ErrorState } from '@/ds/states';
 import { Text } from '@/ds/Text';
 import { useTheme } from '@/ds/theme';
@@ -42,6 +43,11 @@ const MAX_PHOTOS = 12;
 type ConnOption = 'connector' | 'port_forward' | 'fibre_direct';
 const PURPOSES: ChecklistItem['purpose'][] = ['entry', 'counter_overhead', 'counter', 'safe', 'gate', 'dock', 'general'];
 const HOST = /^(?=.{1,253}$)([A-Za-z0-9-]{1,63}\.)*[A-Za-z0-9-]{1,63}$/;
+
+function CardIcon({ as }: { as: LucideIcon }) {
+  const { c } = useTheme();
+  return <Icon as={as} size={18} color={c.primary} />;
+}
 
 /** Loads the job for a field screen and renders skeleton / error until it is there. */
 function useJobScreen() {
@@ -182,7 +188,7 @@ export function SurveyScreen() {
           }
         >
           {!online ? <Banner inline tone="warning" icon={I.WifiOff} title={t('survey.offlineNote')} /> : null}
-          <Card title={t('survey.dvr')} icon={I.HardDrive}>
+          <Card title={t('survey.dvr')} icon={<CardIcon as={I.HardDrive} />}>
             <View style={{ gap: 12 }}>
               <ChipRow>
                 {DVR_BRANDS.map((b) => <Chip key={b} label={t(`survey.brand.${b}`)} selected={brand === b} onPress={() => setBrand(b)} testID={`brand-${b}`} />)}
@@ -209,7 +215,7 @@ export function SurveyScreen() {
             </View>
           </Card>
 
-          <Card title={t('survey.connection')} icon={I.Router}>
+          <Card title={t('survey.connection')} icon={<CardIcon as={I.Router} />}>
             <View style={{ gap: 10 }}>
               <ChipRow>
                 {(['connector', 'port_forward', 'fibre_direct'] as ConnOption[]).map((o) => <Chip key={o} label={t(`survey.conn.${o}`)} selected={conn === o} onPress={() => setConn(o)} />)}
@@ -220,7 +226,7 @@ export function SurveyScreen() {
             </View>
           </Card>
 
-          <Card title={t('survey.network')} icon={I.Gauge}>
+          <Card title={t('survey.network')} icon={<CardIcon as={I.Gauge} />}>
             <View style={{ gap: 10 }}>
               <TextField label={t('survey.isp')} value={isp} onChangeText={setIsp} maxLength={80} />
               {p.uploadMbps !== null ? (
@@ -232,7 +238,7 @@ export function SurveyScreen() {
             </View>
           </Card>
 
-          <Card title={t('survey.photos', { count: photos.length, max: MAX_PHOTOS })} icon={I.Camera}>
+          <Card title={t('survey.photos', { count: photos.length, max: MAX_PHOTOS })} icon={<CardIcon as={I.Camera} />}>
             <View style={{ gap: 10 }}>
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 <View style={{ flex: 1 }}><Button label={t('survey.takePhoto')} icon={I.Camera} variant="secondary" full onPress={() => void addPhoto(true)} disabled={photos.length >= MAX_PHOTOS} /></View>
@@ -253,7 +259,7 @@ export function SurveyScreen() {
             </View>
           </Card>
 
-          <Card title={t('survey.checklist')} icon={I.ListChecks} right={<Button label={t('guide.short')} variant="ghost" size="sm" onPress={() => router.push('/guide')} />}>
+          <Card title={t('survey.checklist')} icon={<CardIcon as={I.ListChecks} />} right={<Button label={t('guide.short')} variant="ghost" size="sm" onPress={() => router.push('/guide')} />}>
             <View style={{ gap: 12 }}>
               {cams.map((cam, idx) => (
                 <View key={idx} style={{ gap: 8, padding: 12, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface2 }}>
@@ -484,7 +490,7 @@ export function CommissionCameraScreen() {
                         <Text variant="h3">{t(`placement.${score.result}`)}</Text>
                         {score.override ? <Badge label={t('commission.overridden')} tone="gold" /> : null}
                       </View>
-                      {score.reasons.map((r, i) => <Text key={i} variant="body">{`• ${loc(r)}`}</Text>)}
+                      {score.reasons.map((r: PlacementScore['reasons'][number], i: number) => <Text key={i} variant="body">{`• ${loc(r)}`}</Text>)}
                       {score.result === 'fail' && !score.override ? (
                         <View style={{ gap: 8, marginTop: 4 }}>
                           <TextField label={t('commission.overrideReason')} value={overrideReason} onChangeText={setOverrideReason} maxLength={300} hint={t('commission.overrideHint')} testID="override-reason" />
@@ -532,7 +538,7 @@ export function RecorderCheckScreen() {
             <EmptyState icon={I.HardDrive} title={t('recorder.none')} body={t('recorder.noneBody')} />
           ) : (
             <>
-              <Card title={rec.name} subtitle={[rec.vendor, rec.model, rec.host].filter(Boolean).join(' · ')} icon={I.HardDrive} right={<Badge label={t(`recorder.status.${h.data.status}`)} tone={h.data.status === 'ok' ? 'success' : h.data.status === 'warning' ? 'warning' : h.data.status === 'critical' ? 'danger' : 'neutral'} />}>
+              <Card title={rec.name} subtitle={[rec.vendor, rec.model, rec.host].filter(Boolean).join(' · ')} icon={<CardIcon as={I.HardDrive} />} right={<Badge label={t(`recorder.health.${h.data.status}`)} tone={h.data.status === 'ok' ? 'success' : h.data.status === 'warning' ? 'warning' : h.data.status === 'critical' ? 'danger' : 'neutral'} />}>
                 <View style={{ gap: 6 }}>
                   <Text variant="caption" tone="muted">{h.data.checked_at ? t('recorder.checkedAt', { when: formatRelative(h.data.checked_at, t) }) : ''}</Text>
                   <Text variant="body" tone={Math.abs(h.data.clock_drift_s ?? 0) > 30 ? 'warning' : 'default'}>{t('recorder.drift', { s: h.data.clock_drift_s ?? 0 })}</Text>
@@ -553,9 +559,9 @@ export function RecorderCheckScreen() {
                   </View>
                 ))}
               </Group>
-              <Group title={t('recorder.channels')}>
+              <Group title={t('recorder.channels', { count: h.data.channels.length })}>
                 {h.data.channels.map((ch) => (
-                  <ListRow key={ch.channel} title={`CH ${ch.channel}`} subtitle={ch.coverage_pct_24h !== null ? t('recorder.coverage', { pct: Math.round(ch.coverage_pct_24h) }) : undefined} icon={ch.recording ? I.CircleCheck : I.CircleX} iconColor={ch.recording ? c.success : c.destructive} right={<Badge label={ch.recording ? t('recorder.recording') : t('recorder.notRecording')} tone={ch.recording ? 'success' : 'danger'} />} />
+                  <ListRow key={ch.channel} title={`CH ${ch.channel}`} subtitle={ch.coverage_pct_24h != null ? t('recorder.coveragePct', { pct: Math.round(ch.coverage_pct_24h) }) : undefined} icon={ch.recording ? I.CircleCheck : I.CircleX} iconColor={ch.recording ? c.success : c.destructive} right={<Badge label={ch.recording ? t('recorder.recording') : t('recorder.notRecording')} tone={ch.recording ? 'success' : 'danger'} />} />
                 ))}
               </Group>
             </>
@@ -671,7 +677,7 @@ export function SignatureScreen() {
             }
           >
             {p.completion === 'pending' ? <Banner inline tone="warning" icon={I.CloudUpload} title={t('tech.completionPending')} body={t('tech.completionPendingBody')} /> : null}
-            <Card title={t('signature.summary')} icon={I.ListChecks}>
+            <Card title={t('signature.summary')} icon={<CardIcon as={I.ListChecks} />}>
               <View style={{ gap: 4 }}>
                 {steps.length ? steps.map(([k]) => <Text key={k} variant="body">{`✓ ${t(`tech.step.${k}.title`)}`}</Text>) : <Text variant="body" tone="muted">{t('signature.noSteps')}</Text>}
                 {used.length ? (
@@ -748,7 +754,7 @@ export function GuideScreen() {
         {GUIDE.slice(3).map((g) => <Chip key={g} label={t(`guide.${g}.title`)} selected={open === g} onPress={() => setOpen(g)} />)}
       </ChipRow>
       {GUIDE.filter((g) => g === open).map((g) => (
-        <Card key={g} title={t(`guide.${g}.title`)} icon={GUIDE_ICON[g]}>
+        <Card key={g} title={t(`guide.${g}.title`)} icon={<CardIcon as={GUIDE_ICON[g]} />}>
           <View style={{ gap: 10 }}>
             {[1, 2, 3, 4].map((n) => (
               <View key={n} style={{ flexDirection: 'row', gap: 10 }}>

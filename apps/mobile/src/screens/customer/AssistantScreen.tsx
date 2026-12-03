@@ -138,7 +138,7 @@ export function AssistantScreen() {
           keyExtractor={(m) => m.id}
           renderItem={renderItem}
           contentContainerStyle={{ padding: 16, gap: 12, flexGrow: 1 }}
-          ListHeaderComponent={busy ? <Text variant="caption" tone="muted" accessibilityLiveRegion="polite">{t('assistant.thinking')}</Text> : null}
+          ListHeaderComponent={busy ? <Text variant="caption" tone="muted" accessibilityLiveRegion="polite">{t('assistant.thinking')}</Text> : undefined}
           ListEmptyComponent={
             <View style={{ gap: 10, transform: [{ scaleY: -1 }] }}>
               <View style={{ alignItems: 'center', gap: 8, paddingVertical: 16 }}>

@@ -59,6 +59,22 @@ The optional `X-WM-Tenant-Id: <uuid>` header scopes a request to one tenant. A c
 | `GET /v1/emergency` | Active emergency commands seen on `WM_CTRL` (R2), with this replica's shard index/count; `X-WM-Tenant-Id` limits it to global + that tenant |
 | `GET /healthz` · `GET /readyz` · `GET /metrics` | Liveness, readiness, and Prometheus metrics, including `wm_stream_gateway_http_requests_total{route,method,status}` and `wm_stream_gateway_http_request_duration_seconds` (R8) (`/metrics` needs no auth unless `WM_METRICS_REQUIRE_AUTH=true`) |
 
+### Live video, playback, recorder health, escrow, bandwidth (BL-01, BL-02, BL-21)
+
+Full contract: `contracts/additions/stream-gateway.md` (schemas in `contracts/additions/schemas/stream-gateway/`).
+
+| Route | Notes |
+|---|---|
+| `POST/GET /v1/cameras/{id}/live-sessions`, `GET/DELETE …/{sid}`, `POST …/{sid}/renew` | Live sessions (HLS fMP4 / MJPEG / snapshot) with signed short-lived media URLs. Viewer limits per camera, per tenant and per shard; idle teardown. No extra DVR session (V03) |
+| `GET /v1/cameras/{id}/recordings?from&to&source=` | Buffer + DVR (ISAPI / Dahua CGI / ONVIF Profile G) segments and gaps, corrected for clock skew (V07) |
+| `POST /v1/cameras/{id}/playback`, `GET/DELETE …/{pid}` | HLS VOD/EVENT or MP4 from the ring buffer or the DVR archive (vendor RTSP playback URL) |
+| `PUT/GET /v1/sites/{site}/arm-state`, `POST /v1/cameras/{id}/escrow/hints` | Evidence escrow: keyframe trail to `evidence`, plus the offline-while-armed alarm |
+| `PUT/GET /v1/sites/{site}/bandwidth-budget`, `GET /v1/bandwidth` | Uplink meter and auto-degrade (low fps → keyframes → snapshot polling) |
+| `GET /v1/recorders`, `GET /v1/recorders/{id}/health` | Recorder health (HDD, recording, gaps, clock, firmware); V02-safe polling |
+| `GET /v1/media/{camera}/{token}/…` | **No bearer.** `index.m3u8`, `live/{q}.m3u8[?_HLS_msn]`, `live/{q}/{init-sig.mp4\|seq.m4s}`, `mjpeg`, `snapshot.jpg`, `vod.m3u8`, `pb/…`, `playback.mp4`. Authorised by the HMAC token; a closed session returns 410 |
+
+New publishers: `wm.health.recorder.<tenant>`, `wm.health.bandwidth.<tenant>`, `wm.event.escrow.<tenant>`, and `wm.event.detected.<tenant>` (rule `platform.health.recorder_offline_armed`). These need the NATS publish permissions listed in the contract doc. The new `WM_*` variables (live, playback, recorder, escrow, bandwidth) are documented in §8 of the contract doc.
+
 **Deployment security:** run only behind a NetworkPolicy that allows the vision-worker, gateway, ai-brain and Prometheus pods, or behind an mTLS mesh such as Linkerd or Istio. The service binds plain HTTP inside the pod. The bearer token is the second layer of defence.
 
 ## NATS
@@ -168,7 +184,8 @@ All Rust dependencies use permissive licences: MIT, Apache-2.0, BSD, ISC, Zlib, 
 
 - **Resharding:** changing the replica count requires re-running the NATS bootstrap with the same `WM_STREAM_GATEWAY_SHARDS` (new per-shard durables, new partition count). Requests already partitioned for the old count are NAKed by non-owners and dead-lettered after 8 deliveries; ring buffers of moved cameras start empty on the new owner.
 - **Emergency effects:** stream-gateway only prioritises clips during panic/lockdown; it does not cut clips on its own (the gateway owns the panic flow and requests clips).
-- **DVR clock offset:** the service does not read the DVR's wall clock. Only PTS-versus-gateway drift is measured (`pts_drift_ms` in status and health). Persisting it to `recorders.clock_offset_ms` is up to the gateway.
+- **DVR clock offset:** recorder health polls measure the DVR wall clock (`clock.offset_ms` in `wm.health.recorder`). Persisting it to `recorders.clock_offset_ms` is up to the gateway; it is used as the fallback when a poll is unavailable.
+- **Live/playback:** no LL-HLS partial segments and no WebRTC. Sessions are in memory per shard. XMEye RTSP playback is unverified (off by default).
 - **Clip trim accuracy:** the start of a clip is aligned to the keyframe before `from`, because there is no re-encode. The cut can start up to one GOP early. `duration_s` is measured with ffprobe.
 - **Bandwidth adaptation:** RTSP cannot ask a DVR to lower its bitrate. V09 stops the main stream and reduces decode work, but the substream bitrate is set on the DVR.
 - **Audio:** audio is not recorded, by design (privacy, and G.711 does not fit in MP4).
