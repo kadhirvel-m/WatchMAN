@@ -93,7 +93,7 @@ export const MONITOR_SCREENS: ScreenDef[] = [
     edge: ['entry without exit', 'matched ERP trip / e-way bill', 'gate photo set, seal OCR vs ERP mismatch (BL-23)'],
   },
   {
-    route: '/attendance', key: 'attendance', title: 'Attendance', shell: 'app', perm: 'attendance:read', status: 'placeholder',
+    route: '/attendance', key: 'attendance', title: 'Attendance', shell: 'app', perm: 'attendance:read', status: 'v2',
     ops: ['GET /attendance', 'POST /attendance', 'PATCH /attendance/{id}', 'GET /staff'],
     edge: ['consent withdrawn → manual only (P10)', 'corrections audited', 'month view in IST'],
   },

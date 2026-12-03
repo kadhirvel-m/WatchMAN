@@ -405,7 +405,7 @@
       "integrityHint": "If even one frame changes, the SHA-256 changes.",
       "quality": "Quality",
       "facts": "Details",
-      "requestedBy": "Saved by",
+      "requestedBy": "Requested by",
       "readyAt": "Ready at",
       "keptHold": "Kept while on legal hold",
       "event": "Event",
@@ -808,7 +808,58 @@
       }
     }
   },
-  "attendance": {},
+  "attendance": {
+    "title": "Attendance",
+    "description": "Who came in and when, day by day. Face check-in only for staff who agreed to it; everyone else is marked by hand or PIN.",
+    "summary": "Attendance today",
+    "stats": {
+      "present": "Present today",
+      "late": "Late (after {time})",
+      "hours": "Average day",
+      "hoursUnit": "hrs",
+      "manual": "Marked by hand",
+      "manualHint": "Manual and PIN entries this month"
+    },
+    "prev": "Previous month",
+    "next": "Next month",
+    "legend": {
+      "face": "Face check-in",
+      "manual": "Manual / PIN",
+      "late": "Late",
+      "absent": "Not marked"
+    },
+    "noStaff": "No active staff at this site. Add staff under People to track attendance.",
+    "gridCaption": "Attendance for {month}. Each cell shows the first check-in time.",
+    "staff": "Staff",
+    "daysPresent": "Days",
+    "faceOn": "Face check-in on",
+    "manualOnly": "Manual only",
+    "cellPresent": "{name}, {day}: in {in}, out {out}. Open to correct.",
+    "cellAbsent": "{name}, {day}: not marked. Open to mark present.",
+    "auditNote": "Every manual entry and correction is recorded in the audit log with who made it and why.",
+    "mark": {
+      "markTitle": "Mark present",
+      "correctTitle": "Correct attendance",
+      "who": "{name} · {day}",
+      "source": "Recorded by {source}",
+      "sources": {
+        "face": "face check-in",
+        "manual": "hand",
+        "pin": "PIN"
+      },
+      "in": "First in",
+      "out": "Last out",
+      "order": "Last out must be after first in",
+      "note": "Reason",
+      "noteHint": "For example: forgot to check in, came via the back door",
+      "save": "Mark present",
+      "saveCorrection": "Save correction",
+      "reasonNeeded": "A reason of at least 3 characters is needed for a correction.",
+      "marked": "Marked present",
+      "corrected": "Correction saved",
+      "conflict": "Someone else changed this day just now. Close and open it again to see the latest."
+    }
+  },
   "footfall": {},
   "timeline": {},
   "monitorReports": {},
