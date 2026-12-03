@@ -98,7 +98,7 @@ export const MONITOR_SCREENS: ScreenDef[] = [
     edge: ['consent withdrawn → manual only (P10)', 'corrections audited', 'month view in IST'],
   },
   {
-    route: '/footfall', key: 'footfall', title: 'Footfall & conversion', shell: 'app', perm: 'reports:read', status: 'placeholder', bl: ['BL-19'],
+    route: '/footfall', key: 'footfall', title: 'Footfall & conversion', shell: 'app', perm: 'reports:read', status: 'v2', bl: ['BL-19'],
     ops: ['GET /analytics/footfall', 'GET /sites', 'GET /analytics/alerts/heatmap'],
     edge: ['no ERP bills → conversion hidden', 'closed hours', 'compare periods', 'backend 501 until aggregates land', 'heatmap overlay on snapshot / floor plan, compare two ranges, PNG/CSV export (BL-19)'],
   },
@@ -189,22 +189,22 @@ export const MONITOR_SCREENS: ScreenDef[] = [
     edge: ['plate mismatch', 'weighed twice without exit', 'no vehicle seen'],
   },
   {
-    route: '/headcount', key: 'headcount', title: 'Headcount by zone & shift', shell: 'app', perm: 'reports:read', status: 'placeholder', bl: ['BL-29'],
+    route: '/headcount', key: 'headcount', title: 'Headcount by zone & shift', shell: 'app', perm: 'reports:read', status: 'v2', bl: ['BL-29'],
     ops: ['GET /analytics/occupancy'],
     edge: ['contractor claimed vs counted', 'shift CSV export', 'no identities kept'],
   },
   {
-    route: '/service-times', key: 'timeToGreet', title: 'Time to greet', shell: 'app', perm: 'reports:read', status: 'placeholder', bl: ['BL-17'],
+    route: '/service-times', key: 'timeToGreet', title: 'Time to greet', shell: 'app', perm: 'reports:read', status: 'v2', bl: ['BL-17'],
     ops: ['GET /analytics/service-times'],
     edge: ['customer vs staff zones not set up', 'abandonment metric', 'per-counter threshold'],
   },
   {
-    route: '/branches', key: 'branchLeague', title: 'Branch league table', shell: 'app', perm: 'reports:read', status: 'placeholder', bl: ['BL-33'],
+    route: '/branches', key: 'branchLeague', title: 'Branch league table', shell: 'app', perm: 'reports:read', status: 'v2', bl: ['BL-33'],
     ops: ['GET /analytics/branches'],
     edge: ['single-site tenants see an explainer', 'sortable columns + sparkline', 'weekly WhatsApp ranking toggle'],
   },
   {
-    route: '/reports/certificates', key: 'insurerCertificates', title: 'Insurer & ROI certificates', shell: 'app', perm: 'reports:read', status: 'placeholder', bl: ['BL-32'],
+    route: '/reports/certificates', key: 'insurerCertificates', title: 'Insurer & ROI certificates', shell: 'app', perm: 'reports:read', status: 'v2', bl: ['BL-32'],
     ops: ['GET /certificates', 'POST /certificates'],
     edge: ['generating state', 'verification QR', 'month with no data'],
   },

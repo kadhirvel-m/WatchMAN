@@ -860,9 +860,180 @@
       "conflict": "Someone else changed this day just now. Close and open it again to see the latest."
     }
   },
-  "footfall": {},
+  "footfall": {
+    "title": "Footfall & conversion",
+    "description": "How many people walked in, when the shop is busiest, and how many of them bought something.",
+    "summary": "Footfall summary",
+    "stats": {
+      "entries": "Walk-ins",
+      "conversion": "Conversion",
+      "bills": "{count, plural, one {# bill} other {# bills}}",
+      "peakHour": "Busiest hour",
+      "exits": "Walk-outs"
+    },
+    "delta": "{dir, select, up {Up} other {Down}} {pct} vs previous period",
+    "noBills": "Needs bills from your billing software",
+    "noBillsLong": "Conversion appears once your billing software sends bill counts.",
+    "connectErp": "Connect billing software",
+    "trend": "Walk-ins over time",
+    "trendHint": "People counted at the entrance cameras.",
+    "trendLabel": "Walk-ins over time, {total} in total",
+    "empty": "No one counted in this period — the shop may have been closed.",
+    "heat": "Busiest hours",
+    "heatHint": "Darker means more walk-ins. Shop hours 9 am to 9 pm.",
+    "heatCaption": "Walk-ins by weekday and hour",
+    "heatCell": "{count} walk-ins at {hour}:00",
+    "weekdays": {
+      "0": "Mon",
+      "1": "Tue",
+      "2": "Wed",
+      "3": "Thu",
+      "4": "Fri",
+      "5": "Sat",
+      "6": "Sun"
+    },
+    "sites": "By branch",
+    "peakInside": "Most inside at once",
+    "privacy": "Only counts are stored. No faces or identities are kept for footfall.",
+    "csv": {
+      "start": "Start",
+      "entries": "Walk-ins",
+      "exits": "Walk-outs",
+      "bills": "Bills",
+      "conversion": "Conversion"
+    }
+  },
   "timeline": {},
   "monitorReports": {},
+  "insights": {
+    "headcount": {
+      "title": "Headcount by zone & shift",
+      "description": "How many people were actually in each area, hour by hour and per shift, against what the contractor billed.",
+      "summary": "Headcount summary",
+      "shiftCsv": "Shift CSV",
+      "zone": "Zone",
+      "allZones": "All zones",
+      "stats": {
+        "peak": "Most at once",
+        "zones": "Zones counted",
+        "shifts": "Shifts",
+        "short": "Shifts short-staffed",
+        "shortHint": "Fewer people counted than claimed"
+      },
+      "trend": "People in the zone",
+      "trendHint": "Average and highest count per period.",
+      "trendLabel": "People in the zone over time, peak {peak}",
+      "shiftsTitle": "Shifts",
+      "empty": "No counts for this period.",
+      "fewer": "{count} fewer than claimed",
+      "ok": "Matches claim",
+      "cols": {
+        "date": "Date",
+        "shift": "Shift",
+        "zone": "Zone",
+        "avg": "Average",
+        "peak": "Peak",
+        "claimed": "Claimed",
+        "gap": "Counted vs claimed"
+      },
+      "privacy": "People are counted, not identified. No faces or names are stored for headcount."
+    },
+    "greet": {
+      "title": "Time to greet",
+      "description": "How long a customer waits at each counter before someone from your staff reaches them.",
+      "summary": "Time-to-greet summary",
+      "stats": {
+        "median": "Typical wait",
+        "visits": "Customers at counters",
+        "abandoned": "Walked away",
+        "over": "Counters over target",
+        "overHint": "Typical wait above the counter's target"
+      },
+      "abandonedCount": "{count, plural, one {# customer left before being greeted} other {# customers left before being greeted}}",
+      "chart": "Typical wait by counter",
+      "chartHint": "The orange part is time beyond the counter's target.",
+      "chartLabel": "Typical wait by counter, split into within target and over target",
+      "within": "Within target",
+      "over": "Over target",
+      "notSetUp": "Counters are not set up yet",
+      "notSetUpHint": "Draw a customer zone and a staff zone on each counter camera to measure time to greet.",
+      "drawZones": "Draw zones on cameras",
+      "cols": {
+        "counter": "Counter",
+        "visits": "Customers",
+        "median": "Typical wait",
+        "p90": "Slowest 10%",
+        "threshold": "Target",
+        "abandoned": "Walked away",
+        "alerts": "Alerts"
+      }
+    },
+    "branches": {
+      "title": "Branch league table",
+      "description": "Every branch ranked on camera uptime, armed coverage, how fast alerts are answered and false alarms.",
+      "summary": "League summary",
+      "stats": {
+        "top": "Top branch",
+        "bottom": "Needs attention",
+        "branches": "Branches",
+        "incidents": "Real incidents"
+      },
+      "scoreOf": "Score {score} of 100",
+      "trendLabel": "{name}: score over the last 8 weeks",
+      "single": "You have one branch",
+      "singleHint": "The league compares branches with each other. Add a second site to see how they rank.",
+      "empty": "No branch data for this period.",
+      "scoreNote": "Score = 40% uptime + 30% armed coverage + 20% answer speed + 10% fewer false alarms.",
+      "cols": {
+        "place": "Rank",
+        "branch": "Branch",
+        "score": "Score",
+        "trend": "8 weeks",
+        "uptime": "Uptime",
+        "armed": "Armed coverage",
+        "ack": "Typical answer time",
+        "fa": "False alarms",
+        "alerts": "Alerts",
+        "incidents": "Incidents"
+      }
+    },
+    "certs": {
+      "back": "Back to reports",
+      "title": "Insurer & ROI certificates",
+      "description": "A signed monthly summary of how well your shop was protected — share it with your insurer or bank.",
+      "generate": "Create certificate",
+      "generateHint": "We add up the month's uptime, coverage and response times and sign the result.",
+      "kind": "Type",
+      "kinds": {
+        "all": "All",
+        "monthly_insurer": "Insurer certificate",
+        "roi": "Return on investment"
+      },
+      "period": "Month",
+      "futureMonth": "Choose a month that has finished",
+      "status": {
+        "ready": "Signed",
+        "generating": "Being prepared",
+        "failed": "Failed"
+      },
+      "generatingHint": "Adding up the month. This usually takes under a minute.",
+      "noData": "No cameras were recording that month, so there is nothing to certify.",
+      "m": {
+        "uptime": "Uptime",
+        "armed": "Armed coverage",
+        "ack": "Answer time",
+        "alerts": "Alerts",
+        "incidents": "Real incidents",
+        "fa": "False alarms"
+      },
+      "pdf": "Download PDF",
+      "verify": "Verification page",
+      "generatedAt": "Signed {when}",
+      "started": "Certificate is being prepared",
+      "empty": "No certificates yet",
+      "emptyHint": "Create one for last month to share with your insurer."
+    }
+  },
   "monCamera": {
     "back": "Back to the live wall",
     "notFound": "Camera not found",
@@ -1166,6 +1337,18 @@
         "unknown": "The recorder has a gap at this time"
       },
       "playing": "Recorded playback from the recorder"
-    }
+    },
+    "range": "Period",
+    "ranges": {
+      "today": "Today",
+      "7d": "7 days",
+      "30d": "30 days",
+      "90d": "90 days"
+    },
+    "csv": "Download CSV",
+    "vsPrev": "vs previous period",
+    "notConnected": "Not connected yet",
+    "setUp": "Set it up",
+    "search": "Search"
   }
 }
