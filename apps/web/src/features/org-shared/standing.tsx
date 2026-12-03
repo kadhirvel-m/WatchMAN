@@ -8,7 +8,7 @@
  */
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useTranslations } from 'next-intl';
+import { useNow, useTranslations } from 'next-intl';
 import { useQueryState } from 'nuqs';
 import { isMockMode } from '@/lib/env';
 import type { PermissionRequirement } from '@/lib/rbac/check';
@@ -40,6 +40,7 @@ function asStanding(s: string | null | undefined): Standing {
 
 export function useTenantStanding(): TenantStanding {
   const { me, can } = useMe();
+  const nowMs = useNow().getTime();
   const tenantId = me.active_tenant_id;
   // GET /tenants/{id} needs tenant:read (owners/admins). Everyone with billing:read also sees the subscription.
   const tenant = useTenant(tenantId, can('users:read') || can('billing:read'));
@@ -50,6 +51,7 @@ export function useTenantStanding(): TenantStanding {
     if (!isMockMode) return;
     try {
       if (param) window.sessionStorage.setItem(KEY, param);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage is client-only; read it after mount
       setStored(window.sessionStorage.getItem(KEY));
     } catch {
       /* storage blocked: the URL parameter alone still works */
@@ -59,7 +61,7 @@ export function useTenantStanding(): TenantStanding {
   if (forced && STANDINGS.includes(forced as Standing)) {
     const s = forced as Standing;
     const day = 86_400_000;
-    const at = s === 'grace' ? new Date(Date.now() + 4 * day).toISOString() : s === 'active' ? null : new Date(Date.now() - 3 * day).toISOString();
+    const at = s === 'grace' ? new Date(nowMs + 4 * day).toISOString() : s === 'active' ? null : new Date(nowMs - 3 * day).toISOString();
     return { standing: s, at, writesBlocked: s === 'read_only' || s === 'paused', preview: true };
   }
   const t = tenant.data;

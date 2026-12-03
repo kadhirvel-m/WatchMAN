@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLocale, useTranslations } from 'next-intl';
+import { useLocale, useNow, useTranslations } from 'next-intl';
 import { ArrowDownRight, ArrowUpRight, Check, Info } from 'lucide-react';
 import { post } from '@/lib/api/client';
 import { pickLocale } from '@/lib/api/json';
@@ -27,6 +27,7 @@ type Effective = 'now' | 'next_cycle';
 
 export function PlanChangeView() {
   const t = useTranslations('planChange');
+  const nowMs = useNow().getTime();
   const locale = useLocale();
   const money = useMoney();
   const router = useRouter();
@@ -65,7 +66,7 @@ export function PlanChangeView() {
   const cams = (cameras.data ?? []).length;
   const options = plans.data.filter((p) => p.active !== false && p.kind !== 'addon').sort((a, b) => (a.price_paise ?? 0) - (b.price_paise ?? 0));
   const downgrade = Boolean(target && current && (target.price_paise ?? 0) < (current.price_paise ?? 0));
-  const inMinTerm = Boolean(sub?.min_term_end && new Date(sub.min_term_end).getTime() > Date.now());
+  const inMinTerm = Boolean(sub?.min_term_end && new Date(sub.min_term_end).getTime() > nowMs);
   const p = preview.data;
 
   return (

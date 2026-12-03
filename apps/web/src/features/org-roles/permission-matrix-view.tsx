@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { Copy, Lock, Search, ShieldAlert, ShieldOff, Undo2, Users } from 'lucide-react';
@@ -53,13 +53,11 @@ export function PermissionMatrixView({ id }: { id: string }) {
   const [copyFrom, setCopyFrom] = useState<string | undefined>(undefined);
   const [conflict, setConflict] = useState(false);
 
-  // Load (or re-load after save / conflict) the server version into the draft.
-  useEffect(() => {
-    if (role && role.updated_at !== base) {
-      setDraft(new Set((role.permissions ?? [])));
-      setBase(role.updated_at ?? '');
-    }
-  }, [role, base]);
+  // Load (or re-load after save / conflict) the server version into the draft — adjusted during render, no effect.
+  if (role && role.updated_at !== base) {
+    setDraft(new Set(role.permissions ?? []));
+    setBase(role.updated_at ?? '');
+  }
 
   const groups = useMemo(() => groupCatalog(catalog.data ?? []), [catalog.data]);
   const original = useMemo(() => new Set(role?.permissions ?? []), [role]);

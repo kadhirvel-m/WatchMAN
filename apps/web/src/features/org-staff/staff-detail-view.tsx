@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useFormatter, useNow, useTranslations } from 'next-intl';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { FileSignature, ScanFace, Trash2, UserCheck, UserMinus, UserX } from 'lucide-react';
@@ -33,6 +33,7 @@ const DAY = 86_400_000;
 
 export function StaffDetailView({ id }: { id: string }) {
   const t = useTranslations('staffV2.detail');
+  const nowMs = useNow().getTime();
   const tp = useTranslations('consent.purpose');
   const tm = useTranslations('staffV2.mode');
   const f = useFormatter();
@@ -44,7 +45,7 @@ export function StaffDetailView({ id }: { id: string }) {
   const consents = useConsents(id);
   const sites = useSites();
   const gate = useWriteGate('staff:write');
-  const from = useMemo(() => new Date(Date.now() - 13 * DAY).toISOString().slice(0, 10), []);
+  const from = useMemo(() => new Date(nowMs - 13 * DAY).toISOString().slice(0, 10), [nowMs]);
   const attendance = useAttendance({ staff_id: id, from, limit: 100 }, can('staff:read'));
   const [conflict, setConflict] = useState(false);
   const [codeTaken, setCodeTaken] = useState(false);
@@ -85,13 +86,13 @@ export function StaffDetailView({ id }: { id: string }) {
   const chart = useMemo(() => {
     const rows = attendance.data ?? [];
     return Array.from({ length: 14 }, (_, i) => {
-      const d = new Date(Date.now() - (13 - i) * DAY);
+      const d = new Date(nowMs - (13 - i) * DAY);
       const ymd = d.toISOString().slice(0, 10);
       const a = rows.find((r) => r.work_date === ymd);
       const hours = a?.first_in_at && a.last_out_at ? Math.round(((new Date(a.last_out_at).getTime() - new Date(a.first_in_at).getTime()) / 3_600_000) * 10) / 10 : 0;
       return { label: f.dateTime(d, { day: 'numeric', month: 'short' }), hours };
     });
-  }, [attendance.data, f]);
+  }, [attendance.data, f, nowMs]);
 
   if (!s) return staff.isPending ? <DetailSkeleton /> : <ApiErrorState error={staff.error} onRetry={() => void staff.refetch()} />;
   const left = s.active === false || Boolean(s.left_on);

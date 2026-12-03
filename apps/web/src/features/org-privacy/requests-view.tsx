@@ -2,7 +2,7 @@
 import { useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useTranslations } from 'next-intl';
+import { useNow, useTranslations } from 'next-intl';
 import { Inbox, Plus, QrCode } from 'lucide-react';
 import type { DataRequest } from '@/lib/api/types';
 import { useMe } from '@/components/common/me-context';
@@ -20,6 +20,7 @@ import { isOpen, PrivacyNav, RequestStatus } from './shared';
 
 export function PrivacyRequestsView() {
   const t = useTranslations('dataRequests');
+  const nowMs = useNow().getTime();
   const typeLabel = useEnumLabel('dataRequests.type');
   const viaLabel = useEnumLabel('dataRequests.via');
   const statusLabel = useEnumLabel('dataRequests.status');
@@ -52,8 +53,8 @@ export function PrivacyRequestsView() {
 
   if (!requests.data) return requests.isPending ? <PageSkeleton /> : <ApiErrorState error={requests.error} onRetry={() => void requests.refetch()} />;
   const open = rows.filter((r) => isOpen(r.status));
-  const overdue = open.filter((r) => r.due_at && new Date(r.due_at).getTime() < Date.now());
-  const dueSoon = open.filter((r) => r.due_at && new Date(r.due_at).getTime() >= Date.now() && new Date(r.due_at).getTime() < Date.now() + 7 * 86_400_000);
+  const overdue = open.filter((r) => r.due_at && new Date(r.due_at).getTime() < nowMs);
+  const dueSoon = open.filter((r) => r.due_at && new Date(r.due_at).getTime() >= nowMs && new Date(r.due_at).getTime() < nowMs + 7 * 86_400_000);
 
   return (
     <div className="grid gap-5">
