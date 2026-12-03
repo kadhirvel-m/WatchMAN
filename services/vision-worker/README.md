@@ -99,6 +99,30 @@ survivors.
 | `platform.health.camera_tamper` | high | V05 black / covered / blurred / moved, persistence + re-arm; added to every camera |
 | `platform.health.alert_storm` | medium / info | A05 summary emitted by the suppressor |
 
+### Backlog rules and features (contract: `contracts/additions/vision-worker.md`)
+
+| rule_id / feature | sev | BL | notes |
+|---|---|---|---|
+| `platform.security.loitering` | info open / high armed | BL-12 | dwell, repeat passes (appearance re-visits, no face), vehicle dwell |
+| `platform.security.object_left` / `object_removed` | medium / high | BL-28, BL-44 | unattended bag/parcel; display ROI background change |
+| `platform.safety.man_down` | critical, never suppressible | BL-17 | pose keypoints or bbox-aspect fallback |
+| `platform.safety.fight` / `crowding` | high / medium | BL-18 | fight is VLM-verified |
+| `platform.ops.queue_length` (+ `queue_summary`), `zone_headcount` | medium / info | BL-26 | `queue` zones |
+| `platform.security.guard_post_empty` / `guard_inactive` / `patrol_missed` (+ `patrol_round`) | medium | BL-22 | `guard` / `checkpoint` zones |
+| `platform.health.image_quality` | low / medium | BL-20 | added to every camera; reports on `wm.health.quality.<t>` |
+| `jewellery.security.shutter_state` / `shutter_left_open` / `shutter_opened_while_armed` / `closing_checklist` / `two_person_rule` | info..critical | BL-07 | `shutter` ROI (classifier or heuristic), auto-arm hint, armed state from `cmd.emergency arm` |
+| `jewellery.sales.customer_unattended` (+ `time_to_greet`) | medium | BL-19 | |
+| `logistics.safety.smoking` | high | BL-27 | classifier and/or hand-to-mouth pose + cigarette |
+| `logistics.dock.door_open_no_truck` / `activity_segment` | medium / info | BL-24, BL-30 | shipment / LR ref from `dock_assignments`, proof frames |
+| `logistics.gate.photo_set` (+ `seal_mismatch`) | info / medium | BL-23 | multi-frame + seal crop + seal OCR vs ERP |
+| `custom.<family>.<key>` | spec | BL-11 | prompt / ai-brain compiled rules, VLM question, per-tenant daily VLM cap, shadow mode |
+| Learned suppression | — | BL-05 | `wm.cmd.suppression`, `wm.event.feedback` → proposals, masks + exemplars, decay, caps, hit audit; never life safety |
+| Heat map / entry-exit / conversion proxy | — | BL-19 | `cameras.heatmap.enabled`, hourly, k-anonymous |
+| Appearance descriptors | — | BL-15 | opt-in flag `appearance_search`, head stripped, pgvector 256-d |
+| Escrow keyframes | — | BL-01 | `wm.cmd.escrow.keyframe.<t>.<cam>` while armed + critical events |
+| Rule test-on-clip | — | BL-11 | core NATS queue group `vision-worker-rule-test` on `wm.cmd.rule_test.request.<t>` |
+| Privacy masks | — | BL-09 | `privacy_mask` zones blacked out before any analysis |
+
 Every rule supports zones (normalised polygons, `group` ties counter/staff/customer zones),
 schedule mode (`always` / `during` / `outside` business hours in the tenant TZ), cooldown,
 severity override, per-profile (day/night) thresholds, and verification policy
@@ -149,13 +173,20 @@ severity override, per-profile (day/night) thresholds, and verification policy
 | `WM_FACE_TEMPLATE_TTL_S` | `3600` | consent refresh (P10 ≤ 24 h) |
 | `WM_SHUTDOWN_GRACE_S` | `20` | drain in-flight events on SIGTERM |
 | `WM_FEATURE_FLAGS` | `{}` | process-level flags (tenant flags come from DB) |
+| `WM_QUALITY_ENABLED` / `WM_QUALITY_INTERVAL_S` | `true` / `300` | BL-20 quality reports |
+| `WM_LEARNED_SUPPRESSION_ENABLED` / `WM_SUPPRESSION_HITS_FLUSH_S` | `true` / `60` | BL-05 |
+| `WM_CUSTOM_RULE_VLM_CAP_PAISE` / `WM_CUSTOM_RULE_VLM_EST_PAISE` | `5000` / `10` | BL-11 daily VLM budget default / reservation |
+| `WM_POSE_INTERVAL_S` | `0.5` | body-pose cadence per person |
+| `WM_RULE_TEST_ENABLED` / `WM_RULE_TEST_TIMEOUT_S` | `true` / `300` | BL-11 test-on-clip |
+| `WM_RULE_TEST_MAX_INLINE_FRAMES` / `WM_RULE_TEST_MAX_CLIP_BYTES` | `120` / 200 MiB | limits |
+| `WM_CLIP_BUCKET` | `clips` | bucket for rule-test clip sources |
 
 ## Run / test
 
 ```bash
 cd services/vision-worker
 uv venv .venv && uv pip install -e '.[dev]'          # or: pip install -r requirements.lock -e '.[dev]'
-.venv/bin/pytest -q                                   # 243 tests, CPU only, no weights, no Docker
+.venv/bin/pytest -q                                   # ~385 tests, CPU only, no weights, no Docker
 NATS_SERVER_BIN=/path/to/nats-server .venv/bin/pytest tests/integration/test_nats_ctrl_real.py  # R1 WM_CTRL fan-out (skipped without the binary)
 .venv/bin/ruff check src tests && .venv/bin/ruff format --check src tests
 .venv/bin/mypy src                                     # strict
