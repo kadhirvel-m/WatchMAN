@@ -7,7 +7,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Camera, HardDrive, Network } from 'lucide-react';
@@ -79,6 +79,8 @@ function IpCameraForm() {
   });
   type F = z.infer<typeof schema>;
   const form = useForm<F>({ resolver: zodResolver(schema), defaultValues: { site_id: '', name: '', kind: 'general', rtsp: '', username: '', password: '' } });
+  const siteId = useWatch({ control: form.control, name: 'site_id' });
+  const kindV = useWatch({ control: form.control, name: 'kind' });
   const save = useMutation({
     mutationFn: (v: F) => post('/cameras', { body: { site_id: v.site_id, name: v.name, kind: v.kind, rtsp_url_main: v.rtsp, analysis_enabled: true, ...(v.username && v.password ? { credentials: { username: v.username, password: v.password } } : {}) } }),
     onSuccess: (c, v) => {
@@ -101,9 +103,9 @@ function IpCameraForm() {
       <form className="grid max-w-2xl gap-4" noValidate onSubmit={form.handleSubmit((v) => save.mutate(v))}>
         <Section title={t('ipTitle')}>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={tc('site')} error={e.site_id?.message}>{(p) => <Select id={p.id} value={form.watch('site_id')} onValueChange={(v) => form.setValue('site_id', v, { shouldValidate: true })} options={(sites.data ?? []).map((s) => ({ value: s.id!, label: s.name ?? '' }))} placeholder={tc('site')} className="w-full" />}</Field>
+            <Field label={tc('site')} error={e.site_id?.message}>{(p) => <Select id={p.id} value={siteId} onValueChange={(v) => form.setValue('site_id', v, { shouldValidate: true })} options={(sites.data ?? []).map((s) => ({ value: s.id!, label: s.name ?? '' }))} placeholder={tc('site')} className="w-full" />}</Field>
             <Field label={tc('name')} error={e.name?.message}>{(p) => <Input {...p} {...form.register('name')} />}</Field>
-            <Field label={t('cols.kind')}>{(p) => <Select id={p.id} value={form.watch('kind')} onValueChange={(v) => form.setValue('kind', v as F['kind'])} options={KINDS.map((k) => ({ value: k, label: t(`kinds.${k}`) }))} className="w-full" />}</Field>
+            <Field label={t('cols.kind')}>{(p) => <Select id={p.id} value={kindV} onValueChange={(v) => form.setValue('kind', v as F['kind'])} options={KINDS.map((k) => ({ value: k, label: t(`kinds.${k}`) }))} className="w-full" />}</Field>
             <Field label={t('rtsp')} hint={t('rtspHint')} error={e.rtsp?.message} className="sm:col-span-2">{(p) => <Input {...p} {...form.register('rtsp')} dir="ltr" inputMode="url" placeholder="rtsp://192.168.1.80:554/stream1" />}</Field>
             <Field label={t('username')}>{(p) => <Input {...p} {...form.register('username')} autoComplete="off" dir="ltr" />}</Field>
             <Field label={t('password')}>{(p) => <Input {...p} {...form.register('password')} type="password" autoComplete="new-password" dir="ltr" />}</Field>

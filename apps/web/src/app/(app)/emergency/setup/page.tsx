@@ -1,7 +1,10 @@
-import { ScreenPlaceholder, screenMetadata } from '@/components/common/screen-placeholder';
+import { requirePermission } from '@/lib/auth/session';
+import { screenMetadata } from '@/components/common/screen-placeholder';
+import { RobberyModeSetup } from '@/features/configure-emergency/emergency';
 
 export const generateMetadata = () => screenMetadata('robberyMode');
 
-export default function Page() {
-  return <ScreenPlaceholder area="configure" screen="robberyMode" />;
+export default async function Page() {
+  await requirePermission('emergency:read');
+  return <RobberyModeSetup />;
 }

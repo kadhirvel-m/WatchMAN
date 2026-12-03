@@ -1,7 +1,10 @@
-import { ScreenPlaceholder, screenMetadata } from '@/components/common/screen-placeholder';
+import { requirePermission } from '@/lib/auth/session';
+import { screenMetadata } from '@/components/common/screen-placeholder';
+import { PanicDrills } from '@/features/configure-emergency/emergency';
 
 export const generateMetadata = () => screenMetadata('emergencyDrills');
 
-export default function Page() {
-  return <ScreenPlaceholder area="configure" screen="emergencyDrills" />;
+export default async function Page() {
+  await requirePermission('emergency:read');
+  return <PanicDrills />;
 }

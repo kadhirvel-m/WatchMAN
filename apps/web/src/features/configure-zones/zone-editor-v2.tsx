@@ -459,6 +459,7 @@ function CopyFromDialog({ cameraId, siteId, onClose, onAdd }: { cameraId: string
   const src = useZones({ camera_id: source ?? '' }, !!source);
   const rows = useMemo(() => toShapes(src.data ?? []), [src.data]);
   const [picked, setPicked] = useState<Set<string>>(new Set());
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- pre-select every shape of the newly chosen source camera
   useEffect(() => setPicked(new Set(rows.map((r) => r.id))), [rows]);
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>

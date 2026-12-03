@@ -38,7 +38,29 @@ const validShape = (p: unknown, shape: string) => {
 
 const policyIdsInUse = (db: MockDb, ctx: Ctx, policyId: string) => scope(db.ruleConfigs, ctx).filter((r) => r.escalation_policy_id === policyId).length;
 
+/** Tables a P13 config version can be restored into (core handles zones + rule_configs only). */
+const versionTable = (db: MockDb, type: string): { id?: string | null }[] | null =>
+  type === 'zones' ? db.zones : type === 'rule_configs' ? db.ruleConfigs : type === 'schedules' ? configureStore(db).schedules : type === 'escalation_policies' ? db.escalationPolicies : type === 'notification_policies' ? db.notificationPolicies : type === 'sites' ? db.sites : null;
+
 export const handlers: RouteDef[] = [
+  // ---------------- P13 rollback (adds schedules, escalation chains, quiet hours and sites) ----------------
+  mockRoute('post', '/config-versions/{id}/rollback', 'config:rollback', ({ ctx, db, params, reply }) => {
+    const v = scope(db.configVersions, ctx).find((x) => String(x.id) === params.id);
+    if (!v) return notFound();
+    const table = versionTable(db, v.entity_type ?? '');
+    if (!table) return invalid('entity type cannot be rolled back');
+    const snap = { ...asRecord(v.snapshot) };
+    if (v.entity_type === 'sites') delete snap.site_id;
+    let row = table.find((r) => r.id === v.entity_id) as Record<string, unknown> | undefined;
+    if (!row) { row = { ...snap }; (table as unknown[]).push(row); }
+    const key = v.entity_type === 'sites' ? 'config_version' : 'version';
+    const version = (asNumber(row[key]) ?? 0) + 1;
+    Object.assign(row, snap, { [key]: version, updated_at: nowIso() }, 'deleted_at' in row ? { deleted_at: null } : {});
+    recordVersion(db, ctx, v.entity_type ?? '', v.entity_type === 'sites' ? { ...(row as { id?: string }), site_id: (row as { id?: string }).id ?? null } : (row as { id?: string; site_id?: string }), 'UPDATE');
+    audit(db, ctx, 'config.rollback', v.entity_type ?? '', v.entity_id ?? null, { to_version_id: v.id });
+    return reply({ id: v.entity_id ?? '', tenant_id: ctx.tenantId, version, config_version: version, updated_at: nowIso() });
+  }, { override: true }),
+
   // ---------------- sites ----------------
   mockRoute('post', '/sites', 'site:write', async ({ ctx, db, body, reply }) => {
     const b = await body();
@@ -80,6 +102,7 @@ export const handlers: RouteDef[] = [
     if (b.upload_mbps_tested !== undefined) s.upload_mbps_tested = b.upload_mbps_tested;
     s.updated_at = nowIso();
     s.config_version = (s.config_version ?? 0) + 1;
+    recordVersion(db, ctx, 'sites', { ...s, site_id: s.id }, 'UPDATE');
     audit(db, ctx, 'site.update', 'sites', s.id ?? null);
     return reply(s);
   }, { override: true }),
@@ -222,6 +245,7 @@ export const handlers: RouteDef[] = [
     if (scope(store.schedules, ctx).some((s) => !s.deleted_at && s.name?.toLowerCase() === b.name!.trim().toLowerCase())) return problem(409, 'conflict', 'A schedule with this name already exists');
     const s: T.Schedule = { id: nid(db, CFG.schedule), tenant_id: ctx.tenantId, site_id: b.site_id ?? null, name: b.name.trim(), kind: b.kind ?? 'custom', timezone: b.timezone ?? 'Asia/Kolkata', windows: toJson(b.windows ?? []), exceptions: toJson(b.exceptions ?? []), version: 1, created_at: nowIso(), updated_at: nowIso(), deleted_at: null };
     store.schedules.push(s);
+    recordVersion(db, ctx, 'schedules', s, 'INSERT');
     audit(db, ctx, 'schedule.create', 'schedules', s.id ?? null);
     return reply(s, 201);
   }),
@@ -241,6 +265,7 @@ export const handlers: RouteDef[] = [
     if (b.timezone !== undefined) s.timezone = b.timezone;
     s.version = (s.version ?? 0) + 1;
     s.updated_at = nowIso();
+    recordVersion(db, ctx, 'schedules', s, 'UPDATE');
     audit(db, ctx, 'schedule.update', 'schedules', s.id ?? null, { version: s.version });
     return reply(s);
   }),
@@ -267,6 +292,7 @@ export const handlers: RouteDef[] = [
     if (b.is_default) for (const p of scope(db.escalationPolicies, ctx)) p.is_default = false;
     const p: T.EscalationPolicy = { id: nid(db, CFG.escalation), tenant_id: ctx.tenantId, site_id: b.site_id ?? null, name: b.name.trim(), is_default: b.is_default ?? false, min_severity: b.min_severity ?? 'medium', repeat_last_level: b.repeat_last_level ?? false, levels: toJson(b.levels), version: 1, created_at: nowIso(), updated_at: nowIso() };
     db.escalationPolicies.push(p);
+    recordVersion(db, ctx, 'escalation_policies', p, 'INSERT');
     audit(db, ctx, 'escalation_policy.create', 'escalation_policies', p.id ?? null);
     return reply(p, 201);
   }),
@@ -290,6 +316,7 @@ export const handlers: RouteDef[] = [
     }
     p.version = (p.version ?? 0) + 1;
     p.updated_at = nowIso();
+    recordVersion(db, ctx, 'escalation_policies', p, 'UPDATE');
     audit(db, ctx, 'escalation_policy.update', 'escalation_policies', p.id ?? null);
     return reply(p);
   }, { override: true }),
@@ -311,6 +338,7 @@ export const handlers: RouteDef[] = [
     if (b.site_id && scope(db.notificationPolicies, ctx).some((p) => !p.deleted_at && p.site_id === b.site_id && !p.user_id)) return problem(409, 'conflict', 'This site already has an override');
     const p: T.NotificationPolicy = { id: nid(db, CFG.notifyPolicy), tenant_id: ctx.tenantId, site_id: b.site_id ?? null, user_id: b.user_id ?? null, channels: b.channels ?? ['whatsapp'], locale: b.locale ?? null, quiet_hours: toJson(b.quiet_hours ?? []), quiet_min_severity_passthrough: b.quiet_min_severity_passthrough ?? 'critical', digest_enabled: b.digest_enabled ?? true, digest_time_local: b.digest_time_local ?? '08:00', daily_summary: b.daily_summary ?? false, max_alerts_per_hour: b.max_alerts_per_hour ?? null, created_at: nowIso(), updated_at: nowIso() };
     db.notificationPolicies.push(p);
+    recordVersion(db, ctx, 'notification_policies', p, 'INSERT');
     audit(db, ctx, 'notification_policy.create', 'notification_policies', p.id ?? null);
     return reply(p, 201);
   }),
@@ -332,6 +360,7 @@ export const handlers: RouteDef[] = [
     if (b.max_alerts_per_hour !== undefined) p.max_alerts_per_hour = b.max_alerts_per_hour;
     if (b.locale !== undefined) p.locale = b.locale;
     p.updated_at = nowIso();
+    recordVersion(db, ctx, 'notification_policies', p, 'UPDATE');
     audit(db, ctx, 'notification_policy.update', 'notification_policies', p.id ?? null);
     return reply(p);
   }),

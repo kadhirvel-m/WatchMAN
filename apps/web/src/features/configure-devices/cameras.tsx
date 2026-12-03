@@ -81,6 +81,7 @@ export function CamerasList() {
   useEffect(() => {
     try {
       const v = localStorage.getItem('wm.cameras.view');
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- hydrate the saved view after mount (localStorage is client-only)
       if (v === 'grid' || v === 'table') setView(v);
     } catch { /* ignore */ }
   }, []);

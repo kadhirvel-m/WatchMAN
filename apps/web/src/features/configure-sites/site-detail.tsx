@@ -31,7 +31,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ds/tabs';
 import { toast } from '@/components/ds/toast';
 import { formatPaise } from '@/lib/utils';
 import { useBandwidth, useCameraHealth, useCameraList, useEscrow, useMaintenance, useRecorders, useSite, useSiteConnectors, useSiteHealth } from '@/features/configure-shared/queries';
-import { AccessBanner, BackLink, ConflictNotice, isConflict, KeyValues, LinkButton, MaintenanceBanner, PageSkeleton, SaveBar, Section, StatusBadge, useUrlTab, useWriteAccess } from '@/features/configure-shared/ui';
+import { AccessBanner, BackLink, ConflictNotice, isConflict, KeyValues, LinkButton, MaintenanceBanner, PageSkeleton, SaveBar, Section, StatusBadge, useNowMs, useUrlTab, useWriteAccess } from '@/features/configure-shared/ui';
 import { SpecialDaysEditor, validateSlots, validSpecialDays, WeekEditor, WeekOverview, type DaySlot, type SpecialDay } from '@/features/configure-shared/week-editor';
 import { addressLine, openNow, readContacts, readHours, writeHours, type Arming, type Contact, type Site } from './site-model';
 
@@ -40,6 +40,7 @@ const TABS = ['overview', 'cameras', 'recorders', 'health', 'hours', 'contacts']
 export function SiteDetail({ id }: { id: string }) {
   const t = useTranslations('siteSetup');
   const q = useSite(id);
+  const now = useNowMs();
   const [tab, setTab] = useUrlTab(TABS, 'overview');
   const cams = useCameraList(id);
   const recs = useRecorders(id);
@@ -65,7 +66,7 @@ export function SiteDetail({ id }: { id: string }) {
             <StatusBadge status={site.status} label={t(`statuses.${site.status ?? 'active'}`)} size="sm" />
             {health.data ? <StatusBadge status={health.data.status} label={t(`health.${health.data.status}`)} size="sm" /> : null}
             <Badge tone={isOpen ? 'success' : 'neutral'} size="sm">{isOpen ? t('openNow') : t('closedNow')}</Badge>
-            {site.shadow_mode_until && Date.parse(site.shadow_mode_until) > Date.now() ? <Badge tone="info" size="sm">{t('shadowUntil', { date: new Date(site.shadow_mode_until).toLocaleDateString() })}</Badge> : null}
+            {site.shadow_mode_until && Date.parse(site.shadow_mode_until) > now ? <Badge tone="info" size="sm">{t('shadowUntil', { date: new Date(site.shadow_mode_until).toLocaleDateString() })}</Badge> : null}
           </div>
         }
         actions={<LinkButton href={`/sites/${id}/edit`} data-testid="edit-site"><Pencil aria-hidden />{t('editSite')}</LinkButton>}
@@ -95,6 +96,7 @@ export function SiteDetail({ id }: { id: string }) {
 function Overview({ site }: { site: Site }) {
   const t = useTranslations('siteSetup');
   const locale = useLocale();
+  const now = useNowMs();
   const id = site.id!;
   const health = useSiteHealth(id);
   const conns = useSiteConnectors(id, site.connection_mode === 'connector');
@@ -104,7 +106,7 @@ function Overview({ site }: { site: Site }) {
   const recs = useRecorders(id);
   const conn = conns.data?.[0];
   const esc = escrow.data?.find((e) => e.site_id === id);
-  const upcoming = (maint.data ?? []).filter((m) => !m.cancelled_at && Date.parse(m.ends_at ?? '') > Date.now());
+  const upcoming = (maint.data ?? []).filter((m) => !m.cancelled_at && Date.parse(m.ends_at ?? '') > now);
 
   const links: { href: string; icon: React.ReactNode; key: string }[] = [
     { href: `/sites/${id}/floor-plan`, icon: <MapIcon />, key: 'floorPlan' },

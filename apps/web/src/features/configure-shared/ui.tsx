@@ -6,9 +6,9 @@
  */
 import { useSyncExternalStore, type ReactNode } from 'react';
 import Link from 'next/link';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useFormatter, useNow, useTranslations } from 'next-intl';
 import { parseAsString, useQueryState } from 'nuqs';
-import { ArrowLeft, RefreshCw, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, CircleCheck, CircleX, Info, RefreshCw, TriangleAlert } from 'lucide-react';
 import { ApiError } from '@/lib/api/client';
 import type { Permission } from '@/lib/rbac/permissions';
 import { cn } from '@/lib/utils';
@@ -32,6 +32,11 @@ function subscribeOnline(cb: () => void) {
     window.removeEventListener('offline', cb);
   };
 }
+/** Current time for render-time comparisons (ticks every `interval` ms; pure for the React compiler). */
+export function useNowMs(interval = 60_000) {
+  return useNow({ updateInterval: interval }).getTime();
+}
+
 export function useOnline() {
   return useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
 }
@@ -76,7 +81,7 @@ export function MaintenanceBanner({ siteId, className }: { siteId?: string; clas
   const { can } = useMe();
   const f = useFormatter();
   const q = useMaintenance(siteId, can('sites:read'));
-  const now = Date.now();
+  const now = useNowMs();
   const active = (q.data ?? []).find((m) => !m.cancelled_at && Date.parse(m.starts_at ?? '') <= now && Date.parse(m.ends_at ?? '') > now && (!siteId || m.site_id === siteId || !m.site_id));
   if (!active) return null;
   return (
@@ -161,6 +166,26 @@ export function SaveBar({ dirty, saving, onSave, onReset, disabled, saveLabel }:
           {saveLabel ?? t('saveChanges')}
         </Button>
       </div>
+    </div>
+  );
+}
+
+const NOTICE = {
+  success: { icon: CircleCheck, cls: 'border-success/30 bg-success-bg text-success', role: 'status' },
+  danger: { icon: CircleX, cls: 'border-destructive/30 bg-destructive-muted text-destructive', role: 'alert' },
+  warning: { icon: TriangleAlert, cls: 'border-warning/30 bg-warning-bg text-warning', role: 'status' },
+  info: { icon: Info, cls: 'border-info/30 bg-info-bg text-info', role: 'status' },
+} as const;
+
+/** Inline outcome / advisory box (icon + text, never colour alone). */
+export function Notice({ tone, children, action, className, testId }: { tone: keyof typeof NOTICE; children: ReactNode; action?: ReactNode; className?: string; testId?: string }) {
+  const n = NOTICE[tone];
+  const Icon = n.icon;
+  return (
+    <div role={n.role} className={cn('flex flex-wrap items-start gap-2.5 rounded-lg border px-3.5 py-2.5 text-[13px]', n.cls, className)} data-testid={testId} data-tone={tone}>
+      <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
+      <div className="min-w-0 flex-1 text-foreground">{children}</div>
+      {action}
     </div>
   );
 }

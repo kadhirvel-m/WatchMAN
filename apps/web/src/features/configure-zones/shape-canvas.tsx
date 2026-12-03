@@ -44,6 +44,7 @@ export function ShapeCanvas<S extends BaseShape>({ ed, colorOf, labelOf, directi
 
   // Leaving a drawing tool drops the in-progress shape.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- switching tools must drop the half-drawn shape
     setDrawing([]);
     setRectStart(null);
   }, [tool]);

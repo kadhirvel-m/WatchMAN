@@ -41,6 +41,8 @@ import { defaultParams, ruleParams } from '@/features/rules/rule-schema';
 
 const HOUR = 3_600_000;
 const iso = (ms: number) => new Date(ms).toISOString();
+/** The last `min` minutes as an ISO window (called from event handlers only). */
+const lastWindow = (min: number) => { const to = Date.now(); return { from: iso(to - min * 60_000), to: iso(to) }; };
 
 function useTestJob(jobId: string | null) {
   return useQuery({
@@ -235,8 +237,7 @@ export function PromptRule() {
   const preview = useMutation({
     mutationFn: () => {
       const cam = camIds[0] ?? cams.data?.[0]?.id ?? '';
-      const to = Date.now();
-      return post('/rules/test', { body: { rule_id: base?.id ?? '', camera_id: cam, from: iso(to - 5 * 60_000), to: iso(to) } });
+      return post('/rules/test', { body: { rule_id: base?.id ?? '', camera_id: cam, ...lastWindow(5) } });
     },
     onSuccess: (r) => setJobId(r.job_id),
     onError: (e) => toast.error(errMsg(e)),

@@ -10,7 +10,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocale, useTranslations } from 'next-intl';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { CircleAlert, FlaskConical, Layers, Plus, Power, PowerOff, ShieldCheck, Wand2 } from 'lucide-react';
@@ -329,6 +329,7 @@ function ThresholdEditor({ config, def, reload }: { config: RuleConfig; def: Rul
     zone_ids: config.zone_ids ?? [],
   };
   const form = useForm<F>({ resolver: zodResolver(schema) as never, defaultValues: defaults });
+  const verification = useWatch({ control: form.control, name: 'verification' });
   const e = form.formState.errors;
   const save = useMutation({
     mutationFn: (v: F) => patch('/rule-configs/{id}', {
@@ -411,7 +412,7 @@ function ThresholdEditor({ config, def, reload }: { config: RuleConfig; def: Rul
                   <Controller control={form.control} name="shadow" render={({ field }) => <label className="flex items-start justify-between gap-3 text-[13px]"><span className="grid"><span className="font-medium">{t('shadow')}</span><span className="text-xs text-muted-foreground">{t('shadowHint')}</span></span><Switch checked={field.value} disabled={dis} onCheckedChange={field.onChange} aria-label={t('shadow')} data-testid="shadow-toggle" /></label>} />
                   <Controller control={form.control} name="severity" render={({ field }) => <Field label={tr('severity')}>{(fp) => <Select id={fp.id} value={field.value} disabled={dis} onValueChange={field.onChange} options={SEVERITIES.map((s) => ({ value: s, label: ts(s) }))} className="w-full" />}</Field>} />
                   <Controller control={form.control} name="verification" render={({ field }) => <Field label={tr('verification')} hint={tr('verificationHint')} error={e.verification?.message ? tv(e.verification.message) : undefined}>{(fp) => <Select id={fp.id} value={field.value} disabled={dis} onValueChange={field.onChange} options={(['none', 'classifier', 'vlm'] as const).map((m) => ({ value: m, label: tr(`verificationModes.${m}`) }))} className="w-full" />}</Field>} />
-                  {form.watch('verification') !== 'none' ? <Field label={t('minScore')} error={e.min_score?.message ? tv(e.min_score.message) : undefined}>{(fp) => <Input {...fp} type="number" step={0.05} min={0} max={1} disabled={dis} {...form.register('min_score')} />}</Field> : null}
+                  {verification !== 'none' ? <Field label={t('minScore')} error={e.min_score?.message ? tv(e.min_score.message) : undefined}>{(fp) => <Input {...fp} type="number" step={0.05} min={0} max={1} disabled={dis} {...form.register('min_score')} />}</Field> : null}
                   <Field label={tr('cooldown')} hint={tr('cooldownHint')} error={e.cooldown_s?.message ? tv(e.cooldown_s.message) : undefined}>{(fp) => <Input {...fp} type="number" min={0} max={86400} disabled={dis} {...form.register('cooldown_s')} />}</Field>
                 </div>
               </Section>

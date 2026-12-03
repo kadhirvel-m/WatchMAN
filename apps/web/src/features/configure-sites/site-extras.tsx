@@ -60,7 +60,8 @@ function NotOn() {
 function useDraft<T>(server: T | undefined) {
   const [draft, setDraft] = useState<T | undefined>(server);
   const key = JSON.stringify(server ?? null);
-  useEffect(() => setDraft(server), [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/set-state-in-effect, react-hooks/exhaustive-deps -- reset the local draft whenever the server copy changes
+  useEffect(() => setDraft(server), [key]);
   const dirty = draft !== undefined && JSON.stringify(draft) !== key;
   return { draft, setDraft, dirty, reset: () => setDraft(server) };
 }
@@ -202,7 +203,6 @@ export function SiteEscrow({ id }: { id: string }) {
 // ---------------------------------------------------------------------------------------------------
 export function SiteChecklists({ id }: { id: string }) {
   const t = useTranslations('siteExtras');
-  const tc = useTranslations('cfgCommon');
   const locale = useLocale();
   const qc = useQueryClient();
   const access = useWriteAccess('sites:write');

@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useForm, Controller } from 'react-hook-form';
+import { useForm, Controller, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -117,9 +117,9 @@ function SiteForm({ site, reload }: { site?: Site; reload?: () => void }) {
   const [conflict, setConflict] = useState(false);
   const [planLimit, setPlanLimit] = useState<string | null>(null);
   const form = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: defaults(site), mode: 'onBlur' });
-  const { register, handleSubmit, control, watch, formState, setError } = form;
-  const mode = watch('connection_mode');
-  const tz = watch('timezone');
+  const { register, handleSubmit, control, formState, setError } = form;
+  const mode = useWatch({ control, name: 'connection_mode' });
+  const tz = useWatch({ control, name: 'timezone' });
   const hoursInvalid = validateSlots(slots).length > 0;
   const err = (k: keyof FormValues) => {
     const m = formState.errors[k]?.message;

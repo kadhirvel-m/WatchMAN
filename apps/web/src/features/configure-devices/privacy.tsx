@@ -44,7 +44,7 @@ function safeUrl(url: string | null | undefined): string | null {
 }
 
 export function PrivacyMasks({ id }: { id: string }) {
-  const t = useTranslations('privacy');
+  const t = useTranslations('privacyMasks');
   const cam = useCamera(id);
   const q = usePrivacyMasks(id);
   useCrumb(cam.data?.name ? t('crumb') : null);
@@ -56,7 +56,7 @@ export function PrivacyMasks({ id }: { id: string }) {
 }
 
 function MaskEditor({ cameraId, cameraName, data, notImplemented, reload }: { cameraId: string; cameraName: string; data: { face_blur_exports: boolean; masks: { id: string; label?: string | null; polygon: number[][] }[]; version: number; updated_at?: string | null }; notImplemented: boolean; reload: () => void }) {
-  const t = useTranslations('privacy');
+  const t = useTranslations('privacyMasks');
   const tc = useTranslations('cfgCommon');
   const errMsg = useErrorMessage();
   const qc = useQueryClient();
@@ -184,7 +184,7 @@ interface QRow { id: string; name: string; site: string; score: number | null; p
 
 export function ImageQualityView() {
   const t = useTranslations('cameraSetup');
-  const tq = useTranslations('privacy.iq');
+  const tq = useTranslations('privacyMasks.iq');
   const tc = useTranslations('cfgCommon');
   const router = useRouter();
   const sites = useSiteList();

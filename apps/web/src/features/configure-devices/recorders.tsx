@@ -34,7 +34,7 @@ import { EmptyState, ErrorState, SkeletonRows, useErrorMessage } from '@/compone
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ds/tabs';
 import { toast } from '@/components/ds/toast';
 import { useCameraList, useEscrow, useRecorder, useRecorderHealth, useRecorders, useSiteList } from '@/features/configure-shared/queries';
-import { AccessBanner, BackLink, ConflictNotice, ifMatch, isConflict, KeyValues, LinkButton, PageSkeleton, Section, StatusBadge, useUrlTab, useWriteAccess, WriteGuard } from '@/features/configure-shared/ui';
+import { AccessBanner, BackLink, ConflictNotice, ifMatch, isConflict, KeyValues, LinkButton, PageSkeleton, Section, StatusBadge, useNowMs, useUrlTab, useWriteAccess, WriteGuard } from '@/features/configure-shared/ui';
 
 type Recorder = NonNullable<ReturnType<typeof useRecorder>['data']>;
 
@@ -197,6 +197,7 @@ export function RecorderNew() {
   useEffect(() => {
     const saved = loadDraft();
     if (saved.host || saved.site_id) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- restore the wizard draft after mount (sessionStorage is client-only)
       setD((x) => ({ ...x, ...saved }));
       setResumed(true);
     }
@@ -210,6 +211,7 @@ export function RecorderNew() {
   }, [d]);
   useEffect(() => {
     const s = sites.data?.find((x) => x.id === d.site_id);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- default the connection method from the site once its data arrives
     if (s?.connection_mode && !resumed) setD((x) => ({ ...x, conn: s.connection_mode as Conn }));
   }, [d.site_id, sites.data, resumed]);
 
@@ -724,7 +726,7 @@ export function RecorderHealthView({ id }: { id: string }) {
 }
 
 function GapBar({ gaps, label }: { gaps: { start: string; end: string }[]; label: string }) {
-  const end = Date.now();
+  const end = useNowMs();
   const start = end - 86_400_000;
   return (
     <div className="relative h-3 overflow-hidden rounded bg-success/60" role="img" aria-label={label}>

@@ -1,7 +1,10 @@
-import { ScreenPlaceholder, screenMetadata } from '@/components/common/screen-placeholder';
+import { requirePermission } from '@/lib/auth/session';
+import { screenMetadata } from '@/components/common/screen-placeholder';
+import { ApiKeys } from '@/features/configure-integrations/access';
 
 export const generateMetadata = () => screenMetadata('apiKeys');
 
-export default function Page() {
-  return <ScreenPlaceholder area="configure" screen="apiKeys" />;
+export default async function Page() {
+  await requirePermission('integrations:read');
+  return <ApiKeys />;
 }

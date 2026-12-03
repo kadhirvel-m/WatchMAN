@@ -28,7 +28,7 @@ import { SegmentedControl } from '@/components/ds/tabs';
 import { toast } from '@/components/ds/toast';
 import { useEscalationPolicies, useMembers, useNotificationPolicies, useNotificationSettings, useSiteList } from '@/features/configure-shared/queries';
 import { AccessBanner, isNotImplemented, maskPhone, PageSkeleton, SaveBar, Section, StatusBadge, useWriteAccess } from '@/features/configure-shared/ui';
-import { compressSlots, expandWindows, validateSlots, WeekEditor, WeekOverview, type DaySlot } from '@/features/configure-shared/week-editor';
+import { compressSlots, expandWindows, validateSlots, WeekEditor, WeekOverview } from '@/features/configure-shared/week-editor';
 import { CHANNELS as CHAIN_CHANNELS, readLevels } from './escalation';
 import { readWindows } from './schedules';
 
@@ -41,7 +41,6 @@ const CH_ICON: Partial<Record<Ch, React.ReactNode>> = { whatsapp: <MessageCircle
 // ---------------------------------------------------------------------------------------------------
 export function NotificationSettingsV2() {
   const t = useTranslations('notifySettings');
-  const tc = useTranslations('cfgCommon');
   const ts = useTranslations('severity');
   const qc = useQueryClient();
   const errMsg = useErrorMessage();
@@ -260,7 +259,7 @@ export function Recipients() {
   }), [members.data, policies.data, chains.data]);
   const n = (s: RRow['wa']) => rows.filter((r) => r.wa === s).length;
   // No gateway op sends a WhatsApp opt-in template to another member yet; say so instead of failing silently.
-  const requestOptIn = { mutate: (_r: RRow) => toast.info(t('optInUnavailable')) };
+  const requestOptIn = useMemo(() => ({ mutate: (_r: RRow) => toast.info(t('optInUnavailable')) }), [t]);
   const h = useMemo(() => gridColumnHelper<RRow>(), []);
   const columns = useMemo(() => [
     h.accessor('name', { id: 'name', cell: (c) => <span className="font-medium">{c.getValue()}</span> }),
