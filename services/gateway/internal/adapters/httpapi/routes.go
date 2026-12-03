@@ -514,6 +514,7 @@ func (s *Server) CustomRoutes() []Route {
 	routes = append(routes, s.V11Routes()...)
 	routes = append(routes, s.PanelRoutes()...)
 	routes = append(routes, s.UI2Routes()...)
+	routes = append(routes, s.BacklogRoutes()...)
 	return routes
 }
 
@@ -529,6 +530,7 @@ func (s *Server) PublicRoutes() []Route {
 	var routes []Route
 	routes = append(routes, Route{Method: "GET", Path: "/webhooks/whatsapp", OpID: "whatsapp_verify", Summary: "WhatsApp webhook verification (hub.challenge)", Tag: "webhooks", Public: true,
 		Query: []string{"hub.mode", "hub.verify_token", "hub.challenge"}, h: s.whatsappVerify})
+	routes = append(routes, s.BacklogPublicRoutes()...)
 	routes = append(routes, Route{Method: "POST", Path: "/webhooks/whatsapp", OpID: "whatsapp_inbound", Resp: RespProcessed, Summary: "WhatsApp inbound messages and statuses (X-Hub-Signature-256)", Tag: "webhooks", Public: true, h: s.whatsappInbound})
 	routes = append(routes, Route{Method: "POST", Path: "/webhooks/razorpay", OpID: "razorpay_webhook", Resp: RespOK, Summary: "Razorpay payment webhook (X-Razorpay-Signature)", Tag: "webhooks", Public: true, h: s.razorpayWebhook})
 	routes = append(routes, Route{Method: "POST", Path: "/webhooks/integrations/{id}", OpID: "integration_webhook", Resp: RespImport, Summary: "ERP push webhook (X-WM-Signature: sha256=HMAC)", Tag: "webhooks", Public: true, h: s.integrationWebhook})

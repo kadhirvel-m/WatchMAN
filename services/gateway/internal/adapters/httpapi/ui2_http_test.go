@@ -56,3 +56,43 @@ func TestUI2StubsAuthoriseThen501(t *testing.T) {
 		}
 	}
 }
+
+// Competitor-backlog stubs (BL-xx): same guard-then-501 contract, and the
+// public no-login links answer 501 without credentials.
+func TestBacklogStubsAuthoriseThen501(t *testing.T) {
+	e := v11Env(t)
+	w := e.w
+	owner, viewer, sa := mfa(t, w.OwnerA), mfa(t, w.ViewerA), mfa(t, w.SuperAdmin)
+	tenantA := []string{"X-WM-Tenant-Id", w.TenantA}
+	tenantB := []string{"X-WM-Tenant-Id", w.TenantB}
+	n := 0
+	for _, rt := range e.srv.BacklogRoutes() {
+		if !rt.Stub || !strings.Contains(rt.Summary, "(BL-") {
+			t.Errorf("%s %s: backlog routes must be Stub and tagged with a BL id", rt.Method, rt.Path)
+		}
+		n++
+	}
+	if n < 60 {
+		t.Fatalf("only %d backlog routes", n)
+	}
+	cases := []struct {
+		method, path, tok string
+		hdr               []string
+		want              int
+	}{
+		{"GET", "/api/v1/escrow", owner, tenantA, 501},
+		{"GET", "/api/v1/escrow", owner, tenantB, 403},
+		{"POST", "/api/v1/suppressions", viewer, tenantA, 403},
+		{"GET", "/api/v1/cameras/" + w.CamA1 + "/privacy-masks", viewer, nil, 501},
+		{"POST", "/api/v1/rules/compile", owner, tenantA, 501},
+		{"GET", "/api/v1/admin/operator/queue", owner, nil, 403},
+		{"GET", "/api/v1/admin/crime-alerts", sa, nil, 501},
+		{"GET", "/public/verify/" + strings.Repeat("a", 64), "", nil, 501},
+	}
+	for _, c := range cases {
+		rec := e.do(t, c.method, c.path, c.tok, "{}", c.hdr...)
+		if rec.Code != c.want {
+			t.Errorf("%s %s: got %d want %d: %s", c.method, c.path, rec.Code, c.want, rec.Body.String())
+		}
+	}
+}
