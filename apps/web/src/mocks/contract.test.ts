@@ -61,7 +61,7 @@ function sampleParams(path: string): Record<string, string> | null {
     '/cameras/{id}/snapshot': () => first(db.cameras), '/zones/{id}': () => first(db.zones), '/config-versions/{id}': () => first(db.configVersions),
     '/rule-definitions/{id}': () => first(db.ruleDefinitions), '/rule-configs/{id}': () => first(db.ruleConfigs), '/alerts/{id}': () => first(db.alerts),
     '/events/{id}': () => first(db.events), '/tenants/{id}': () => first(db.tenants), '/dealers/{id}/commissions': () => first(db.dealers),
-    '/technician/jobs/{id}': () => first(db.surveys), '/site-surveys/{id}': () => first(db.surveys),
+    '/technician/jobs/{id}': () => first(db.surveys), '/site-surveys/{id}': () => first(db.surveys), '/technician/jobs/{id}/connector': () => first(db.surveys),
     '/clips/{id}/url': () => first(db.clips), '/evidence-packs/{id}/verify': () => first(db.evidencePacks),
     '/evidence-packs/{id}/download': () => first(db.evidencePacks), '/alerts/{id}/snapshot-url': () => first(db.alerts.filter((a) => a.snapshot_key)),
     '/invoices/{id}/pdf': () => first(db.invoices.filter((i) => i.status !== 'draft' && i.status !== 'void')),

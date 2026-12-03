@@ -1,11 +1,8 @@
-import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
+import { screenMetadata } from '@/components/common/screen-placeholder';
 import { requirePermission } from '@/lib/auth/session';
-import { DealerCommissions } from '@/features/dealer/dealer-views';
+import { DealerCommissions } from '@/features/dealer-commissions/commissions-view';
 
-export async function generateMetadata(): Promise<Metadata> {
-  return { title: (await getTranslations('nav.items'))('commissions') };
-}
+export const generateMetadata = () => screenMetadata('dealerCommissions');
 
 export default async function Page() {
   await requirePermission('dealer:commissions');

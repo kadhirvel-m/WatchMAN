@@ -1,14 +1,11 @@
-import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
+import { screenMetadata } from '@/components/common/screen-placeholder';
 import { requirePermission } from '@/lib/auth/session';
-import { SurveyDetail } from '@/features/tech/tech-views';
+import { SiteSurveyView } from '@/features/tech-survey/survey-view';
 
-export async function generateMetadata(): Promise<Metadata> {
-  return { title: (await getTranslations('nav.items'))('surveys') };
-}
+export const generateMetadata = () => screenMetadata('siteSurvey');
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   await requirePermission('tech:surveys');
   const { id } = await params;
-  return <SurveyDetail id={id} />;
+  return <SiteSurveyView id={id} />;
 }

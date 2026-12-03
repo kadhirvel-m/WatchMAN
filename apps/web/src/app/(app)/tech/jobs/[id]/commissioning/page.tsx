@@ -1,7 +1,11 @@
-import { ScreenPlaceholder, screenMetadata } from '@/components/common/screen-placeholder';
+import { screenMetadata } from '@/components/common/screen-placeholder';
+import { requirePermission } from '@/lib/auth/session';
+import { CameraCommissioning } from '@/features/tech-commissioning/commissioning-view';
 
 export const generateMetadata = () => screenMetadata('cameraCommissioning');
 
-export default function Page() {
-  return <ScreenPlaceholder area="dealer-tech" screen="cameraCommissioning" />;
+export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+  await requirePermission('tech:checklist');
+  const { id } = await params;
+  return <CameraCommissioning id={id} />;
 }
