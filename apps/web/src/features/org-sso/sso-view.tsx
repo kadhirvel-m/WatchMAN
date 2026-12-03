@@ -1,8 +1,8 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Copy, KeyRound, LockKeyhole, Save, ShieldAlert, Users } from 'lucide-react';
@@ -24,6 +24,7 @@ import { StandingBanner, useWriteGate } from '@/features/org-shared/standing';
 import { ApiErrorState, FormSection, GatedButton, isNotImplemented, PageSkeleton, useFieldError } from '@/features/org-shared/ui';
 
 type SsoConfig = ResponseOf<'/sso/config', 'get'>;
+const noopSubscribe = () => () => undefined;
 const DOMAIN_RE = /^(?=.{3,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/;
 export const splitDomains = (s: string) => [...new Set(s.split(/[\s,;]+/).map((d) => d.trim().toLowerCase().replace(/^@/, '')).filter(Boolean))];
 
@@ -89,8 +90,7 @@ export function SsoView() {
   const cfg = useQuery({ queryKey: ['sso-config'], queryFn: () => get('/sso/config'), retry: (n, e) => !isNotImplemented(e) && n < 2 });
   const form = useForm<SsoForm>({ resolver: zodResolver(ssoSchema), defaultValues: fromConfig(undefined) });
   const [confirming, setConfirming] = useState<SsoForm | null>(null);
-  const [origin, setOrigin] = useState('');
-  useEffect(() => setOrigin(window.location.origin), []);
+  const origin = useSyncExternalStore(noopSubscribe, () => window.location.origin, () => '');
   useEffect(() => {
     if (cfg.data) form.reset(fromConfig(cfg.data));
   }, [cfg.data, form]);
@@ -105,7 +105,7 @@ export function SsoView() {
   });
   const submit = (v: SsoForm) => (v.enabled && v.enforced && !cfg.data?.enforced ? setConfirming(v) : save.mutate(v));
   const readOnly = !can('roles:manage') || !gate.allowed;
-  const v = form.watch();
+  const v = useWatch({ control: form.control }) as SsoForm;
   const e = form.formState.errors;
   const callback = `${origin}/auth/sso/callback`;
   const copy = (text: string) => void navigator.clipboard?.writeText(text).then(() => toast.success(t('copied')), () => undefined);

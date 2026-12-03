@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Lock, Send, ShieldAlert } from 'lucide-react';
@@ -64,9 +64,9 @@ export function InviteView() {
     defaultValues: { full_name: '', email: '', phone: '', locale: 'ta', role_key: 'viewer', scope_type: 'tenant', site_id: '' },
   });
   const e = form.formState.errors;
-  const roleKey = form.watch('role_key');
-  const scopeType = form.watch('scope_type');
-  const phone = form.watch('phone');
+  const roleKey = useWatch({ control: form.control, name: 'role_key' });
+  const scopeType = useWatch({ control: form.control, name: 'scope_type' });
+  const phone = useWatch({ control: form.control, name: 'phone' });
 
   const choices = useMemo(() => {
     const list = (roles.data ?? []).filter((r) => r.key !== 'tenant_owner' && (r.allowed_scopes?.length ? r.allowed_scopes.some((s) => s === 'tenant' || s === 'site') : true));

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { FileCheck2, FileSignature, History, Plus, ScanFace, ShieldOff, Trash2 } from 'lucide-react';
@@ -197,7 +197,7 @@ function RecordDialog({ staffId, purpose, onClose }: { staffId: string; purpose:
     values: { purpose: purpose ?? 'face_attendance', method: 'signed_paper', notice_locale: 'ta', notice_version: NOTICE_VERSION, evidence_ref: '', confirmed: false as unknown as true },
   });
   const e = form.formState.errors;
-  const method = form.watch('method');
+  const method = useWatch({ control: form.control, name: 'method' });
   const record = useMutation({
     mutationFn: (v: RecordForm) => api.recordConsent({ staff_id: staffId, purpose: v.purpose, method: v.method, notice_locale: v.notice_locale, notice_version: v.notice_version, ...(v.evidence_ref ? { evidence_key: v.evidence_ref } : {}) }),
     onSuccess: () => {

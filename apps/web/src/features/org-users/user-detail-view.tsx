@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNow, useTranslations } from 'next-intl';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Clock, KeyRound, Mail, MessageSquareOff, Phone, Plus, ShieldCheck, Trash2, UserX } from 'lucide-react';
@@ -264,7 +264,7 @@ function GrantSheet({ open, onOpenChange, userId, held, ready }: { open: boolean
   const roleLabel = useRoleLabel();
   const form = useForm<GrantForm>({ resolver: zodResolver(grantSchema), defaultValues: { role_key: '', scope_type: 'site', site_id: '', expires_on: '' } });
   const e = form.formState.errors;
-  const scopeType = form.watch('scope_type');
+  const scopeType = useWatch({ control: form.control, name: 'scope_type' });
   const options = (roles.data ?? [])
     .filter((r) => r.key !== 'tenant_owner')
     .map((r) => {

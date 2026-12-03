@@ -2,7 +2,7 @@
 import { useRouter } from 'next/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Send } from 'lucide-react';
@@ -49,8 +49,8 @@ export function PrivacyRequestNewView() {
   const staff = useStaffList();
   const form = useForm<RequestForm>({ resolver: zodResolver(requestSchema), defaultValues: { request_type: 'access', subject_type: 'visitor', received_via: 'paper', subject_name: '', phone: '', staff_id: '', description: '' } });
   const e = form.formState.errors;
-  const subject = form.watch('subject_type');
-  const type = form.watch('request_type');
+  const subject = useWatch({ control: form.control, name: 'subject_type' });
+  const type = useWatch({ control: form.control, name: 'request_type' });
   const create = useMutation({
     mutationFn: (v: RequestForm) =>
       api.createDataRequest({

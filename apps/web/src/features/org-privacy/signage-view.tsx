@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Download, Printer, QrCode, Video } from 'lucide-react';
@@ -57,7 +57,7 @@ export function SignageView() {
   const [unavailable, setUnavailable] = useState(false);
   const form = useForm<SignForm>({ resolver: zodResolver(schema), defaultValues: { site_id: '', size: 'A4', en: true, ta: true, grievance_name: '', grievance_email: '', grievance_phone: '' } });
   const e = form.formState.errors;
-  const v = form.watch();
+  const v = useWatch({ control: form.control }) as SignForm;
   const site = (sites.data ?? []).find((s) => s.id === v.site_id);
   const days = retention.data?.retention_days ?? 30;
   const business = tenant.data?.name ?? me.tenants?.find((x) => x.id === me.active_tenant_id)?.name ?? '';

@@ -2,7 +2,7 @@
 import { useRouter } from 'next/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Paperclip, Send } from 'lucide-react';
@@ -53,7 +53,7 @@ export function TicketNewView() {
   const sites = useSites();
   const form = useForm<TicketForm>({ resolver: zodResolver(ticketSchema), defaultValues: { category: 'camera', priority: 'p3', site_id: NO_SITE, subject: '', description: '' } });
   const e = form.formState.errors;
-  const priority = form.watch('priority');
+  const priority = useWatch({ control: form.control, name: 'priority' });
   const create = useMutation({
     mutationFn: (v: TicketForm) => post('/support-tickets', { body: toTicketBody(v) }),
     onSuccess: (tk) => {

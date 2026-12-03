@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { ArrowRight } from 'lucide-react';
@@ -45,8 +45,8 @@ export function RoleNewView() {
   const form = useForm<RoleForm>({ resolver: zodResolver(roleSchema), defaultValues: { name: '', key: '', description: '', tenant: true, site: true, template: 'viewer' } });
   const e = form.formState.errors;
   const keyTouched = useRef(false);
-  const name = form.watch('name');
-  const template = form.watch('template');
+  const name = useWatch({ control: form.control, name: 'name' });
+  const template = useWatch({ control: form.control, name: 'template' });
   useEffect(() => {
     if (!keyTouched.current) form.setValue('key', name ? roleKeyFrom(name) : '');
   }, [name, form]);

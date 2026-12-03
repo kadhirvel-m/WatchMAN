@@ -7,7 +7,7 @@ import { useTranslations } from 'next-intl';
 import { ScanFace, UserMinus, UserPlus, Users, UserX } from 'lucide-react';
 import { patch } from '@/lib/api/client';
 import { useSites } from '@/lib/api/hooks';
-import type { StaffMember } from '@/lib/api/types';
+import type { StaffConsent as StaffConsentRow, StaffMember } from '@/lib/api/types';
 import { useMe } from '@/components/common/me-context';
 import { Avatar } from '@/components/ds/avatar';
 import { Badge } from '@/components/ds/badge';
@@ -44,7 +44,7 @@ export function StaffListView() {
 
   const rows: Row[] = useMemo(() => {
     const siteName = new Map((sites.data ?? []).map((s) => [s.id ?? '', s.name ?? '']));
-    const byStaff = new Map<string, NonNullable<typeof consents.data>>();
+    const byStaff = new Map<string, StaffConsentRow[]>();
     for (const c of consents.data ?? []) byStaff.set(c.staff_id ?? '', [...(byStaff.get(c.staff_id ?? '') ?? []), c]);
     return (staff.data ?? [])
       .filter((s) => !s.deleted_at)

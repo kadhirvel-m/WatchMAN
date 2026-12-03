@@ -21,7 +21,7 @@ describe('audit labels', () => {
     expect(resourceHref('legal_holds', 'h1')).toBe('/legal-holds/h1');
     expect(resourceHref('memberships', 'm1')).toBeNull();
     expect(viaViewAs({ action: 'support.impersonation.start', details: {} })).toBe(true);
-    expect(viaViewAs({ action: 'alert.ack', details: { impersonated_by: 'x' } })).toBe(true);
+    expect(viaViewAs({ action: 'alert.ack', details: { impersonated_by: 'x' } as never })).toBe(true);
     expect(viaViewAs({ action: 'alert.ack', details: {} })).toBe(false);
   });
 });
@@ -30,7 +30,7 @@ describe('audit log', () => {
   it('shows a human label next to the exact action code', async () => {
     renderWithProviders(<AuditLogView />);
     const grid = await screen.findByRole('table', { name: 'Audit log' });
-    expect(within(grid).getAllByRole('cell', { name: 'member.invite', exact: true }).length).toBeGreaterThan(0);
+    expect(within(grid).getAllByRole('cell', { name: /^member\.invite$/ }).length).toBeGreaterThan(0);
     expect(within(grid).getAllByText('Invited a team member').length).toBeGreaterThan(0);
     expect(within(grid).getAllByText('Via support view-as').length).toBeGreaterThan(0);
   });
@@ -47,7 +47,7 @@ describe('audit log', () => {
       expect(codes.some((c) => c === 'member.invite')).toBe(false);
     });
     await user.click(screen.getByRole('button', { name: 'Clear filters' }));
-    expect(await screen.findAllByRole('cell', { name: 'member.invite', exact: true })).not.toHaveLength(0);
+    expect(await screen.findAllByRole('cell', { name: /^member\.invite$/ })).not.toHaveLength(0);
   });
 
   it('is forbidden without audit permission', async () => {

@@ -111,7 +111,7 @@ export function JsonViewer({ value, label }: { value: unknown; label: string }) 
     });
   return (
     <pre aria-label={label} tabIndex={0} className="scrollbar-thin max-h-96 overflow-auto rounded-lg border border-border bg-inset p-3 font-mono text-xs leading-relaxed text-muted-foreground outline-none focus-visible:outline-2 focus-visible:outline-ring">
-      {/* eslint-disable-next-line react/no-danger -- escaped above; only colour spans are added */}
+      {/* escaped above; only colour spans are added */}
       <code dangerouslySetInnerHTML={{ __html: html }} />
     </pre>
   );
