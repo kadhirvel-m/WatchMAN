@@ -4,7 +4,8 @@ import { useRouter } from 'next/navigation';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { useNow, useTranslations } from 'next-intl';
 import { parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs';
-import { Cctv, Info, Maximize2, RotateCcw, Search } from 'lucide-react';
+import { Cctv, Info, Maximize2, Pause, Radio, RotateCcw, Search, Share2 } from 'lucide-react';
+import Link from 'next/link';
 import { api } from '@/lib/api/client';
 import { useCameras, useNames, useSites } from '@/lib/api/hooks';
 import { isMockMode } from '@/lib/env';
@@ -24,6 +25,7 @@ import { tileState } from '@/components/wm/camera-tile';
 import { LayoutSwitch, LiveWall, type WallLayout } from '@/components/wm/live-wall';
 import { SEVERITY_META, asSeverity } from '@/components/wm/severity';
 import { useShell } from '@/components/shell/shell-context';
+import { useLiveSessions } from './use-live-sessions';
 
 const LAYOUTS = ['1', '4', '9', '16'] as const;
 const FILTERS = ['all', 'alerts', 'issues'] as const;
@@ -50,6 +52,7 @@ function safeImageUrl(url: string | undefined): string | null {
 
 export function LiveView() {
   const t = useTranslations('live');
+  const tl = useTranslations('monLive');
   const router = useRouter();
   const { me, can, activeTenant } = useMe();
   const { siteId, setSiteId } = useShell();
@@ -115,8 +118,19 @@ export function LiveView() {
       gcTime: 0,
     })),
   });
+  // Live sessions for the tiles on the first wall page (saved order first); paused while the tab is hidden.
+  const visibleIds = (() => {
+    const byId = new Map(filtered.map((c) => [c.id ?? '', c]));
+    const ids = [...order.filter((id) => byId.has(id)), ...filtered.map((c) => c.id ?? '').filter((id) => !order.includes(id))];
+    return ids.filter((id) => tileState(byId.get(id)?.status) !== 'offline').slice(0, layout);
+  })();
+  const live = useLiveSessions(visibleIds, { enabled: hydrated && can('cameras:live') });
   const snapshots = (() => {
     const m = new Map<string, string>();
+    for (const [cam, sess] of live.sessions) {
+      const url = isMockMode ? null : safeImageUrl(sess.snapshotUrl ?? undefined);
+      if (url) m.set(cam, url);
+    }
     snapshotTargets.forEach((c, i) => {
       const url = safeImageUrl(snaps[i]?.data?.url);
       if (url && c.id) m.set(c.id, url);
@@ -146,11 +160,24 @@ export function LiveView() {
             {notice}
             {hydrated ? <span className="tabular">{t('summary', { shown: filtered.length, total: all.length })}</span> : null}
             {hydrated && refreshedAgo !== null ? <span className="tabular text-faint">{t('refreshed', { seconds: refreshedAgo })}</span> : null}
+            {hydrated ? (
+              <span className="inline-flex items-center gap-1 text-faint" data-testid="live-sessions" aria-live="polite">
+                {live.paused ? <Pause className="size-3" aria-hidden /> : <Radio className="size-3" aria-hidden />}
+                {live.paused ? tl('paused') : tl('sessions', { count: live.active })}
+                {live.maxViewers ? ` · ${tl('maxViewers', { count: live.maxViewers })}` : ''}
+              </span>
+            ) : null}
           </>
         }
         actions={
           <>
             <LayoutSwitch value={layout} onChange={(l) => void setView({ layout: String(l) as (typeof LAYOUTS)[number] })} label={t('layout')} />
+            <Button asChild variant="ghost" size="sm">
+              <Link href="/live/shares">
+                <Share2 aria-hidden />
+                <span className="hidden sm:inline">{tl('shares')}</span>
+              </Link>
+            </Button>
             <Button variant="secondary" size="sm" onClick={() => void setView({ fs: '1' })} data-testid="wall-fullscreen">
               <Maximize2 aria-hidden />
               {t('wallMode')}
@@ -242,7 +269,7 @@ export function LiveView() {
               {t('snapshotMode')}
             </span>
           }
-          onOpenCamera={can('cameras:read') ? (id) => router.push(`/cameras/${id}`) : undefined}
+          onOpenCamera={(id) => router.push(`/live/${id}`)}
         />
       )}
     </div>

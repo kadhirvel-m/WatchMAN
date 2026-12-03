@@ -13,7 +13,7 @@ export const MONITOR_SCREENS: ScreenDef[] = [
     edge: ['1/4/9/16 layouts, saved per user', 'session expiry renewal', 'max viewers per DVR channel → snapshot fallback (V03)', 'offline / tampered tiles', 'tab hidden → pause streams'],
   },
   {
-    route: '/live/[cameraId]', key: 'liveCamera', title: 'Camera live & playback', shell: 'app', perm: 'cameras:live', status: 'placeholder', bl: ['BL-13', 'BL-35'],
+    route: '/live/[cameraId]', key: 'liveCamera', title: 'Camera live & playback', shell: 'app', perm: 'cameras:live', status: 'v2', bl: ['BL-13', 'BL-35'],
     ops: ['GET /cameras/{id}', 'POST /cameras/{id}/live-sessions', 'GET /cameras/{id}/recordings', 'POST /cameras/{id}/playback', 'POST /clips', 'GET /deterrence/outputs', 'POST /deterrence/outputs/{id}/trigger', 'GET /deterrence/messages', 'POST /live-shares'],
     edge: ['switch live ↔ recorded on the timeline', 'gaps in recording (offline / retention)', 'clip request > 120 s rejected', 'WebRTC unsupported → HLS → MJPEG → snapshot', 'siren / talk-down button with cooldown (BL-13)', 'share a time-boxed live link (BL-35)'],
   },
@@ -63,7 +63,7 @@ export const MONITOR_SCREENS: ScreenDef[] = [
     edge: ['signed URL expiry mid-playback → refresh', 'download needs evidence export permission'],
   },
   {
-    route: '/playback', key: 'recordedPlayback', title: 'Recorded playback', shell: 'app', perm: 'clips:view', status: 'placeholder',
+    route: '/playback', key: 'recordedPlayback', title: 'Recorded playback', shell: 'app', perm: 'clips:view', status: 'v2',
     ops: ['GET /cameras', 'GET /cameras/{id}/recordings', 'POST /cameras/{id}/playback'],
     edge: ['range > 2 h rejected', 'synchronised multi-camera scrub', 'retention boundary', 'DVR clock skew note (V07)'],
   },
@@ -209,7 +209,7 @@ export const MONITOR_SCREENS: ScreenDef[] = [
     edge: ['generating state', 'verification QR', 'month with no data'],
   },
   {
-    route: '/live/shares', key: 'liveShares', title: 'Live share links', shell: 'app', perm: 'cameras:live', status: 'placeholder', bl: ['BL-35'],
+    route: '/live/shares', key: 'liveShares', title: 'Live share links', shell: 'app', perm: 'cameras:live', status: 'v2', bl: ['BL-35'],
     ops: ['GET /live-shares', 'POST /live-shares', 'DELETE /live-shares/{id}', 'GET /cameras'],
     edge: ['expiry 5–120 min', 'link shown once', 'revoke with confirm', 'viewer IP and views'],
   },
