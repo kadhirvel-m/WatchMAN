@@ -18,6 +18,7 @@ import { Icon, I, SEVERITY_ICON, SEVERITY_ORDER } from '@/ds/icons';
 import { EmptyState, ErrorState, ListSkeleton } from '@/ds/states';
 import { Text } from '@/ds/Text';
 import { useTheme } from '@/ds/theme';
+import { useNow } from '@/lib/hooks';
 import { dayIst, istDate } from '@/lib/time';
 import { AlertRow } from '@/wm/alerts';
 import { useCan } from '@/wm/hooks';
@@ -37,14 +38,15 @@ export function AlertsScreen() {
   const canAck = useCan('alerts:ack');
   const openThreads = (threads.data?.items ?? []).filter((x) => x.status === 'open');
 
+  const now = useNow(60_000);
   const rows = useMemo<Row[]>(() => {
     const items = (q.data?.items ?? [])
       .filter((a) => (status === 'escalated' ? a.status === 'escalated' : status === 'closed' ? !['open', 'escalated'].includes(a.status) : true))
       .filter((a) => !sev || a.severity === sev);
     const out: Row[] = [];
     let last = '';
-    const today = istDate();
-    const yesterday = istDate(Date.now(), -1);
+    const today = istDate(now);
+    const yesterday = istDate(now, -1);
     for (const a of items) {
       const d = istDate(Date.parse(a.created_at));
       if (d !== last) {
@@ -54,7 +56,7 @@ export function AlertsScreen() {
       out.push({ kind: 'alert', key: a.alert_id, alert: a });
     }
     return out;
-  }, [q.data, status, sev, t]);
+  }, [q.data, status, sev, t, now]);
 
   const counts = useMemo(() => {
     const m: Partial<Record<Severity, number>> = {};

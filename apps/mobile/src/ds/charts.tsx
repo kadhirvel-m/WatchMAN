@@ -41,8 +41,8 @@ export function StackedBars({ data, height = 120, summary, axisEvery = 4 }: { da
           const total = d.parts.reduce((s, p) => s + p.value, 0);
           return (
             <View key={i} style={{ flex: 1, height: (total / max) * (height - 4) || 1, borderRadius: 2, overflow: 'hidden', backgroundColor: total ? undefined : c.chart.grid, justifyContent: 'flex-end' }}>
-              {d.parts.filter((p) => p.value > 0).map((p, j) => (
-                <View key={j} style={{ height: `${(p.value / total) * 100}%`, backgroundColor: p.color, borderTopWidth: j ? 1 : 0, borderTopColor: c.surface }} />
+              {d.parts.filter((p) => p.value > 0).map(({ value: v, color }, j) => (
+                <View key={j} style={{ height: `${(v / total) * 100}%`, backgroundColor: color, borderTopWidth: j ? 1 : 0, borderTopColor: c.surface }} />
               ))}
             </View>
           );
@@ -64,18 +64,19 @@ export function Donut({ parts, size = 96, stroke = 12, center, sub, summary }: {
   const r = (size - stroke) / 2;
   const circ = 2 * Math.PI * r;
   const total = parts.reduce((s, p) => s + p.value, 0) || 1;
-  let acc = 0;
+  const arcs = parts.filter((p) => p.value > 0).reduce<{ color: string; len: number; offset: number }[]>((out, p) => {
+    const prev = out[out.length - 1];
+    out.push({ color: p.color, len: (p.value / total) * circ, offset: prev ? prev.offset + prev.len : 0 });
+    return out;
+  }, []);
   return (
     <View accessible accessibilityLabel={summary} accessibilityRole="image" style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <Svg width={size} height={size} style={{ position: 'absolute' }}>
         <G rotation={-90} origin={`${size / 2}, ${size / 2}`}>
           <Circle cx={size / 2} cy={size / 2} r={r} stroke={c.chart.grid} strokeWidth={stroke} fill="none" />
-          {parts.filter((p) => p.value > 0).map((p, i) => {
-            const len = (p.value / total) * circ;
-            const el = <Circle key={i} cx={size / 2} cy={size / 2} r={r} stroke={p.color} strokeWidth={stroke} fill="none" strokeDasharray={`${Math.max(0, len - 2)} ${circ}`} strokeDashoffset={-acc} />;
-            acc += len;
-            return el;
-          })}
+          {arcs.map((a, i) => (
+            <Circle key={i} cx={size / 2} cy={size / 2} r={r} stroke={a.color} strokeWidth={stroke} fill="none" strokeDasharray={`${Math.max(0, a.len - 2)} ${circ}`} strokeDashoffset={-a.offset} />
+          ))}
         </G>
       </Svg>
       {center ? <Text variant="h2" style={{ fontVariant: ['tabular-nums'] }}>{center}</Text> : null}
@@ -91,8 +92,8 @@ export function Meter({ parts, height = 6 }: { parts: { value: number; color: st
   return (
     <View accessible={false} style={{ flexDirection: 'row', gap: 3, height }}>
       {total === 0 ? <View style={{ flex: 1, backgroundColor: c.surface3, borderRadius: height }} /> : null}
-      {parts.filter((p) => p.value > 0).map((p, i) => (
-        <View key={i} style={{ flex: p.value, backgroundColor: p.color, borderRadius: height }} />
+      {parts.filter((p) => p.value > 0).map(({ value: grow, color }, i) => (
+        <View key={i} style={{ flex: grow, backgroundColor: color, borderRadius: height }} />
       ))}
     </View>
   );

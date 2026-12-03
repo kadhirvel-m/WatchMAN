@@ -1,7 +1,8 @@
 /**
  * Mock-mode only. Reads demo parameters (web URL query; native: nothing) and applies them:
  *   ?demo=offline,readOnly,maintenance,emergency,failLists,empty,slow,stale
- *   &theme=dark|light  &lang=en|ta  &motion=reduce  &as=owner|kaveri|viewer|manager|technician
+ *   &theme=dark|light  &lang=en|ta  &motion=reduce  &as=owner|kaveri|viewer|manager|admin|technician
+ *   &onboarding=1 (with as=: keep first-run onboarding instead of skipping it)
  * so reviewers and the screenshot script can reach every hard state without a backend.
  */
 import { onlineManager } from '@tanstack/react-query';
@@ -32,6 +33,11 @@ const AS: Record<string, { phone?: string; email?: string }> = {
   admin: { email: 'tenant_admin@demo.in' },
 };
 
+// Scenario flags are applied at import time (before any query fires) so the very first
+// requests already see them; theme/lang wait for the persisted settings to hydrate.
+const BOOT = getConfig().mock ? params() : null;
+if (BOOT) useScenario.getState().apply(parseScenarioParam(BOOT.get('demo')));
+
 /** Applies scenario/theme/lang once at boot. Rendered inside the providers. */
 export function DemoBridge() {
   const { status, sendPhoneOtp, verifyPhoneOtp, signInWithEmail } = useAuth();
@@ -44,14 +50,13 @@ export function DemoBridge() {
     if (!p || !hydrated || applied.current) return;
     applied.current = true;
     const sc = parseScenarioParam(p.get('demo'));
-    useScenario.getState().apply(sc);
     const st = useSettings.getState();
     const theme = p.get('theme');
     if (theme === 'light' || theme === 'dark') st.setTheme(theme);
     const lang = p.get('lang');
     if (lang === 'en' || lang === 'ta') st.setLanguage(lang);
     if (p.get('motion') === 'reduce') st.setReduceMotion('on');
-    if (p.get('as')) st.setOnboarded(true);
+    if (p.get('as') && p.get('onboarding') !== '1') st.setOnboarded(true);
     if (sc.offline) {
       // Pin React Query offline (NetInfo on web would otherwise flip it back).
       onlineManager.setEventListener(() => () => undefined);

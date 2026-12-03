@@ -70,7 +70,7 @@ function Bar({ state, emitter, navigateToTab, items }: BottomTabBarProps & { ite
                 </View>
               ) : null}
             </View>
-            <Text variant="caption" weight={focused ? '600' : '500'} tone={focused ? 'primary' : 'faint'} style={{ fontSize: 11 }} numberOfLines={1}>
+            <Text variant="caption" weight={focused ? '600' : '500'} tone={focused ? 'primary' : 'faint'} style={{ fontSize: 11 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
               {item.label}
             </Text>
           </Pressable>

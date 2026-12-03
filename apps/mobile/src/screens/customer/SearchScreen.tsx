@@ -40,10 +40,9 @@ export function SearchScreen() {
   const [range, setRange] = useState<Range>('7d');
   const [sev, setSev] = useState<Severity | null>(null);
   const [similarFor, setSimilarFor] = useState<string | null>(null);
-  const from = new Date(Date.now() - (range === 'today' ? 1 : range === '7d' ? 7 : 30) * 86_400_000).toISOString();
   const res = useQuery({
     queryKey: qk.search(query ?? '', { range, sev, site: site?.site_id }),
-    queryFn: () => api().searchEvents({ q: query ?? '', from, ...(sev ? { severity: sev } : {}), ...(site ? { site_id: site.site_id } : {}) }),
+    queryFn: () => api().searchEvents({ q: query ?? '', from: new Date(Date.now() - (range === 'today' ? 1 : range === '7d' ? 7 : 30) * 86_400_000).toISOString(), ...(sev ? { severity: sev } : {}), ...(site ? { site_id: site.site_id } : {}) }),
     enabled: query !== null,
   });
   const similar = useMutation({ mutationFn: (eventId: string) => api().appearanceSearch({ kind: 'person', event_id: eventId, ...(site ? { site_id: site.site_id } : {}) }) });

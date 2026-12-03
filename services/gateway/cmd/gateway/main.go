@@ -26,6 +26,7 @@ import (
 	"github.com/watchman/gateway/internal/adapters/whatsapp"
 	"github.com/watchman/gateway/internal/app"
 	"github.com/watchman/gateway/internal/config"
+	"github.com/watchman/gateway/internal/contracts"
 	"github.com/watchman/gateway/internal/platform/clock"
 	"github.com/watchman/gateway/internal/platform/envcfg"
 	"github.com/watchman/gateway/internal/platform/ids"
@@ -129,7 +130,7 @@ func run() error {
 	}
 	if cfg.AIBrainURL != "" {
 		ab := aibrain.New(cfg.AIBrainURL, cfg.InternalAPIToken)
-		a.Assistant, a.AIProviders = ab, ab
+		a.Assistant, a.AIProviders, a.AI = ab, ab, ab
 	}
 	if cfg.PrometheusURL != "" {
 		a.Prom = prometheus.New(cfg.PrometheusURL)
@@ -139,7 +140,7 @@ func run() error {
 	}
 	if cfg.StreamGatewayURL != "" {
 		sg := streamgw.New(cfg.StreamGatewayURL, cfg.StreamGatewayN, cfg.InternalAPIToken)
-		a.Snapshots, a.Cameras = sg, sg
+		a.Snapshots, a.Cameras, a.Streams = sg, sg, sg
 	}
 	if bus != nil {
 		a.Bus = bus
@@ -199,6 +200,69 @@ func run() error {
 			{"WM_CTRL", p + "-clip-ready", "wm.cmd.clip.ready.>", func(ctx context.Context, subj string, b []byte) error {
 				return a.HandleClipReady(ctx, natsbus.LastToken(subj), b)
 			}},
+			// contract v1.2 (one durable per subject, so the -events durable never
+			// sees, and never dead-letters, the new wm.event.* subjects)
+			{"WM_EVENTS", p + "-escrow", "wm.event.escrow.>", func(ctx context.Context, subj string, b []byte) error {
+				if err := contracts.Validate("event.escrow", b); err != nil {
+					return app.Permanent(err)
+				}
+				return a.HandleEscrowManifest(ctx, natsbus.LastToken(subj), b)
+			}},
+			{"WM_EVENTS", p + "-rule-test", "wm.event.rule_test.result.>", func(ctx context.Context, subj string, b []byte) error {
+				m, err := app.ValidatedMap("event.rule_test.result", natsbus.LastToken(subj), b)
+				if err != nil {
+					return err
+				}
+				return a.RuleTestResult(ctx, natsbus.LastToken(subj), m)
+			}},
+			{"WM_EVENTS", p + "-suppression-proposed", "wm.event.suppression_proposed.>", func(ctx context.Context, subj string, b []byte) error {
+				m, err := app.ValidatedMap("event.suppression_proposed", natsbus.LastToken(subj), b)
+				if err != nil {
+					return err
+				}
+				return a.SuppressionProposed(ctx, natsbus.LastToken(subj), m)
+			}},
+			{"WM_EVENTS", p + "-suppression-hits", "wm.event.suppression_hits.>", func(ctx context.Context, subj string, b []byte) error {
+				m, err := app.ValidatedMap("event.suppression_hits", natsbus.LastToken(subj), b)
+				if err != nil {
+					return err
+				}
+				return a.SuppressionHits(ctx, natsbus.LastToken(subj), m)
+			}},
+			{"WM_EVENTS", p + "-appearance", "wm.event.appearance.>", func(ctx context.Context, subj string, b []byte) error {
+				return a.HandleAppearance(ctx, natsbus.LastToken(subj), b)
+			}},
+			{"WM_EVENTS", p + "-heatmap", "wm.event.heatmap.>", func(ctx context.Context, subj string, b []byte) error {
+				return a.HandleHeatmap(ctx, natsbus.LastToken(subj), b)
+			}},
+			{"WM_HEALTH", p + "-health-recorder", "wm.health.recorder.>", func(ctx context.Context, subj string, b []byte) error {
+				if err := contracts.Validate("health.recorder", b); err != nil {
+					return app.Permanent(err)
+				}
+				return a.HandleRecorderHealth(ctx, natsbus.LastToken(subj), b)
+			}},
+			{"WM_HEALTH", p + "-health-bandwidth", "wm.health.bandwidth.>", func(ctx context.Context, subj string, b []byte) error {
+				if err := contracts.Validate("health.bandwidth", b); err != nil {
+					return app.Permanent(err)
+				}
+				return a.HandleBandwidthHealth(ctx, natsbus.LastToken(subj), b)
+			}},
+			{"WM_HEALTH", p + "-health-quality", "wm.health.quality.>", func(ctx context.Context, subj string, b []byte) error {
+				return a.HandleQuality(ctx, natsbus.LastToken(subj), b)
+			}},
+			{"WM_ALERTS", p + "-alert-incident", "wm.alert.incident.>", func(ctx context.Context, subj string, b []byte) error {
+				if err := contracts.Validate("alert.incident", b); err != nil {
+					return app.Permanent(err)
+				}
+				return a.HandleAlertIncident(ctx, natsbus.LastToken(subj), b)
+			}},
+			// vision-worker escrow keyframe hints -> owning stream-gateway shard (HTTP bridge)
+			{"WM_CMD", p + "-escrow-keyframe", "wm.cmd.escrow.keyframe.>", func(ctx context.Context, subj string, b []byte) error {
+				if err := contracts.Validate("cmd.escrow.keyframe", b); err != nil {
+					return app.Permanent(err)
+				}
+				return a.HandleEscrowKeyframe(ctx, subj, b)
+			}},
 		}
 		for _, c := range consumers {
 			if err := bus.Consume(ctx, c.stream, c.durable, c.filter, c.h); err != nil {
@@ -231,6 +295,8 @@ func run() error {
 	ticker("expire_emergencies", cfg.SweepInterval, func(ctx context.Context) error { _, err := a.ExpireEmergencies(ctx); return err })
 	ticker("offline_sweep", cfg.SweepInterval, func(ctx context.Context) error { _, err := a.SweepOfflineCameras(ctx); return err })
 	ticker("vehicle_visits", 5*time.Minute, func(ctx context.Context) error { _, err := a.SweepVehicleVisits(ctx); return err })
+	ticker("rule_tests", 30*time.Second, func(ctx context.Context) error { a.DispatchRuleTests(ctx); return nil })
+	ticker("stream_state_resync", 5*time.Minute, a.ResyncStreamState)
 	ticker("billing_sweep", time.Hour, func(ctx context.Context) error { _, err := a.SweepBilling(ctx); return err })
 	if cfg.Store == "postgres" && cfg.DBMaintenance {
 		var lastRetention time.Time

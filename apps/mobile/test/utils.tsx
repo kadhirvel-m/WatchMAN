@@ -75,3 +75,17 @@ export async function renderWithProviders(
   });
   return { ...result, client };
 }
+
+/** Sets the route params returned by the mocked `useLocalSearchParams`. */
+export function setRouteParams(p: Record<string, string>) {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const params = (require('expo-router') as { __params: Record<string, string> }).__params;
+  for (const k of Object.keys(params)) delete params[k];
+  Object.assign(params, p);
+}
+
+/** The mocked expo-router `router` (push/back calls are recorded). */
+export function mockRouter() {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return (require('expo-router') as { router: { push: jest.Mock; back: jest.Mock; replace: jest.Mock } }).router;
+}

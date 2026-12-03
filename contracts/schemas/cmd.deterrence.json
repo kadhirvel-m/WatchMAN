@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.watchman.in/v1/cmd.deterrence.json",
+  "title": "CmdDeterrence",
+  "description": "Subject wm.cmd.deterrence.<tenant_id> (stream WM_CMD, contract v1.2, BL-13). Producer gateway (manual trigger from the web, ai-brain one-tap / chat and notifier auto_verified via POST /internal/v1/actions). Consumer: the site output driver (stream-gateway DVR alarm-out / IP speaker / SIP horn) - NOT YET IMPLEMENTED by any service. One message per output actually fired (cooldown is enforced by the gateway, rows in deterrence_triggers). Unknown properties MUST be ignored.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "trigger_id",
+    "tenant_id",
+    "site_id",
+    "output_id",
+    "kind",
+    "duration_s",
+    "source",
+    "at"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "trigger_id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "site_id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "output_id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "kind": {
+      "type": "string",
+      "maxLength": 40,
+      "description": "deterrence_outputs.kind (dvr_alarm_out, ip_speaker, sip_horn, strobe)"
+    },
+    "recorder_id": {
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "channel": {
+      "oneOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "message_id": {
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "message_key": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "warning_recorded",
+            "police_informed",
+            "shop_closed",
+            "move_away_vehicle",
+            "staff_coming",
+            "fire_evacuate"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "duration_s": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 300
+    },
+    "alert_id": {
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "web",
+        "chat",
+        "auto"
+      ]
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "additionalProperties": true
+}

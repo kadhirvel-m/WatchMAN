@@ -6,7 +6,18 @@
     "save": "Save",
     "saved": "Saved",
     "remove": "Remove",
-    "noSite": "No site is linked to your account yet."
+    "noSite": "No site is linked to your account yet.",
+    "back": "Back",
+    "view": "View",
+    "viewAll": "View all",
+    "share": "Share",
+    "close": "Close",
+    "undo": "Undo",
+    "on": "On",
+    "off": "Off",
+    "previous": "Previous",
+    "next": "Next",
+    "done": "Done"
   },
   "tabs": {
     "alerts": "Alerts",
@@ -14,13 +25,16 @@
     "sos": "SOS",
     "sosA11y": "SOS panic button",
     "assistant": "Assistant",
-    "more": "More"
+    "more": "More",
+    "home": "Home",
+    "live": "Live"
   },
   "mode": {
     "customer": "Shop owner / manager",
     "technician": "Technician",
     "unsupportedTitle": "Use the web control panel",
-    "unsupportedBody": "Your role is not available in the mobile app. Please sign in at the WatchMAN web control panel."
+    "unsupportedBody": "Your role is not available in the mobile app. Please sign in at the WatchMAN web control panel.",
+    "switchToTech": "Switch to technician mode"
   },
   "auth": {
     "tagline": "AI video security for your shop",
@@ -44,7 +58,13 @@
       "rate_limited": "Too many attempts. Please wait a minute and try again.",
       "network": "No internet connection. Check your network and try again.",
       "unknown": "Sign-in failed. Please try again."
-    }
+    },
+    "welcome": "Sign in to WatchMAN",
+    "offline": "You are offline. Connect to sign in.",
+    "phoneHint": "We will send a 6-digit code by SMS.",
+    "enterCode": "Enter the code we sent",
+    "resend": "Resend code",
+    "legal": "By continuing you agree to the Terms and Privacy Policy."
   },
   "lock": {
     "title": "WatchMAN is locked",
@@ -56,7 +76,9 @@
   "offline": {
     "banner": "You are offline. Showing the last saved data.",
     "bannerWithQueue_one": "You are offline. {{count}} item will upload when you reconnect.",
-    "bannerWithQueue_other": "You are offline. {{count}} items will upload when you reconnect."
+    "bannerWithQueue_other": "You are offline. {{count}} items will upload when you reconnect.",
+    "queuedShort": "Saved. Will send when online.",
+    "actionFailed": "An action could not be sent and was undone."
   },
   "errors": {
     "title": "Something went wrong",
@@ -129,11 +151,48 @@
       "real_incident": "Marks this as a real incident and keeps it on record",
       "false_alarm": "Marks this as a false alarm to help improve detection",
       "escalate": "Sends this alert to the next contact"
-    }
+    },
+    "undone": "Undone",
+    "undoTooLate": "Already sent; it can no longer be undone",
+    "done": {
+      "ack": "Marked as seen",
+      "false_alarm": "Marked as false alarm",
+      "real_incident": "Marked as a real issue",
+      "escalate": "Escalated to the next contact"
+    },
+    "filter": {
+      "open": "Open",
+      "escalated": "Escalated",
+      "closed": "Closed",
+      "all": "All"
+    },
+    "shareText": "{{title}} at {{where}}, {{time}} (WatchMAN)",
+    "timeline": "Timeline",
+    "tl": {
+      "detected": "Detected by AI",
+      "sent": "Alert sent",
+      "escalated": "Escalated to level {{level}}"
+    },
+    "more": "More",
+    "watchLive": "Watch live",
+    "playbackAround": "Recording around this time",
+    "swipeHint": "Swipe right for OK seen, left for more",
+    "clearFilters": "Clear filters",
+    "moreActions": "More actions",
+    "rowHint": "Opens the alert. Use actions to respond.",
+    "escalatedLevel": "Level {{level}}",
+    "collapsed_one": "+{{count}} similar",
+    "collapsed_other": "+{{count}} similar",
+    "aiVerified": "AI verified",
+    "inIncident": "Part of an incident",
+    "respondTitle": "Respond to alert",
+    "undoHint": "You can undo for 5 seconds"
   },
   "media": {
     "snapshotUnavailable": "Snapshot not available",
-    "clipUnavailable": "Clip not available"
+    "clipUnavailable": "Clip not available",
+    "demoFootage": "Demo footage",
+    "demoShort": "Demo"
   },
   "cameraStatus": {
     "online": "Online",
@@ -228,7 +287,10 @@
       "delivered": "Delivered",
       "failed": "Failed",
       "no_answer": "No answer"
-    }
+    },
+    "more": "More emergency tools",
+    "policeVerified": "Police contact verified: {{station}}",
+    "policeNotVerified": "Police contact not verified yet. Set it up in Emergency."
   },
   "emergency": {
     "title": "Emergency controls",
@@ -263,6 +325,24 @@
       "body": "Turns on all after-hours rules now and escalates critical alerts to every contact.",
       "enable": "Start lockdown",
       "disable": "End lockdown"
+    },
+    "subtitle": "Mute, pause AI, lockdown and drills",
+    "setup": "Emergency setup",
+    "police": "Police station",
+    "verified": "Verified",
+    "unverified": "Not verified",
+    "silent": "Silent SOS",
+    "liveLink": "Live link for responders",
+    "tested": "Tested {{when}}",
+    "neverTested": "Never tested",
+    "drills": "Drills",
+    "drillsSub": "Practise SOS once a month so everyone knows what to do.",
+    "runDrill": "Start a drill",
+    "drill": {
+      "scheduled": "Scheduled",
+      "running": "Running",
+      "passed": "Passed",
+      "failed": "Failed"
     }
   },
   "assistant": {
@@ -282,6 +362,18 @@
       "user": "You",
       "assistant": "WatchMAN",
       "error": "Error"
+    },
+    "title": "Assistant",
+    "subtitle": "Same assistant as WhatsApp",
+    "you": "You",
+    "hello": "Ask about your shop",
+    "recording": "Recording {{time}} / {{max}}",
+    "offline": "The assistant needs an internet connection.",
+    "prompts": {
+      "q1": "What happened last night?",
+      "q2": "Show the counter at 7 pm",
+      "q3": "Which cameras need cleaning?",
+      "q4": "We are open till 10 pm today"
     }
   },
   "settings": {
@@ -309,14 +401,38 @@
     },
     "criticalAlwaysDelivered": "Critical alerts are always delivered, even during quiet hours. Others are collected into the daily summary.",
     "mode": "App mode",
-    "signedInAs": "Signed in as {{name}}"
+    "signedInAs": "Signed in as {{name}}",
+    "appearance": "Appearance",
+    "biometricHint": "Ask for fingerprint or face after 1 minute away",
+    "haptics": "Vibration",
+    "dataSaver": "Data saver",
+    "dataSaverHint": "Live view starts in lower quality",
+    "languageFoot": "Alerts on WhatsApp use the language set on your account.",
+    "followDevice": "Same as phone",
+    "themeFoot": "Dark is easier on the eyes at night.",
+    "motion": "Animations",
+    "motionFoot": "Reduce motion turns off sliding and pulsing effects.",
+    "motions": {
+      "system": "Same as phone",
+      "on": "On",
+      "off": "Reduced"
+    },
+    "textSizeNote": "Text size follows your phone setting."
   },
   "time": {
     "justNow": "just now",
     "minutesAgo_one": "{{count}} min ago",
     "minutesAgo_other": "{{count}} min ago",
     "hoursAgo_one": "{{count}} hour ago",
-    "hoursAgo_other": "{{count}} hours ago"
+    "hoursAgo_other": "{{count}} hours ago",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "seconds_one": "{{count}} second",
+    "seconds_other": "{{count}} seconds",
+    "minutes_one": "{{count}} minute",
+    "minutes_other": "{{count}} minutes",
+    "hours_one": "{{count}} hour",
+    "hours_other": "{{count}} hours"
   },
   "push": {
     "channelCritical": "Critical alerts",
@@ -332,7 +448,8 @@
       "photos": "WatchMAN needs access to your photos to attach site survey pictures.",
       "microphone": "WatchMAN uses the microphone to record voice questions for the assistant.",
       "faceId": "WatchMAN uses Face ID to unlock the app securely."
-    }
+    },
+    "micDenied": "Microphone access is off. Turn it on in phone settings to send voice notes."
   },
   "jobs": {
     "title": "My jobs",
@@ -430,7 +547,12 @@
       "channels": "Channels must be between 1 and 256.",
       "cameras": "Add at least one camera to the checklist.",
       "photos": "Add at least one photo."
-    }
+    },
+    "submitted": "Survey sent",
+    "savedOffline": "Survey saved. It uploads when there is signal.",
+    "offlineNote": "No signal: you can fill everything in and submit; it uploads later.",
+    "photoRemoveHint": "Long-press to remove",
+    "photosHint": "Add photos of the recorder, router and each camera position."
   },
   "guide": {
     "title": "Camera placement guide",
@@ -468,7 +590,9 @@
       "p2": "Set the DVR time correctly (Asia/Kolkata).",
       "p3": "Enable the substream (D1/720p) on every channel.",
       "p4": "Change the default DVR password and note it only in this app."
-    }
+    },
+    "short": "Guide",
+    "scoreNote": "The placement score checks height, angle and coverage from a test snapshot."
   },
   "connector": {
     "title": "Secure connector",
@@ -488,7 +612,8 @@
     "step5": "The connector downloads its own WireGuard keys — never type or share keys by hand.",
     "step6": "Keep this screen open until the status shows “Connector online”.",
     "step7": "Run the DVR connection test from the survey to confirm the cameras can be reached.",
-    "step8": "Label the connector and tell the owner not to unplug it."
+    "step8": "Label the connector and tell the owner not to unplug it.",
+    "noKeys": "The phone never sees or stores the connector keys."
   },
   "queue": {
     "title": "Upload queue",
@@ -506,6 +631,1001 @@
       "pending": "Waiting to upload",
       "sending": "Uploading…",
       "failed": "Rejected — check and retry or discard"
+    },
+    "online": "Online",
+    "offline": "No signal",
+    "waiting_one": "{{count}} item waiting to upload",
+    "waiting_other": "{{count}} items waiting to upload",
+    "allSynced": "Everything uploaded",
+    "photos": "{{done}} of {{total}} photos uploaded",
+    "completion": "Completion for {{job}}",
+    "secureNote": "Saved data is encrypted on this phone. Recorder passwords are never stored after upload."
+  },
+  "banners": {
+    "emergency": {
+      "generic": "Emergency mode is on",
+      "mute": "Alerts muted (critical still delivered)",
+      "pause_analysis": "AI analysis paused",
+      "force_escalate": "Every alert is being escalated",
+      "lockdown": "Lockdown is on",
+      "panic": "SOS is active"
+    },
+    "emergencyUntil": "Until {{time}}",
+    "emergencyBody": "Tap to see who is responding",
+    "offline": "You are offline",
+    "offlineBody": "Showing saved data. Actions are sent when you reconnect.",
+    "queued_one": "{{count}} action waiting to send",
+    "queued_other": "{{count}} actions waiting to send",
+    "sending_one": "Sending {{count}} action…",
+    "sending_other": "Sending {{count}} actions…",
+    "maintenance": "Scheduled maintenance until {{time}}. Live view may pause.",
+    "readOnly": "Account on hold: view only",
+    "readOnlyBody": "Alerts still reach you. Clear the pending payment to respond and change settings.",
+    "stale": "Data may be out of date. Pull down to refresh."
+  },
+  "states": {
+    "requestId": "Reference: {{id}}",
+    "deniedTitle": "You do not have access",
+    "deniedBody": "Ask your account owner to give you this permission.",
+    "deniedAction": "Your role cannot do this",
+    "offlineTitle": "You are offline",
+    "errorTitle": "Something went wrong"
+  },
+  "readOnly": {
+    "short": "View only while the account is on hold",
+    "actionBlocked": "Not sent: the account is on hold (view only)."
+  },
+  "tech": {
+    "tabs": {
+      "jobs": "Jobs",
+      "sync": "Sync",
+      "profile": "Profile"
+    },
+    "jobs": {
+      "title": "Today’s jobs",
+      "hello": "Hello {{name}}",
+      "list": "List",
+      "map": "Map",
+      "empty": "No jobs assigned",
+      "emptyBody": "New jobs from the office appear here.",
+      "summary_one": "{{count}} job to do",
+      "summary_other": "{{count}} jobs to do"
+    },
+    "urgent": "Urgent",
+    "map": {
+      "sea": "Sea",
+      "you": "You",
+      "schematic": "Schematic, not to scale",
+      "far_one": "{{count}} job further away: {{names}}",
+      "far_other": "{{count}} jobs further away: {{names}}"
+    },
+    "directions": "Directions",
+    "job": "Job",
+    "camerasPlanned_one": "{{count}} camera planned",
+    "camerasPlanned_other": "{{count}} cameras planned",
+    "callContact": "Call contact",
+    "workflow": "Steps",
+    "steps": "{{done}} of {{total}} done",
+    "done": "done",
+    "next": "Next",
+    "todo": "to do",
+    "stepDone": "Step done",
+    "markDone": "Mark step done",
+    "completionPending": "Completion waiting to upload",
+    "completionPendingBody": "Saved on this phone. It uploads by itself when there is signal.",
+    "completed": "Job completed",
+    "helpDesk": "Field help desk, 24×7",
+    "kind": {
+      "survey": "Site survey",
+      "install": "Installation",
+      "maintenance": "Maintenance"
+    },
+    "status": {
+      "assigned": "Assigned",
+      "in_progress": "In progress",
+      "submitted": "Submitted",
+      "completed": "Completed",
+      "cancelled": "Cancelled"
+    },
+    "step": {
+      "survey": {
+        "title": "Site survey",
+        "body": "Recorder, network, photos and camera positions"
+      },
+      "bandwidth": {
+        "title": "Bandwidth test",
+        "body": "Check upload speed for the cameras"
+      },
+      "install": {
+        "title": "Install checklist",
+        "body": "Mounting, cabling, power and connector"
+      },
+      "commission": {
+        "title": "Commission cameras",
+        "body": "Stream test, zone sketch, placement score"
+      },
+      "recorder": {
+        "title": "Recorder health",
+        "body": "Disks, recording and clock"
+      },
+      "parts": {
+        "title": "Parts used",
+        "body": "Cameras, cable and accessories"
+      },
+      "signature": {
+        "title": "Customer sign-off",
+        "body": "Customer signs to accept the work"
+      }
+    }
+  },
+  "mfa": {
+    "title": "Two-step verification",
+    "body": "Enter the 6-digit code from your authenticator app.",
+    "codeLabel": "Authenticator code",
+    "verify": "Verify",
+    "lost": "Lost your device? Call support to reset two-step verification.",
+    "mockHint": "Demo: use 123456",
+    "useOther": "Use a different account"
+  },
+  "onboarding": {
+    "skip": "Skip",
+    "stepOf": "Step {{n}} of {{total}}",
+    "next": "Next",
+    "start": "Get started",
+    "watch": {
+      "title": "Your shop, watched 24×7",
+      "body": "WatchMAN looks at your cameras for you and only calls you when it matters.",
+      "p1": "AI checks every camera, day and night",
+      "p2": "Live view and recordings from anywhere",
+      "p3": "Camera and recorder health in one place"
+    },
+    "alerts": {
+      "title": "Answer alerts in one tap",
+      "body": "Every alert comes with a short clip so you can decide quickly.",
+      "p1": "OK seen, False alarm, Real issue or Escalate",
+      "p2": "Nobody answers? We call the next person",
+      "p3": "Critical alerts ignore quiet hours"
+    },
+    "sos": {
+      "title": "Help when you need it",
+      "body": "Hold the SOS button to alert your contacts and share live video.",
+      "p1": "Hold for 2 seconds to send",
+      "p2": "Silent robbery mode looks like a normal screen",
+      "p3": "Call 112 directly from the app"
+    }
+  },
+  "escalation": {
+    "title": "Who gets called",
+    "supportDesk": "WatchMAN support desk",
+    "after": "after {{min}} min",
+    "immediately": "immediately",
+    "nextIn": "Next level in {{min}} min",
+    "stopped": "Escalation stopped: someone responded"
+  },
+  "verification": {
+    "confidence": "Confidence {{pct}}%",
+    "by": "Checked by {{provider}}",
+    "verified": "AI confirmed",
+    "verifiedBody": "A second AI check agreed with the detection.",
+    "rejected": "AI thinks this is not real",
+    "rejectedBody": "The second check did not agree. Look at the clip before acting.",
+    "skipped": "Not double-checked",
+    "skippedBody": "This rule is sent straight away without a second check.",
+    "pending": "Checking…",
+    "pendingBody": "A second AI check is running.",
+    "unverified": "Unverified",
+    "unverifiedBody": "The AI check could not run. Treat this with care."
+  },
+  "channels": {
+    "push": "App",
+    "whatsapp": "WhatsApp",
+    "sms": "SMS",
+    "voice": "Call",
+    "email": "Email",
+    "web": "Web",
+    "mobile": "App"
+  },
+  "delivery": {
+    "queued": "queued",
+    "sent": "sent",
+    "delivered": "delivered",
+    "read": "read",
+    "acknowledged": "answered",
+    "failed": "failed",
+    "no_answer": "no answer"
+  },
+  "snoozes": {
+    "title": "Snoozes",
+    "done": "Snoozed for {{duration}}",
+    "sheetTitle": "Snooze similar alerts",
+    "confirm": "Snooze for {{duration}}",
+    "what": "What to snooze",
+    "scope": {
+      "camera_rule": "This rule on this camera",
+      "camera": "Everything from this camera",
+      "rule": "This rule on all cameras"
+    },
+    "forHowLong": "For how long",
+    "criticalNote": "Critical alerts are always delivered, even while snoozed.",
+    "d30": "30 min",
+    "d60": "1 hour",
+    "d240": "4 hours",
+    "d720": "12 hours",
+    "snoozeThis": "Snooze similar",
+    "cancelled": "Snooze ended",
+    "none": "Nothing snoozed",
+    "noneBody": "Snooze a noisy camera or rule from any alert.",
+    "until": "Until {{time}} · by {{by}} via {{channel}}",
+    "resume": "Resume"
+  },
+  "live": {
+    "title": "Live",
+    "a11y": "Live view of {{camera}}, {{site}}",
+    "connecting": "Connecting…",
+    "denied": "You cannot watch this camera",
+    "deniedBody": "Ask your account owner for live-view access.",
+    "maintenance": "Live view is under maintenance",
+    "maintenanceBody": "Recordings and alerts keep working. Showing snapshots instead.",
+    "failed": "Could not start live view",
+    "cameraOffline": "Camera offline",
+    "cameraOfflineBody": "Check power and cable at the site, or ask for a technician visit.",
+    "ended": "Live view paused",
+    "endedBody": "Paused to save data.",
+    "keepWatching": "Keep watching",
+    "snapshotSaved": "Snapshot saved",
+    "live": "LIVE",
+    "snapshotMode": "Snapshot every {{s}} s",
+    "endsIn": "Ends in {{time}}",
+    "snapshot": "Take snapshot",
+    "pip": "Picture in picture",
+    "fullscreen": "Full screen",
+    "exitFullscreen": "Exit full screen",
+    "tileHint": "Opens this camera",
+    "pipWeb": "Picture in picture is available in the phone app",
+    "pipStarted": "Playing in a small window",
+    "fallback": {
+      "browser_unsupported": "This device cannot play the live stream; showing snapshots.",
+      "bandwidth": "The shop uplink is slow; showing snapshots to save data.",
+      "camera_offline": "Camera offline; showing the last snapshot.",
+      "max_viewers": "Too many people are watching; showing snapshots."
+    },
+    "single": "Single",
+    "grid": "Grid",
+    "noCameras": "No cameras here yet",
+    "noCamerasBody": "Cameras appear once a technician connects the recorder.",
+    "page": "Page {{n}} of {{total}}",
+    "gridHint": "Tap a tile to open it full size",
+    "cameras_one": "{{count}} camera",
+    "cameras_other": "{{count}} cameras",
+    "hideBoxes": "Hide detection boxes",
+    "showBoxes": "Show detection boxes"
+  },
+  "clip": {
+    "snapshotSaved": "Snapshot at {{time}} saved",
+    "scrub": "Clip position",
+    "frameBack": "Back one frame",
+    "frameForward": "Forward one frame",
+    "jumpToEvent": "Jump to event",
+    "snapshot": "Snapshot",
+    "eventStart": "Event",
+    "pause": "Pause",
+    "play": "Play"
+  },
+  "camera": {
+    "title": "Camera",
+    "reconnecting": "Reconnecting…",
+    "reconnect": "Reconnect",
+    "channel": "Channel {{n}}",
+    "aiOn": "AI watching",
+    "aiOff": "AI off",
+    "lastFrame": "Last picture {{when}}",
+    "statusTitle": {
+      "online": "Camera online",
+      "degraded": "Picture quality is low",
+      "offline": "Camera offline",
+      "tampered": "Camera may be covered or moved",
+      "auth_failed": "Recorder password changed",
+      "unreachable": "Recorder not reachable"
+    }
+  },
+  "deterrence": {
+    "title": "Talk-down",
+    "subtitle": "Play a message on the speaker near {{camera}}",
+    "note": "Messages are recorded in the audit log.",
+    "talkDown": "Talk-down",
+    "playing": "Message playing at the site",
+    "failed": "Could not play the message"
+  },
+  "playback": {
+    "title": "Recordings",
+    "a11y": "Recording from {{camera}} at {{time}}",
+    "maintenanceBody": "Playback is paused during maintenance. Alert clips still work.",
+    "timeline": "Timeline",
+    "retention": "Kept for {{days}} days on the recorder",
+    "pickTime": "Tap the timeline to pick a time",
+    "recorded": "Recorded",
+    "gap": "No recording",
+    "event": "Alert",
+    "selected": "Selected",
+    "playFrom": "Play from here",
+    "inGap": "Nothing was recorded at this time",
+    "events": "Alerts on this day",
+    "gapReason": {
+      "offline": "The camera or recorder was offline.",
+      "no_recording": "The recorder was not recording.",
+      "retention": "Older than the recorder keeps footage.",
+      "unknown": "Reason not known."
+    },
+    "jumpHint": "Moves the timeline to this alert"
+  },
+  "search": {
+    "title": "Search events",
+    "label": "Describe what you are looking for",
+    "placeholder": "e.g. person at the safe after 9 pm",
+    "voice": "Search by voice",
+    "voiceExample": "red shirt near the counter yesterday",
+    "try": "Try",
+    "privacy": "Search runs on your own footage only. No face recognition.",
+    "none": "No matching events",
+    "noneBody": "Try fewer words or a longer time range.",
+    "widen": "Search the last 30 days",
+    "results_one": "{{count}} result",
+    "results_other": "{{count}} results",
+    "match": "{{pct}}% match",
+    "open": "Open",
+    "similar": "Find similar",
+    "similarTitle": "Similar appearances",
+    "similarTook": "Searched in {{ms}} ms",
+    "similarNote": "Matches clothing and shape, not faces.",
+    "range": {
+      "today": "Today",
+      "7d": "7 days",
+      "30d": "30 days"
+    },
+    "suggest": {
+      "s1": "Person near the safe after closing",
+      "s2": "Counter left unattended",
+      "s3": "Truck at dock for over an hour",
+      "s4": "Helmet or face covered at the entrance"
+    }
+  },
+  "incidents": {
+    "title": "Incidents",
+    "explain": "Related alerts grouped into one thread, like on WhatsApp.",
+    "empty": "No incidents",
+    "emptyBody": "When several alerts belong together they appear here.",
+    "span": "{{from}} to {{to}}",
+    "alerts_one": "{{count}} alert",
+    "alerts_other": "{{count}} alerts",
+    "whatsapp_one": "{{count}} WhatsApp message",
+    "whatsapp_other": "{{count}} WhatsApp messages",
+    "detailTitle": "Incident",
+    "ackAll_one": "Mark {{count}} alert as seen",
+    "ackAll_other": "Mark all {{count}} as seen",
+    "acked": "Incident marked as seen",
+    "summary_one": "{{count}} alert between {{from}} and {{to}}",
+    "summary_other": "{{count}} alerts between {{from}} and {{to}}",
+    "ackedBy": "Seen by {{name}} at {{time}}",
+    "whatsappTitle": "Also on WhatsApp",
+    "whatsappBody_one": "{{count}} message was sent to your WhatsApp group for this incident.",
+    "whatsappBody_other": "{{count}} messages were sent to your WhatsApp group for this incident.",
+    "alertsInThread": "Alerts in this incident",
+    "open": "Open incident",
+    "entry_one": "{{count}} open incident",
+    "entry_other": "{{count}} open incidents",
+    "entryBody": "Grouped alerts",
+    "status": {
+      "open": "Open",
+      "acknowledged": "Seen",
+      "resolved": "Resolved"
+    }
+  },
+  "home": {
+    "needsYou": "Needs you now",
+    "allClear": "All clear",
+    "allClearBody": "No open alerts. We will call you if anything happens.",
+    "openAlerts": "Open alerts",
+    "last24_one": "{{count}} alert in 24 h",
+    "last24_other": "{{count}} alerts in 24 h",
+    "camerasOnline": "Cameras online",
+    "camerasNeedHelp_one": "{{count}} camera needs attention",
+    "camerasNeedHelp_other": "{{count}} cameras need attention",
+    "camerasAllGood": "All cameras working",
+    "livePeek": "Live now",
+    "openLive": "Open live view",
+    "quick": "Quick actions",
+    "health": "Site health",
+    "digest": "Yesterday at a glance",
+    "heroCritical_one": "{{count}} critical alert",
+    "heroCritical_other": "{{count}} critical alerts",
+    "heroOpen_one": "{{count}} alert to review",
+    "heroOpen_other": "{{count}} alerts to review",
+    "heroQuiet": "Quiet so far",
+    "review": "Review alerts",
+    "morning": "Good morning, {{name}}",
+    "afternoon": "Good afternoon, {{name}}",
+    "evening": "Good evening, {{name}}"
+  },
+  "reports": {
+    "title": "Reports",
+    "forDate": "For {{date}}",
+    "alertsCount_one": "{{count}} alert",
+    "alertsCount_other": "{{count}} alerts",
+    "uptime": "{{pct}}% camera uptime",
+    "digest": "Daily digest",
+    "total": "Total alerts",
+    "falseRate": "False alarms",
+    "medianAck": "Typical response",
+    "acked": "Answered",
+    "bySeverity": "Alerts by severity",
+    "chartSummary": "{{total}} alerts in this period, split by severity.",
+    "outcomes": "What happened",
+    "alerts": "Alerts",
+    "outcomeSummary": "{{acked}} answered, {{fa}} false alarms.",
+    "legendAcked": "Answered",
+    "legendFalse": "False alarm",
+    "legendOpen": "Open",
+    "topRules": "Most frequent",
+    "range": {
+      "24h": "24 hours",
+      "7d": "7 days",
+      "30d": "30 days"
+    }
+  },
+  "inbox": {
+    "title": "Inbox",
+    "empty": "Nothing new",
+    "emptyBody": "Reports, visits and account notices appear here.",
+    "unread": "Unread",
+    "markedRead": "Marked as read"
+  },
+  "arm": {
+    "title": "Arm and schedule",
+    "state": {
+      "armed": "Armed",
+      "disarmed": "Disarmed",
+      "armed_schedule": "Armed by schedule"
+    },
+    "changedBy": "By {{name}} at {{time}}",
+    "arm": "Arm",
+    "disarm": "Disarm",
+    "armNow": "Arm now",
+    "disarmNow": "Disarm now",
+    "tonight": "Tonight",
+    "closingToday": "Closing time today",
+    "closedToday": "Closed today",
+    "openUntil": "Open until {{time}}",
+    "lateClosing": "Late closing",
+    "lateClosingHint": "Staying open later tonight",
+    "holiday": "Holiday",
+    "holidayHint": "Shop closed for one or more days",
+    "upcoming": "Upcoming changes",
+    "upcomingFoot": "After-hours rules follow these times. Times are in IST.",
+    "noExceptions": "Normal schedule",
+    "closedAllDay": "Closed all day",
+    "whatsappTip": "Tip: you can also reply \"open till 10\" on WhatsApp.",
+    "confirmDisarm": "Disarm this site?",
+    "confirmArm": "Arm this site?",
+    "disarmExplain": "After-hours alerts stop until you arm again or the schedule arms it.",
+    "armExplain": "After-hours rules start now: movement inside will alert you.",
+    "reason": "Reason (optional)",
+    "reasonPlaceholder": "e.g. stock count tonight",
+    "lateTitle": "Late closing tonight",
+    "lateSub": "Choose the new closing time",
+    "lateNote": "After-hours rules start 15 minutes after this time.",
+    "lateFoot": "Only tonight. Tomorrow goes back to the normal schedule.",
+    "holidayTitle": "Holiday mode",
+    "holidaySub": "The shop stays armed all day",
+    "closedDays_one": "Closed {{count}} day from {{from}}",
+    "closedDays_other": "Closed {{count}} days from {{from}}",
+    "holidayNote": "Any movement inside during the holiday is treated as after-hours.",
+    "holidayFoot": "You can end holiday mode early from this screen.",
+    "armedToast": "Site armed",
+    "disarmedToast": "Site disarmed",
+    "armsAt": "Arms at {{time}}",
+    "disarmsAt": "Disarms at {{time}}"
+  },
+  "checklist": {
+    "title": "Closing checklist",
+    "closing": "Closing",
+    "opening": "Opening",
+    "none": "No checklist yet tonight",
+    "noneBody": "The AI checks the shop automatically after closing time.",
+    "failedItems_one": "{{count}} item needs a look",
+    "failedItems_other": "{{count}} items need a look",
+    "allGood": "Everything looks right",
+    "history": "Earlier checks",
+    "config": "Settings",
+    "configFoot": "Change items and times on the web dashboard.",
+    "autoArm": "Arm automatically when all pass",
+    "items": "Items checked",
+    "openingReport": "Morning opening report",
+    "status": {
+      "passed": "All passed",
+      "failed": "Needs attention",
+      "partial": "Partly checked",
+      "pending": "Waiting"
+    },
+    "shutter": {
+      "open": "Shutter open",
+      "closed": "Shutter closed",
+      "partly_open": "Shutter partly open",
+      "unknown": "Shutter not visible"
+    },
+    "result": {
+      "pass": "OK",
+      "fail": "Check",
+      "unknown": "Not sure"
+    }
+  },
+  "clips": {
+    "title": "Clips",
+    "tabClips": "Clips",
+    "tabEvidence": "Evidence packs",
+    "all": "All cameras",
+    "empty": "No clips yet",
+    "emptyBody": "Clips are saved automatically with every alert.",
+    "clip": "Clip",
+    "preparing": "Preparing…",
+    "downloadStarted": "Download started",
+    "download": "Download",
+    "shareText": "{{what}}, {{time}} (WatchMAN clip)",
+    "recorded": "Recorded",
+    "size": "Size",
+    "keptUntil": "Kept until",
+    "fingerprint": "Fingerprint (SHA-256)"
+  },
+  "evidence": {
+    "legalHold": "Legal hold",
+    "create": "Create evidence pack",
+    "createHint": "Sealed clips and a report for police or insurance",
+    "hold": "On hold",
+    "empty": "No evidence packs",
+    "emptyBody": "Make one from any alert or clip when you need proof.",
+    "pack": "Evidence pack",
+    "clips_one": "{{count}} clip",
+    "clips_other": "{{count}} clips",
+    "addToPack": "Add to evidence pack",
+    "defaultTitle": "Incident on {{date}}",
+    "created": "Evidence pack is being sealed",
+    "newTitle": "New evidence pack",
+    "build_one": "Seal {{count}} clip",
+    "build_other": "Seal {{count}} clips",
+    "explain": "Clips are copied, fingerprinted and locked so nobody can change or delete them.",
+    "failed": "Could not create the evidence pack",
+    "titleLabel": "Title",
+    "titlePlaceholder": "e.g. Chain snatching at counter 2",
+    "caseRef": "FIR or claim number",
+    "caseRefHint": "Optional; you can add it later",
+    "reason": "For",
+    "reasons": {
+      "police": "Police",
+      "insurance": "Insurance",
+      "internal": "Internal"
+    },
+    "holdTitle": "Legal hold",
+    "holdBody": "Keep these clips beyond normal retention until you release them.",
+    "pickClips": "Clips to include",
+    "status": {
+      "building": "Sealing…",
+      "sealed": "Sealed",
+      "failed": "Failed"
+    }
+  },
+  "share": {
+    "title": "Share live view",
+    "message": "Live view of my shop for {{minutes}} minutes: {{url}}",
+    "revoked": "Link stopped",
+    "create": "Create {{minutes}}-minute link",
+    "explainTitle": "A temporary, view-only link",
+    "explain": "Anyone with the link can watch until it expires. You can stop it any time.",
+    "which": "Cameras",
+    "howLong": "For how long",
+    "minutes_one": "{{count}} minute",
+    "minutes_other": "{{count}} minutes",
+    "label": "Who is it for",
+    "labelPlaceholder": "e.g. Inspector, T. Nagar station",
+    "active": "Active links",
+    "none": "No active links",
+    "untitled": "Shared link",
+    "rowSub_one": "{{count}} camera · until {{time}} · {{views}} views",
+    "rowSub_other": "{{count}} cameras · until {{time}} · {{views}} views",
+    "revoke": "Stop"
+  },
+  "sites": {
+    "title": "Sites and cameras",
+    "none": "No sites",
+    "camerasOnline": "{{online}} of {{total}} cameras online",
+    "site": "Site",
+    "offlineTitle": "Site offline",
+    "offlineBody": "Last heard from {{when}}. Check the internet router at the shop.",
+    "cameras": "Cameras",
+    "uplink": "Upload speed",
+    "heartbeat": "Last check-in",
+    "issues": "Issues",
+    "since": "Since {{when}}",
+    "switchA11y": "Site: {{site}}. Change site",
+    "pick": "Choose site",
+    "status": {
+      "healthy": "Healthy",
+      "degraded": "Needs attention",
+      "offline": "Offline"
+    }
+  },
+  "recorder": {
+    "title": "Recorder health",
+    "check": "Recorder check",
+    "markChecked": "Mark recorder checked",
+    "none": "No recorder found",
+    "noneBody": "Add the recorder during the site survey first.",
+    "checkedAt": "Checked {{when}}",
+    "checked": "Checked {{when}}",
+    "channels_one": "{{count}} channel",
+    "channels_other": "{{count}} channels",
+    "channel": "Channel {{n}}",
+    "howToFix": "How to fix",
+    "ticket": "Ticket {{id}}",
+    "disks": "Hard disks",
+    "disk": "Disk {{n}}",
+    "slot": "Disk {{n}}",
+    "free": "{{free}} GB free of {{total}} GB",
+    "drift": "Clock difference: {{s}} s",
+    "coverage": "Recording in the last 24 h",
+    "coverageSub": "How much of each channel was recorded",
+    "coveragePct": "{{pct}}% recorded in 24 h",
+    "recording": "Recording",
+    "notRecording": "Not recording",
+    "status": {
+      "online": "Online",
+      "offline": "Offline",
+      "degraded": "Needs attention",
+      "unknown": "Unknown"
+    },
+    "health": {
+      "ok": "Recording normally",
+      "warning": "Needs attention",
+      "critical": "Not recording properly",
+      "unknown": "Status unknown"
+    },
+    "issue": {
+      "recording_stopped": "Recording stopped on a channel",
+      "hdd_error": "Hard disk error",
+      "hdd_full": "Hard disk full",
+      "clock_drift": "Recorder clock is wrong"
+    },
+    "hdd": {
+      "ok": "OK",
+      "error": "Error",
+      "unformatted": "Not formatted",
+      "missing": "Missing"
+    }
+  },
+  "bandwidth": {
+    "title": "Bandwidth",
+    "ofCap": "of {{cap}} GB plan",
+    "projected": "Expected this month: {{gb}} GB",
+    "mode": {
+      "normal": "Normal",
+      "saver": "Data saver",
+      "event_only": "Events only"
+    },
+    "offline": "Connect to the shop Wi-Fi or mobile data to run the test.",
+    "upload": "Upload speed",
+    "need_one": "Need {{need}} Mbps for {{count}} camera",
+    "need_other": "Need {{need}} Mbps for {{count}} cameras",
+    "running": "Testing…",
+    "run": "Run speed test",
+    "rerun": "Test again",
+    "ok": "Good enough for live alerts",
+    "low": "Upload is too slow",
+    "okBody_one": "{{count}} camera can send alerts in real time.",
+    "okBody_other": "All {{count}} cameras can send alerts in real time.",
+    "lowBody_one": "Only about {{count}} camera will work smoothly. Suggest data-saver mode or a better plan.",
+    "lowBody_other": "Only about {{count}} cameras will work smoothly. Suggest data-saver mode or a better plan.",
+    "tips": "Tips",
+    "tip1": "Test next to the recorder, on the same router",
+    "tip2": "Sub-stream is used for AI; main stream stays local",
+    "tip3": "Evening speeds are often lower; test again after 7 pm"
+  },
+  "escrow": {
+    "title": "Evidence escrow",
+    "subtitle": "Off-site copies if the recorder is stolen",
+    "explainTitle": "Why this matters",
+    "explain": "Thieves often take the recorder. Key frames are copied off-site every few seconds so evidence survives.",
+    "none": "Escrow not set up",
+    "recorderOffline": "Recorder offline: last copies are safe",
+    "buffer": "Kept off-site",
+    "hours_one": "{{count}} hour",
+    "hours_other": "{{count}} hours",
+    "cameras": "Cameras copied",
+    "objects": "Copies in 24 h",
+    "month": "This month",
+    "lastKeyframe": "Last copy {{when}}",
+    "recent": "Recent copies",
+    "status": {
+      "ok": "Protected",
+      "degraded": "Partly protected",
+      "recorder_offline": "Recorder offline",
+      "disabled": "Off"
+    }
+  },
+  "quality": {
+    "title": "Image quality",
+    "subtitle": "Blur, dirty lens, night vision",
+    "explain": "We check every camera picture each night and tell you what to fix.",
+    "none": "No quality data yet",
+    "good": "Good",
+    "fair": "Fair",
+    "poor": "Poor",
+    "was": "was {{score}}",
+    "requestVisit": "Request a visit",
+    "allCameras": "All cameras",
+    "issue": {
+      "ir_failed": "Night vision off",
+      "out_of_focus": "Out of focus",
+      "cobweb": "Cobweb",
+      "near_lens_blob": "Something on the lens",
+      "low_light": "Too dark"
+    },
+    "fix": {
+      "generic": "Clean the lens and check the angle.",
+      "ir_failed": "Night-vision LEDs may have failed. Ask for a technician visit.",
+      "out_of_focus": "Wipe the lens; if still blurry the focus needs adjusting.",
+      "cobweb": "Brush away the cobweb near the camera.",
+      "near_lens_blob": "Wipe the lens with a soft dry cloth.",
+      "low_light": "Leave a night light on or check the IR setting."
+    }
+  },
+  "robbery": {
+    "title": "Robbery mode",
+    "subtitle": "Silent alarm with a blank-looking screen",
+    "explain": "Use this if someone is watching you. Nothing on screen shows that help is coming.",
+    "p1": "Your contacts and the support desk are called silently",
+    "p2": "Live video is shared with them straight away",
+    "p3": "The screen goes dark; press and hold to exit",
+    "hold": "Hold to start silent alarm",
+    "activeA11y": "Silent alarm active. Press and hold to exit.",
+    "exitHint": "Press and hold for 1.5 seconds",
+    "active": "{{time}}",
+    "exit": "Hold to exit"
+  },
+  "more": {
+    "security": "Security",
+    "video": "Video",
+    "sites": "Sites",
+    "app": "App"
+  },
+  "demo": {
+    "title": "Demo scenarios",
+    "footer": "Only in demo mode. Simulates hard situations on this device.",
+    "offline": "Offline",
+    "readOnly": "Account on hold",
+    "maintenance": "Maintenance window",
+    "emergency": "Emergency mode",
+    "failLists": "Server errors",
+    "empty": "Empty account",
+    "slow": "Slow network",
+    "stale": "Old data"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "push": "App notifications",
+    "pushHint": "Alerts, SOS and reports on this phone",
+    "minSeverity": "Notify me from",
+    "minSeverityFoot": "Lower alerts still show in the inbox. Critical alerts always notify.",
+    "whatsappNote": "WhatsApp and calls follow the escalation chain set by your owner."
+  },
+  "quiet": {
+    "title": "Quiet hours",
+    "summary": "{{start}} to {{end}}",
+    "enable": "Use quiet hours",
+    "enableHint": "No sound for lower alerts during these hours",
+    "window": "Hours",
+    "criticalTitle": "Critical alerts still ring",
+    "criticalBody": "Break-ins, SOS and fire always come through, even in quiet hours.",
+    "timezone": "Times are in IST"
+  },
+  "recipients": {
+    "title": "Recipients",
+    "subtitle": "Who is called, in what order",
+    "explain": "If nobody answers, the next level is called automatically.",
+    "none": "No escalation chain yet",
+    "minSev": "From {{sev}}",
+    "default": "Default",
+    "level": "Level {{n}} · {{when}}",
+    "editOnWeb": "Edit on the web dashboard"
+  },
+  "profile": {
+    "title": "Profile",
+    "mfaOn": "Two-step verification on",
+    "organisation": "Organisation",
+    "onHold": "On hold",
+    "security": "Security",
+    "device": "This device",
+    "vertical": {
+      "jewellery": "Jewellery",
+      "logistics": "Logistics"
+    }
+  },
+  "sessions": {
+    "title": "Signed-in devices",
+    "revoked": "Device signed out",
+    "explain": "Sign out any phone or browser you do not recognise.",
+    "none": "No other devices",
+    "unknown": "Unknown device",
+    "lastSeen": "Last active {{when}}",
+    "thisDevice": "This device",
+    "signOut": "Sign out",
+    "confirm": "Sign out this device?",
+    "confirmBody": "It will need to sign in again with a code."
+  },
+  "help": {
+    "title": "Help",
+    "status": "Service status",
+    "contact": "Contact us",
+    "whatsapp": "WhatsApp support",
+    "call": "Call support",
+    "callHours": "24×7 for emergencies",
+    "email": "Email",
+    "faq": "Common questions",
+    "statuses": {
+      "operational": "All systems working",
+      "degraded": "Slower than usual",
+      "partial_outage": "Partial outage",
+      "major_outage": "Major outage",
+      "maintenance": "Maintenance"
+    },
+    "faqs": {
+      "q1": {
+        "q": "Why did I get a false alarm?",
+        "a": "Mark it as False alarm. The AI learns from your answers and the support team tunes the rule."
+      },
+      "q2": {
+        "q": "Will I be woken at night?",
+        "a": "Only for critical alerts such as a break-in or SOS. Set quiet hours for everything else."
+      },
+      "q3": {
+        "q": "Is my video private?",
+        "a": "Video stays on your recorder. Only alert clips are stored, encrypted, in India."
+      },
+      "q4": {
+        "q": "What if the internet goes down?",
+        "a": "The recorder keeps recording. We alert you that the site is offline and catch up when it returns."
+      }
+    }
+  },
+  "about": {
+    "title": "About",
+    "version": "Version",
+    "environment": "Environment",
+    "demo": "Demo data",
+    "privacy": "Privacy policy",
+    "terms": "Terms of service",
+    "licenses": "Open-source licences",
+    "dpdp": "Data stored in India under the DPDP Act, 2023."
+  },
+  "roles": {
+    "super_admin": "Platform admin",
+    "support_agent": "Support agent",
+    "ops_engineer": "Operations engineer",
+    "dealer_admin": "Dealer admin",
+    "dealer_agent": "Dealer agent",
+    "tenant_owner": "Owner",
+    "tenant_admin": "Admin",
+    "site_manager": "Site manager",
+    "viewer": "Viewer",
+    "auditor": "Auditor",
+    "technician": "Technician"
+  },
+  "rules": {
+    "jewellery_counter_tray_out_too_long": "Tray out too long",
+    "jewellery_counter_unattended": "Counter unattended",
+    "jewellery_security_covered_face_entry": "Covered face at entrance",
+    "jewellery_security_safe_opening": "Safe opened after hours",
+    "jewellery_staff_phone_use": "Phone use at counter",
+    "logistics_dock_idle_with_truck": "Truck idle at dock",
+    "logistics_gate_detention_exceeded": "Truck waiting too long",
+    "logistics_gate_plate_seen": "Watch-list number plate",
+    "logistics_safety_ppe_missing": "Safety gear missing",
+    "platform_health_camera_offline": "Camera offline"
+  },
+  "install": {
+    "title": "Install checklist",
+    "complete": "Finish ({{done}}/{{total}})",
+    "item": {
+      "mount": "Cameras mounted firmly",
+      "cable": "Cables in conduit and labelled",
+      "power": "Power backup connected",
+      "poe": "PoE / power supply tested",
+      "connector": "Connector enrolled and online",
+      "dvr_time": "Recorder time set to IST (NTP)",
+      "retention": "Recording retention checked",
+      "labels": "Camera names match locations",
+      "handover": "Owner shown the app",
+      "cleanup": "Site cleaned up"
+    },
+    "hint": {
+      "mount": "No wobble; screws in wall plugs",
+      "cable": "No loose cable within reach",
+      "power": "Recorder and router on UPS",
+      "poe": "Every camera powers up after a restart",
+      "connector": "Shows \"Connector online\"",
+      "dvr_time": "Within 5 seconds of phone time",
+      "retention": "At least 30 days on disk",
+      "labels": "e.g. \"Counter 2 overhead\"",
+      "handover": "Answer an alert and hold SOS together",
+      "cleanup": "Dust and offcuts removed"
+    }
+  },
+  "commission": {
+    "title": "Commission cameras",
+    "finish": "Finish ({{done}}/{{total}} scored)",
+    "intro": "For each camera: check the stream, draw the watch zone and get a placement score.",
+    "blocking": "A camera failed placement. Fix it or record an override reason.",
+    "noCameras": "No cameras found",
+    "noCamerasBody": "Finish the connector step so the recorder channels appear.",
+    "zoneSet": "zone drawn",
+    "todo": "To do",
+    "camera": "Camera",
+    "s1": "1 · Stream test",
+    "streamOk": "Picture OK",
+    "streamBad": "Problem",
+    "streamBadHint": "Check focus, IR cut and the sub-stream setting on the recorder.",
+    "s2": "2 · Watch zone",
+    "zoneHint": "Tap the corners of the area the AI should watch, or pick a preset.",
+    "s3": "3 · Placement score",
+    "scoreIntro": "Scored against the {{pack}} rules.",
+    "score": "Score placement",
+    "rescore": "Score again",
+    "needZone": "Draw at least 3 corners first.",
+    "offline": "Scoring needs signal. Zone and stream notes are saved.",
+    "overridden": "Override",
+    "overrideReason": "Override reason",
+    "overrideHint": "At least 10 characters. The owner sees this.",
+    "override": "Accept with override",
+    "pack": {
+      "jewellery": "jewellery",
+      "logistics": "logistics"
+    }
+  },
+  "placement": {
+    "pass": "Good placement",
+    "warn": "Usable, could be better",
+    "fail": "Move this camera"
+  },
+  "parts": {
+    "title": "Parts used",
+    "save_one": "Save ({{count}} item)",
+    "save_other": "Save ({{count}} items)",
+    "intro": "Stock is deducted from your van when the job is completed.",
+    "less": "One less {{name}}",
+    "more": "One more {{name}}"
+  },
+  "signature": {
+    "title": "Customer sign-off",
+    "sent": "Job completed and sent",
+    "savedOffline": "Signed. It uploads when there is signal.",
+    "submit": "Complete job",
+    "submitOffline": "Complete job (upload later)",
+    "summary": "Work done",
+    "noSteps": "No steps marked done yet.",
+    "parts": "Parts: {{list}}",
+    "declaration": "I confirm the work at {{site}} is complete and the system was shown to me.",
+    "name": "Customer name",
+    "padA11y": "Signature pad. Draw the signature with one finger.",
+    "signHere": "Sign here",
+    "clear": "Clear"
+  },
+  "zone": {
+    "canvasA11y_one": "Zone sketch, {{count}} corner. Tap to add a corner.",
+    "canvasA11y_other": "Zone sketch, {{count}} corners. Tap to add a corner.",
+    "canvasHint": "Or use a preset below",
+    "undo": "Undo",
+    "clear": "Clear",
+    "preset": {
+      "counter": "Counter",
+      "doorway": "Doorway",
+      "safe": "Safe"
     }
   }
 }

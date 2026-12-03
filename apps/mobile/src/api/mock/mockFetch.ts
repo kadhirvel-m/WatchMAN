@@ -10,7 +10,7 @@ import type { FetchLike } from '../client';
 import { ROLES, type Alert, type Role } from '../types';
 import {
   ALERT_EXTRA, CAMERAS, MEDIA, NOW, PARTS, PEOPLE, SITES, TENANTS, ago, ahead, bandwidth, camById, cameraQuality, dailySummary, deliveriesFor, escalationPolicy,
-  escrowStatus, mockMe, recorderHealth, seedAlerts, seedCameras, seedClips, seedEvidence, seedJobs, seedThreads, siteHealth, tenantOf, timeseries, uid, type TenantKey,
+  escrowStatus, mockMe, recorderHealth, seedAlerts, seedCameras, seedClips, seedEvidence, seedJobs, seedThreads, siteHealth, timeseries, uid, type TenantKey,
 } from './fixtures';
 
 type MockEmergency = {

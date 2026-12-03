@@ -160,7 +160,7 @@ func (a *App) dispatchRuleTest(ctx context.Context, job ports.Row) bool {
 	}
 	payload := map[string]any{"schema_version": 1, "job_id": job.Str("id"), "tenant_id": tenantID, "camera_id": job.Str("camera_id"), "rule": rule,
 		"source": map[string]any{"kind": "clip", "storage_bucket": "clips", "storage_key": cl.Str("storage_key"), "start_at": start},
-		"fps": 2.0, "max_frames": 600, "ignore_schedule": true}
+		"fps":    2.0, "max_frames": 600, "ignore_schedule": true}
 	if u := job.Str("created_by"); u != "" {
 		payload["requested_by"] = u
 	}

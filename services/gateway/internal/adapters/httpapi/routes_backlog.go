@@ -5,17 +5,17 @@ package httpapi
 // need (evidence escrow, recorder health, learned suppression, incident
 // threads, closing checklists, court/insurer evidence certificates, DPDP
 // privacy kit, prompt rules, deterrence, appearance search, billing
-// exceptions, logistics proof, analytics, live share links, …). Like
-// routes_ui2.go they are contract-first: typed now, guarded by auth +
-// permission + tenant scope, and answered 501 until the backend implements
-// them (Route.Stub). Public (no-login) links live in BacklogPublicRoutes.
+// exceptions, logistics proof, analytics, live share links, …). Contract v1.2
+// implements every operation (internal/app/v12_*.go); public (no-login) links
+// live in BacklogPublicRoutes.
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/watchman/gateway/internal/platform/problem"
+	"github.com/watchman/gateway/internal/app"
 	"github.com/watchman/gateway/internal/schema"
 )
 
@@ -286,216 +286,234 @@ var (
 		"client_secret": schema.Str(500), "metadata_url": schema.Str(1000), "domains": schema.Arr(schema.Str(253), 10), "enforced": schema.Bool(), "scim_enabled": schema.Bool()}, "enabled")
 )
 
-// BacklogRoutes returns the competitor-backlog contract-first operations (all Stub: 501 after authorisation).
+// BacklogRoutes returns the competitor-backlog operations.
 func (s *Server) BacklogRoutes() []Route {
 	A := s.App
 	var routes []Route
-	add := func(bl, method, path, op, tag, perm string, status int, req, resp S, query []string, summary string, f func(r *http.Request) error) {
+	add := func(bl, method, path, op, tag, perm string, status int, req, resp S, query []string, summary string, f func(context.Context, app.Req) (any, error)) {
 		if status == 0 {
 			status = 200
 		}
-		rt := Route{Method: method, Path: path, OpID: op, Tag: tag, Perm: perm, Status: status, Request: req, Resp: resp, Query: query, Summary: summary + " (" + bl + ")", Stub: true}
-		rt.h = s.h(func(w http.ResponseWriter, r *http.Request) (any, error) { return nil, f(r) }, status)
-		routes = append(routes, rt)
-	}
-	ten := func(op, perm string) func(r *http.Request) error {
-		return func(r *http.Request) error { return A.StubTenant(r.Context(), op, tenantQ(r), perm) }
-	}
-	cam := func(op, perm string) func(r *http.Request) error {
-		return func(r *http.Request) error { return A.StubCamera(r.Context(), op, chi.URLParam(r, "id"), perm) }
-	}
-	glob := func(op, perm string) func(r *http.Request) error {
-		return func(r *http.Request) error { return A.StubGlobal(r.Context(), op, perm) }
+		rt := Route{Method: method, Path: path, OpID: op, Tag: tag, Perm: perm, Status: status, Request: req, Resp: resp, Query: query, Summary: summary + " (" + bl + ")"}
+		routes = append(routes, s.v12(rt, f))
 	}
 	rng := []string{"tenant_id", "site_id", "from", "to"}
 	ana := []string{"tenant_id", "site_id", "from", "to", "bucket"}
 
 	// BL-01 evidence escrow
 	add("BL-01", "GET", "/escrow", "escrow_status", "escrow", "clip:read", 0, nil, RespEscrowStatus, []string{"tenant_id", "site_id"},
-		"Evidence escrow status per site: armed keyframe buffer, escrowed cameras, bandwidth cost", ten("escrow_status", "clip:read"))
+		"Evidence escrow status per site: armed keyframe buffer, escrowed cameras, bandwidth cost", m(A.EscrowStatus))
 	add("BL-01", "GET", "/escrow/objects", "list_escrow_objects", "escrow", "clip:read", 0, nil, paged(respEscrowObject), append([]string{"camera_id", "alert_id", "incident_id", "kind", "cursor", "limit"}, rng...),
-		"Write-once escrowed clips and keyframes with SHA-256 and object-lock expiry", ten("list_escrow_objects", "clip:read"))
+		"Write-once escrowed clips and keyframes with SHA-256 and object-lock expiry", m(A.ListEscrowObjects))
 	add("BL-01", "GET", "/sites/{id}/escrow-config", "get_escrow_config", "escrow", "site:read", 0, nil, respEscrowConfig, nil,
-		"Escrow settings of a site (buffer hours, keyframe interval, cameras) with the monthly cost estimate", ten("get_escrow_config", "site:read"))
+		"Escrow settings of a site (buffer hours, keyframe interval, cameras) with the monthly cost estimate", row(A.GetEscrowConfig))
 	add("BL-01", "PUT", "/sites/{id}/escrow-config", "put_escrow_config", "escrow", "site:write", 0, reqEscrowConfig, respEscrowConfig, nil,
-		"Update escrow settings of a site (audited)", ten("put_escrow_config", "site:write"))
+		"Update escrow settings of a site (audited)", row(A.PutEscrowConfig))
 
 	// BL-02 recorder health
 	add("BL-02", "GET", "/recorders/{id}/health", "recorder_health", "recorders", "camera:read", 0, nil, respRecorderHealth, nil,
-		"DVR/NVR health: HDD status, recording per channel, 24 h coverage and gaps, clock drift, open issues with fix steps", ten("recorder_health", "camera:read"))
+		"DVR/NVR health: HDD status, recording per channel, 24 h coverage and gaps, clock drift, open issues with fix steps", m(A.RecorderHealthView))
 
 	// BL-05 learned suppression, BL-04 snoozes
 	add("BL-05", "GET", "/suppressions", "list_suppressions", "rules", "rule:read", 0, nil, items(respSuppression), []string{"tenant_id", "camera_id", "rule_id", "status"},
-		"Learned 'not a threat here' suppressions (region + class + optional appearance embedding)", ten("list_suppressions", "rule:read"))
+		"Learned 'not a threat here' suppressions (region + class + optional appearance embedding)", m(A.ListSuppressions))
 	add("BL-05", "POST", "/suppressions", "create_suppression", "rules", "rule:write", 201, reqSuppression, respSuppression, nil,
-		"Create a suppression from alert feedback or the shadow-mode tuner; fire/smoke classes are refused", ten("create_suppression", "rule:write"))
-	add("BL-05", "DELETE", "/suppressions/{id}", "revoke_suppression", "rules", "rule:write", 204, nil, nil, nil, "Undo a suppression", ten("revoke_suppression", "rule:write"))
+		"Create a suppression from alert feedback or the shadow-mode tuner; fire/smoke classes are refused", m(A.CreateSuppression))
+	add("BL-05", "DELETE", "/suppressions/{id}", "revoke_suppression", "rules", "rule:write", 204, nil, nil, nil, "Undo a suppression", none(A.RevokeSuppression))
 	add("BL-04", "GET", "/snoozes", "list_snoozes", "alerts", "alert:read", 0, nil, respSnoozes, []string{"tenant_id", "camera_id", "rule_id"},
-		"Active camera/rule snoozes (set from WhatsApp, web or mobile) and who set them", ten("list_snoozes", "alert:read"))
-	add("BL-04", "DELETE", "/snoozes/{id}", "cancel_snooze", "alerts", "alert:ack", 204, nil, nil, nil, "Cancel a snooze early", ten("cancel_snooze", "alert:ack"))
+		"Active camera/rule snoozes (set from WhatsApp, web or mobile) and who set them", m(A.ListSnoozes))
+	add("BL-04", "DELETE", "/snoozes/{id}", "cancel_snooze", "alerts", "alert:ack", 204, nil, nil, nil, "Cancel a snooze early", none(A.CancelSnooze))
 
 	// BL-06 incident threads
 	add("BL-06", "GET", "/alert-threads", "list_alert_threads", "alerts", "alert:read", 0, nil, paged(respAlertThread), append([]string{"status", "cursor", "limit"}, rng...),
-		"Related alerts grouped into incident threads (same site, window, track/zone/rule family)", ten("list_alert_threads", "alert:read"))
-	add("BL-06", "GET", "/alert-threads/{id}", "get_alert_thread", "alerts", "alert:read", 0, nil, respAlertThread, nil, "One incident thread", ten("get_alert_thread", "alert:read"))
+		"Related alerts grouped into incident threads (same site, window, track/zone/rule family)", m(A.ListAlertThreads))
+	add("BL-06", "GET", "/alert-threads/{id}", "get_alert_thread", "alerts", "alert:read", 0, nil, respAlertThread, nil, "One incident thread", m(A.GetAlertThread))
 	add("BL-06", "POST", "/alert-threads/{id}/ack", "ack_alert_thread", "alerts", "alert:ack", 0, nil, respAlertThread, nil,
-		"Acknowledge a thread: closes the escalation for every child alert", ten("ack_alert_thread", "alert:ack"))
+		"Acknowledge a thread: closes the escalation for every child alert", m(A.AckAlertThread))
 
 	// BL-07 shutter & checklists
 	add("BL-07", "GET", "/checklist-runs", "list_checklist_runs", "sites", "event:read", 0, nil, respChecklistRuns, append([]string{"kind"}, rng...),
-		"Opening / closing checklist runs with shutter state and per-item VLM results", ten("list_checklist_runs", "event:read"))
+		"Opening / closing checklist runs with shutter state and per-item VLM results", m(A.ListChecklistRuns))
 	add("BL-07", "GET", "/sites/{id}/checklists", "get_site_checklists", "sites", "site:read", 0, nil, respSiteChecklists, nil,
-		"Shutter cameras, auto-arm and closing checklist items of a site", ten("get_site_checklists", "site:read"))
+		"Shutter cameras, auto-arm and closing checklist items of a site", row(A.GetSiteChecklists))
 	add("BL-07", "PUT", "/sites/{id}/checklists", "put_site_checklists", "sites", "site:write", 0, reqSiteChecklists, respSiteChecklists, nil,
-		"Update shutter / checklist settings of a site", ten("put_site_checklists", "site:write"))
+		"Update shutter / checklist settings of a site", row(A.PutSiteChecklists))
 
 	// BL-08 / BL-32 certificates
 	add("BL-08", "POST", "/evidence-packs/{id}/certificate", "create_evidence_certificate", "evidence", "evidence:create", 201, reqEvidenceCert, respEvidenceCert, nil,
-		"Generate the BSA s.63 court certificate or an insurer claim variant for a sealed pack; places a legal hold (audited)", ten("create_evidence_certificate", "evidence:create"))
+		"Generate the BSA s.63 court certificate or an insurer claim variant for a sealed pack; places a legal hold (audited)", m(A.CreateEvidenceCertificate))
 	add("BL-32", "GET", "/certificates", "list_certificates", "reports", "report:read", 0, nil, items(respCertificate), []string{"tenant_id", "kind", "site_id"},
-		"Monthly insurer / ROI certificates with verification QR", ten("list_certificates", "report:read"))
+		"Monthly insurer / ROI certificates with verification QR", m(A.ListCertificates))
 	add("BL-32", "POST", "/certificates", "create_certificate", "reports", "report:read", 202, reqCertificate, respCertificate, nil,
-		"Generate a monthly insurer / ROI certificate (async)", ten("create_certificate", "report:read"))
+		"Generate a monthly insurer / ROI certificate (async)", m(A.CreateCertificate))
 
 	// BL-09 privacy kit
 	add("BL-09", "POST", "/privacy/signage", "create_privacy_signage", "privacy", "retention:read", 201, reqSignage, respSignage, nil,
-		"Tamil + English DPDP CCTV notice (A4/A3 PDF) with purpose, retention, grievance contact and an intake QR code", ten("create_privacy_signage", "retention:read"))
+		"Tamil + English DPDP CCTV notice (A4/A3 PDF) with purpose, retention, grievance contact and an intake QR code", m(A.CreatePrivacySignage))
 	add("BL-09", "GET", "/privacy/register", "privacy_register", "privacy", "retention:read", 0, nil, respPrivacyRegister, []string{"tenant_id", "site_id"},
-		"Per-camera purpose, lawful basis, retention and masking register (exportable for audits)", ten("privacy_register", "retention:read"))
+		"Per-camera purpose, lawful basis, retention and masking register (exportable for audits)", m(A.PrivacyRegister))
 	add("BL-09", "GET", "/cameras/{id}/privacy-masks", "get_privacy_masks", "cameras", "zone:read", 0, nil, respPrivacyMasks, nil,
-		"Privacy mask polygons applied before inference, storage and live view", cam("get_privacy_masks", "zone:read"))
+		"Privacy mask polygons applied before inference, storage and live view", row(A.GetPrivacyMasks))
 	add("BL-09", "PUT", "/cameras/{id}/privacy-masks", "put_privacy_masks", "cameras", "zone:write", 0, reqPrivacyMasks, respPrivacyMasks, nil,
-		"Replace privacy masks of a camera (versioned, audited)", cam("put_privacy_masks", "zone:write"))
+		"Replace privacy masks of a camera (versioned, audited)", row(A.PutPrivacyMasks))
 
 	// BL-11 prompt rules
 	add("BL-11", "POST", "/rules/compile", "compile_rule_prompt", "rules", "rule:write", 0, reqRuleCompile, respRuleCompile, nil,
-		"Compile a Tamil/English plain-language prompt into a structured rule draft (nothing is enabled)", ten("compile_rule_prompt", "rule:write"))
+		"Compile a Tamil/English plain-language prompt into a structured rule draft (nothing is enabled)", m(A.CompileRulePrompt))
 
 	// BL-13 deterrence
 	add("BL-13", "GET", "/deterrence/outputs", "list_deterrence_outputs", "deterrence", "camera:read", 0, nil, respDeterrenceOutputs, []string{"tenant_id", "site_id"},
-		"Sirens, IP speakers, SIP horns and DVR alarm outputs per site", ten("list_deterrence_outputs", "camera:read"))
+		"Sirens, IP speakers, SIP horns and DVR alarm outputs per site", m(A.ListDeterrenceOutputs))
 	add("BL-13", "POST", "/deterrence/outputs/{id}/trigger", "trigger_deterrence", "deterrence", "emergency:trigger", 202, reqDeterrenceTrigger, respDeterrenceTrigger, nil,
-		"Manually trigger a siren / talk-down message (cooldown enforced; logged on the incident timeline)", ten("trigger_deterrence", "emergency:trigger"))
+		"Manually trigger a siren / talk-down message (cooldown enforced; logged on the incident timeline)", m(A.TriggerDeterrence))
 	add("BL-13", "GET", "/deterrence/messages", "list_deterrence_messages", "deterrence", "camera:read", 0, nil, respDeterrenceMessages, []string{"tenant_id", "language"},
-		"Recorded Tamil + English warning messages (built-in and custom)", ten("list_deterrence_messages", "camera:read"))
+		"Recorded Tamil + English warning messages (built-in and custom)", m(A.ListDeterrenceMessages))
 
 	// BL-15 appearance search
 	add("BL-15", "POST", "/search/appearance", "appearance_search", "events", "event:read", 0, reqAppearance, respAppearance, nil,
-		"Find similar people/vehicles across a site's cameras by appearance embedding or attributes (no face ID)", ten("appearance_search", "event:read"))
+		"Find similar people/vehicles across a site's cameras by appearance embedding or attributes (no face ID)", m(A.AppearanceSearch))
 
 	// BL-16 billing exceptions
 	add("BL-16", "GET", "/billing-exceptions", "list_billing_exceptions", "integrations", "report:read", 0, nil, paged(respBillingException), append([]string{"status", "rule_key", "cursor", "limit"}, rng...),
-		"ERP billing exceptions with the counter-camera clip window", ten("list_billing_exceptions", "report:read"))
-	add("BL-16", "GET", "/billing-exceptions/{id}", "get_billing_exception", "integrations", "report:read", 0, nil, respBillingException, nil, "One billing exception", ten("get_billing_exception", "report:read"))
+		"ERP billing exceptions with the counter-camera clip window", m(A.ListBillingExceptions))
+	add("BL-16", "GET", "/billing-exceptions/{id}", "get_billing_exception", "integrations", "report:read", 0, nil, respBillingException, nil, "One billing exception", row(A.GetBillingException))
 	add("BL-16", "PATCH", "/billing-exceptions/{id}", "review_billing_exception", "integrations", "incident:write", 0, reqBillingException, respBillingException, nil,
-		"Mark a billing exception reviewed / flagged / dismissed (If-Match)", ten("review_billing_exception", "incident:write"))
+		"Mark a billing exception reviewed / flagged / dismissed (If-Match)", row(A.ReviewBillingException))
 	add("BL-16", "GET", "/billing-exception-rules", "get_billing_exception_rules", "integrations", "integration:read", 0, nil, respExceptionRules, []string{"tenant_id"},
-		"Billing exception rules and the WhatsApp digest switch", ten("get_billing_exception_rules", "integration:read"))
+		"Billing exception rules and the WhatsApp digest switch", row(A.GetBillingExceptionRules))
 	add("BL-16", "PUT", "/billing-exception-rules", "put_billing_exception_rules", "integrations", "integration:write", 0, reqExceptionRules, respExceptionRules, nil,
-		"Replace billing exception rules", ten("put_billing_exception_rules", "integration:write"))
+		"Replace billing exception rules", row(A.PutBillingExceptionRules))
 
 	// BL-20 image quality, BL-21 bandwidth
 	add("BL-20", "GET", "/analytics/cameras/quality", "camera_quality", "analytics", "camera:read", 0, nil, respCameraQuality, []string{"tenant_id", "site_id"},
-		"Nightly image-quality score per camera (sharpness, exposure, IR, noise, near-lens blobs)", ten("camera_quality", "camera:read"))
+		"Nightly image-quality score per camera (sharpness, exposure, IR, noise, near-lens blobs)", m(A.CameraQualityReport))
 	add("BL-21", "GET", "/sites/{id}/bandwidth", "site_bandwidth", "sites", "site:read", 0, nil, respBandwidth, nil,
-		"Live uplink usage, monthly projection, cap and budget mode of a site", ten("site_bandwidth", "site:read"))
+		"Live uplink usage, monthly projection, cap and budget mode of a site", row(A.SiteBandwidth))
 	add("BL-21", "PUT", "/sites/{id}/bandwidth-mode", "put_site_bandwidth_mode", "sites", "site:write", 0, reqBandwidth, respBandwidth, nil,
-		"Set the budget mode (Normal / Saver / Event-only), monthly cap and auto step-down", ten("put_site_bandwidth_mode", "site:write"))
+		"Set the budget mode (Normal / Saver / Event-only), monthly cap and auto step-down", row(A.PutSiteBandwidthMode))
 
 	// BL-22 night watchman
 	add("BL-22", "GET", "/patrol/rounds", "list_patrol_rounds", "sites", "event:read", 0, nil, respPatrolRounds, rng,
-		"Nightly patrol compliance per site: checkpoint visits, guard post empty minutes, sleeping alerts", ten("list_patrol_rounds", "event:read"))
-	add("BL-22", "GET", "/sites/{id}/patrol-config", "get_patrol_config", "sites", "site:read", 0, nil, respPatrolConfig, nil, "Patrol checkpoints and intervals of a site", ten("get_patrol_config", "site:read"))
-	add("BL-22", "PUT", "/sites/{id}/patrol-config", "put_patrol_config", "sites", "site:write", 0, reqPatrolConfig, respPatrolConfig, nil, "Update patrol checkpoints and intervals", ten("put_patrol_config", "site:write"))
+		"Nightly patrol compliance per site: checkpoint visits, guard post empty minutes, sleeping alerts", m(A.ListPatrolRounds))
+	add("BL-22", "GET", "/sites/{id}/patrol-config", "get_patrol_config", "sites", "site:read", 0, nil, respPatrolConfig, nil, "Patrol checkpoints and intervals of a site", row(A.GetPatrolConfig))
+	add("BL-22", "PUT", "/sites/{id}/patrol-config", "put_patrol_config", "sites", "site:write", 0, reqPatrolConfig, respPatrolConfig, nil, "Update patrol checkpoints and intervals", row(A.PutPatrolConfig))
 
 	// BL-23..26, BL-31 logistics
 	add("BL-24", "GET", "/shipments", "list_shipments", "vehicles", "vehicle:read", 0, nil, paged(respShipment), append([]string{"proof_status", "direction", "client", "cursor", "limit"}, rng...),
-		"Dock sessions matched to LRs with their load/unload proof status", ten("list_shipments", "vehicle:read"))
-	add("BL-24", "GET", "/shipments/{id}", "get_shipment", "vehicles", "vehicle:read", 0, nil, respShipment, nil, "One shipment with its proof and share history", ten("get_shipment", "vehicle:read"))
+		"Dock sessions matched to LRs with their load/unload proof status", m(A.ListShipments))
+	add("BL-24", "GET", "/shipments/{id}", "get_shipment", "vehicles", "vehicle:read", 0, nil, respShipment, nil, "One shipment with its proof and share history", m(A.GetShipment))
 	add("BL-24", "POST", "/shipments/{id}/share", "share_shipment_proof", "vehicles", "clip:export", 201, reqShipmentShare, respShipmentShare, nil,
-		"Share the proof as an expiring link with a client contact (opens are logged)", ten("share_shipment_proof", "clip:export"))
+		"Share the proof as an expiring link with a client contact (opens are logged)", m(A.ShareShipmentProof))
 	add("BL-25", "GET", "/packing-clips", "list_packing_clips", "vehicles", "clip:read", 0, nil, respPackingClips, append([]string{"order_id", "station_id", "cursor", "limit"}, rng...),
-		"Packing-station clips bookmarked by order scan; search by order ID", ten("list_packing_clips", "clip:read"))
-	add("BL-25", "GET", "/packing-stations", "get_packing_stations", "vehicles", "camera:read", 0, nil, respPackingStations, []string{"tenant_id"}, "Packing station → camera mapping", ten("get_packing_stations", "camera:read"))
-	add("BL-25", "PUT", "/packing-stations", "put_packing_stations", "vehicles", "camera:write", 0, reqPackingStations, respPackingStations, nil, "Replace the packing station mapping", ten("put_packing_stations", "camera:write"))
+		"Packing-station clips bookmarked by order scan; search by order ID", m(A.ListPackingClips))
+	add("BL-25", "GET", "/packing-stations", "get_packing_stations", "vehicles", "camera:read", 0, nil, respPackingStations, []string{"tenant_id"}, "Packing station → camera mapping", row(A.GetPackingStations))
+	add("BL-25", "PUT", "/packing-stations", "put_packing_stations", "vehicles", "camera:write", 0, reqPackingStations, respPackingStations, nil, "Replace the packing station mapping", row(A.PutPackingStations))
 	add("BL-31", "GET", "/weighbridge-tickets", "list_weighbridge_tickets", "vehicles", "vehicle:read", 0, nil, respWeighbridge, append([]string{"match", "cursor", "limit"}, rng...),
-		"Weighbridge tickets reconciled against plate reads", ten("list_weighbridge_tickets", "vehicle:read"))
+		"Weighbridge tickets reconciled against plate reads", m(A.ListWeighbridgeTickets))
 	add("BL-23", "GET", "/vehicles-seen/{id}/photos", "vehicle_photo_set", "vehicles", "vehicle:read", 0, nil, respVehiclePhotos, nil,
-		"Gate photo set of a vehicle visit (best frames from every gate camera, seal OCR vs ERP)", ten("vehicle_photo_set", "vehicle:read"))
+		"Gate photo set of a vehicle visit (best frames from every gate camera, seal OCR vs ERP)", m(A.VehiclePhotoSet))
 
 	// analytics (BL-17, BL-26, BL-29, BL-33)
-	add("BL-26", "GET", "/analytics/queues", "queue_analytics", "analytics", "report:read", 0, nil, respQueueAnalytic, ana, "Vehicle/billing queue length and wait per zone", ten("queue_analytics", "report:read"))
-	add("BL-29", "GET", "/analytics/occupancy", "occupancy_analytics", "analytics", "report:read", 0, nil, respOccupancy, ana, "Headcount per zone and shift (vs contractor claims)", ten("occupancy_analytics", "report:read"))
-	add("BL-17", "GET", "/analytics/service-times", "service_time_analytics", "analytics", "report:read", 0, nil, respServiceTimes, ana, "Time-to-greet and abandonment per counter", ten("service_time_analytics", "report:read"))
-	add("BL-33", "GET", "/analytics/branches", "branch_league", "analytics", "report:read", 0, nil, respBranches, ana, "Branch league table with trend per site", ten("branch_league", "report:read"))
+	add("BL-26", "GET", "/analytics/queues", "queue_analytics", "analytics", "report:read", 0, nil, respQueueAnalytic, ana, "Vehicle/billing queue length and wait per zone", m(A.QueueAnalytics))
+	add("BL-29", "GET", "/analytics/occupancy", "occupancy_analytics", "analytics", "report:read", 0, nil, respOccupancy, ana, "Headcount per zone and shift (vs contractor claims)", m(A.OccupancyAnalytics))
+	add("BL-17", "GET", "/analytics/service-times", "service_time_analytics", "analytics", "report:read", 0, nil, respServiceTimes, ana, "Time-to-greet and abandonment per counter", m(A.ServiceTimeAnalytics))
+	add("BL-33", "GET", "/analytics/branches", "branch_league", "analytics", "report:read", 0, nil, respBranches, ana, "Branch league table with trend per site", m(A.BranchLeague))
 
 	// BL-35 live share links
 	add("BL-35", "GET", "/live-shares", "list_live_shares", "cameras", "camera:live_view", 0, nil, items(respLiveShare), []string{"tenant_id", "status"},
-		"Time-boxed live share links with views and last viewer IP", ten("list_live_shares", "camera:live_view"))
+		"Time-boxed live share links with views and last viewer IP", m(A.ListLiveShares))
 	add("BL-35", "POST", "/live-shares", "create_live_share", "cameras", "camera:live_view", 201, reqLiveShare, respLiveShare, nil,
-		"Create a revocable live link for chosen cameras (5–120 min; audited)", ten("create_live_share", "camera:live_view"))
-	add("BL-35", "DELETE", "/live-shares/{id}", "revoke_live_share", "cameras", "camera:live_view", 204, nil, nil, nil, "Revoke a live share link", ten("revoke_live_share", "camera:live_view"))
+		"Create a revocable live link for chosen cameras (5–120 min; audited)", m(A.CreateLiveShare))
+	add("BL-35", "DELETE", "/live-shares/{id}", "revoke_live_share", "cameras", "camera:live_view", 204, nil, nil, nil, "Revoke a live share link", none(A.RevokeLiveShare))
 
 	// BL-10 robbery mode v2
 	add("BL-10", "GET", "/emergency/config", "get_emergency_config", "emergency", "emergency:read", 0, nil, respEmergencyConfig, []string{"tenant_id"},
-		"Panic inputs, silent mode, police contact and live-link length", ten("get_emergency_config", "emergency:read"))
+		"Panic inputs, silent mode, police contact and live-link length", row(A.GetEmergencyConfig))
 	add("BL-10", "PUT", "/emergency/config", "put_emergency_config", "emergency", "emergency:trigger", 0, reqEmergencyConfig, respEmergencyConfig, nil,
-		"Update robbery-mode settings (typed confirm in UI; audited)", ten("put_emergency_config", "emergency:trigger"))
+		"Update robbery-mode settings (typed confirm in UI; audited)", row(A.PutEmergencyConfig))
 	add("BL-10", "GET", "/emergency/drills", "list_emergency_drills", "emergency", "emergency:read", 0, nil, items(respDrill), []string{"tenant_id", "site_id"},
-		"Monthly panic-chain drills and their results", ten("list_emergency_drills", "emergency:read"))
+		"Monthly panic-chain drills and their results", m(A.ListEmergencyDrills))
 	add("BL-10", "POST", "/emergency/drills", "create_emergency_drill", "emergency", "emergency:trigger", 201, reqDrill, respDrill, nil,
-		"Schedule or start a drill (contacts are not alarmed)", ten("create_emergency_drill", "emergency:trigger"))
+		"Schedule or start a drill (contacts are not alarmed)", m(A.CreateEmergencyDrill))
 
 	// BL-14, BL-38, BL-43, BL-42
-	add("BL-14", "GET", "/synopsis-reels", "list_synopsis_reels", "clips", "clip:read", 0, nil, respSynopsis, rng, "Overnight synopsis reels built from armed-hours escrow", ten("list_synopsis_reels", "clip:read"))
+	add("BL-14", "GET", "/synopsis-reels", "list_synopsis_reels", "clips", "clip:read", 0, nil, respSynopsis, rng, "Overnight synopsis reels built from armed-hours escrow", m(A.ListSynopsisReels))
 	add("BL-38", "GET", "/watchlist", "list_watchlist", "incidents", "incident:read", 0, nil, items(respWatchEntry), []string{"tenant_id", "status"},
-		"Opt-in face watch-list entries (off by default; DPIA required)", ten("list_watchlist", "incident:read"))
+		"Opt-in face watch-list entries (off by default; DPIA required)", m(A.ListWatchlist))
 	add("BL-38", "POST", "/watchlist", "create_watchlist_entry", "incidents", "incident:write", 201, reqWatchEntry, respWatchEntry, nil,
-		"Add a watch-list entry linked to an incident (409 unless enabled for the tenant)", ten("create_watchlist_entry", "incident:write"))
+		"Add a watch-list entry linked to an incident (409 unless enabled for the tenant)", m(A.CreateWatchlistEntry))
 	add("BL-38", "GET", "/watchlist/matches", "list_watchlist_matches", "incidents", "incident:read", 0, nil, respWatchMatches, append([]string{"review"}, rng...),
-		"Watch-list matches awaiting human review", ten("list_watchlist_matches", "incident:read"))
+		"Watch-list matches awaiting human review", m(A.ListWatchlistMatches))
 	add("BL-43", "GET", "/crime-alerts", "list_crime_alerts", "alerts", "alert:read", 0, nil, items(respCrimeAlert), []string{"tenant_id", "district"},
-		"Association crime-alert feed (text, plates, redacted stills)", ten("list_crime_alerts", "alert:read"))
+		"Association crime-alert feed (text, plates, redacted stills)", m(A.ListCrimeAlerts))
 	add("BL-43", "POST", "/crime-alerts", "create_crime_alert", "alerts", "incident:write", 201, reqCrimeAlert, respCrimeAlert, nil,
-		"Share a crime alert with the association (moderated; 30-day expiry)", ten("create_crime_alert", "incident:write"))
+		"Share a crime alert with the association (moderated; 30-day expiry)", m(A.CreateCrimeAlert))
 	add("BL-43", "GET", "/admin/crime-alerts", "admin_list_crime_alerts", "admin", "platform:ops", 0, nil, items(respCrimeAlert), []string{"status"},
-		"Crime-alert moderation queue", glob("admin_list_crime_alerts", "platform:ops"))
+		"Crime-alert moderation queue", m(A.AdminListCrimeAlerts))
 	add("BL-43", "PATCH", "/admin/crime-alerts/{id}", "moderate_crime_alert", "admin", "platform:ops", 0, reqCrimeModerate, respCrimeAlert, nil,
-		"Publish / reject / expire a crime alert (audited)", glob("moderate_crime_alert", "platform:ops"))
+		"Publish / reject / expire a crime alert (audited)", m(A.ModerateCrimeAlert))
 	add("BL-42", "GET", "/admin/operator/queue", "operator_queue", "admin", "support_ticket:manage", 0, nil, items(respOperatorItem), []string{"status"},
-		"Monitoring-centre prioritised alert queue with SOP cards", glob("operator_queue", "support_ticket:manage"))
+		"Monitoring-centre prioritised alert queue with SOP cards", m(A.OperatorQueue))
 	add("BL-42", "POST", "/admin/operator/queue/{id}/disposition", "operator_disposition", "admin", "support_ticket:manage", 0, reqDisposition, respOperatorItem, nil,
-		"Record an operator disposition (audited)", glob("operator_disposition", "support_ticket:manage"))
+		"Record an operator disposition (audited)", m(A.OperatorDisposition))
 
 	// BL-41, BL-40, BL-36, BL-46
 	add("BL-41", "GET", "/access-events", "list_access_events", "events", "event:read", 0, nil, respAccessEvents, append([]string{"source", "kind", "cursor", "limit"}, rng...),
-		"Access-control, biometric and alarm-panel events linked to clips", ten("list_access_events", "event:read"))
+		"Access-control, biometric and alarm-panel events linked to clips", m(A.ListAccessEvents))
 	add("BL-40", "GET", "/edge-boxes", "list_edge_boxes", "sites", "site:read", 0, nil, respEdgeBoxes, []string{"tenant_id", "site_id"},
-		"Edge boxes: status, queued events/escrow, SMS fallback", ten("list_edge_boxes", "site:read"))
+		"Edge boxes: status, queued events/escrow, SMS fallback", m(A.ListEdgeBoxes))
 	add("BL-36", "GET", "/sites/{id}/placement-scores", "site_placement_scores", "sites", "site:read", 0, nil, items(respPlacement), nil,
-		"Camera placement scores per rule pack (pass / warn / fail with reasons)", ten("site_placement_scores", "site:read"))
+		"Camera placement scores per rule pack (pass / warn / fail with reasons)", m(A.SitePlacementScores))
 	add("BL-36", "POST", "/placement-scores", "score_camera_placement", "surveys", "survey:write", 201, reqPlacement, respPlacement, nil,
-		"Score a camera's placement for a pack from a live frame (installer tool)", func(r *http.Request) error {
-			return A.StubDealerOrGlobal(r.Context(), "score_camera_placement", "survey:write")
-		})
-	add("BL-46", "GET", "/sso/config", "get_sso_config", "members", "role:manage", 0, nil, respSSO, []string{"tenant_id"}, "Tenant SSO (OIDC/SAML) settings", ten("get_sso_config", "role:manage"))
-	add("BL-46", "PUT", "/sso/config", "put_sso_config", "members", "role:manage", 0, reqSSO, respSSO, nil, "Update tenant SSO (client secret is write-only; audited)", ten("put_sso_config", "role:manage"))
+		"Score a camera's placement for a pack from a live frame (installer tool)", m(A.ScoreCameraPlacement))
+	add("BL-46", "GET", "/sso/config", "get_sso_config", "members", "role:manage", 0, nil, respSSO, []string{"tenant_id"}, "Tenant SSO (OIDC/SAML) settings", row(A.GetSSOConfig))
+	add("BL-46", "PUT", "/sso/config", "put_sso_config", "members", "role:manage", 0, reqSSO, respSSO, nil, "Update tenant SSO (client secret is write-only; audited)", row(A.PutSSOConfig))
 	return routes
 }
 
-// BacklogPublicRoutes are the no-login links of the backlog (mounted at the root like /c/{token}); stubs answer 501.
+// BacklogPublicRoutes are the no-login links of the backlog (mounted at the root
+// like /c/{token}). Each is limited per client IP on top of the public group
+// limit; tokens are HMAC-signed (kind-bound, expiring, revocable by hash).
 func (s *Server) BacklogPublicRoutes() []Route {
+	A := s.App
 	var routes []Route
-	add := func(bl, method, path, op string, status int, req, resp S, summary string) {
-		rt := Route{Method: method, Path: path, OpID: op, Tag: "public", Status: status, Request: req, Resp: resp, Summary: summary + " (" + bl + ")", Public: true, Stub: true}
-		rt.h = s.h(func(w http.ResponseWriter, r *http.Request) (any, error) { return nil, problem.NotImplemented(op) }, status)
+	add := func(bl, method, path, op string, status int, req, resp S, summary string, lim keyedLimiter, f func(ctx context.Context, r *http.Request, b app.Req) (any, error)) {
+		rt := Route{Method: method, Path: path, OpID: op, Tag: "public", Status: status, Request: req, Resp: resp, Summary: summary + " (" + bl + ")", Public: true}
+		var v *schema.Validator
+		if req != nil {
+			v = schema.MustCompile(req)
+		}
+		rt.h = s.h(func(w http.ResponseWriter, r *http.Request) (any, error) {
+			if err := s.allowIP(r, lim, op); err != nil {
+				return nil, err
+			}
+			b, err := s.v12Req(w, r, v)
+			if err != nil {
+				return nil, err
+			}
+			w.Header().Set("Cache-Control", "no-store")
+			w.Header().Set("Referrer-Policy", "no-referrer")
+			return f(r.Context(), r, b)
+		}, status)
 		routes = append(routes, rt)
 	}
 	add("BL-08", "GET", "/public/verify/{sha256}", "public_verify_hash", 200, nil, respVerify,
-		"Public evidence verification: is this SHA-256 (computed in the browser) a sealed WatchMAN evidence file or certificate?")
+		"Public evidence verification: is this SHA-256 (computed in the browser) a sealed WatchMAN evidence file or certificate?", s.pubLim,
+		func(ctx context.Context, r *http.Request, _ app.Req) (any, error) {
+			return A.PublicVerify(ctx, chi.URLParam(r, "sha256"))
+		})
 	add("BL-09", "POST", "/public/privacy-requests", "public_privacy_request", 201, reqPublicPrivacy, respPublicPrivacy,
-		"Privacy request intake from the CCTV signage QR code (rate limited; creates a data request with SLA)")
-	add("BL-24", "GET", "/public/proof/{token}", "public_shipment_proof", 200, nil, respPublicProof, "Client view of a shipment's load/unload proof (expiring link; opens logged)")
-	add("BL-35", "POST", "/public/live-shares/{token}/session", "public_live_share_session", 201, nil, respPublicLive, "Open a time-boxed live share link (no download; viewer IP logged)")
+		"Privacy request intake from the CCTV signage QR code (rate limited; creates a data request with SLA)", s.intakeLim,
+		func(ctx context.Context, _ *http.Request, b app.Req) (any, error) {
+			return A.PublicPrivacyRequest(ctx, b)
+		})
+	add("BL-24", "GET", "/public/proof/{token}", "public_shipment_proof", 200, nil, respPublicProof, "Client view of a shipment's load/unload proof (expiring link; opens logged)", s.pubLim,
+		func(ctx context.Context, r *http.Request, b app.Req) (any, error) {
+			return A.PublicShipmentProof(ctx, chi.URLParam(r, "token"), b.IP)
+		})
+	add("BL-35", "POST", "/public/live-shares/{token}/session", "public_live_share_session", 201, nil, respPublicLive, "Open a time-boxed live share link (no download; viewer IP logged)", s.pubLim,
+		func(ctx context.Context, r *http.Request, b app.Req) (any, error) {
+			return A.PublicLiveShareSession(ctx, chi.URLParam(r, "token"), b.IP)
+		})
 	return routes
 }

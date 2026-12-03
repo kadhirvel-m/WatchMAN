@@ -3,16 +3,16 @@ package httpapi
 // UI v2 backend additions (docs/ui-rebuild/PLAN.md §5, docs/ui-rebuild/SCREENS.md
 // "Contract additions"): live video sessions, recorded playback, rule
 // test-on-clip, analytics aggregates, plus the small gaps found while writing
-// the screen inventory. They are contract-first: fully typed here (so
-// contracts/openapi.yaml and the web types/mocks exist now) and answered by
-// guards that enforce auth + permission + tenant scope, then return 501 until
-// the backend agent implements them (Route.Stub).
+// the screen inventory. They started contract-first (typed, guarded, 501);
+// contract v1.2 implements every one (handlers in internal/app/v12_*.go).
 
 import (
+	"context"
+	"io"
 	"net/http"
 
-	"github.com/go-chi/chi/v5"
-
+	"github.com/watchman/gateway/internal/app"
+	"github.com/watchman/gateway/internal/platform/problem"
 	"github.com/watchman/gateway/internal/schema"
 )
 
@@ -255,130 +255,130 @@ func merge(a, b S) S {
 	return out
 }
 
-// UI2Routes returns the UI v2 contract-first operations (all Stub: 501 after authorisation).
+// UI2Routes returns the UI v2 operations (implemented in internal/app/v12_*.go).
 func (s *Server) UI2Routes() []Route {
 	A := s.App
 	var routes []Route
-	add := func(rt Route, f func(r *http.Request) error) {
-		st := rt.Status
-		if st == 0 {
-			st = 200
-		}
-		rt.Stub = true
-		rt.h = s.h(func(w http.ResponseWriter, r *http.Request) (any, error) { return nil, f(r) }, st)
-		routes = append(routes, rt)
+	add := func(rt Route, f func(ctx context.Context, r app.Req) (any, error)) {
+		routes = append(routes, s.v12(rt, f))
 	}
-	id := func(r *http.Request) string { return chi.URLParam(r, "id") }
 	analytics := []string{"tenant_id", "from", "to", "site_id"}
 
 	// live video + recorded playback
 	add(Route{Method: "POST", Path: "/cameras/{id}/live-sessions", OpID: "create_live_session", Tag: "cameras", Status: 201, Request: reqLiveSession, Resp: RespLiveSession, Perm: "camera:live_view",
-		Summary: "Start a browser live view: short-lived signed WebRTC/HLS/MJPEG URL proxied by the gateway, expiry and a snapshot fallback (audited)"},
-		func(r *http.Request) error {
-			return A.StubCamera(r.Context(), "create_live_session", id(r), "camera:live_view")
-		})
+		Summary: "Start a browser live view: short-lived signed WebRTC/HLS/MJPEG URL proxied by the gateway, expiry and a snapshot fallback (audited)"}, m(A.CreateLiveSession))
 	add(Route{Method: "DELETE", Path: "/cameras/{id}/live-sessions/{session_id}", OpID: "end_live_session", Tag: "cameras", Status: 204, Perm: "camera:live_view",
-		Summary: "End a live view session early (frees the DVR channel)"},
-		func(r *http.Request) error {
-			return A.StubCamera(r.Context(), "end_live_session", id(r), "camera:live_view")
-		})
+		Summary: "End a live view session early (frees the DVR channel)"}, none(A.EndLiveSession))
 	add(Route{Method: "GET", Path: "/cameras/{id}/recordings", OpID: "list_camera_recordings", Tag: "cameras", Query: []string{"from", "to"}, Resp: RespRecordings, Perm: "clip:read",
-		Summary: "Recorded segments, gaps and event markers of a camera for a time range (≤ 7 days)"},
-		func(r *http.Request) error {
-			return A.StubCamera(r.Context(), "list_camera_recordings", id(r), "clip:read")
-		})
+		Summary: "Recorded segments, gaps and event markers of a camera for a time range (≤ 7 days)"}, m(A.CameraRecordings))
 	add(Route{Method: "POST", Path: "/cameras/{id}/playback", OpID: "create_playback", Tag: "cameras", Status: 201, Request: reqPlayback, Resp: RespPlayback, Perm: "clip:read",
-		Summary: "Signed playback URL (HLS or MP4) for a recorded time range (≤ 2 h; audited)"},
-		func(r *http.Request) error { return A.StubCamera(r.Context(), "create_playback", id(r), "clip:read") })
+		Summary: "Signed playback URL (HLS or MP4) for a recorded time range (≤ 2 h; audited)"}, m(A.CreatePlayback))
 
 	// rule test-on-clip
 	add(Route{Method: "POST", Path: "/rules/test", OpID: "create_rule_test", Tag: "rules", Status: 202, Request: reqRuleTest, Resp: RespRuleTestJob, Perm: "rule:write",
-		Summary: "Dry-run a rule configuration on a stored clip or a camera time range (async job; nothing is alerted)"},
-		func(r *http.Request) error {
-			return A.StubTenant(r.Context(), "create_rule_test", tenantQ(r), "rule:write")
-		})
+		Summary: "Dry-run a rule configuration on a stored clip or a camera time range (async job; nothing is alerted)"}, m(A.CreateRuleTest))
 	add(Route{Method: "GET", Path: "/rules/test/{job_id}", OpID: "get_rule_test", Tag: "rules", Resp: RespRuleTestResult, Perm: "rule:read",
-		Summary: "Rule test job: detections, would-fire timeline and verdicts"},
-		func(r *http.Request) error {
-			return A.StubTenant(r.Context(), "get_rule_test", tenantQ(r), "rule:read")
-		})
+		Summary: "Rule test job: detections, would-fire timeline and verdicts"}, m(A.GetRuleTest))
 
 	// analytics aggregates (Asia/Kolkata buckets; from/to ≤ 93 days)
 	add(Route{Method: "GET", Path: "/analytics/alerts/timeseries", OpID: "alert_timeseries", Tag: "analytics", Query: append([]string{"bucket", "group_by", "camera_id", "severity"}, analytics...),
-		Resp: RespAlertTimeseries, Perm: "alert:read", Summary: "Alert counts per time bucket grouped by severity, rule, site or camera, with false-alarm and acknowledgement stats"},
-		func(r *http.Request) error {
-			return A.StubTenant(r.Context(), "alert_timeseries", tenantQ(r), "alert:read")
-		})
+		Resp: RespAlertTimeseries, Perm: "alert:read", Summary: "Alert counts per time bucket grouped by severity, rule, site or camera, with false-alarm and acknowledgement stats"}, m(A.AlertTimeseries))
 	add(Route{Method: "GET", Path: "/analytics/alerts/heatmap", OpID: "alert_heatmap", Tag: "analytics", Query: append([]string{"severity", "camera_id"}, analytics...),
-		Resp: RespAlertHeatmap, Perm: "alert:read", Summary: "Alert counts by weekday × hour (IST)"},
-		func(r *http.Request) error {
-			return A.StubTenant(r.Context(), "alert_heatmap", tenantQ(r), "alert:read")
-		})
+		Resp: RespAlertHeatmap, Perm: "alert:read", Summary: "Alert counts by weekday × hour (IST)"}, m(A.AlertHeatmap))
 	add(Route{Method: "GET", Path: "/analytics/footfall", OpID: "footfall", Tag: "analytics", Query: append([]string{"bucket"}, analytics...),
-		Resp: RespFootfall, Perm: "report:read", Summary: "Visitor entries/exits per bucket and site, joined with ERP bills for conversion"},
-		func(r *http.Request) error { return A.StubTenant(r.Context(), "footfall", tenantQ(r), "report:read") })
+		Resp: RespFootfall, Perm: "report:read", Summary: "Visitor entries/exits per bucket and site, joined with ERP bills for conversion"}, m(A.Footfall))
 	add(Route{Method: "GET", Path: "/analytics/response-times", OpID: "response_times", Tag: "analytics", Query: append([]string{"bucket", "group_by"}, analytics...),
-		Resp: RespResponseTimes, Perm: "alert:read", Summary: "Acknowledge / resolve latency percentiles and escalation rate per bucket and group"},
-		func(r *http.Request) error {
-			return A.StubTenant(r.Context(), "response_times", tenantQ(r), "alert:read")
-		})
+		Resp: RespResponseTimes, Perm: "alert:read", Summary: "Acknowledge / resolve latency percentiles and escalation rate per bucket and group"}, m(A.ResponseTimes))
 	add(Route{Method: "GET", Path: "/analytics/cameras/uptime", OpID: "camera_uptime", Tag: "analytics", Query: analytics,
-		Resp: RespCameraUptime, Perm: "camera:read", Summary: "Per-camera uptime %, outages and daily uptime from camera_health"},
-		func(r *http.Request) error {
-			return A.StubTenant(r.Context(), "camera_uptime", tenantQ(r), "camera:read")
-		})
+		Resp: RespCameraUptime, Perm: "camera:read", Summary: "Per-camera uptime %, outages and daily uptime from camera_health"}, m(A.CameraUptime))
 
 	// shared / self
 	add(Route{Method: "GET", Path: "/me/sessions", OpID: "list_my_sessions", Tag: "me", Resp: RespSessions, Summary: "The caller's signed-in sessions and devices"},
-		func(r *http.Request) error { return A.StubSelf(r.Context(), "list_my_sessions") })
+		func(ctx context.Context, _ app.Req) (any, error) { return A.ListMySessions(ctx) })
 	add(Route{Method: "DELETE", Path: "/me/sessions/{id}", OpID: "revoke_my_session", Tag: "me", Status: 204, Summary: "Sign out one of the caller's other sessions"},
-		func(r *http.Request) error { return A.StubSelf(r.Context(), "revoke_my_session") })
-	add(Route{Method: "PATCH", Path: "/me", OpID: "update_me", Tag: "me", Request: reqProfile, Resp: RespMe, Summary: "Update the caller's profile (name, language, timezone, WhatsApp opt-out)"},
-		func(r *http.Request) error { return A.StubSelf(r.Context(), "update_me") })
+		func(ctx context.Context, r app.Req) (any, error) { return nil, A.RevokeMySession(ctx, r.ID) })
+	add(Route{Method: "PATCH", Path: "/me", OpID: "update_me", Tag: "me", Request: reqProfile, Resp: RespMe, Summary: "Update the caller's profile (name, language, timezone, WhatsApp opt-out)"}, m(A.UpdateMe))
 	add(Route{Method: "GET", Path: "/status", OpID: "platform_status", Tag: "me", Resp: RespStatus, Summary: "Customer-facing platform status: components, incidents and planned maintenance"},
-		func(r *http.Request) error { return A.StubSelf(r.Context(), "platform_status") })
+		func(ctx context.Context, _ app.Req) (any, error) {
+			if app.PrincipalFrom(ctx) == nil {
+				return nil, problem.Unauthorized("authentication required")
+			}
+			return A.PlatformStatus(ctx)
+		})
 
 	// organisation
-	add(Route{Method: "POST", Path: "/staff/{id}/face-templates", OpID: "enrol_face_templates", Tag: "staff", Status: 202, Multipart: respFacePhotos, Resp: RespFaceEnrol, Perm: "face_template:write",
-		Summary: "Enrol face photos of a consented staff member (multipart photos[] ≤ 5; needs an active face_attendance consent; encrypted by vision-worker)"},
-		func(r *http.Request) error {
-			return A.StubTenant(r.Context(), "enrol_face_templates", tenantQ(r), "face_template:write")
-		})
+	face := s.v12(Route{Method: "POST", Path: "/staff/{id}/face-templates", OpID: "enrol_face_templates", Tag: "staff", Status: 202, Multipart: respFacePhotos, Resp: RespFaceEnrol, Perm: "face_template:write",
+		Summary: "Enrol face photos of a consented staff member (multipart photos[] ≤ 5; needs an active face_attendance consent; encrypted by vision-worker)"}, nil)
+	face.h = s.h(func(w http.ResponseWriter, r *http.Request) (any, error) {
+		req, _ := s.v12Req(w, r, nil)
+		photos, err := facePhotos(w, r)
+		if err != nil {
+			return nil, err
+		}
+		return A.EnrolFaceTemplates(r.Context(), req, photos)
+	}, 202)
+	routes = append(routes, face)
 	add(Route{Method: "POST", Path: "/subscriptions/{id}/plan-change", OpID: "change_plan", Tag: "subscriptions", Request: reqPlanChange, Resp: RespPlanChange, Perm: "tenant:write",
-		Summary: "Preview (dry_run) or request a plan change with GST proration; downgrades below usage need WatchMAN approval"},
-		func(r *http.Request) error {
-			return A.StubTenant(r.Context(), "change_plan", tenantQ(r), "tenant:write")
-		})
+		Summary: "Preview (dry_run) or request a plan change with GST proration; downgrades below usage need WatchMAN approval"}, m(A.ChangePlan))
 	add(Route{Method: "POST", Path: "/invoices/{id}/payment-link", OpID: "create_payment_link", Tag: "invoices", Status: 201, Resp: RespPaymentLink, Perm: "billing:read",
-		Summary: "Razorpay payment link for an issued invoice (allowed while read-only for non-payment)"},
-		func(r *http.Request) error {
-			return A.StubTenant(r.Context(), "create_payment_link", tenantQ(r), "billing:read")
-		})
+		Summary: "Razorpay payment link for an issued invoice (allowed while read-only for non-payment)"}, m(A.CreatePaymentLink))
 	add(Route{Method: "POST", Path: "/integrations/{id}/test", OpID: "test_integration", Tag: "integrations", Resp: RespIntegrationTest, Perm: "integration:write",
-		Summary: "Send a signed test delivery to a webhook / probe an ERP connector"},
-		func(r *http.Request) error {
-			return A.StubTenant(r.Context(), "test_integration", tenantQ(r), "integration:write")
-		})
+		Summary: "Send a signed test delivery to a webhook / probe an ERP connector"}, m(A.TestIntegration))
 
 	// super-admin
 	add(Route{Method: "GET", Path: "/admin/dlq", OpID: "list_dlq", Tag: "admin", Resp: RespDlq, Perm: "platform:ops", Summary: "Dead-letter queue subjects, counts and redacted samples"},
-		func(r *http.Request) error { return A.StubGlobal(r.Context(), "list_dlq", "platform:ops") })
+		func(ctx context.Context, _ app.Req) (any, error) { return A.ListDLQ(ctx) })
 	add(Route{Method: "GET", Path: "/admin/stream-fleet", OpID: "stream_fleet", Tag: "admin", Resp: RespStreamFleet, Perm: "platform:ops", Summary: "stream-gateway shards: cameras, health, spool"},
-		func(r *http.Request) error { return A.StubGlobal(r.Context(), "stream_fleet", "platform:ops") })
+		func(ctx context.Context, _ app.Req) (any, error) { return A.StreamFleet(ctx) })
 	add(Route{Method: "GET", Path: "/admin/whatsapp/templates", OpID: "whatsapp_templates", Tag: "admin", Resp: RespWhatsAppTemplates, Perm: "platform:ops",
 		Summary: "WhatsApp Business phone quality and template approval / delivery health"},
-		func(r *http.Request) error { return A.StubGlobal(r.Context(), "whatsapp_templates", "platform:ops") })
+		func(ctx context.Context, _ app.Req) (any, error) { return A.WhatsAppTemplates(ctx) })
 	add(Route{Method: "GET", Path: "/admin/models", OpID: "list_models", Tag: "admin", Resp: RespModels, Perm: "platform:ops", Summary: "Vision model registry: versions, stages, canary cohorts and eval metrics"},
-		func(r *http.Request) error { return A.StubGlobal(r.Context(), "list_models", "platform:ops") })
+		func(ctx context.Context, _ app.Req) (any, error) { return A.ListModels(ctx) })
 	add(Route{Method: "POST", Path: "/admin/models/{id}/rollout", OpID: "rollout_model", Tag: "admin", Request: reqModelRoll, Resp: respModel, Perm: "platform:ops",
-		Summary: "Move a model version to shadow / canary (percent or tenant cohort) / GA, or roll back (audited)"},
-		func(r *http.Request) error { return A.StubGlobal(r.Context(), "rollout_model", "platform:ops") })
+		Summary: "Move a model version to shadow / canary (percent or tenant cohort) / GA, or roll back (audited)"}, m(A.RolloutModel))
 
 	// dealer / technician
 	add(Route{Method: "GET", Path: "/inventory", OpID: "list_inventory", Tag: "dealers", Query: []string{"dealer_id", "status", "kind"}, Resp: RespInventory, Perm: "dealer:read | survey:read",
-		Summary: "Dealer stock and technician parts: connectors, NVRs, cameras and their assignment"},
-		func(r *http.Request) error {
-			return A.StubDealerOrGlobal(r.Context(), "list_inventory", "dealer:read", "survey:read")
-		})
+		Summary: "Dealer stock and technician parts: connectors, NVRs, cameras and their assignment"}, m(A.ListInventory))
 	return routes
+}
+
+// facePhotos reads multipart photos[] (1..5 JPEG/PNG, ≤ 5 MB each).
+func facePhotos(w http.ResponseWriter, r *http.Request) ([]app.FacePhoto, error) {
+	if !isMultipart(r) {
+		return nil, problem.Validation("multipart", "send multipart/form-data with photos[]")
+	}
+	const maxPhoto = 5 << 20
+	if err := parseMultipart(w, r, 5*maxPhoto); err != nil {
+		return nil, err
+	}
+	files := r.MultipartForm.File["photos"]
+	if len(files) == 0 {
+		files = r.MultipartForm.File["photos[]"]
+	}
+	if len(files) == 0 || len(files) > 5 {
+		return nil, problem.Validation("photos", "send 1 to 5 photos")
+	}
+	var out []app.FacePhoto
+	for _, fh := range files {
+		if fh.Size > maxPhoto {
+			return nil, &problem.Error{Kind: problem.KindTooLarge, Code: "photo_too_large", Detail: "each photo must be ≤ 5 MB"}
+		}
+		f, err := fh.Open()
+		if err != nil {
+			return nil, problem.Validation("photos", "could not read a photo")
+		}
+		b, err := io.ReadAll(io.LimitReader(f, maxPhoto+1))
+		_ = f.Close()
+		if err != nil || len(b) > maxPhoto {
+			return nil, problem.Validation("photos", "could not read a photo")
+		}
+		ct := http.DetectContentType(b)
+		if ct != "image/jpeg" && ct != "image/png" {
+			return nil, problem.Validation("photos", "photos must be JPEG or PNG")
+		}
+		out = append(out, app.FacePhoto{ContentType: ct, Data: b})
+	}
+	return out, nil
 }

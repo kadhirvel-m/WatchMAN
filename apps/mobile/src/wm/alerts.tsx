@@ -6,8 +6,8 @@
  * Escalate). Every swipe has a screen-reader action and a visible alternative (tap → detail,
  * long-press → sheet), so the gesture is never the only way (WCAG 2.5.1).
  */
-import { useRef, useState } from 'react';
-import { Animated, PanResponder, Pressable, View } from 'react-native';
+import { useState } from 'react';
+import { Animated, Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import type { AckAction, Alert } from '@/api/types';
@@ -22,6 +22,7 @@ import { BottomSheet } from '@/ds/Sheet';
 import { Text } from '@/ds/Text';
 import { useTheme } from '@/ds/theme';
 import { radius } from '@/ds/tokens';
+import { useLatest, useNow, usePanResponder } from '@/lib/hooks';
 import { formatRelative, timeIst } from '@/lib/time';
 
 import { ruleLabel, useLoc } from './format';
@@ -40,7 +41,7 @@ export function AlertRow({ alert, onPress, onAction, canAct, testID }: { alert: 
   const { c, reduceMotion } = useTheme();
   const loc = useLoc();
   const [sheet, setSheet] = useState(false);
-  const x = useRef(new Animated.Value(0)).current;
+  const [x] = useState(() => new Animated.Value(0));
   const open = alert.status === 'open' || alert.status === 'escalated';
   const swipeable = canAct && open;
   const title = (alert.unverified ? `${t('alerts.unverified')}: ` : '') + loc(alert.title, ruleLabel(alert.rule_id, t));
@@ -48,10 +49,8 @@ export function AlertRow({ alert, onPress, onAction, canAct, testID }: { alert: 
   const when = formatRelative(alert.created_at, t);
 
   const settle = (to = 0) => Animated.spring(x, { toValue: to, useNativeDriver: NATIVE_DRIVER, bounciness: reduceMotion ? 0 : 6, speed: 20 }).start();
-  const actRef = useRef({ onAction, setSheet, swipeable });
-  actRef.current = { onAction, setSheet, swipeable };
-  const pan = useRef(
-    PanResponder.create({
+  const actRef = useLatest({ onAction, swipeable, settle });
+  const pan = usePanResponder(() => ({
       onMoveShouldSetPanResponder: (_e, g) => actRef.current.swipeable && Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
       onPanResponderMove: (_e, g) => x.setValue(Math.max(-140, Math.min(140, g.dx))),
       onPanResponderRelease: (_e, g) => {
@@ -60,13 +59,12 @@ export function AlertRow({ alert, onPress, onAction, canAct, testID }: { alert: 
           actRef.current.onAction('ack');
         } else if (g.dx < -SWIPE) {
           haptic.tap();
-          actRef.current.setSheet(true);
+          setSheet(true);
         }
-        settle(0);
+        actRef.current.settle(0);
       },
-      onPanResponderTerminate: () => settle(0),
-    }),
-  ).current;
+      onPanResponderTerminate: () => actRef.current.settle(0),
+    }));
 
   const sev = alert.severity;
   const a11yActions = swipeable
@@ -175,6 +173,7 @@ export function AlertActions({ onAction, disabledReason }: { onAction: (a: AckAc
 
 /** Escalation chain: who was notified at each level, delivery state, and when the next level fires. */
 export function EscalationChain({ alert }: { alert: Alert }) {
+  const now = useNow(15_000);
   const { t } = useTranslation();
   const { c } = useTheme();
   const pol = usePolicies();
@@ -183,7 +182,7 @@ export function EscalationChain({ alert }: { alert: Alert }) {
   if (!policy) return null;
   const level = alert.escalation_level ?? 1;
   const closed = !(alert.status === 'open' || alert.status === 'escalated');
-  const nextIn = alert.next_escalation_at ? Math.max(0, Math.round((Date.parse(alert.next_escalation_at) - Date.now()) / 1000)) : null;
+  const nextIn = alert.next_escalation_at ? Math.max(0, Math.round((Date.parse(alert.next_escalation_at) - now) / 1000)) : null;
   return (
     <Card title={t('escalation.title')} subtitle={policy.name} icon={<Icon as={I.Users} size={18} color={c.muted} />} testID="escalation-chain">
       <View style={{ gap: 0 }}>

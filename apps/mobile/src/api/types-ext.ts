@@ -6,6 +6,7 @@
  * notifications inbox, sessions, emergency config/drills, deterrence, appearance search.
  * Mirrors contracts/openapi.yaml (lenient: optional/nullable where the spec is).
  */
+/* eslint-disable @typescript-eslint/no-redeclare -- zod pattern: each schema const shares its name with its inferred type. */
 import { z } from 'zod';
 
 import { Localized, renameKeys, Severity, Timestamp, Uuid } from './types';

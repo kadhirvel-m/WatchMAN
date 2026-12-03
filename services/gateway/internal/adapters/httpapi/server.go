@@ -74,6 +74,12 @@ type Server struct {
 	ipLim   keyedLimiter
 	prinLim keyedLimiter
 	webLim  keyedLimiter
+	// pubLim throttles public no-login links (verify, proof, live share) per IP;
+	// intakeLim throttles privacy-request intake (DPDP signage QR) per IP.
+	pubLim    keyedLimiter
+	intakeLim keyedLimiter
+	// mediaLim bounds the live/playback media proxy per IP (HLS fetches many fragments).
+	mediaLim keyedLimiter
 	// reconLim throttles camera reconnects per camera (1 per 30 s, burst 1).
 	reconLim keyedLimiter
 	lockout  *Lockout
@@ -110,6 +116,9 @@ func New(a *app.App, reg *app.Registry, v *JWTVerifier, opt Options, log *slog.L
 	s.ipLim = s.limiter("ip", opt.RateIPPerSec, opt.RateIPBurst)
 	s.prinLim = s.limiter("principal", opt.RatePrincipalPerSec, opt.RatePrincipalBurst)
 	s.webLim = s.limiter("webhook", 50, 200)
+	s.pubLim = s.limiter("public_link", 1, 20)
+	s.intakeLim = s.limiter("privacy_intake", 1.0/60, 5)
+	s.mediaLim = s.limiter("media", 60, 300)
 	s.reconLim = s.limiter("camera_reconnect", 1.0/30, 1)
 	s.router = s.routes()
 	return s
@@ -146,6 +155,9 @@ func (s *Server) Janitor(ctx context.Context) {
 			s.ipLim.Evict()
 			s.prinLim.Evict()
 			s.webLim.Evict()
+			s.pubLim.Evict()
+			s.intakeLim.Evict()
+			s.mediaLim.Evict()
 			s.reconLim.Evict()
 		}
 	}
@@ -233,6 +245,16 @@ func (w *statusWriter) Write(b []byte) (int, error) {
 	w.n += n
 	return n, err
 }
+
+// Flush lets streaming handlers (media proxy) push each chunk.
+func (w *statusWriter) Flush() {
+	if f, ok := w.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
+}
+
+// Unwrap exposes the underlying writer to http.ResponseController.
+func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 func (s *Server) clientIP(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
@@ -428,6 +450,7 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 			if claims.IssuedAt != nil {
 				pr.IssuedAt = claims.IssuedAt.Time
 			}
+			s.App.TouchSession(ctx, pr, r.UserAgent(), ip) // GET /me/sessions (throttled to 1 write / 5 min / session)
 			if s.Opt.RequireMFAPlatform && pr.HasPlatformRole() && !pr.MFAVerified {
 				s.fail(w, r, &problem.Error{Kind: problem.KindForbidden, Code: "mfa_required", Detail: "WatchMAN staff accounts must sign in with MFA (TOTP)"})
 				return

@@ -705,6 +705,16 @@ var rpcAllowed = map[string]string{
 	"wm.execute_erasure":     "select wm.execute_erasure($1::uuid)",
 	"wm.apply_retention":     "select coalesce(jsonb_agg(to_jsonb(r)), '[]'::jsonb) from wm.apply_retention() r",
 	"wm.maintain_partitions": "select wm.maintain_partitions()",
+	// BL-15: similarity search seeded by one of the tenant's own descriptors
+	// (args: tenant, seed id, kind, site|null, cameras, from, to, limit).
+	// BL-15: persist one vision-worker appearance descriptor (pgvector column
+	// is not mapped by the generic store). Idempotent on id.
+	"wm.insert_appearance": `with ins as (insert into public.appearance_embeddings (id, tenant_id, site_id, camera_id, kind, track_id, at, attributes, snapshot_key,
+		embedding_model, embedding, first_seen_at, samples) values ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::text, $6::text, $7::timestamptz, $8::jsonb, $9::text,
+		coalesce(nullif($10::text, ''), 'hsv-hist-v1'), $11::text::extensions.vector, nullif($12::text, '')::timestamptz, $13::int) on conflict do nothing returning id)
+		select coalesce((select to_jsonb(id) from ins), 'null'::jsonb)`,
+	"wm.search_appearance_seed": `select coalesce(jsonb_agg(to_jsonb(r)), '[]'::jsonb) from wm.search_appearance($1::uuid,
+		(select e.embedding from public.appearance_embeddings e where e.id = $2::uuid and e.tenant_id = $1::uuid), $3::text, $4::uuid, $5::uuid[], $6::timestamptz, $7::timestamptz, $8::int) r`,
 }
 
 // CallJSON invokes an allow-listed database function returning jsonb.

@@ -116,7 +116,6 @@ func percentile(v []float64, p float64) any {
 	return math.Round(s[idx]*10) / 10
 }
 
-
 func ratio(n, d int64) any {
 	if d == 0 {
 		return nil

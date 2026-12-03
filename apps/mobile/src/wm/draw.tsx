@@ -4,7 +4,7 @@
  * accepts a typed name, the zone sketch has preset zones and undo/clear buttons.
  */
 import { useRef, useState } from 'react';
-import { PanResponder, Pressable, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
+import { Pressable, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
 import Svg, { Circle, Path, Polygon, Text as SvgText } from 'react-native-svg';
 import { useTranslation } from 'react-i18next';
 
@@ -13,6 +13,7 @@ import { I } from '@/ds/icons';
 import { Text } from '@/ds/Text';
 import { useTheme } from '@/ds/theme';
 import { radius } from '@/ds/tokens';
+import { useLatest, usePanResponder } from '@/lib/hooks';
 import type { Pt } from '@/technician/jobStore';
 
 import { SimScene, sceneKind } from './SimScene';
@@ -29,8 +30,8 @@ export function SignaturePad({ onChange, testID = 'signature-pad' }: { onChange:
   const cur = useRef<Pt[]>([]);
   const toPt = (e: GestureResponderEvent): Pt => ({ x: (e.nativeEvent.locationX / size.current.w) * W, y: (e.nativeEvent.locationY / size.current.h) * H });
   const emit = (s: Pt[][]) => onChange(s.length ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">${s.map((st) => `<path d="${path(st)}" fill="none" stroke="#000" stroke-width="2.5"/>`).join('')}</svg>` : null);
-  const pan = useRef(
-    PanResponder.create({
+  const emitRef = useLatest(emit);
+  const pan = usePanResponder(() => ({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
       onPanResponderGrant: (e) => {
@@ -42,11 +43,10 @@ export function SignaturePad({ onChange, testID = 'signature-pad' }: { onChange:
         setStrokes((s) => [...s.slice(0, -1), cur.current]);
       },
       onPanResponderRelease: () => setStrokes((s) => {
-        emit(s);
+        emitRef.current(s);
         return s;
       }),
-    }),
-  ).current;
+    }));
   return (
     <View style={{ gap: 8 }}>
       <View

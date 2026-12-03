@@ -6,7 +6,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Linking, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
@@ -30,7 +30,7 @@ import { Stat } from '@/ds/Stat';
 import { Text } from '@/ds/Text';
 import { useTheme } from '@/ds/theme';
 import { useToast } from '@/ds/Toast';
-import { formatIst, formatRelative, timeIst } from '@/lib/time';
+import { dayIst, formatIst, formatRelative, timeIst } from '@/lib/time';
 import { useSettings } from '@/settings/store';
 import { BrandLockup } from '@/wm/Brand';
 import { duration, ruleLabel, useLoc } from '@/wm/format';
@@ -242,7 +242,7 @@ export function ReportsScreen() {
     <Screen title={t('reports.title')} back testID="reports" onRefresh={() => void Promise.all([ts.refetch(), summary.refetch()])} refreshing={ts.isRefetching}>
       <SiteSwitcher />
       {summary.data ? (
-        <Card title={t('reports.digest')} subtitle={t('reports.forDate', { date: summary.data.date })} icon={<Icon as={I.Sparkles} size={18} color={c.gold} />} testID="digest">
+        <Card title={t('reports.digest')} subtitle={t('reports.forDate', { date: dayIst(`${summary.data.date}T12:00:00+05:30`) })} icon={<Icon as={I.Sparkles} size={18} color={c.gold} />} testID="digest">
           <Text variant="body">{loc(summary.data.text)}</Text>
           {summary.data.highlights.length ? (
             <View style={{ gap: 6, marginTop: 12 }}>
@@ -670,18 +670,13 @@ function FaqRow({ q, a }: { q: string; a: string }) {
 export function AboutScreen() {
   const { t } = useTranslation();
   const version = Constants.expoConfig?.version ?? '1.0.0';
-  const [taps, setTaps] = useState(0);
-  useEffect(() => {
-    if (taps < 7) return;
-    setTaps(0);
-  }, [taps]);
   return (
     <Screen title={t('about.title')} back testID="about">
       <View style={{ alignItems: 'center', paddingVertical: 16 }}>
         <BrandLockup size={48} tagline={t('auth.tagline')} />
       </View>
       <Group>
-        <ListRow title={t('about.version')} value={version} icon={I.Info} onPress={() => setTaps(taps + 1)} />
+        <ListRow title={t('about.version')} value={version} icon={I.Info} />
         <ListRow title={t('about.environment')} value={getConfig().mock ? t('about.demo') : getConfig().environment} icon={I.Server} />
         <ListRow title={t('about.privacy')} icon={I.Shield} onPress={() => void Linking.openURL('https://watchman.in/privacy').catch(() => undefined)} />
         <ListRow title={t('about.terms')} icon={I.ListChecks} onPress={() => void Linking.openURL('https://watchman.in/terms').catch(() => undefined)} />

@@ -1,10 +1,27 @@
-# WatchMAN Service Contracts (source of truth, v1.1)
+# WatchMAN Service Contracts (source of truth, v1.2)
 
-_Last consolidated 2026-12-02: all items from `docs/enterprise/PENDING_CONTRACT_CHANGES.md` are folded in (v1.1)._
+_Last consolidated 2026-12-03: v1.2 folds in `contracts/additions/*.md` (ai-brain, notifier, stream-gateway, vision-worker) and implements every UI v2 / competitor-backlog operation (§4.6). v1.1 items from `docs/enterprise/PENDING_CONTRACT_CHANGES.md` remain folded in._
 
 Every service MUST conform to these. Change requires updating this file + `contracts/schemas/*.json` + tests in all affected services.
 This file is the single source; `RESOLUTIONS-v1.1.md` is kept as the changelog of the v1.1 decisions (R1–R9) that are folded in below.
-Payload `schema_version` stays `1`: v1.1 only adds optional fields / enum values (consumers MUST ignore unknown fields).
+Payload `schema_version` stays `1`: v1.1 and v1.2 only add subjects, optional fields and enum values (consumers MUST ignore unknown fields).
+
+### Changelog
+- **v1.2 (2026-12-03)**
+  - All 25 UI v2 operations, 74 authenticated backlog operations and 4 public links are implemented; no route answers 501 (§4.6).
+  - New internal control endpoint `POST /internal/v1/actions` for ai-brain and the notifier (§4.2).
+  - Media proxy `GET /media/{camera_id}/{token}/*` to the owning stream-gateway shard (§2).
+  - `/me` now carries billing state, active maintenance windows and active emergencies (§4.7).
+  - New NATS subjects, durables and permissions (§1, "v1.2 subjects"). `WM_CMD` adds `wm.cmd.escrow.keyframe.>`, `wm.cmd.deterrence.>` and `wm.cmd.face.enrol.>`; `WM_CTRL` adds `wm.cmd.suppression.>`.
+  - Schemas: new flat files in `contracts/schemas/`, with HTTP bodies named `http.<service>.<name>.json` and NATS payloads named by subject.
+  - Merged enum and field additions:
+    - `cmd.emergency` gains actions `arm` and `disarm`.
+    - `cmd.config.changed` gains kinds `suppression`, `models`, `site_config` and `tenant_config`, plus an optional `config_kind`.
+    - `cmd.clip.ready.alert_id`.
+    - `alert.raise.deterrence`.
+    - `chat.outbound` buttons and template fields.
+  - Migration `20261204000200_backlog_alignment.sql` with pgTAP test `16_backlog_alignment.test.sql`. Open mismatches are listed in §6.
+- **v1.1 (2026-12-02):** R1–R9 (`RESOLUTIONS-v1.1.md`).
 
 ## 0. Conventions
 - IDs: UUID (v7 for events/alerts; v4 elsewhere acceptable). Timestamps: RFC3339 UTC with ms (`2026-12-01T18:30:00.123Z`). Money: integer paise (`amount_paise`).
@@ -22,8 +39,8 @@ Streams (defined only in `infra/nats/streams/*.json`, created by the bootstrap j
 | `WM_EVENTS` | `wm.event.>` | limits | 7d |
 | `WM_ALERTS` | `wm.alert.>` | limits | 7d |
 | `WM_HEALTH` | `wm.health.>` | limits | 2d |
-| `WM_CMD` | `wm.cmd.clip.request.>` (subject transform appends the stream-gateway partition) | **work-queue** (clip requests only) | 7d |
-| `WM_CTRL` | `wm.cmd.config.changed.>`, `wm.cmd.emergency.>`, `wm.cmd.clip.ready.>` | limits (fan-out) | 24h |
+| `WM_CMD` | `wm.cmd.clip.request.>` (subject transform appends the stream-gateway partition), `wm.cmd.escrow.keyframe.>`, `wm.cmd.deterrence.>`, `wm.cmd.face.enrol.>` (v1.2) | **work-queue** (one consumer per subject filter) | 7d |
+| `WM_CTRL` | `wm.cmd.config.changed.>`, `wm.cmd.emergency.>`, `wm.cmd.clip.ready.>`, `wm.cmd.suppression.>` (v1.2) | limits (fan-out) | 24h |
 | `WM_CHAT` | `wm.chat.>` | limits | 3d |
 | `WM_DLQ` | `wm.dlq.>` | limits | 30d |
 
@@ -43,8 +60,32 @@ Streams (defined only in `infra/nats/streams/*.json`, created by the bootstrap j
 | `wm.chat.outbound.<tenant_id>` | ai-brain | notifier (sends WhatsApp session msg) | `chat.outbound.json` |
 | `wm.dlq.<origin_subject>` | any consumer after max retries | ops | original msg + `{error, attempts}` |
 
+**v1.2 subjects.** Every subject has its own gateway durable, so the `gateway-events` durable never sees, and never DLQs, a payload it does not understand. Every consumer validates against the schema named here.
+
+| Subject | Producer | Consumer (durable) | Schema | Gateway effect |
+|---|---|---|---|---|
+| `wm.alert.incident.<t>` | notifier | gateway (`gateway-alert-incident`, WM_ALERTS) | `alert.incident.json` | Upserts `alert_threads` (id = incident_id, highest severity kept, acknowledged threads never reopen) and sets `alerts.thread_id`. |
+| `wm.event.escrow.<t>` | stream-gateway | gateway (`gateway-escrow`) | `event.escrow.json` | Writes `escrow_objects` (object-lock metadata). |
+| `wm.cmd.escrow.keyframe.<t>.<camera>` | vision-worker | gateway (`gateway-escrow-keyframe`, WM_CMD) | `cmd.escrow.keyframe.json` | Bridges to the owning stream-gateway shard (escrow hint). |
+| `wm.event.heatmap.<t>` | vision-worker | gateway (`gateway-heatmap`) | `event.heatmap.json` | Writes `camera_heatmaps`, one row per camera-hour. A partial bucket never replaces a full one. |
+| `wm.event.appearance.<t>` | vision-worker | gateway (`gateway-appearance`) | `event.appearance.json` | Writes `appearance_embeddings` only while the `appearance_search` flag is on. |
+| `wm.event.suppression_proposed.<t>` / `wm.event.suppression_hits.<t>` | vision-worker | gateway (`gateway-suppression-proposed` / `gateway-suppression-hits`) | same names | Writes suppression proposals and hit counters. |
+| `wm.cmd.suppression.<t>` | gateway | vision-worker (ephemeral, WM_CTRL) | `cmd.suppression.json` | Hot reload of suppression rules. |
+| `wm.cmd.rule_test.request.<t>` | gateway (30 s dispatcher), ai-brain | vision-worker | `cmd.rule_test.request.json` | **Core NATS** (not a stream). Jobs are retried from `rule_test_jobs`. |
+| `wm.event.rule_test.result.<t>` | vision-worker | gateway (`gateway-rule-test`) | `event.rule_test.result.json` | Completes `rule_test_jobs`. |
+| `wm.event.feedback.<t>` | notifier, ai-brain | vision-worker (`vision-worker-feedback`) | `event.feedback.json` | None; vision-worker learning only. |
+| `wm.health.recorder.<t>` / `wm.health.bandwidth.<t>` | stream-gateway | gateway (`gateway-health-recorder` / `gateway-health-bandwidth`) | `health.recorder.json` / `health.bandwidth.json` | Writes recorder health, and `bandwidth_usage` per (site, day, shard). |
+| `wm.health.quality.<t>` | vision-worker | gateway (`gateway-health-quality`) | `health.quality.json` | Writes `camera_quality`, one row per camera-hour: good/fair/poor, score = overall × 100. |
+| `wm.event.detected.<t>` with `rule_id = recorder_offline_armed` | stream-gateway | gateway (`gateway-events`) | `event.detected.recorder_offline_armed.json` | Normal event path. |
+| `wm.cmd.deterrence.<t>` | gateway | stream-gateway / edge (no consumer yet) | `cmd.deterrence.json` | Output triggers. Rows are recorded in `deterrence_triggers` with a cooldown. |
+| `wm.cmd.face.enrol.<t>` | gateway | vision-worker (no consumer yet) | `cmd.face.enrol.json` | Face enrolment jobs (BL staff face templates). |
+
+Events carrying `attributes.shadow_mode=true` are stored with decision reason `shadow_mode` and never raise an alert. An event with rule `logistics.gate.shutter_state` and `attributes.state=closed` + `auto_arm=true` arms the site, unless the site's checklist config sets `auto_arm:false`.
+
 Consumers:
 - Durable consumers (bootstrap-defined in `infra/nats/consumers/`, services bind by name) exist only where one logical consumer must process each message once: `gateway-events`, `gateway-health-camera`, `gateway-health-service`, `gateway-alert-delivery`, `gateway-clip-ready` (on `WM_CTRL`), `notifier-alert-raise`, `notifier-alert-ack`, `notifier-chat-outbound`, `ai-brain-events`, `ai-brain-chat-inbound`, `ai-brain-clip-ready`, `stream-gateway-clip-request` (per partition), `ops-dlq`.
+  - v1.2 adds `gateway-alert-incident`, `gateway-escrow`, `gateway-escrow-keyframe` (WM_CMD), `gateway-heatmap`, `gateway-appearance`, `gateway-suppression-proposed`, `gateway-suppression-hits`, `gateway-rule-test`, `gateway-health-recorder`, `gateway-health-bandwidth`, `gateway-health-quality` and `vision-worker-feedback`.
+  - Bootstrap creates 23 static durables plus the per-partition clip-request durables.
 - Settings: explicit ack, `ack_wait` 30 s, `max_deliver` 8, backoff `5s,15s,30s,60s,120s,300s,600s`, then DLQ (`wm.dlq.<origin_subject>`). NATS applies the first backoff step (5 s) as the effective ack deadline, so handlers send in-progress acks (gateway/notifier every 2 s) while working.
 - Per-replica fan-out (config.changed, emergency, chat.inbound session tracking in notifier) uses **ephemeral ordered consumers** with DeliverNew.
 - Idempotent on message id (`Nats-Msg-Id` = `event_id`/`alert_id`; duplicate window 2 min).
@@ -104,12 +145,28 @@ StatefulSet; camera ownership = `fnv1a32(lower(camera_id)) % N`; replica `n` is 
 - `GET /v1/cameras/{camera_id}/mjpeg?fps=1..15&width=` → `multipart/x-mixed-replace` frames, header `X-WM-Frame-Ts` per part
 - `POST /v1/clips` (body = cmd.clip.request) → 202 + async `wm.cmd.clip.ready`
 - `GET /v1/cameras` status list; `POST /v1/cameras/{id}/reconnect`
+- v1.2 (`contracts/additions/stream-gateway.md`; bodies in `http.stream-gateway.*.json`):
+  - `POST|DELETE /v1/cameras/{id}/live-sessions[/{sid}]`, `GET /v1/cameras/{id}/recordings`, `POST /v1/cameras/{id}/playback`, `GET /v1/recorders/{id}/health`
+  - `PUT /v1/sites/{id}/arm-state` and `PUT /v1/sites/{id}/bandwidth-budget`, sent to every shard. The gateway re-sends both every 5 min (`stream_state_resync`).
+  - `POST /v1/cameras/{id}/escrow/hints`
+- Media: the gateway's public `GET /media/{camera_id}/{token}/*` proxies to the owning shard's `/v1/media/...`.
+  - The upstream comes from configuration only.
+  - The gateway checks the token's kind (`live`/`playback`), camera and expiry, and the path. Only `_HLS_msn`, `_HLS_part`, `fps` and `width` (digits only) are passed on.
+  - No redirects are followed, and there is no request timeout, so streams can run.
 - Camera config is loaded from DB (`cameras` table) and refreshed on `wm.cmd.config.changed`.
 
 ## 3. ai-brain internal HTTP
 - `POST /v1/verify` `{event, frames:[base64 jpeg ≤8], policy}` → `{status, score, reason, provider, model, latency_ms, cost_paise}`
 - `POST /v1/assistant/query` `{tenant_id, user_id, text?, locale, conversation_id?, site_id?, audio_storage_key?, audio_mime?, audio_duration_s?}` → `{answer, parts[], locale, language, citations[{event_id, ref, at}], refused, cost_paise, conversation_id, transcript}` (`conversation_id` is created when absent and must be sent back to continue the thread; `transcript` is the speech-to-text of a voice note, `null` for text queries) (web/mobile chat via the gateway proxy; voice notes are stored by the gateway in the `assistant` bucket first)
 - `GET /v1/providers` health of each provider (admin token); `POST /v1/providers/test` `{provider, capability?, model?}` → `{provider, ok, latency_ms?, error?}` (admin token, or the internal bearer: the gateway proxies it read-only)
+- v1.2 (`contracts/additions/ai-brain.md`; bodies in `http.ai-brain.*.json`):
+  - `POST /v1/rules/compile` (BL-11)
+  - `POST /v1/search` (natural-language search)
+  - `POST /v1/evidence/narrative` (BSA s.63 wording)
+  - `POST /v1/talkdown/audio`
+  - Additions to `/v1/verify` (`http.ai-brain.verify.request.additions.json`)
+
+  The gateway calls compile, search and narrative with the internal bearer and the tenant from the auth context. The notifier calls talk-down.
 - MCP server (streamable HTTP) at `/mcp`, tools: `search_events`, `summarize_period`, `get_clip`, `camera_status`, `site_overview`, `ack_alert`, `list_alerts` — every tool enforces tenant scope from the auth context.
 
 ## 4. Gateway public API
@@ -123,6 +180,25 @@ Mobile: `GET /cameras/{id}/snapshot` (live frame from the owning stream-gateway 
 
 ### 4.2 Gateway internal API (`/internal/*`, Bearer `WM_INTERNAL_API_TOKEN`)
 `GET /internal/v1/whatsapp/media/{media_id}` — header `X-WM-Tenant-Id` required; also accepts Bearer `WM_MEDIA_FETCH_TOKEN`. Streams the inbound WhatsApp media (Graph API, SSRF-guarded, size-capped) only if that media id arrived for that tenant (7-day binding); otherwise 404.
+
+`POST /internal/v1/actions` (v1.2): control actions from ai-brain and the notifier. Body and response are `gateway.action.request.json` / `gateway.action.response.json`.
+- **Auth:** the full `WM_INTERNAL_API_TOKEN` only; the media-fetch token is refused with 403.
+- **Headers:** `X-WM-Tenant-Id` must equal the body `tenant_id` (403 otherwise). `Idempotency-Key` must equal `action_id`.
+- **Idempotency:** exactly once per action. A replay returns the stored response; the same id with a different body is 409.
+- **Authorisation:**
+  - `site_id` must belong to the tenant.
+  - The `actor_user_id` is re-authorised for the kind's permission at that site.
+  - `source:"system"` is allowed only for `deterrence.trigger`, `alert.raise_platform`, `site.status` and `contacts.list`.
+- **Kinds:**
+  - `site.arm` / `site.disarm`: the result is `noop` when the site is already in that state.
+  - `site.status`
+  - `schedule.extend_hours` / `schedule.holiday`: business-hours exceptions; publishes `cmd.config.changed` kind `schedule`.
+  - `snooze.create`: life-safety rules are refused. A snooze without a camera needs `alert:manage`.
+  - `emergency`: validated as `cmd.emergency`. `global` is forbidden.
+  - `deterrence.trigger`: high/critical only. A cooldown gives `rejected` with code `cooldown` and `cooldown_until_local` (IST).
+  - `contacts.list`
+  - `alert.raise_platform`: `platform.duty.*` rules only.
+- **Audit:** every action is audited as `action.<kind>` with redacted params, and `audit_id = action_id`.
 
 ### 4.3 Notifier internal API
 `POST /internal/v1/ops-alerts` — Alertmanager webhook (v4) → WhatsApp template (`WM_OPS_ALERT_TEMPLATE`) to every `WM_OPS_ONCALL_PHONES` number, SMS fallback, de-duplicated per (fingerprint, status, startsAt) for 24 h; 503 when no on-call could be reached (Alertmanager retries).
@@ -141,8 +217,33 @@ Mobile: `GET /cameras/{id}/snapshot` (live frame from the owning stream-gateway 
 - `GET /admin/system/capacity` (`platform:ops`): Prometheus (`WM_PROMETHEUS_URL`) `DCGM_FI_DEV_GPU_UTIL|FB_USED|FB_FREE|GPU_TEMP`, `jetstream_consumer_num_pending|num_ack_pending`, `jetstream_stream_total_messages{stream_name="WM_DLQ"}`; each panel degrades to `unavailable` independently (3 s query timeout).
 - New permission `camera:manage` (tenant_owner, tenant_admin, technician, dealer_admin/agent, ops_engineer, super_admin).
 
-### 4.6 UI v2 and competitor-backlog additions (contract-first, 501 until implemented)
-Typed in `openapi.yaml` from `services/gateway/internal/adapters/httpapi/routes_ui2.go` (25 ops: live sessions, recorded playback, rule test-on-clip, analytics aggregates…) and `routes_backlog.go` (74 authenticated ops + 4 public root ops `GET /public/verify/{sha256}`, `POST /public/privacy-requests`, `GET /public/proof/{token}`, `POST /public/live-shares/{token}/session`; each summary ends with its `docs/research/07-backlog.json` id, e.g. `(BL-01)`). The gateway enforces auth, permission and tenant/camera/dealer scope, then answers problem+json **501** (`TestBacklogStubsAuthoriseThen501`). The web mocks (`apps/web/src/mocks/areas/platform*.ts`) implement them for the UI. Full list with screens and per-item backend work (vision-worker, ai-brain, notifier, stream-gateway): `docs/ui-rebuild/SCREENS.md` §6–§7. Implementing one = replace its stub with the real handler and drop the 501 response.
+### 4.6 UI v2 and competitor-backlog operations (implemented in v1.2)
+These operations are typed in `openapi.yaml` from `services/gateway/internal/adapters/httpapi/routes_ui2.go` and `routes_backlog.go`:
+- 25 UI v2 operations: live sessions, recorded playback, rule test-on-clip, analytics aggregates, sessions, status, face enrolment, plan change, payment link, integration test, admin fleet/DLQ/templates/models, inventory.
+- 74 authenticated backlog operations.
+- 4 public root operations: `GET /public/verify/{sha256}`, `POST /public/privacy-requests`, `GET /public/proof/{token}` and `POST /public/live-shares/{token}/session`.
+
+Each summary ends with its `docs/research/07-backlog.json` id, e.g. `(BL-01)`. Handlers live in `services/gateway/internal/app/v12_*.go`.
+
+Common rules:
+- **Scope:** the tenant comes from the auth context only (`X-WM-Tenant-Id` is checked against the principal's grants). Camera, site and dealer scope are checked on every row. Another tenant's id answers 404 or 403, never data.
+- **Requests:** bodies are validated against the typed schema (problem+json 422). Mutations are audited, with phone numbers and IPs masked and secrets never stored in audit rows.
+- **Idempotency:** `Idempotency-Key` on POST is honoured as before.
+- **Concurrency:** versioned resources return an `ETag`. `If-Match` on PUT/PATCH is checked and a stale version answers **412**. This covers tenant and site config documents, billing exceptions, packing stations, exception rules, SSO and checklists.
+- **Config changes:** config document writes publish `wm.cmd.config.changed` with kind `site_config` / `tenant_config` and `config_kind`.
+- **Public links:**
+  - Tokens are HMAC-signed and bound to their kind (`proof`, `live_share`). They expire, and only their hash is stored, so they can be revoked by hash.
+  - Responses are `Cache-Control: no-store` and `Referrer-Policy: no-referrer`.
+  - Per-IP limits: `public_link` 1 rps (burst 20) and `privacy_intake` 1/min (burst 5), on top of the public group limit.
+  - Opens are counted, and viewer IPs are audited masked.
+- **Feature flags:** features behind a flag answer 409 while the flag is off: `watchlist_disabled` (`watchlist.enabled`), and appearance search (`appearance_search`). The tenant row overrides the global row.
+- **SSO:** `client_secret` goes to the secrets store (`secret_id`). It is never returned, logged or audited. URLs must be https.
+
+### 4.7 `/me` banners (v1.2)
+`GET /me` and `PATCH /me` add the fields below, typed in `RespMe`. The web shows banners from these fields without extra calls.
+- **Billing state:** `billing_state` is the worst state across the caller's tenants: `active | grace | read_only | paused`. Tenant status `cancelled` maps to `paused`. Each `tenants[]` entry also has its own `billing_state`, `grace_until`, `read_only_since` and `paused_since`.
+- **Maintenance:** `active_maintenance[]` lists the maintenance windows in force now that the caller can see: `{id, tenant_id, site_id, camera_id, starts_at, ends_at, reason, scope: tenant|site|camera}`.
+- **Emergencies:** `active_emergencies[]` lists the emergency states not ended and not expired, at most 50, newest first: `{id, tenant_id, site_id, camera_id, scope, action, started_at, expires_at, is_drill}`.
 
 ## 4.4 Metrics (names fixed)
 Gateway: `wm_alert_delivery_latency_seconds{severity,channel}` (alert created → provider-confirmed delivery; buckets incl. 30, 60), `wm_alert_feedback_total{action,via}`. Notifier: `wm_notify_messages_total{channel,status}`, `wm_notify_dlq_total{reason}`, `wm_notify_escalations_total{level}`, `wm_whatsapp_quality_rating{phone_number_id}` (GREEN=2, YELLOW=1, RED=0). ai-brain: `wm_ai_cost_paise_total{tenant_id,provider,task}`. Every HTTP service: `wm_<svc>_http_requests_total{route,method,status}` and `wm_<svc>_http_request_duration_seconds`.
@@ -152,3 +253,29 @@ Gateway: `wm_alert_delivery_latency_seconds{severity,channel}` (alert created �
 
 Storage buckets (all private; every object key starts with `<tenant_id>/`, enforced by storage RLS and by the services): `clips`, `snapshots` (`<tenant>/<site>/<camera>/<yyyy>/<mm>/<dd>/<event_id>.jpg`; live snapshots `.../live-<ms>.jpg`), `surveys` (`<tenant>/<site>/<survey_id>/<uuid>.<jpg|png|webp>`), `evidence`, `exports`, `imports`, `avatars`, `assistant` (`<tenant>/assistant/<conversation_id|uploads>/<id>.<ext>`). This is the complete list (`supabase/migrations`).
 Enums (v1.1): `delivery_status` + `suppressed`, `opted_out`; `ack_action` + `resolve`; `ack_via` + `system`; `verification_status` includes `unverified`. Rule ids added: `platform.health.site_back_online`, `platform.emergency.lockdown`, `platform.emergency.panic`, `platform.notify.digest`. Evidence pack signature = `hmac-sha256:<hex>` (Ed25519 roadmap).
+
+## 6. v1.2 decisions and open mismatches
+Decisions:
+- **Incident threads:** notifier incidents are stored in `alert_threads`, with id = incident_id.
+- **Arm state:** stored in `sites.armed*`. Bandwidth budgets are `site_configs` kind `bandwidth`, and usage is stored per shard. Both are pushed to stream-gateway every 5 min instead of separate `site_arm_state` / `site_bandwidth_budgets` tables.
+- **Escrow keyframes:** the gateway bridges escrow keyframe commands to the shard.
+- **Shipment proof sharing:** link-only.
+
+Open mismatches (owner in brackets):
+- **Additions vs implementation:**
+  - `heatmap_hourly` (vision-worker additions) is realised as `camera_heatmaps` [vision-worker docs].
+  - `suppression_rules` region and id types differ from the additions [vision-worker].
+  - `camera_quality` is hourly history, not latest-only [vision-worker docs].
+  - The `rule_test_jobs` status enum is `queued|running|succeeded|failed` [vision-worker].
+  - The additions use the name `erp_records` [docs].
+- **Missing consumers:** `wm.cmd.deterrence` and `wm.cmd.face.enrol` have no consumer yet [stream-gateway / edge, vision-worker]. On the work-queue stream these messages wait until max age.
+- **Not raised yet:**
+  - Emergency drills are recorded but do not exercise the notifier, because consumers ignore the drill flag [notifier].
+  - Recorder issues and poor image quality do not raise alerts yet [gateway follow-up].
+- **Custom rules:** `custom.*` rule ids need `rule_definitions` rows, otherwise their events are DLQ'd [ai-brain / gateway].
+- **Missing integrations:**
+  - The shipment share is link-only, with no WhatsApp send [notifier].
+  - There is no payment-link provider adapter, so `POST /invoices/{id}/payment-link` answers 503 [billing].
+- **Platform config:** `wm.cmd.config.changed` for platform models uses the zero tenant id [all consumers].
+- **PDFs:** Tamil text is not supported in generated PDFs [gateway].
+- **Embedded schemas:** the notifier's embedded schemas need a `make sync-contracts` [notifier].

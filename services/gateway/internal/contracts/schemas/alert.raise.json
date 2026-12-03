@@ -287,6 +287,45 @@
     "created_at": {
       "type": "string",
       "format": "date-time"
+    },
+    "deterrence": {
+      "type": "object",
+      "description": "BL-13: the notifier calls POST /internal/v1/actions kind=deterrence.trigger once for a verified (flags.unverified=false), live (not shadow/resolved/storm) alert of severity >= high, at most once per site per cooldown. A false_alarm or resolve ack before the call cancels it.",
+      "required": [
+        "auto"
+      ],
+      "properties": {
+        "auto": {
+          "type": "boolean"
+        },
+        "output_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "maxItems": 8
+        },
+        "message_key": {
+          "type": "string",
+          "enum": [
+            "warning_recorded",
+            "police_informed",
+            "shop_closed",
+            "move_away_vehicle",
+            "staff_coming",
+            "fire_evacuate"
+          ],
+          "description": "ai-brain talk-down library key (GET /v1/talkdown/library)"
+        },
+        "cooldown_s": {
+          "type": "integer",
+          "minimum": 30,
+          "maximum": 3600,
+          "default": 120
+        }
+      },
+      "additionalProperties": false
     }
   },
   "additionalProperties": true

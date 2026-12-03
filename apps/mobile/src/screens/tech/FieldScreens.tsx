@@ -642,7 +642,8 @@ export function SignatureScreen() {
   const online = useIsOnline();
   const { jobId, q, p, update } = useJobScreen();
   const [svg, setSvg] = useState<string | null>(p.signature);
-  const [name, setName] = useState(p.signedBy || q.data?.contact_name || '');
+  const [nameEdit, setName] = useState<string | null>(null);
+  const name = nameEdit ?? (p.signedBy || q.data?.contact_name || '');
   const parts = useParts();
   const used = useMemo(() => Object.entries(p.parts).filter(([, n]) => n > 0), [p.parts]);
   const done = p.completion === 'done';

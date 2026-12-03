@@ -9,7 +9,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { PanResponder, Pressable, View, type LayoutChangeEvent } from 'react-native';
+import { Pressable, View, type LayoutChangeEvent } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import type { Camera, Severity } from '@/api/types';
@@ -23,6 +23,7 @@ import { Text } from '@/ds/Text';
 import { useTheme } from '@/ds/theme';
 import { radius } from '@/ds/tokens';
 import { useToast } from '@/ds/Toast';
+import { useLatest, usePanResponder } from '@/lib/hooks';
 import { clock, timeIst } from '@/lib/time';
 
 import { SimScene, sceneKind, useSceneClock } from './SimScene';
@@ -71,9 +72,9 @@ export function OverlayPill({ label, icon, color, bg = 'rgba(0,0,0,0.62)', dot }
 }
 
 /** Always shown over simulated scenes. */
-export function DemoLabel() {
+export function DemoLabel({ compact }: { compact?: boolean }) {
   const { t } = useTranslation();
-  return <OverlayPill label={t('media.demoFootage')} icon={I.Film} color="#f0cb52" />;
+  return <OverlayPill label={t(compact ? 'media.demoShort' : 'media.demoFootage')} icon={I.Film} color="#f0cb52" />;
 }
 
 function Corner({ pos, children }: { pos: 'tl' | 'tr' | 'bl' | 'br'; children: ReactNode }) {
@@ -248,14 +249,14 @@ export function LivePlayer({ camera, siteName, tile, onFullscreen, onPip, onPres
         {session && !expired && fb?.reason !== 'camera_offline' ? (
           live ? <OverlayPill label={t('live.live')} dot={c.destructive} /> : <OverlayPill label={t('live.snapshotMode', { s: fb?.refresh_seconds ?? 5 })} icon={I.ImageIcon} color="#f0cb52" />
         ) : null}
+        {!tile && demo && session ? <DemoLabel /> : null}
         {!tile && session && live && left > 0 && left <= 60 ? <OverlayPill label={t('live.endsIn', { time: clock(left) })} icon={I.Timer} /> : null}
       </Corner>
       <Corner pos="tr">
-        {tile ? null : <OverlayPill label={timeIst(new Date().toISOString()) + ' IST'} />}
+        {tile ? demo && session ? <DemoLabel compact /> : null : <OverlayPill label={timeIst(new Date().toISOString()) + ' IST'} />}
       </Corner>
       <Corner pos="bl">
         <OverlayPill label={camera.name} />
-        {demo && session ? <DemoLabel /> : null}
       </Corner>
       {!tile && session && !expired && fb?.reason !== 'camera_offline' ? (
         <Corner pos="br">
@@ -348,16 +349,13 @@ export function ClipPlayer({ url, kind, seed, duration = 30, markers = [], label
   }, [playing, duration]);
 
   const seekTo = (x: number) => width > 0 && setPos(Math.max(0, Math.min(duration, (x / width) * duration)));
-  const seekRef = useRef(seekTo);
-  seekRef.current = seekTo;
-  const pan = useRef(
-    PanResponder.create({
+  const seekRef = useLatest(seekTo);
+  const pan = usePanResponder(() => ({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
       onPanResponderGrant: (e) => seekRef.current(e.nativeEvent.locationX),
       onPanResponderMove: (e) => seekRef.current(e.nativeEvent.locationX),
-    }),
-  ).current;
+    }));
 
   const step = (d: number) => {
     setPlaying(false);

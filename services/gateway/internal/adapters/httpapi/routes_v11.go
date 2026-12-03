@@ -307,7 +307,11 @@ func (s *Server) connectorEnroll(w http.ResponseWriter, r *http.Request) {
 func (s *Server) InternalRoutes() []Route {
 	return []Route{{Method: "GET", Path: "/internal/v1/whatsapp/media/{media_id}", OpID: "internal_whatsapp_media",
 		Summary: "Stream inbound WhatsApp media to ai-brain (Bearer WM_MEDIA_FETCH_TOKEN or WM_INTERNAL_API_TOKEN; X-WM-Tenant-Id)", Tag: "internal",
-		Internal: true, Binary: "application/octet-stream", h: s.internalMedia}}
+		Internal: true, Binary: "application/octet-stream", h: s.internalMedia},
+		{Method: "POST", Path: "/internal/v1/actions", OpID: "internal_action", Tag: "internal", Internal: true, Request: reqGatewayAction, Resp: respGatewayAction,
+			Summary: "Control action from ai-brain / notifier (Bearer WM_INTERNAL_API_TOKEN; X-WM-Tenant-Id = tenant_id; Idempotency-Key = action_id). " +
+				"The actor is re-authorised for the kind's permission at the site; exactly-once per action_id (contracts/schemas/gateway.action.request.json)",
+			h: s.internalActions}}
 }
 
 func (s *Server) internalMedia(w http.ResponseWriter, r *http.Request) {

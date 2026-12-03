@@ -467,7 +467,7 @@ func (a *App) putSiteConfig(ctx context.Context, site ports.Row, kind string, cf
 	if err != nil {
 		return nil, err
 	}
-	a.ConfigChanged(ctx, tenantID, siteID, "", "site_"+kind, out.Str("id"), out.Int("version"), "update")
+	a.configDocChanged(ctx, tenantID, siteID, "site_config", kind, out.Str("id"), out.Int("version"))
 	return out, nil
 }
 
@@ -532,8 +532,22 @@ func (a *App) putTenantConfig(ctx context.Context, tenantID, kind string, cfg ma
 	if err != nil {
 		return nil, err
 	}
-	a.ConfigChanged(ctx, tenantID, "", "", "tenant_"+kind, out.Str("id"), out.Int("version"), "update")
+	a.configDocChanged(ctx, tenantID, "", "tenant_config", kind, out.Str("id"), out.Int("version"))
 	return out, nil
+}
+
+// configDocChanged publishes cmd.config.changed kind=site_config|tenant_config
+// with config_kind naming the document (escrow, checklists, bandwidth, patrol,
+// emergency, packing_stations, billing_exception_rules, sso, ...).
+func (a *App) configDocChanged(ctx context.Context, tenantID, siteID, kind, configKind, entityID string, version int64) {
+	payload := map[string]any{"schema_version": 1, "tenant_id": tenantID, "kind": kind, "config_kind": configKind, "version": version, "op": "update",
+		"at": a.Now().Format(time.RFC3339Nano), "entity_id": entityID}
+	if siteID != "" {
+		payload["site_id"] = siteID
+	}
+	if err := a.Publish(ctx, "wm.cmd.config.changed."+tenantID, ids.NewV7(), payload); err != nil {
+		a.Log.WarnContext(ctx, "config.changed publish failed", "tenant_id", tenantID, "kind", kind, "err", err)
+	}
 }
 
 func mapKeys(m map[string]any) []string {

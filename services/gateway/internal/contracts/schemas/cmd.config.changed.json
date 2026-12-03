@@ -64,9 +64,13 @@
         "subscription",
         "staff",
         "staff_faces",
-        "consent"
+        "consent",
+        "suppression",
+        "models",
+        "site_config",
+        "tenant_config"
       ],
-      "description": "site/recorder edits are published as kind=camera. staff_faces/staff/consent trigger vision-worker face-template reload (P10)."
+      "description": "site/recorder edits are published as kind=camera. staff_faces/staff/consent trigger vision-worker face-template reload (P10). v1.2: suppression (suppression_rules changed; vision-worker reloads the tenant), models (platform model registry stage change, subject wm.cmd.config.changed.platform), site_config / tenant_config (a site_configs / tenant_configs document changed; config_kind names it)."
     },
     "entity_id": {
       "oneOf": [
@@ -95,6 +99,11 @@
     "at": {
       "type": "string",
       "format": "date-time"
+    },
+    "config_kind": {
+      "type": "string",
+      "maxLength": 64,
+      "description": "v1.2: with kind site_config/tenant_config, the document kind (escrow, checklists, bandwidth, patrol, emergency, packing_stations, billing_exception_rules, sso, ...)."
     }
   },
   "additionalProperties": true

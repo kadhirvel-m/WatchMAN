@@ -155,9 +155,9 @@ export function SwitchRow({ title, subtitle, value, onValueChange, disabled, ico
             haptic.tap();
             onValueChange(v);
           }}
-          trackColor={{ true: c.primary, false: c.surface3 }}
-          thumbColor={c.surface}
-          ios_backgroundColor={c.surface3}
+          trackColor={{ true: c.primary, false: c.borderStrong }}
+          thumbColor="#f4f7f8"
+          ios_backgroundColor={c.borderStrong}
         />
       }
     />

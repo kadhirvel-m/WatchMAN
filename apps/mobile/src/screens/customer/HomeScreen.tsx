@@ -61,7 +61,7 @@ export function HomeScreen() {
   return (
     <Screen
       large
-      title={t(greetingKey(), { name: firstName })}
+      title={t(greetingKey(), { name: firstName }).replace(/,\s*$/, '')}
       eyebrow={me?.tenants[0]?.name ?? ''}
       testID="home"
       onRefresh={refresh}

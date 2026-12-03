@@ -16,7 +16,7 @@ export function toIstParts(iso: string): { y: number; mo: number; d: number; h: 
 export function formatIst(iso: string | null | undefined): string {
   const p = iso ? toIstParts(iso) : null;
   if (!p) return '—';
-  return `${pad(p.d)}-${pad(p.mo)}-${p.y} ${pad(p.h)}:${pad(p.mi)} IST`;
+  return `${p.d} ${MONTHS[p.mo - 1]} ${p.y}, ${pad(p.h)}:${pad(p.mi)} IST`;
 }
 
 /** Today's date in IST as YYYY-MM-DD. */

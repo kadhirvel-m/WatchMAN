@@ -184,15 +184,15 @@ func (c *Client) SetBandwidthBudget(ctx context.Context, tenantID, siteID string
 
 // RecorderHealth implements ports.MediaGateway: the shard that polls the recorder answers.
 func (c *Client) RecorderHealth(ctx context.Context, tenantID, recorderID string) (map[string]any, error) {
-	var last error = ports.ErrUpstreamNotFound
+	last := ports.ErrUpstreamNotFound
 	for i := 0; i < c.shards(); i++ {
 		st, b, err := c.call(ctx, c.shardURL(i), http.MethodGet, fmt.Sprintf(RecorderHealthFmt, url.PathEscape(recorderID)), tenantID, nil)
 		if err != nil {
 			last = err
 			continue
 		}
-		if st == http.StatusNotFound {
-			continue
+		if st == http.StatusNotFound || st == http.StatusMisdirectedRequest || st == http.StatusServiceUnavailable {
+			continue // another shard polls it (421) or it was not polled yet (503)
 		}
 		return decodeObj(st, b, "recorder health")
 	}
@@ -236,6 +236,18 @@ func (c *Client) Fleet(ctx context.Context) ([]map[string]any, error) {
 		out = append(out, row)
 	}
 	return out, nil
+}
+
+// EscrowHintFmt is POST /v1/cameras/{id}/escrow/hints (stream-gateway.md §2).
+const EscrowHintFmt = "/v1/cameras/%s/escrow/hints"
+
+// EscrowHint implements ports.MediaGateway on the camera's owning shard.
+func (c *Client) EscrowHint(ctx context.Context, tenantID, cameraID string, body map[string]any) (map[string]any, error) {
+	st, b, err := c.call(ctx, c.BaseURL(cameraID), http.MethodPost, fmt.Sprintf(EscrowHintFmt, url.PathEscape(cameraID)), tenantID, body)
+	if err != nil {
+		return nil, err
+	}
+	return decodeObj(st, b, "escrow hint")
 }
 
 // MediaUpstream implements ports.MediaGateway.

@@ -172,6 +172,7 @@ var AlertThreads = &ports.Table{
 		{Name: "whatsapp_messages", Type: ports.TInt, Default: int64(0)},
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
 		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+		{Name: "ack_action", Type: ports.TText},
 	},
 }
 
@@ -255,6 +256,8 @@ var AppearanceEmbeddings = &ports.Table{
 		{Name: "snapshot_key", Type: ports.TText},
 		{Name: "embedding_model", Type: ports.TText, Default: "hsv-hist-v1"},
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "first_seen_at", Type: ports.TTime},
+		{Name: "samples", Type: ports.TInt, Default: int64(1)},
 	},
 }
 
@@ -334,6 +337,7 @@ var BandwidthUsage = &ports.Table{
 		{Name: "level_reason", Type: ports.TText},
 		{Name: "reported_at", Type: ports.TTime, Default: "now()"},
 		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+		{Name: "shard", Type: ports.TInt, Default: int64(0)},
 	},
 }
 
@@ -459,6 +463,10 @@ var CameraQuality = &ports.Table{
 		{Name: "ticket_id", Type: ports.TUUID},
 		{Name: "checked_at", Type: ports.TTime},
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "overall", Type: ports.TFloat},
+		{Name: "scores", Type: ports.TJSON, Default: map[string]any{}},
+		{Name: "profile", Type: ports.TText},
+		{Name: "obstructed_cells", Type: ports.TTextArr, Default: []string{}},
 	},
 }
 
@@ -511,6 +519,10 @@ var Cameras = &ports.Table{
 		{Name: "deleted_at", Type: ports.TTime},
 		{Name: "heatmap", Type: ports.TJSON, Default: map[string]any{}},
 		{Name: "escrow", Type: ports.TJSON, Default: map[string]any{}},
+		{Name: "role", Type: ports.TText},
+		{Name: "priority", Type: ports.TInt, Default: int64(0)},
+		{Name: "day_night", Type: ports.TText},
+		{Name: "detector", Type: ports.TText},
 	},
 }
 
@@ -852,6 +864,8 @@ var DockAssignments = &ports.Table{
 		{Name: "active", Type: ports.TBool, Default: true},
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
 		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+		{Name: "assigned_at", Type: ports.TTime, Default: "now()"},
+		{Name: "released_at", Type: ports.TTime},
 	},
 }
 
@@ -1026,6 +1040,8 @@ var EscrowObjects = &ports.Table{
 		{Name: "storage_key", Type: ports.TText},
 		{Name: "object_lock_until", Type: ports.TTime},
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "hint_kind", Type: ports.TText},
+		{Name: "uploaded_at", Type: ports.TTime},
 	},
 }
 
@@ -2225,6 +2241,8 @@ var Sites = &ports.Table{
 		{Name: "armed_mode", Type: ports.TText},
 		{Name: "armed_at", Type: ports.TTime},
 		{Name: "armed_by", Type: ports.TUUID},
+		{Name: "armed_until", Type: ports.TTime},
+		{Name: "armed_reason", Type: ports.TText},
 	},
 }
 
@@ -2456,6 +2474,7 @@ var SuppressionRules = &ports.Table{
 		{Name: "last_hit_at", Type: ports.TTime},
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
 		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+		{Name: "note", Type: ports.TText},
 	},
 }
 
@@ -2711,6 +2730,8 @@ var Zones = &ports.Table{
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
 		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
 		{Name: "deleted_at", Type: ports.TTime},
+		{Name: "group_key", Type: ports.TText},
+		{Name: "in_direction", Type: ports.TInt, Default: int64(1)},
 	},
 }
 

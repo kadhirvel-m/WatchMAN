@@ -666,6 +666,9 @@ func (s *Server) routes() chi.Router {
 			pr.Method(rt.Method, rt.Path, rt.h)
 		}
 	})
+	// live / playback media proxy (signed stream-gateway token in the path; no
+	// request timeout so MJPEG / blocking HLS reloads can stream)
+	r.Get("/media/{camera_id}/{token}/*", s.mediaProxy)
 	r.Group(func(ir chi.Router) {
 		ir.Use(s.ipRateLimit(s.webLim, "internal"), s.timeout, s.internalAuth(s.Opt.InternalToken, s.Opt.MediaFetchToken))
 		for _, rt := range s.InternalRoutes() {

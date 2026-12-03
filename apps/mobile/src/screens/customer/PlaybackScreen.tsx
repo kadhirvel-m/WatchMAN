@@ -5,8 +5,8 @@
  */
 import { useMutation } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { PanResponder, View, type LayoutChangeEvent } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { View, type LayoutChangeEvent } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { isApiError } from '@/api/errors';
@@ -15,11 +15,12 @@ import { Banner } from '@/ds/Banner';
 import { Button } from '@/ds/Button';
 import { Card } from '@/ds/Card';
 import { CoverageStrip } from '@/ds/charts';
-import { Chip, ChipRow } from '@/ds/controls';
+import { Chip, ChipRow, ListRow } from '@/ds/controls';
 import { I } from '@/ds/icons';
 import { CardSkeleton, ErrorState } from '@/ds/states';
 import { Text } from '@/ds/Text';
 import { useTheme } from '@/ds/theme';
+import { useLatest, useNow, usePanResponder } from '@/lib/hooks';
 import { dayIst, timeIst } from '@/lib/time';
 import { ruleLabel } from '@/wm/format';
 import { ClipPlayer } from '@/wm/media';
@@ -28,7 +29,7 @@ import { Screen } from '@/wm/Screen';
 const DAY = 86_400_000;
 const IST = 330 * 60_000;
 /** Start of the IST day `offset` days ago, as epoch ms. */
-const dayStart = (offset: number) => Math.floor((Date.now() + IST) / DAY) * DAY - IST - offset * DAY;
+const dayStartAt = (now: number, offset: number) => Math.floor((now + IST) / DAY) * DAY - IST - offset * DAY;
 
 export function PlaybackScreen() {
   const params = useLocalSearchParams<{ camera?: string; at?: string }>();
@@ -37,24 +38,23 @@ export function PlaybackScreen() {
   const { site } = useActiveSite();
   const cams = useCameras(site?.site_id);
   const [camId, setCamId] = useState<string | null>(params.camera ?? null);
+  const now = useNow(60_000);
+  const dayStart = (o: number) => dayStartAt(now, o);
   const initialOffset = params.at ? Math.max(0, Math.floor((dayStart(0) + DAY - Date.parse(params.at)) / DAY)) : 0;
   const [offset, setOffset] = useState(initialOffset);
   const from = dayStart(offset);
-  const to = Math.min(from + DAY, Date.now());
+  const to = Math.min(from + DAY, now);
   const cam = cams.data?.items.find((x) => x.camera_id === camId) ?? cams.data?.items[0];
   const rec = useRecordings(cam?.camera_id ?? '', new Date(from).toISOString(), new Date(to).toISOString());
   const [pos, setPos] = useState<number>(() => (params.at ? (Date.parse(params.at) - from) / DAY : Math.max(0, (to - from - 15 * 60_000) / DAY)));
   const [width, setWidth] = useState(0);
-  const posRef = useRef({ width, set: setPos });
-  posRef.current = { width, set: setPos };
-  const pan = useRef(
-    PanResponder.create({
+  const posRef = useLatest({ width, set: setPos });
+  const pan = usePanResponder(() => ({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
       onPanResponderGrant: (e) => posRef.current.width && posRef.current.set(Math.max(0, Math.min(1, e.nativeEvent.locationX / posRef.current.width))),
       onPanResponderMove: (e) => posRef.current.width && posRef.current.set(Math.max(0, Math.min(1, e.nativeEvent.locationX / posRef.current.width))),
-    }),
-  ).current;
+    }));
   const pb = useMutation({ mutationFn: (start: number) => api().playback(cam!.camera_id, { from: new Date(start).toISOString(), to: new Date(Math.min(start + 10 * 60_000, Date.now())).toISOString() }) });
   const { reset } = pb;
   useEffect(() => reset(), [cam?.camera_id, offset, reset]);
@@ -71,7 +71,7 @@ export function PlaybackScreen() {
     ];
   }, [rec.data, from, c]);
   const inGap = rec.data?.gaps.find((g) => Date.parse(g.start) <= atMs && Date.parse(g.end) >= atMs);
-  const future = atMs > Date.now();
+  const future = atMs > now;
 
   return (
     <Screen title={t('playback.title')} back testID="playback">
@@ -137,9 +137,17 @@ export function PlaybackScreen() {
 
       {rec.data?.events.length ? (
         <Card title={t('playback.events')}>
-          <View style={{ gap: 4 }}>
-            {rec.data.events.map((e) => (
-              <Button key={e.id} variant="ghost" full label={`${timeIst(e.at)} · ${ruleLabel(e.rule_id, t)}`} onPress={() => setPos((Date.parse(e.at) - from) / DAY)} />
+          <View>
+            {[...rec.data.events].sort((x, y) => Date.parse(x.at) - Date.parse(y.at)).map((e) => (
+              <ListRow
+                key={e.id}
+                title={ruleLabel(e.rule_id, t)}
+                value={timeIst(e.at)}
+                leading={<View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: c.chart[e.severity] }} />}
+                accessibilityHint={t('playback.jumpHint')}
+                onPress={() => setPos((Date.parse(e.at) - from) / DAY)}
+                chevron
+              />
             ))}
           </View>
         </Card>

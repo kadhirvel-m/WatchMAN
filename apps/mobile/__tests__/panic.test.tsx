@@ -4,7 +4,7 @@ import { AccessibilityInfo, Linking } from 'react-native';
 import { ApiError } from '@/api/errors';
 import { mockState } from '@/api/mock/mockFetch';
 import { HoldToConfirmButton } from '@/components/HoldToConfirmButton';
-import { PanicScreen } from '@/features/emergency/PanicScreen';
+import { SosScreen as PanicScreen } from '@/screens/customer/SosScreens';
 
 import { renderWithProviders } from '../test/utils';
 
@@ -89,10 +89,10 @@ describe('PanicScreen', () => {
     await fireEvent(hold, 'pressIn');
 
     expect(await screen.findByTestId('panic-active', {}, { timeout: 3000 })).toBeOnTheScreen();
-    expect(screen.getByText('Calling your contacts…')).toBeOnTheScreen();
+    expect(screen.getAllByText('Calling your contacts…').length).toBeGreaterThan(0);
     expect(screen.getByText('Owner (Lakshmi)')).toBeOnTheScreen();
-    expect(screen.getByText('Manager (Ravi)')).toBeOnTheScreen();
-    expect(screen.getByText('Saving clips from 5 cameras')).toBeOnTheScreen();
+    expect(screen.getByText('Manager (Senthil)')).toBeOnTheScreen();
+    expect(screen.getByText('Saving clips from 8 cameras')).toBeOnTheScreen();
     expect([...mockState.emergencies.values()].filter((e) => e.action === 'panic')).toHaveLength(1);
   });
 
@@ -103,8 +103,8 @@ describe('PanicScreen', () => {
     await waitFor(() => expect(hold).toBeEnabled());
     await fireEvent(hold, 'pressIn');
     await screen.findByTestId('panic-active', {}, { timeout: 3000 });
-    await user.press(screen.getByRole('button', { name: 'I am safe — cancel SOS' }));
-    expect(await screen.findByText('SOS cancelled')).toBeOnTheScreen();
+    await user.press(screen.getByTestId('panic-cancel'));
+    expect((await screen.findAllByText('SOS cancelled')).length).toBeGreaterThan(0);
   });
 
   it('falls back to calling 112 when the SOS cannot be delivered', async () => {

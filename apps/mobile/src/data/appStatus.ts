@@ -3,6 +3,7 @@ import { useOutboxItems } from '@/offline/outboxRuntime';
 import { useAuth } from '@/auth/AuthProvider';
 import { getConfig } from '@/config/env';
 import { useScenario } from '@/demo/scenario';
+import { useNow } from '@/lib/hooks';
 
 import { useEmergencies, usePlatformStatus } from './queries';
 
@@ -25,7 +26,7 @@ export function useAppStatus(): AppStatus {
   const ps = usePlatformStatus(signedIn);
   const em = useEmergencies(signedIn && !!me?.tenant_id);
   const stale = useScenario((s) => s.stale);
-  const now = Date.now();
+  const now = useNow(30_000);
   const mw = signedIn ? ps.data?.maintenance.find((m) => Date.parse(m.starts_at) <= now && Date.parse(m.ends_at) > now) : undefined;
   const active = signedIn ? em.data?.items.find((e) => e.action === 'panic' || e.action === 'lockdown') ?? em.data?.items[0] : undefined;
   return {

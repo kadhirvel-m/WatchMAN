@@ -127,7 +127,7 @@ function JobsMap({ jobs }: { jobs: Job[] }) {
           <SvgText x={318} y={250} fontSize={9} fill={c.faint}>{t('tech.map.sea')}</SvgText>
           <Circle cx={X(80.235)} cy={Y(13.04)} r={6} fill={c.info} />
           <SvgText x={X(80.235) + 9} y={Y(13.04) + 3} fontSize={10} fill={c.info}>{t('tech.map.you')}</SvgText>
-          {local.map((j, i) => (
+          {local.map((j) => (
             <Circle key={j.job_id} cx={X(j.longitude!)} cy={Y(j.latitude!)} r={11} fill={j.priority === 'urgent' ? c.warning : c.primary} stroke={c.background} strokeWidth={2} />
           ))}
           {local.map((j, i) => (

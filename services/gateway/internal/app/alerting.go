@@ -379,6 +379,15 @@ func (a *App) RaiseAlert(ctx context.Context, spec AlertSpec) (ports.Row, func(c
 	if spec.Unverified {
 		title.En, title.Ta = UnverifiedPrefixEn+title.En, UnverifiedPrefixTa+title.Ta
 	}
+	// BL-04: an active camera/rule snooze suppresses the alert (never life-safety,
+	// panic, lockdown or force-escalate; contract v1.2 exempt_safety).
+	if spec.SuppressedReason == "" && !spec.Resolved && !spec.Panic && !spec.Lockdown && !spec.ForceEscalate && !domain.IsSafetyCritical(spec.RuleID, spec.Severity) {
+		if snoozed, err := a.activeSnooze(ctx, spec.TenantID, spec.CameraID, spec.RuleID); err != nil {
+			return nil, nil, a.StoreErr(err, "snoozes")
+		} else if snoozed {
+			spec.SuppressedReason = "snoozed"
+		}
+	}
 	alertID := ids.NewV7At(a.Now())
 	now := a.Now()
 	status := "open"
@@ -493,6 +502,9 @@ func (a *App) alertRaisePayload(ctx context.Context, alert ports.Row, recips []R
 		p["escalation_policy_id"] = pid
 	} else {
 		p["escalation_policy_id"] = nil
+	}
+	if d := a.deterrenceFor(ctx, spec); d != nil {
+		p["deterrence"] = d // BL-13 (notifier.md §4)
 	}
 	if site != nil {
 		p["site_name"] = site.Str("name")

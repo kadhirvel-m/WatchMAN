@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.watchman.in/v1/http.stream-gateway.live-session.request.json",
+  "title": "CreateLiveSessionRequest",
+  "description": "POST /v1/cameras/{camera_id}/live-sessions body (internal, bearer). Unknown fields are rejected (400).",
+  "type": "object",
+  "required": [],
+  "properties": {
+    "mode": {
+      "enum": [
+        "auto",
+        "hls",
+        "mjpeg",
+        "snapshot",
+        "webrtc"
+      ],
+      "description": "webrtc is served as LL-HLS (no WebRTC yet)."
+    },
+    "quality": {
+      "enum": [
+        "auto",
+        "main",
+        "sub",
+        "high",
+        "low"
+      ]
+    },
+    "max_seconds": {
+      "type": "integer",
+      "minimum": 30,
+      "maximum": 7200,
+      "description": "Clamped to 30..WM_LIVE_MAX_SECONDS; default WM_LIVE_DEFAULT_SECONDS."
+    },
+    "client_bandwidth_kbps": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "viewer_ref": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "purpose": {
+      "enum": [
+        "live_view",
+        "share_link",
+        "operator",
+        "panic"
+      ]
+    }
+  },
+  "additionalProperties": false
+}

@@ -447,6 +447,8 @@ type MediaGateway interface {
 	SetArmState(ctx context.Context, tenantID, siteID string, body map[string]any) (int, error)
 	SetBandwidthBudget(ctx context.Context, tenantID, siteID string, body map[string]any) (int, error)
 	RecorderHealth(ctx context.Context, tenantID, recorderID string) (map[string]any, error)
+	// EscrowHint asks the owning shard for a keyframe trail / clip (BL-01).
+	EscrowHint(ctx context.Context, tenantID, cameraID string, body map[string]any) (map[string]any, error)
 	Fleet(ctx context.Context) ([]map[string]any, error)
 	// MediaUpstream is the base URL of the shard owning cameraID (media proxy).
 	MediaUpstream(cameraID string) string
@@ -468,4 +470,28 @@ type AIFeatures interface {
 // PaymentLinker creates hosted payment links (Razorpay Payment Links).
 type PaymentLinker interface {
 	CreatePaymentLink(ctx context.Context, invoiceID, tenantID string, amountPaise int64, description string, expiresAt time.Time) (linkID, url string, err error)
+}
+
+// DLQSample is one redacted dead-lettered message.
+type DLQSample struct {
+	Seq        uint64
+	ReceivedAt time.Time
+	Attempts   int64
+	Error      string
+	TenantID   string
+	Preview    string
+}
+
+// DLQSubject groups dead letters by origin subject pattern (tenant token wildcarded).
+type DLQSubject struct {
+	Subject, Origin    string
+	Count              int64
+	OldestAt, NewestAt *time.Time
+	LastError          string
+	Samples            []DLQSample
+}
+
+// DLQInspector summarises the WM_DLQ stream for the super-admin console.
+type DLQInspector interface {
+	InspectDLQ(ctx context.Context, samplesPerSubject int) ([]DLQSubject, int64, error)
 }

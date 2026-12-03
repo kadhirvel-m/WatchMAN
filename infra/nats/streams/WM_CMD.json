@@ -1,7 +1,10 @@
 {
   "name": "WM_CMD",
   "subjects": [
-    "wm.cmd.clip.request.>"
+    "wm.cmd.clip.request.>",
+    "wm.cmd.escrow.keyframe.>",
+    "wm.cmd.deterrence.>",
+    "wm.cmd.face.enrol.>"
   ],
   "retention": "workqueue",
   "max_consumers": -1,

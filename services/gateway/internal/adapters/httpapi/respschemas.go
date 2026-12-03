@@ -245,11 +245,22 @@ var (
 	respGrant = obj(S{"role": tStr, "scope_type": tStr, "tenant_id": tStr, "site_id": tStr, "dealer_id": tStr, "expires_at": tTimeN, "permissions": tStrArr},
 		"role", "scope_type", "permissions")
 
+	// /me banners (contract v1.2): billing state of each tenant (and the worst
+	// across them at the top level), maintenance windows active now and
+	// emergencies in force.
+	tBillingState     = S{"type": "string", "enum": []any{"active", "grace", "read_only", "paused"}}
+	respMeMaintenance = obj(S{"id": tUUID, "tenant_id": tUUID, "site_id": tUUIDN, "camera_id": tUUIDN, "starts_at": tTime, "ends_at": tTime, "reason": tStr, "scope": tStr},
+		"id", "tenant_id", "starts_at", "ends_at", "scope")
+	respMeEmergency = obj(S{"id": tUUID, "tenant_id": tUUID, "site_id": tUUIDN, "camera_id": tUUIDN, "scope": tStr, "action": tStr, "started_at": tTime, "expires_at": tTimeN, "is_drill": tBool},
+		"id", "tenant_id", "scope", "action", "started_at", "is_drill")
+
 	// RespMe is GET /me.
 	RespMe = obj(S{"user_id": tStr, "auth_method": tStr, "is_platform_staff": tBool, "mfa_verified": tBool, "api_key_id": tStr,
 		"tenant_id": tUUIDN, "default_tenant_id": tUUIDN, "display_name": tStr, "locale": S{"type": "string", "enum": []any{"en", "ta"}}, "phone_last4": tStr,
 		"roles": tStrArr, "permissions": tStrArr, "verticals": tStrArr, "read_only": tBool, "impersonated_by": tUUIDN, "grants": arr(respGrant),
-		"tenants": arr(obj(S{"id": tUUID, "tenant_id": tUUID, "name": tStr, "slug": tStrN, "vertical": tStr, "status": tStr, "roles": tStrArr, "permissions": tStrArr},
+		"billing_state": tBillingState, "active_maintenance": arr(respMeMaintenance), "active_emergencies": arr(respMeEmergency),
+		"tenants": arr(obj(S{"id": tUUID, "tenant_id": tUUID, "name": tStr, "slug": tStrN, "vertical": tStr, "status": tStr, "roles": tStrArr, "permissions": tStrArr,
+			"billing_state": tBillingState, "grace_until": tTimeN, "read_only_since": tTimeN, "paused_since": tTimeN},
 			"id", "tenant_id", "name", "vertical", "roles", "permissions")),
 		"sites": arr(obj(S{"site_id": tUUID, "tenant_id": tUUID, "name": tStr, "timezone": tStr}, "site_id", "tenant_id", "name", "timezone")),
 		"profile": obj(S{"full_name": tStrN, "email": tStrN, "phone_e164": tStrN, "locale": tStrN, "timezone": tStrN, "mfa_required": nul("boolean"),
@@ -358,4 +369,21 @@ var (
 			"mem_total_mib": tIntN, "temp_c": tNumN}, "host", "gpu"))}, "status", "items"),
 		"queues": obj(S{"status": capStatus, "items": arr(obj(S{"stream": tStr, "consumer": tStr, "pending": tInt, "ack_pending": tIntN}, "stream", "consumer", "pending"))}, "status", "items"),
 		"dlq":    obj(S{"status": capStatus, "messages": tIntN}, "status", "messages")}, "at", "status", "gpus", "queues", "dlq")
+)
+
+// Contract v1.2 internal control endpoint (full schemas:
+// contracts/schemas/gateway.action.request.json / .response.json; the handler
+// validates against the embedded contract, these are the OpenAPI shapes).
+var (
+	reqGatewayAction = S{"type": "object", "additionalProperties": true, "description": "contracts/schemas/gateway.action.request.json",
+		"required": []any{"schema_version", "action_id", "tenant_id", "actor_user_id", "source", "kind", "params", "confirmed", "reason", "requested_at"},
+		"properties": S{"schema_version": tStr, "action_id": tUUID, "tenant_id": tUUID, "actor_user_id": tStr, "source": tStr,
+			"kind":    S{"type": "string", "enum": []any{"site.arm", "site.disarm", "site.status", "schedule.extend_hours", "schedule.holiday", "snooze.create", "emergency", "deterrence.trigger", "contacts.list", "alert.raise_platform"}},
+			"site_id": tUUIDN, "camera_id": tUUIDN, "alert_id": tUUIDN, "rule_id": S{"type": []any{"string", "null"}}, "conversation_id": S{"type": []any{"string", "null"}},
+			"params": S{"type": "object"}, "emergency": S{"type": []any{"object", "null"}}, "confirmed": tBool, "reason": tStr, "requested_at": tTime}}
+	respGatewayAction = S{"type": "object", "additionalProperties": false, "description": "contracts/schemas/gateway.action.response.json", "required": []any{"action_id", "status"},
+		"properties": S{"action_id": tUUID, "status": S{"type": "string", "enum": []any{"applied", "noop", "rejected"}}, "result": S{"type": "object", "additionalProperties": true, "description": "Kind-specific result (see the contract)",
+			"properties": S{"armed": tBool, "armed_mode": tStrN, "snoozes": S{"type": "array", "items": tJSON}, "muted_until": tTimeN, "contacts": S{"type": "array", "items": tJSON},
+				"outputs_triggered": tInt, "cooldown_until_local": tStr, "snooze_id": tStr, "until": tStrN}}, "audit_id": tStr,
+			"error": S{"type": []any{"object", "null"}, "properties": S{"code": tStr, "message": tStr}}}}
 )

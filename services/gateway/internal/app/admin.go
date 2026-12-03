@@ -214,6 +214,10 @@ func (a *App) Me(ctx context.Context) (map[string]any, error) {
 	} else {
 		out["default_tenant_id"] = nil
 	}
+	// contract v1.2: billing state per tenant + active maintenance / emergencies (banners).
+	if err := a.meBanners(ctx, p, out, tenants); err != nil {
+		return nil, err
+	}
 	out["read_only"] = p.ReadOnly
 	out["impersonated_by"] = nilIfEmpty(p.ImpersonatedBy)
 	if p.UserID != "" {

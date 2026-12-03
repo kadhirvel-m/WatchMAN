@@ -177,7 +177,7 @@ function mk(n: number, tenant: TenantKey, cam: CamDef, rule: string, sev: Severi
     rule_id: rule,
     severity: sev,
     status,
-    title: { en: rest.unverified ? `Unverified: ${en}` : en, ta: rest.unverified ? `சரிபார்க்கப்படவில்லை: ${ta}` : ta },
+    title: { en, ta },
     body: { en: `${en} — ${site.name}, ${cam.name}`, ta: `${ta} — ${site.ta}, ${cam.name}` },
     snapshot_key: `snapshots/${id}.jpg`,
     clip_id: sev === 'info' ? null : uid(7, n + (tenant === 'kaveri' ? 500 : 0)),

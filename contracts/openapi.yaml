@@ -436,6 +436,11 @@ components:
           type:
             - string
             - "null"
+        thread_id:
+          format: uuid
+          type:
+            - string
+            - "null"
         title:
           description: JSON value
           type:
@@ -826,14 +831,40 @@ components:
           type:
             - string
             - "null"
+        day_night:
+          type:
+            - string
+            - "null"
         deleted_at:
           format: date-time
           type:
             - string
             - "null"
+        detector:
+          type:
+            - string
+            - "null"
+        escrow:
+          description: JSON value
+          type:
+            - object
+            - array
+            - string
+            - number
+            - boolean
+            - "null"
         has_credentials:
           description: Credentials are write-only; only their presence is exposed.
           type: boolean
+        heatmap:
+          description: JSON value
+          type:
+            - object
+            - array
+            - string
+            - number
+            - boolean
+            - "null"
         id:
           format: uuid
           type:
@@ -856,6 +887,10 @@ components:
           type:
             - string
             - "null"
+        priority:
+          type:
+            - integer
+            - "null"
         profiles:
           description: JSON value
           type:
@@ -875,6 +910,10 @@ components:
             - string
             - "null"
         resolution:
+          type:
+            - string
+            - "null"
+        role:
           type:
             - string
             - "null"
@@ -1321,6 +1360,10 @@ components:
             - "null"
         scheduled_at:
           format: date-time
+          type:
+            - string
+            - "null"
+        seal_number:
           type:
             - string
             - "null"
@@ -3623,6 +3666,33 @@ components:
             - number
             - boolean
             - "null"
+        armed:
+          type:
+            - boolean
+            - "null"
+        armed_at:
+          format: date-time
+          type:
+            - string
+            - "null"
+        armed_by:
+          format: uuid
+          type:
+            - string
+            - "null"
+        armed_mode:
+          type:
+            - string
+            - "null"
+        armed_reason:
+          type:
+            - string
+            - "null"
+        armed_until:
+          format: date-time
+          type:
+            - string
+            - "null"
         business_hours:
           description: JSON value
           type:
@@ -4326,6 +4396,10 @@ components:
           type:
             - string
             - "null"
+        damage_notes:
+          type:
+            - string
+            - "null"
         dwell_seconds:
           type:
             - integer
@@ -4382,6 +4456,15 @@ components:
           type:
             - string
             - "null"
+        photo_frames:
+          description: JSON value
+          type:
+            - object
+            - array
+            - string
+            - number
+            - boolean
+            - "null"
         plate:
           type:
             - string
@@ -4389,6 +4472,14 @@ components:
         plate_confidence:
           type:
             - number
+            - "null"
+        seal_erp:
+          type:
+            - string
+            - "null"
+        seal_ocr:
+          type:
+            - string
             - "null"
         site_id:
           format: uuid
@@ -4479,10 +4570,18 @@ components:
           type:
             - boolean
             - "null"
+        group_key:
+          type:
+            - string
+            - "null"
         id:
           format: uuid
           type:
             - string
+            - "null"
+        in_direction:
+          type:
+            - integer
             - "null"
         kind:
           type:
@@ -4567,7 +4666,7 @@ openapi: 3.1.0
 paths:
   /api/v1/access-events:
     get:
-      description: 'Requires permission `event:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `event:read` at the target scope.
       operationId: list_access_events
       parameters:
         - in: query
@@ -4755,12 +4854,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -4770,7 +4863,6 @@ paths:
       summary: Access-control, biometric and alarm-panel events linked to clips (BL-41)
       tags:
         - events
-      x-implementation: stub
       x-permission: event:read
   /api/v1/admin/ai-providers/{provider}/test:
     post:
@@ -4914,7 +5006,7 @@ paths:
       x-permission: ai_config:manage (platform)
   /api/v1/admin/crime-alerts:
     get:
-      description: 'Requires permission `platform:ops` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `platform:ops` at the target scope.
       operationId: admin_list_crime_alerts
       parameters:
         - in: query
@@ -5054,12 +5146,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -5069,11 +5155,10 @@ paths:
       summary: Crime-alert moderation queue (BL-43)
       tags:
         - admin
-      x-implementation: stub
       x-permission: platform:ops
   /api/v1/admin/crime-alerts/{id}:
     patch:
-      description: 'Requires permission `platform:ops` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `platform:ops` at the target scope.
       operationId: moderate_crime_alert
       parameters:
         - in: path
@@ -5236,12 +5321,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -5251,11 +5330,10 @@ paths:
       summary: Publish / reject / expire a crime alert (audited) (BL-43)
       tags:
         - admin
-      x-implementation: stub
       x-permission: platform:ops
   /api/v1/admin/dlq:
     get:
-      description: 'Requires permission `platform:ops` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `platform:ops` at the target scope.
       operationId: list_dlq
       parameters:
         - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
@@ -5397,12 +5475,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -5412,7 +5484,6 @@ paths:
       summary: Dead-letter queue subjects, counts and redacted samples
       tags:
         - admin
-      x-implementation: stub
       x-permission: platform:ops
   /api/v1/admin/dlq/replay:
     post:
@@ -5970,7 +6041,7 @@ paths:
       x-permission: platform:impersonate
   /api/v1/admin/models:
     get:
-      description: 'Requires permission `platform:ops` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `platform:ops` at the target scope.
       operationId: list_models
       parameters:
         - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
@@ -6114,12 +6185,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -6129,11 +6194,10 @@ paths:
       summary: 'Vision model registry: versions, stages, canary cohorts and eval metrics'
       tags:
         - admin
-      x-implementation: stub
       x-permission: platform:ops
   /api/v1/admin/models/{id}/rollout:
     post:
-      description: 'Requires permission `platform:ops` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `platform:ops` at the target scope.
       operationId: rollout_model
       parameters:
         - in: path
@@ -6315,12 +6379,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -6330,11 +6388,10 @@ paths:
       summary: Move a model version to shadow / canary (percent or tenant cohort) / GA, or roll back (audited)
       tags:
         - admin
-      x-implementation: stub
       x-permission: platform:ops
   /api/v1/admin/operator/queue:
     get:
-      description: 'Requires permission `support_ticket:manage` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `support_ticket:manage` at the target scope.
       operationId: operator_queue
       parameters:
         - in: query
@@ -6509,12 +6566,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -6524,11 +6575,10 @@ paths:
       summary: Monitoring-centre prioritised alert queue with SOP cards (BL-42)
       tags:
         - admin
-      x-implementation: stub
       x-permission: support_ticket:manage
   /api/v1/admin/operator/queue/{id}/disposition:
     post:
-      description: 'Requires permission `support_ticket:manage` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `support_ticket:manage` at the target scope.
       operationId: operator_disposition
       parameters:
         - in: path
@@ -6729,12 +6779,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -6744,7 +6788,6 @@ paths:
       summary: Record an operator disposition (audited) (BL-42)
       tags:
         - admin
-      x-implementation: stub
       x-permission: support_ticket:manage
   /api/v1/admin/overview:
     get:
@@ -6953,7 +6996,7 @@ paths:
       x-permission: platform:ops
   /api/v1/admin/stream-fleet:
     get:
-      description: 'Requires permission `platform:ops` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `platform:ops` at the target scope.
       operationId: stream_fleet
       parameters:
         - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
@@ -7097,12 +7140,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -7112,7 +7149,6 @@ paths:
       summary: 'stream-gateway shards: cameras, health, spool'
       tags:
         - admin
-      x-implementation: stub
       x-permission: platform:ops
   /api/v1/admin/sweeps/billing:
     post:
@@ -7407,7 +7443,7 @@ paths:
       x-permission: platform:ops
   /api/v1/admin/whatsapp/templates:
     get:
-      description: 'Requires permission `platform:ops` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `platform:ops` at the target scope.
       operationId: whatsapp_templates
       parameters:
         - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
@@ -7572,12 +7608,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -7587,7 +7617,6 @@ paths:
       summary: WhatsApp Business phone quality and template approval / delivery health
       tags:
         - admin
-      x-implementation: stub
       x-permission: platform:ops
   /api/v1/ai-provider-configs:
     get:
@@ -8829,7 +8858,7 @@ paths:
       x-permission: alert:read
   /api/v1/alert-threads:
     get:
-      description: 'Requires permission `alert:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `alert:read` at the target scope.
       operationId: list_alert_threads
       parameters:
         - in: query
@@ -9024,12 +9053,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -9039,11 +9062,10 @@ paths:
       summary: Related alerts grouped into incident threads (same site, window, track/zone/rule family) (BL-06)
       tags:
         - alerts
-      x-implementation: stub
       x-permission: alert:read
   /api/v1/alert-threads/{id}:
     get:
-      description: 'Requires permission `alert:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `alert:read` at the target scope.
       operationId: get_alert_thread
       parameters:
         - in: path
@@ -9194,12 +9216,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -9209,11 +9225,10 @@ paths:
       summary: One incident thread (BL-06)
       tags:
         - alerts
-      x-implementation: stub
       x-permission: alert:read
   /api/v1/alert-threads/{id}/ack:
     post:
-      description: 'Requires permission `alert:ack` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `alert:ack` at the target scope.
       operationId: ack_alert_thread
       parameters:
         - in: path
@@ -9372,12 +9387,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -9387,7 +9396,6 @@ paths:
       summary: 'Acknowledge a thread: closes the escalation for every child alert (BL-06)'
       tags:
         - alerts
-      x-implementation: stub
       x-permission: alert:ack
   /api/v1/alerts:
     get:
@@ -10258,7 +10266,7 @@ paths:
       x-permission: alert:read + event:read
   /api/v1/analytics/alerts/heatmap:
     get:
-      description: 'Requires permission `alert:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `alert:read` at the target scope.
       operationId: alert_heatmap
       parameters:
         - in: query
@@ -10407,12 +10415,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -10422,11 +10424,10 @@ paths:
       summary: Alert counts by weekday × hour (IST)
       tags:
         - analytics
-      x-implementation: stub
       x-permission: alert:read
   /api/v1/analytics/alerts/timeseries:
     get:
-      description: 'Requires permission `alert:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `alert:read` at the target scope.
       operationId: alert_timeseries
       parameters:
         - in: query
@@ -10639,12 +10640,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -10654,11 +10649,10 @@ paths:
       summary: Alert counts per time bucket grouped by severity, rule, site or camera, with false-alarm and acknowledgement stats
       tags:
         - analytics
-      x-implementation: stub
       x-permission: alert:read
   /api/v1/analytics/branches:
     get:
-      description: 'Requires permission `report:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `report:read` at the target scope.
       operationId: branch_league
       parameters:
         - in: query
@@ -10820,12 +10814,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -10835,11 +10823,10 @@ paths:
       summary: Branch league table with trend per site (BL-33)
       tags:
         - analytics
-      x-implementation: stub
       x-permission: report:read
   /api/v1/analytics/cameras/quality:
     get:
-      description: 'Requires permission `camera:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `camera:read` at the target scope.
       operationId: camera_quality
       parameters:
         - in: query
@@ -11011,12 +10998,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -11026,11 +11007,10 @@ paths:
       summary: Nightly image-quality score per camera (sharpness, exposure, IR, noise, near-lens blobs) (BL-20)
       tags:
         - analytics
-      x-implementation: stub
       x-permission: camera:read
   /api/v1/analytics/cameras/uptime:
     get:
-      description: 'Requires permission `camera:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `camera:read` at the target scope.
       operationId: camera_uptime
       parameters:
         - in: query
@@ -11194,12 +11174,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -11209,11 +11183,10 @@ paths:
       summary: Per-camera uptime %, outages and daily uptime from camera_health
       tags:
         - analytics
-      x-implementation: stub
       x-permission: camera:read
   /api/v1/analytics/footfall:
     get:
-      description: 'Requires permission `report:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `report:read` at the target scope.
       operationId: footfall
       parameters:
         - in: query
@@ -11408,12 +11381,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -11423,11 +11390,10 @@ paths:
       summary: Visitor entries/exits per bucket and site, joined with ERP bills for conversion
       tags:
         - analytics
-      x-implementation: stub
       x-permission: report:read
   /api/v1/analytics/occupancy:
     get:
-      description: 'Requires permission `report:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `report:read` at the target scope.
       operationId: occupancy_analytics
       parameters:
         - in: query
@@ -11611,12 +11577,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -11626,11 +11586,10 @@ paths:
       summary: Headcount per zone and shift (vs contractor claims) (BL-29)
       tags:
         - analytics
-      x-implementation: stub
       x-permission: report:read
   /api/v1/analytics/queues:
     get:
-      description: 'Requires permission `report:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `report:read` at the target scope.
       operationId: queue_analytics
       parameters:
         - in: query
@@ -11809,12 +11768,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -11824,11 +11777,10 @@ paths:
       summary: Vehicle/billing queue length and wait per zone (BL-26)
       tags:
         - analytics
-      x-implementation: stub
       x-permission: report:read
   /api/v1/analytics/response-times:
     get:
-      description: 'Requires permission `alert:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `alert:read` at the target scope.
       operationId: response_times
       parameters:
         - in: query
@@ -12057,12 +12009,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -12072,11 +12018,10 @@ paths:
       summary: Acknowledge / resolve latency percentiles and escalation rate per bucket and group
       tags:
         - analytics
-      x-implementation: stub
       x-permission: alert:read
   /api/v1/analytics/service-times:
     get:
-      description: 'Requires permission `report:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `report:read` at the target scope.
       operationId: service_time_analytics
       parameters:
         - in: query
@@ -12229,12 +12174,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -12244,7 +12183,6 @@ paths:
       summary: Time-to-greet and abandonment per counter (BL-17)
       tags:
         - analytics
-      x-implementation: stub
       x-permission: report:read
   /api/v1/api-keys:
     get:
@@ -14061,7 +13999,7 @@ paths:
         - auth
   /api/v1/billing-exception-rules:
     get:
-      description: 'Requires permission `integration:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `integration:read` at the target scope.
       operationId: get_billing_exception_rules
       parameters:
         - in: query
@@ -14176,12 +14114,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -14191,10 +14123,9 @@ paths:
       summary: Billing exception rules and the WhatsApp digest switch (BL-16)
       tags:
         - integrations
-      x-implementation: stub
       x-permission: integration:read
     put:
-      description: 'Requires permission `integration:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `integration:write` at the target scope.
       operationId: put_billing_exception_rules
       parameters:
         - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
@@ -14346,12 +14277,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -14361,11 +14286,10 @@ paths:
       summary: Replace billing exception rules (BL-16)
       tags:
         - integrations
-      x-implementation: stub
       x-permission: integration:write
   /api/v1/billing-exceptions:
     get:
-      description: 'Requires permission `report:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `report:read` at the target scope.
       operationId: list_billing_exceptions
       parameters:
         - in: query
@@ -14584,12 +14508,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -14599,11 +14517,10 @@ paths:
       summary: ERP billing exceptions with the counter-camera clip window (BL-16)
       tags:
         - integrations
-      x-implementation: stub
       x-permission: report:read
   /api/v1/billing-exceptions/{id}:
     get:
-      description: 'Requires permission `report:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `report:read` at the target scope.
       operationId: get_billing_exception
       parameters:
         - in: path
@@ -14773,12 +14690,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -14788,10 +14699,9 @@ paths:
       summary: One billing exception (BL-16)
       tags:
         - integrations
-      x-implementation: stub
       x-permission: report:read
     patch:
-      description: 'Requires permission `incident:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `incident:write` at the target scope.
       operationId: review_billing_exception
       parameters:
         - in: path
@@ -14992,12 +14902,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -15007,7 +14911,6 @@ paths:
       summary: Mark a billing exception reviewed / flagged / dismissed (If-Match) (BL-16)
       tags:
         - integrations
-      x-implementation: stub
       x-permission: incident:write
   /api/v1/camera-health:
     get:
@@ -15867,7 +15770,7 @@ paths:
       x-permission: camera:write
   /api/v1/cameras/{id}/live-sessions:
     post:
-      description: 'Requires permission `camera:live_view` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `camera:live_view` at the target scope.
       operationId: create_live_session
       parameters:
         - in: path
@@ -16060,12 +15963,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -16075,11 +15972,10 @@ paths:
       summary: 'Start a browser live view: short-lived signed WebRTC/HLS/MJPEG URL proxied by the gateway, expiry and a snapshot fallback (audited)'
       tags:
         - cameras
-      x-implementation: stub
       x-permission: camera:live_view
   /api/v1/cameras/{id}/live-sessions/{session_id}:
     delete:
-      description: 'Requires permission `camera:live_view` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `camera:live_view` at the target scope.
       operationId: end_live_session
       parameters:
         - in: path
@@ -16156,12 +16052,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -16171,11 +16061,10 @@ paths:
       summary: End a live view session early (frees the DVR channel)
       tags:
         - cameras
-      x-implementation: stub
       x-permission: camera:live_view
   /api/v1/cameras/{id}/playback:
     post:
-      description: 'Requires permission `clip:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `clip:read` at the target scope.
       operationId: create_playback
       parameters:
         - in: path
@@ -16348,12 +16237,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -16363,11 +16246,10 @@ paths:
       summary: Signed playback URL (HLS or MP4) for a recorded time range (≤ 2 h; audited)
       tags:
         - cameras
-      x-implementation: stub
       x-permission: clip:read
   /api/v1/cameras/{id}/privacy-masks:
     get:
-      description: 'Requires permission `zone:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `zone:read` at the target scope.
       operationId: get_privacy_masks
       parameters:
         - in: path
@@ -16483,12 +16365,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -16498,10 +16374,9 @@ paths:
       summary: Privacy mask polygons applied before inference, storage and live view (BL-09)
       tags:
         - cameras
-      x-implementation: stub
       x-permission: zone:read
     put:
-      description: 'Requires permission `zone:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `zone:write` at the target scope.
       operationId: put_privacy_masks
       parameters:
         - in: path
@@ -16656,12 +16531,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -16671,7 +16540,6 @@ paths:
       summary: Replace privacy masks of a camera (versioned, audited) (BL-09)
       tags:
         - cameras
-      x-implementation: stub
       x-permission: zone:write
   /api/v1/cameras/{id}/reconnect:
     post:
@@ -16788,7 +16656,7 @@ paths:
       x-permission: camera:manage
   /api/v1/cameras/{id}/recordings:
     get:
-      description: 'Requires permission `clip:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `clip:read` at the target scope.
       operationId: list_camera_recordings
       parameters:
         - in: path
@@ -16976,12 +16844,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -16991,7 +16853,6 @@ paths:
       summary: Recorded segments, gaps and event markers of a camera for a time range (≤ 7 days)
       tags:
         - cameras
-      x-implementation: stub
       x-permission: clip:read
   /api/v1/cameras/{id}/snapshot:
     get:
@@ -17107,7 +16968,7 @@ paths:
       x-permission: camera:live_view
   /api/v1/certificates:
     get:
-      description: 'Requires permission `report:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `report:read` at the target scope.
       operationId: list_certificates
       parameters:
         - in: query
@@ -17278,12 +17139,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -17293,10 +17148,9 @@ paths:
       summary: Monthly insurer / ROI certificates with verification QR (BL-32)
       tags:
         - reports
-      x-implementation: stub
       x-permission: report:read
     post:
-      description: 'Requires permission `report:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `report:read` at the target scope.
       operationId: create_certificate
       parameters:
         - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
@@ -17475,12 +17329,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -17490,11 +17338,10 @@ paths:
       summary: Generate a monthly insurer / ROI certificate (async) (BL-32)
       tags:
         - reports
-      x-implementation: stub
       x-permission: report:read
   /api/v1/checklist-runs:
     get:
-      description: 'Requires permission `event:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `event:read` at the target scope.
       operationId: list_checklist_runs
       parameters:
         - in: query
@@ -17685,12 +17532,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -17700,7 +17541,6 @@ paths:
       summary: Opening / closing checklist runs with shutter state and per-item VLM results (BL-07)
       tags:
         - sites
-      x-implementation: stub
       x-permission: event:read
   /api/v1/clips:
     get:
@@ -18463,7 +18303,7 @@ paths:
         - config_versions
   /api/v1/crime-alerts:
     get:
-      description: 'Requires permission `alert:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `alert:read` at the target scope.
       operationId: list_crime_alerts
       parameters:
         - in: query
@@ -18608,12 +18448,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -18623,10 +18457,9 @@ paths:
       summary: Association crime-alert feed (text, plates, redacted stills) (BL-43)
       tags:
         - alerts
-      x-implementation: stub
       x-permission: alert:read
     post:
-      description: 'Requires permission `incident:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `incident:write` at the target scope.
       operationId: create_crime_alert
       parameters:
         - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
@@ -18799,12 +18632,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -18814,7 +18641,6 @@ paths:
       summary: Share a crime alert with the association (moderated; 30-day expiry) (BL-43)
       tags:
         - alerts
-      x-implementation: stub
       x-permission: incident:write
   /api/v1/dashboard:
     get:
@@ -21918,7 +21744,7 @@ paths:
         - dealers
   /api/v1/deterrence/messages:
     get:
-      description: 'Requires permission `camera:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `camera:read` at the target scope.
       operationId: list_deterrence_messages
       parameters:
         - in: query
@@ -22049,12 +21875,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -22064,11 +21884,10 @@ paths:
       summary: Recorded Tamil + English warning messages (built-in and custom) (BL-13)
       tags:
         - deterrence
-      x-implementation: stub
       x-permission: camera:read
   /api/v1/deterrence/outputs:
     get:
-      description: 'Requires permission `camera:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `camera:read` at the target scope.
       operationId: list_deterrence_outputs
       parameters:
         - in: query
@@ -22210,12 +22029,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -22225,11 +22038,10 @@ paths:
       summary: Sirens, IP speakers, SIP horns and DVR alarm outputs per site (BL-13)
       tags:
         - deterrence
-      x-implementation: stub
       x-permission: camera:read
   /api/v1/deterrence/outputs/{id}/trigger:
     post:
-      description: 'Requires permission `emergency:trigger` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `emergency:trigger` at the target scope.
       operationId: trigger_deterrence
       parameters:
         - in: path
@@ -22368,12 +22180,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -22383,11 +22189,10 @@ paths:
       summary: Manually trigger a siren / talk-down message (cooldown enforced; logged on the incident timeline) (BL-13)
       tags:
         - deterrence
-      x-implementation: stub
       x-permission: emergency:trigger
   /api/v1/edge-boxes:
     get:
-      description: 'Requires permission `site:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `site:read` at the target scope.
       operationId: list_edge_boxes
       parameters:
         - in: query
@@ -22526,12 +22331,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -22541,7 +22340,6 @@ paths:
       summary: 'Edge boxes: status, queued events/escrow, SMS fallback (BL-40)'
       tags:
         - sites
-      x-implementation: stub
       x-permission: site:read
   /api/v1/emergency:
     get:
@@ -23297,7 +23095,7 @@ paths:
         - emergency
   /api/v1/emergency/config:
     get:
-      description: 'Requires permission `emergency:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `emergency:read` at the target scope.
       operationId: get_emergency_config
       parameters:
         - in: query
@@ -23446,12 +23244,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -23461,10 +23253,9 @@ paths:
       summary: Panic inputs, silent mode, police contact and live-link length (BL-10)
       tags:
         - emergency
-      x-implementation: stub
       x-permission: emergency:read
     put:
-      description: 'Requires permission `emergency:trigger` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `emergency:trigger` at the target scope.
       operationId: put_emergency_config
       parameters:
         - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
@@ -23667,12 +23458,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -23682,11 +23467,10 @@ paths:
       summary: Update robbery-mode settings (typed confirm in UI; audited) (BL-10)
       tags:
         - emergency
-      x-implementation: stub
       x-permission: emergency:trigger
   /api/v1/emergency/drills:
     get:
-      description: 'Requires permission `emergency:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `emergency:read` at the target scope.
       operationId: list_emergency_drills
       parameters:
         - in: query
@@ -23835,12 +23619,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -23850,10 +23628,9 @@ paths:
       summary: Monthly panic-chain drills and their results (BL-10)
       tags:
         - emergency
-      x-implementation: stub
       x-permission: emergency:read
     post:
-      description: 'Requires permission `emergency:trigger` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `emergency:trigger` at the target scope.
       operationId: create_emergency_drill
       parameters:
         - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
@@ -24009,12 +23786,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -24024,7 +23795,6 @@ paths:
       summary: Schedule or start a drill (contacts are not alarmed) (BL-10)
       tags:
         - emergency
-      x-implementation: stub
       x-permission: emergency:trigger
   /api/v1/erp-records:
     get:
@@ -24892,7 +24662,7 @@ paths:
       x-permission: alert_policy:write
   /api/v1/escrow:
     get:
-      description: 'Requires permission `clip:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `clip:read` at the target scope.
       operationId: escrow_status
       parameters:
         - in: query
@@ -25028,12 +24798,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -25043,11 +24807,10 @@ paths:
       summary: 'Evidence escrow status per site: armed keyframe buffer, escrowed cameras, bandwidth cost (BL-01)'
       tags:
         - escrow
-      x-implementation: stub
       x-permission: clip:read
   /api/v1/escrow/objects:
     get:
-      description: 'Requires permission `clip:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `clip:read` at the target scope.
       operationId: list_escrow_objects
       parameters:
         - in: query
@@ -25251,12 +25014,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -25266,7 +25023,6 @@ paths:
       summary: Write-once escrowed clips and keyframes with SHA-256 and object-lock expiry (BL-01)
       tags:
         - escrow
-      x-implementation: stub
       x-permission: clip:read
   /api/v1/events:
     get:
@@ -25847,7 +25603,7 @@ paths:
       x-permission: evidence:read
   /api/v1/evidence-packs/{id}/certificate:
     post:
-      description: 'Requires permission `evidence:create` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `evidence:create` at the target scope.
       operationId: create_evidence_certificate
       parameters:
         - in: path
@@ -26003,12 +25759,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -26018,7 +25768,6 @@ paths:
       summary: Generate the BSA s.63 court certificate or an insurer claim variant for a sealed pack; places a legal hold (audited) (BL-08)
       tags:
         - evidence
-      x-implementation: stub
       x-permission: evidence:create
   /api/v1/evidence-packs/{id}/download:
     get:
@@ -28557,7 +28306,7 @@ paths:
       x-permission: integration:write
   /api/v1/integrations/{id}/test:
     post:
-      description: 'Requires permission `integration:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `integration:write` at the target scope.
       operationId: test_integration
       parameters:
         - in: path
@@ -28670,12 +28419,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -28685,7 +28428,6 @@ paths:
       summary: Send a signed test delivery to a webhook / probe an ERP connector
       tags:
         - integrations
-      x-implementation: stub
       x-permission: integration:write
   /api/v1/integrations/{id}/upload:
     post:
@@ -28945,7 +28687,7 @@ paths:
         - integrations
   /api/v1/inventory:
     get:
-      description: 'Requires permission `dealer:read | survey:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `dealer:read | survey:read` at the target scope.
       operationId: list_inventory
       parameters:
         - in: query
@@ -29098,12 +28840,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -29113,7 +28849,6 @@ paths:
       summary: 'Dealer stock and technician parts: connectors, NVRs, cameras and their assignment'
       tags:
         - dealers
-      x-implementation: stub
       x-permission: dealer:read | survey:read
   /api/v1/invitations:
     post:
@@ -29951,7 +29686,7 @@ paths:
         - invoices
   /api/v1/invoices/{id}/payment-link:
     post:
-      description: 'Requires permission `billing:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `billing:read` at the target scope.
       operationId: create_payment_link
       parameters:
         - in: path
@@ -30060,12 +29795,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -30075,7 +29804,6 @@ paths:
       summary: Razorpay payment link for an issued invoice (allowed while read-only for non-payment)
       tags:
         - invoices
-      x-implementation: stub
       x-permission: billing:read
   /api/v1/invoices/{id}/payments:
     post:
@@ -31008,7 +30736,7 @@ paths:
       x-permission: legal_hold:manage
   /api/v1/live-shares:
     get:
-      description: 'Requires permission `camera:live_view` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `camera:live_view` at the target scope.
       operationId: list_live_shares
       parameters:
         - in: query
@@ -31155,12 +30883,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -31170,10 +30892,9 @@ paths:
       summary: Time-boxed live share links with views and last viewer IP (BL-35)
       tags:
         - cameras
-      x-implementation: stub
       x-permission: camera:live_view
     post:
-      description: 'Requires permission `camera:live_view` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `camera:live_view` at the target scope.
       operationId: create_live_share
       parameters:
         - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
@@ -31338,12 +31059,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -31353,11 +31068,10 @@ paths:
       summary: Create a revocable live link for chosen cameras (5–120 min; audited) (BL-35)
       tags:
         - cameras
-      x-implementation: stub
       x-permission: camera:live_view
   /api/v1/live-shares/{id}:
     delete:
-      description: 'Requires permission `camera:live_view` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `camera:live_view` at the target scope.
       operationId: revoke_live_share
       parameters:
         - in: path
@@ -31429,12 +31143,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -31444,7 +31152,6 @@ paths:
       summary: Revoke a live share link (BL-35)
       tags:
         - cameras
-      x-implementation: stub
       x-permission: camera:live_view
   /api/v1/maintenance-windows:
     get:
@@ -31911,9 +31618,97 @@ paths:
               schema:
                 additionalProperties: false
                 properties:
+                  active_emergencies:
+                    items:
+                      additionalProperties: false
+                      properties:
+                        action:
+                          type: string
+                        camera_id:
+                          format: uuid
+                          type:
+                            - string
+                            - "null"
+                        expires_at:
+                          format: date-time
+                          type:
+                            - string
+                            - "null"
+                        id:
+                          format: uuid
+                          type: string
+                        is_drill:
+                          type: boolean
+                        scope:
+                          type: string
+                        site_id:
+                          format: uuid
+                          type:
+                            - string
+                            - "null"
+                        started_at:
+                          format: date-time
+                          type: string
+                        tenant_id:
+                          format: uuid
+                          type: string
+                      required:
+                        - id
+                        - tenant_id
+                        - scope
+                        - action
+                        - started_at
+                        - is_drill
+                      type: object
+                    type: array
+                  active_maintenance:
+                    items:
+                      additionalProperties: false
+                      properties:
+                        camera_id:
+                          format: uuid
+                          type:
+                            - string
+                            - "null"
+                        ends_at:
+                          format: date-time
+                          type: string
+                        id:
+                          format: uuid
+                          type: string
+                        reason:
+                          type: string
+                        scope:
+                          type: string
+                        site_id:
+                          format: uuid
+                          type:
+                            - string
+                            - "null"
+                        starts_at:
+                          format: date-time
+                          type: string
+                        tenant_id:
+                          format: uuid
+                          type: string
+                      required:
+                        - id
+                        - tenant_id
+                        - starts_at
+                        - ends_at
+                        - scope
+                      type: object
+                    type: array
                   api_key_id:
                     type: string
                   auth_method:
+                    type: string
+                  billing_state:
+                    enum:
+                      - active
+                      - grace
+                      - read_only
+                      - paused
                     type: string
                   default_tenant_id:
                     format: uuid
@@ -32037,15 +31832,37 @@ paths:
                     items:
                       additionalProperties: false
                       properties:
+                        billing_state:
+                          enum:
+                            - active
+                            - grace
+                            - read_only
+                            - paused
+                          type: string
+                        grace_until:
+                          format: date-time
+                          type:
+                            - string
+                            - "null"
                         id:
                           format: uuid
                           type: string
                         name:
                           type: string
+                        paused_since:
+                          format: date-time
+                          type:
+                            - string
+                            - "null"
                         permissions:
                           items:
                             type: string
                           type: array
+                        read_only_since:
+                          format: date-time
+                          type:
+                            - string
+                            - "null"
                         roles:
                           items:
                             type: string
@@ -32147,7 +31964,6 @@ paths:
       tags:
         - me
     patch:
-      description: 'Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
       operationId: update_me
       parameters:
         - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
@@ -32192,9 +32008,97 @@ paths:
               schema:
                 additionalProperties: false
                 properties:
+                  active_emergencies:
+                    items:
+                      additionalProperties: false
+                      properties:
+                        action:
+                          type: string
+                        camera_id:
+                          format: uuid
+                          type:
+                            - string
+                            - "null"
+                        expires_at:
+                          format: date-time
+                          type:
+                            - string
+                            - "null"
+                        id:
+                          format: uuid
+                          type: string
+                        is_drill:
+                          type: boolean
+                        scope:
+                          type: string
+                        site_id:
+                          format: uuid
+                          type:
+                            - string
+                            - "null"
+                        started_at:
+                          format: date-time
+                          type: string
+                        tenant_id:
+                          format: uuid
+                          type: string
+                      required:
+                        - id
+                        - tenant_id
+                        - scope
+                        - action
+                        - started_at
+                        - is_drill
+                      type: object
+                    type: array
+                  active_maintenance:
+                    items:
+                      additionalProperties: false
+                      properties:
+                        camera_id:
+                          format: uuid
+                          type:
+                            - string
+                            - "null"
+                        ends_at:
+                          format: date-time
+                          type: string
+                        id:
+                          format: uuid
+                          type: string
+                        reason:
+                          type: string
+                        scope:
+                          type: string
+                        site_id:
+                          format: uuid
+                          type:
+                            - string
+                            - "null"
+                        starts_at:
+                          format: date-time
+                          type: string
+                        tenant_id:
+                          format: uuid
+                          type: string
+                      required:
+                        - id
+                        - tenant_id
+                        - starts_at
+                        - ends_at
+                        - scope
+                      type: object
+                    type: array
                   api_key_id:
                     type: string
                   auth_method:
+                    type: string
+                  billing_state:
+                    enum:
+                      - active
+                      - grace
+                      - read_only
+                      - paused
                     type: string
                   default_tenant_id:
                     format: uuid
@@ -32318,15 +32222,37 @@ paths:
                     items:
                       additionalProperties: false
                       properties:
+                        billing_state:
+                          enum:
+                            - active
+                            - grace
+                            - read_only
+                            - paused
+                          type: string
+                        grace_until:
+                          format: date-time
+                          type:
+                            - string
+                            - "null"
                         id:
                           format: uuid
                           type: string
                         name:
                           type: string
+                        paused_since:
+                          format: date-time
+                          type:
+                            - string
+                            - "null"
                         permissions:
                           items:
                             type: string
                           type: array
+                        read_only_since:
+                          format: date-time
+                          type:
+                            - string
+                            - "null"
                         roles:
                           items:
                             type: string
@@ -32430,12 +32356,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -32445,7 +32365,6 @@ paths:
       summary: Update the caller's profile (name, language, timezone, WhatsApp opt-out)
       tags:
         - me
-      x-implementation: stub
   /api/v1/me/flags:
     get:
       operationId: get_my_flags
@@ -32801,7 +32720,6 @@ paths:
         - me
   /api/v1/me/sessions:
     get:
-      description: 'Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
       operationId: list_my_sessions
       parameters:
         - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
@@ -32919,12 +32837,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -32934,10 +32846,8 @@ paths:
       summary: The caller's signed-in sessions and devices
       tags:
         - me
-      x-implementation: stub
   /api/v1/me/sessions/{id}:
     delete:
-      description: 'Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
       operationId: revoke_my_session
       parameters:
         - in: path
@@ -33009,12 +32919,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -33024,7 +32928,6 @@ paths:
       summary: Sign out one of the caller's other sessions
       tags:
         - me
-      x-implementation: stub
   /api/v1/members:
     get:
       operationId: list_members
@@ -34919,7 +34822,7 @@ paths:
         - notifications
   /api/v1/packing-clips:
     get:
-      description: 'Requires permission `clip:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `clip:read` at the target scope.
       operationId: list_packing_clips
       parameters:
         - in: query
@@ -35099,12 +35002,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -35114,11 +35011,10 @@ paths:
       summary: Packing-station clips bookmarked by order scan; search by order ID (BL-25)
       tags:
         - vehicles
-      x-implementation: stub
       x-permission: clip:read
   /api/v1/packing-stations:
     get:
-      description: 'Requires permission `camera:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `camera:read` at the target scope.
       operationId: get_packing_stations
       parameters:
         - in: query
@@ -35237,12 +35133,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -35252,10 +35142,9 @@ paths:
       summary: Packing station → camera mapping (BL-25)
       tags:
         - vehicles
-      x-implementation: stub
       x-permission: camera:read
     put:
-      description: 'Requires permission `camera:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `camera:write` at the target scope.
       operationId: put_packing_stations
       parameters:
         - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
@@ -35415,12 +35304,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -35430,11 +35313,10 @@ paths:
       summary: Replace the packing station mapping (BL-25)
       tags:
         - vehicles
-      x-implementation: stub
       x-permission: camera:write
   /api/v1/patrol/rounds:
     get:
-      description: 'Requires permission `event:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `event:read` at the target scope.
       operationId: list_patrol_rounds
       parameters:
         - in: query
@@ -35615,12 +35497,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -35630,7 +35506,6 @@ paths:
       summary: 'Nightly patrol compliance per site: checkpoint visits, guard post empty minutes, sleeping alerts (BL-22)'
       tags:
         - sites
-      x-implementation: stub
       x-permission: event:read
   /api/v1/payments:
     get:
@@ -35932,7 +35807,7 @@ paths:
         - roles
   /api/v1/placement-scores:
     post:
-      description: 'Requires permission `survey:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `survey:write` at the target scope.
       operationId: score_camera_placement
       parameters:
         - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
@@ -36082,12 +35957,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -36097,7 +35966,6 @@ paths:
       summary: Score a camera's placement for a pack from a live frame (installer tool) (BL-36)
       tags:
         - surveys
-      x-implementation: stub
       x-permission: survey:write
   /api/v1/plans:
     get:
@@ -36623,7 +36491,7 @@ paths:
       x-permission: plan:manage
   /api/v1/privacy/register:
     get:
-      description: 'Requires permission `retention:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `retention:read` at the target scope.
       operationId: privacy_register
       parameters:
         - in: query
@@ -36760,12 +36628,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -36775,11 +36637,10 @@ paths:
       summary: Per-camera purpose, lawful basis, retention and masking register (exportable for audits) (BL-09)
       tags:
         - privacy
-      x-implementation: stub
       x-permission: retention:read
   /api/v1/privacy/signage:
     post:
-      description: 'Requires permission `retention:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `retention:read` at the target scope.
       operationId: create_privacy_signage
       parameters:
         - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
@@ -36922,12 +36783,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -36937,7 +36792,6 @@ paths:
       summary: Tamil + English DPDP CCTV notice (A4/A3 PDF) with purpose, retention, grievance contact and an intake QR code (BL-09)
       tags:
         - privacy
-      x-implementation: stub
       x-permission: retention:read
   /api/v1/push/subscriptions:
     delete:
@@ -37840,7 +37694,7 @@ paths:
       x-permission: camera:write
   /api/v1/recorders/{id}/health:
     get:
-      description: 'Requires permission `camera:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `camera:read` at the target scope.
       operationId: recorder_health
       parameters:
         - in: path
@@ -38058,12 +37912,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -38073,7 +37921,6 @@ paths:
       summary: 'DVR/NVR health: HDD status, recording per channel, 24 h coverage and gaps, clock drift, open issues with fix steps (BL-02)'
       tags:
         - recorders
-      x-implementation: stub
       x-permission: camera:read
   /api/v1/recorders/discover:
     post:
@@ -41808,7 +41655,7 @@ paths:
       x-permission: rule_catalog:write
   /api/v1/rules/compile:
     post:
-      description: 'Requires permission `rule:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `rule:write` at the target scope.
       operationId: compile_rule_prompt
       parameters:
         - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
@@ -42032,12 +41879,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -42047,11 +41888,10 @@ paths:
       summary: Compile a Tamil/English plain-language prompt into a structured rule draft (nothing is enabled) (BL-11)
       tags:
         - rules
-      x-implementation: stub
       x-permission: rule:write
   /api/v1/rules/test:
     post:
-      description: 'Requires permission `rule:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `rule:write` at the target scope.
       operationId: create_rule_test
       parameters:
         - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
@@ -42192,12 +42032,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -42207,11 +42041,10 @@ paths:
       summary: Dry-run a rule configuration on a stored clip or a camera time range (async job; nothing is alerted)
       tags:
         - rules
-      x-implementation: stub
       x-permission: rule:write
   /api/v1/rules/test/{job_id}:
     get:
-      description: 'Requires permission `rule:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `rule:read` at the target scope.
       operationId: get_rule_test
       parameters:
         - in: path
@@ -42467,12 +42300,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -42482,7 +42309,6 @@ paths:
       summary: 'Rule test job: detections, would-fire timeline and verdicts'
       tags:
         - rules
-      x-implementation: stub
       x-permission: rule:read
   /api/v1/schedules:
     get:
@@ -43101,7 +42927,7 @@ paths:
       x-permission: schedule:write
   /api/v1/search/appearance:
     post:
-      description: 'Requires permission `event:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `event:read` at the target scope.
       operationId: appearance_search
       parameters:
         - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
@@ -43303,12 +43129,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -43318,11 +43138,10 @@ paths:
       summary: Find similar people/vehicles across a site's cameras by appearance embedding or attributes (no face ID) (BL-15)
       tags:
         - events
-      x-implementation: stub
       x-permission: event:read
   /api/v1/shipments:
     get:
-      description: 'Requires permission `vehicle:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `vehicle:read` at the target scope.
       operationId: list_shipments
       parameters:
         - in: query
@@ -43558,12 +43377,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -43573,11 +43386,10 @@ paths:
       summary: Dock sessions matched to LRs with their load/unload proof status (BL-24)
       tags:
         - vehicles
-      x-implementation: stub
       x-permission: vehicle:read
   /api/v1/shipments/{id}:
     get:
-      description: 'Requires permission `vehicle:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `vehicle:read` at the target scope.
       operationId: get_shipment
       parameters:
         - in: path
@@ -43759,12 +43571,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -43774,11 +43580,10 @@ paths:
       summary: One shipment with its proof and share history (BL-24)
       tags:
         - vehicles
-      x-implementation: stub
       x-permission: vehicle:read
   /api/v1/shipments/{id}/share:
     post:
-      description: 'Requires permission `clip:export` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `clip:export` at the target scope.
       operationId: share_shipment_proof
       parameters:
         - in: path
@@ -43912,12 +43717,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -43927,7 +43726,6 @@ paths:
       summary: Share the proof as an expiring link with a client contact (opens are logged) (BL-24)
       tags:
         - vehicles
-      x-implementation: stub
       x-permission: clip:export
   /api/v1/site-connectors:
     get:
@@ -45578,7 +45376,7 @@ paths:
       x-permission: site:write
   /api/v1/sites/{id}/bandwidth:
     get:
-      description: 'Requires permission `site:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `site:read` at the target scope.
       operationId: site_bandwidth
       parameters:
         - in: path
@@ -45734,12 +45532,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -45749,11 +45541,10 @@ paths:
       summary: Live uplink usage, monthly projection, cap and budget mode of a site (BL-21)
       tags:
         - sites
-      x-implementation: stub
       x-permission: site:read
   /api/v1/sites/{id}/bandwidth-mode:
     put:
-      description: 'Requires permission `site:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `site:write` at the target scope.
       operationId: put_site_bandwidth_mode
       parameters:
         - in: path
@@ -45935,12 +45726,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -45950,11 +45735,10 @@ paths:
       summary: Set the budget mode (Normal / Saver / Event-only), monthly cap and auto step-down (BL-21)
       tags:
         - sites
-      x-implementation: stub
       x-permission: site:write
   /api/v1/sites/{id}/checklists:
     get:
-      description: 'Requires permission `site:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `site:read` at the target scope.
       operationId: get_site_checklists
       parameters:
         - in: path
@@ -46091,12 +45875,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -46106,10 +45884,9 @@ paths:
       summary: Shutter cameras, auto-arm and closing checklist items of a site (BL-07)
       tags:
         - sites
-      x-implementation: stub
       x-permission: site:read
     put:
-      description: 'Requires permission `site:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `site:write` at the target scope.
       operationId: put_site_checklists
       parameters:
         - in: path
@@ -46306,12 +46083,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -46321,11 +46092,10 @@ paths:
       summary: Update shutter / checklist settings of a site (BL-07)
       tags:
         - sites
-      x-implementation: stub
       x-permission: site:write
   /api/v1/sites/{id}/escrow-config:
     get:
-      description: 'Requires permission `site:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `site:read` at the target scope.
       operationId: get_escrow_config
       parameters:
         - in: path
@@ -46440,12 +46210,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -46455,10 +46219,9 @@ paths:
       summary: Escrow settings of a site (buffer hours, keyframe interval, cameras) with the monthly cost estimate (BL-01)
       tags:
         - escrow
-      x-implementation: stub
       x-permission: site:read
     put:
-      description: 'Requires permission `site:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `site:write` at the target scope.
       operationId: put_escrow_config
       parameters:
         - in: path
@@ -46600,12 +46363,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -46615,7 +46372,6 @@ paths:
       summary: Update escrow settings of a site (audited) (BL-01)
       tags:
         - escrow
-      x-implementation: stub
       x-permission: site:write
   /api/v1/sites/{id}/health:
     get:
@@ -46773,7 +46529,7 @@ paths:
       x-permission: camera:read
   /api/v1/sites/{id}/patrol-config:
     get:
-      description: 'Requires permission `site:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `site:read` at the target scope.
       operationId: get_patrol_config
       parameters:
         - in: path
@@ -46893,12 +46649,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -46908,10 +46658,9 @@ paths:
       summary: Patrol checkpoints and intervals of a site (BL-22)
       tags:
         - sites
-      x-implementation: stub
       x-permission: site:read
     put:
-      description: 'Requires permission `site:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `site:write` at the target scope.
       operationId: put_patrol_config
       parameters:
         - in: path
@@ -47077,12 +46826,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -47092,11 +46835,10 @@ paths:
       summary: Update patrol checkpoints and intervals (BL-22)
       tags:
         - sites
-      x-implementation: stub
       x-permission: site:write
   /api/v1/sites/{id}/placement-scores:
     get:
-      description: 'Requires permission `site:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `site:read` at the target scope.
       operationId: site_placement_scores
       parameters:
         - in: path
@@ -47229,12 +46971,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -47244,11 +46980,10 @@ paths:
       summary: Camera placement scores per rule pack (pass / warn / fail with reasons) (BL-36)
       tags:
         - sites
-      x-implementation: stub
       x-permission: site:read
   /api/v1/snoozes:
     get:
-      description: 'Requires permission `alert:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `alert:read` at the target scope.
       operationId: list_snoozes
       parameters:
         - in: query
@@ -47393,12 +47128,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -47408,11 +47137,10 @@ paths:
       summary: Active camera/rule snoozes (set from WhatsApp, web or mobile) and who set them (BL-04)
       tags:
         - alerts
-      x-implementation: stub
       x-permission: alert:read
   /api/v1/snoozes/{id}:
     delete:
-      description: 'Requires permission `alert:ack` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `alert:ack` at the target scope.
       operationId: cancel_snooze
       parameters:
         - in: path
@@ -47484,12 +47212,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -47499,11 +47221,10 @@ paths:
       summary: Cancel a snooze early (BL-04)
       tags:
         - alerts
-      x-implementation: stub
       x-permission: alert:ack
   /api/v1/sso/config:
     get:
-      description: 'Requires permission `role:manage` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `role:manage` at the target scope.
       operationId: get_sso_config
       parameters:
         - in: query
@@ -47625,12 +47346,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -47640,10 +47355,9 @@ paths:
       summary: Tenant SSO (OIDC/SAML) settings (BL-46)
       tags:
         - members
-      x-implementation: stub
       x-permission: role:manage
     put:
-      description: 'Requires permission `role:manage` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `role:manage` at the target scope.
       operationId: put_sso_config
       parameters:
         - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
@@ -47799,12 +47513,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -47814,7 +47522,6 @@ paths:
       summary: Update tenant SSO (client secret is write-only; audited) (BL-46)
       tags:
         - members
-      x-implementation: stub
       x-permission: role:manage
   /api/v1/staff:
     get:
@@ -48952,7 +48659,7 @@ paths:
       tags:
         - staff
     post:
-      description: 'Requires permission `face_template:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `face_template:write` at the target scope.
       operationId: enrol_face_templates
       parameters:
         - in: path
@@ -49093,12 +48800,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -49108,11 +48809,9 @@ paths:
       summary: Enrol face photos of a consented staff member (multipart photos[] ≤ 5; needs an active face_attendance consent; encrypted by vision-worker)
       tags:
         - staff
-      x-implementation: stub
       x-permission: face_template:write
   /api/v1/status:
     get:
-      description: 'Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
       operationId: platform_status
       parameters:
         - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
@@ -49332,12 +49031,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -49347,7 +49040,6 @@ paths:
       summary: 'Customer-facing platform status: components, incidents and planned maintenance'
       tags:
         - me
-      x-implementation: stub
   /api/v1/storage/signed-url:
     get:
       description: 'Requires permission `per bucket: clip:read | event:read | evidence:read | report:read | data_request:read | billing:read | survey:read | integration:read` at the target scope.'
@@ -49931,7 +49623,7 @@ paths:
       x-permission: billing:manage
   /api/v1/subscriptions/{id}/plan-change:
     post:
-      description: 'Requires permission `tenant:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `tenant:write` at the target scope.
       operationId: change_plan
       parameters:
         - in: path
@@ -50085,12 +49777,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -50100,7 +49786,6 @@ paths:
       summary: Preview (dry_run) or request a plan change with GST proration; downgrades below usage need WatchMAN approval
       tags:
         - subscriptions
-      x-implementation: stub
       x-permission: tenant:write
   /api/v1/support-ticket-comments:
     get:
@@ -50912,7 +50597,7 @@ paths:
       x-permission: support_ticket:create
   /api/v1/suppressions:
     get:
-      description: 'Requires permission `rule:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `rule:read` at the target scope.
       operationId: list_suppressions
       parameters:
         - in: query
@@ -51077,12 +50762,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -51092,10 +50771,9 @@ paths:
       summary: Learned 'not a threat here' suppressions (region + class + optional appearance embedding) (BL-05)
       tags:
         - rules
-      x-implementation: stub
       x-permission: rule:read
     post:
-      description: 'Requires permission `rule:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `rule:write` at the target scope.
       operationId: create_suppression
       parameters:
         - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
@@ -51285,12 +50963,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -51300,11 +50972,10 @@ paths:
       summary: Create a suppression from alert feedback or the shadow-mode tuner; fire/smoke classes are refused (BL-05)
       tags:
         - rules
-      x-implementation: stub
       x-permission: rule:write
   /api/v1/suppressions/{id}:
     delete:
-      description: 'Requires permission `rule:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `rule:write` at the target scope.
       operationId: revoke_suppression
       parameters:
         - in: path
@@ -51376,12 +51047,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -51391,11 +51056,10 @@ paths:
       summary: Undo a suppression (BL-05)
       tags:
         - rules
-      x-implementation: stub
       x-permission: rule:write
   /api/v1/synopsis-reels:
     get:
-      description: 'Requires permission `clip:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `clip:read` at the target scope.
       operationId: list_synopsis_reels
       parameters:
         - in: query
@@ -51579,12 +51243,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -51594,7 +51252,6 @@ paths:
       summary: Overnight synopsis reels built from armed-hours escrow (BL-14)
       tags:
         - clips
-      x-implementation: stub
       x-permission: clip:read
   /api/v1/technician/jobs:
     get:
@@ -53443,7 +53100,7 @@ paths:
       x-permission: vehicle:read
   /api/v1/vehicles-seen/{id}/photos:
     get:
-      description: 'Requires permission `vehicle:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `vehicle:read` at the target scope.
       operationId: vehicle_photo_set
       parameters:
         - in: path
@@ -53590,12 +53247,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -53605,11 +53256,10 @@ paths:
       summary: Gate photo set of a vehicle visit (best frames from every gate camera, seal OCR vs ERP) (BL-23)
       tags:
         - vehicles
-      x-implementation: stub
       x-permission: vehicle:read
   /api/v1/watchlist:
     get:
-      description: 'Requires permission `incident:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `incident:read` at the target scope.
       operationId: list_watchlist
       parameters:
         - in: query
@@ -53745,12 +53395,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -53760,10 +53404,9 @@ paths:
       summary: Opt-in face watch-list entries (off by default; DPIA required) (BL-38)
       tags:
         - incidents
-      x-implementation: stub
       x-permission: incident:read
     post:
-      description: 'Requires permission `incident:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `incident:write` at the target scope.
       operationId: create_watchlist_entry
       parameters:
         - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
@@ -53917,12 +53560,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -53932,11 +53569,10 @@ paths:
       summary: Add a watch-list entry linked to an incident (409 unless enabled for the tenant) (BL-38)
       tags:
         - incidents
-      x-implementation: stub
       x-permission: incident:write
   /api/v1/watchlist/matches:
     get:
-      description: 'Requires permission `incident:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `incident:read` at the target scope.
       operationId: list_watchlist_matches
       parameters:
         - in: query
@@ -54082,12 +53718,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -54097,11 +53727,10 @@ paths:
       summary: Watch-list matches awaiting human review (BL-38)
       tags:
         - incidents
-      x-implementation: stub
       x-permission: incident:read
   /api/v1/weighbridge-tickets:
     get:
-      description: 'Requires permission `vehicle:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
+      description: Requires permission `vehicle:read` at the target scope.
       operationId: list_weighbridge_tickets
       parameters:
         - in: query
@@ -54283,12 +53912,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -54298,7 +53921,6 @@ paths:
       summary: Weighbridge tickets reconciled against plate reads (BL-31)
       tags:
         - vehicles
-      x-implementation: stub
       x-permission: vehicle:read
   /api/v1/zones:
     get:
@@ -55136,6 +54758,243 @@ paths:
       summary: Operational endpoint
       tags:
         - ops
+  /internal/v1/actions:
+    post:
+      operationId: internal_action
+      parameters:
+        - in: header
+          name: X-WM-Tenant-Id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              additionalProperties: true
+              description: contracts/schemas/gateway.action.request.json
+              properties:
+                action_id:
+                  format: uuid
+                  type: string
+                actor_user_id:
+                  type: string
+                alert_id:
+                  format: uuid
+                  type:
+                    - string
+                    - "null"
+                camera_id:
+                  format: uuid
+                  type:
+                    - string
+                    - "null"
+                confirmed:
+                  type: boolean
+                conversation_id:
+                  type:
+                    - string
+                    - "null"
+                emergency:
+                  type:
+                    - object
+                    - "null"
+                kind:
+                  enum:
+                    - site.arm
+                    - site.disarm
+                    - site.status
+                    - schedule.extend_hours
+                    - schedule.holiday
+                    - snooze.create
+                    - emergency
+                    - deterrence.trigger
+                    - contacts.list
+                    - alert.raise_platform
+                  type: string
+                params:
+                  type: object
+                reason:
+                  type: string
+                requested_at:
+                  format: date-time
+                  type: string
+                rule_id:
+                  type:
+                    - string
+                    - "null"
+                schema_version:
+                  type: string
+                site_id:
+                  format: uuid
+                  type:
+                    - string
+                    - "null"
+                source:
+                  type: string
+                tenant_id:
+                  format: uuid
+                  type: string
+              required:
+                - schema_version
+                - action_id
+                - tenant_id
+                - actor_user_id
+                - source
+                - kind
+                - params
+                - confirmed
+                - reason
+                - requested_at
+              type: object
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                description: contracts/schemas/gateway.action.response.json
+                properties:
+                  action_id:
+                    format: uuid
+                    type: string
+                  audit_id:
+                    type: string
+                  error:
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                    type:
+                      - object
+                      - "null"
+                  result:
+                    additionalProperties: true
+                    description: Kind-specific result (see the contract)
+                    properties:
+                      armed:
+                        type: boolean
+                      armed_mode:
+                        type:
+                          - string
+                          - "null"
+                      contacts:
+                        items:
+                          description: JSON value
+                          type:
+                            - object
+                            - array
+                            - string
+                            - number
+                            - boolean
+                            - "null"
+                        type: array
+                      cooldown_until_local:
+                        type: string
+                      muted_until:
+                        format: date-time
+                        type:
+                          - string
+                          - "null"
+                      outputs_triggered:
+                        type: integer
+                      snooze_id:
+                        type: string
+                      snoozes:
+                        items:
+                          description: JSON value
+                          type:
+                            - object
+                            - array
+                            - string
+                            - number
+                            - boolean
+                            - "null"
+                        type: array
+                      until:
+                        type:
+                          - string
+                          - "null"
+                    type: object
+                  status:
+                    enum:
+                      - applied
+                      - noop
+                      - rejected
+                    type: string
+                required:
+                  - action_id
+                  - status
+                type: object
+          description: Success
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Unauthenticated
+        "402":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Tenant is read-only/paused for non-payment (P11)
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not found (also returned for other tenants' resources)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Payload too large
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Validation failed
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Rate limited / locked out
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Internal error
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Dependency unavailable
+      security:
+        - internalBearer: []
+      summary: Control action from ai-brain / notifier (Bearer WM_INTERNAL_API_TOKEN; X-WM-Tenant-Id = tenant_id; Idempotency-Key = action_id). The actor is re-authorised for the kind's permission at the site; exactly-once per action_id (contracts/schemas/gateway.action.request.json)
+      tags:
+        - internal
   /internal/v1/whatsapp/media/{media_id}:
     get:
       operationId: internal_whatsapp_media
@@ -55232,7 +55091,6 @@ paths:
         - ops
   /public/live-shares/{token}/session:
     post:
-      description: 'Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
       operationId: public_live_share_session
       parameters:
         - in: path
@@ -55337,12 +55195,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -55353,10 +55205,8 @@ paths:
       summary: Open a time-boxed live share link (no download; viewer IP logged) (BL-35)
       tags:
         - public
-      x-implementation: stub
   /public/privacy-requests:
     post:
-      description: 'Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
       operationId: public_privacy_request
       requestBody:
         content:
@@ -55481,12 +55331,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -55497,10 +55341,8 @@ paths:
       summary: Privacy request intake from the CCTV signage QR code (rate limited; creates a data request with SLA) (BL-09)
       tags:
         - public
-      x-implementation: stub
   /public/proof/{token}:
     get:
-      description: 'Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
       operationId: public_shipment_proof
       parameters:
         - in: path
@@ -55606,12 +55448,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -55622,10 +55458,8 @@ paths:
       summary: Client view of a shipment's load/unload proof (expiring link; opens logged) (BL-24)
       tags:
         - public
-      x-implementation: stub
   /public/verify/{sha256}:
     get:
-      description: 'Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).'
       operationId: public_verify_hash
       responses:
         "200":
@@ -55718,12 +55552,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Internal error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-          description: Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)
         "503":
           content:
             application/problem+json:
@@ -55734,7 +55562,6 @@ paths:
       summary: 'Public evidence verification: is this SHA-256 (computed in the browser) a sealed WatchMAN evidence file or certificate? (BL-08)'
       tags:
         - public
-      x-implementation: stub
   /readyz:
     get:
       operationId: readyz
