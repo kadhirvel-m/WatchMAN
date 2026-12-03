@@ -1,7 +1,10 @@
-import { ScreenPlaceholder, screenMetadata } from '@/components/common/screen-placeholder';
+import { requirePermission } from '@/lib/auth/session';
+import { screenMetadata } from '@/components/common/screen-placeholder';
+import { Recipients } from '@/features/configure-notify/settings';
 
 export const generateMetadata = () => screenMetadata('whatsappRecipients');
 
-export default function Page() {
-  return <ScreenPlaceholder area="configure" screen="whatsappRecipients" />;
+export default async function Page() {
+  await requirePermission('notifications:read');
+  return <Recipients />;
 }

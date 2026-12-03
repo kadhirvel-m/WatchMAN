@@ -1,13 +1,10 @@
-import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
 import { requirePermission } from '@/lib/auth/session';
-import { NotificationsView } from '@/features/notifications/notifications-view';
+import { screenMetadata } from '@/components/common/screen-placeholder';
+import { NotificationSettingsV2 } from '@/features/configure-notify/settings';
 
-export async function generateMetadata(): Promise<Metadata> {
-  return { title: (await getTranslations('nav.items'))('notifications') };
-}
+export const generateMetadata = () => screenMetadata('notificationSettings');
 
 export default async function Page() {
   await requirePermission('notifications:read');
-  return <NotificationsView />;
+  return <NotificationSettingsV2 />;
 }

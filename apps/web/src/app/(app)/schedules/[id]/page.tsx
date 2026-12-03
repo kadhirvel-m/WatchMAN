@@ -1,7 +1,11 @@
-import { ScreenPlaceholder, screenMetadata } from '@/components/common/screen-placeholder';
+import { requirePermission } from '@/lib/auth/session';
+import { screenMetadata } from '@/components/common/screen-placeholder';
+import { ScheduleDetail } from '@/features/configure-notify/schedules';
 
 export const generateMetadata = () => screenMetadata('scheduleDetail');
 
-export default function Page() {
-  return <ScreenPlaceholder area="configure" screen="scheduleDetail" />;
+export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+  await requirePermission('schedules:read');
+  const { id } = await params;
+  return <ScheduleDetail id={id} />;
 }
