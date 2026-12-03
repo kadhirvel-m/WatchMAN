@@ -87,7 +87,7 @@ Shared rules:
 **Live mode selection (pure function `live::decide`):**
 
 - HLS when sub-stream segments are fresh. MJPEG when only decoded frames are fresh. Otherwise snapshot.
-- Main stream is offered only when it is being recorded, the budget level is 0 or there is an emergency, and `client_bandwidth_kbps` (if given) is at least 1.3 × the main bitrate.
+- Main stream is offered only when it is being recorded, the budget level is 0 or there is an emergency, and `client_bandwidth_kbps` (if given) is at least 1.2 × the main bitrate.
 - A request over the per-camera or per-tenant viewer limit gets a **snapshot** session with `fallback.reason = max_viewers`. A snapshot session does not count as a viewer.
 - Sessions are reaped after `WM_LIVE_IDLE_SECS` with no media request, at `session_expires_at`, or when the camera is removed.
 
