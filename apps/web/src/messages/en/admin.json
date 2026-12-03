@@ -1,8 +1,159 @@
 {
-  "adminOverview": {},
+  "adminKit": {
+    "confirmDefault": "Confirm",
+    "reason": "Reason",
+    "reasonTooShort": "Give a reason of at least {n} characters.",
+    "reasonAudited": "Recorded in the platform audit log with your name.",
+    "expiresAfter": "Expires after",
+    "minutes": "{n, plural, one {# minute} other {# minutes}}",
+    "typeToConfirm": "Type <b>{phrase}</b> to confirm.",
+    "phraseMismatch": "The text does not match.",
+    "updated": "Updated",
+    "refresh": "Refresh",
+    "dh": "{d} d {h} h",
+    "hm": "{h} h {m} min",
+    "m": "{m} min",
+    "overdueBy": "overdue by {t}",
+    "inTime": "in {t}",
+    "tenantStatus": {
+      "active": "Active",
+      "shadow": "Shadow mode",
+      "grace": "Grace period",
+      "read_only": "Read-only",
+      "paused": "Paused",
+      "cancelled": "Cancelled"
+    },
+    "conflict": "Someone else changed this while you were editing. Reload to see their version; your unsaved edits are kept.",
+    "reloadKeep": "Reload latest",
+    "stale": "Stale",
+    "svc": {
+      "ok": "OK",
+      "degraded": "Degraded",
+      "down": "Down",
+      "error": "Error",
+      "unknown": "Unknown"
+    },
+    "vertical": {
+      "jewellery": "Jewellery",
+      "logistics": "Logistics",
+      "retail": "Retail",
+      "warehouse": "Warehouse",
+      "other": "Other"
+    },
+    "notInApi": "Not available yet",
+    "notInApiHint": "This needs an API endpoint that is not in the contract yet. It is tracked for the platform team.",
+    "readOnlyRole": "Your role can view this but not change it.",
+    "offline": "You are offline. Showing the last data loaded; changes are disabled until you reconnect.",
+    "undo": "Undo",
+    "saved": "Saved",
+    "copy": "Copy",
+    "copied": "Copied",
+    "never": "Never",
+    "none": "None",
+    "open": "Open",
+    "back": "Back",
+    "viewAll": "View all"
+  },
+  "adminOverview": {
+    "title": "Global overview",
+    "subtitle": "Every customer, camera and alert on the platform, refreshed every 30 seconds.",
+    "openIncidents": "Incidents",
+    "systemHealth": "System health",
+    "emergencyActive": "{n, plural, one {# emergency control is active} other {# emergency controls are active}} across the platform.",
+    "review": "Review",
+    "kpis": "Platform KPIs",
+    "seconds": "s",
+    "vsYesterday": "vs yesterday",
+    "details": "Details",
+    "kpi": {
+      "customers": "Customers",
+      "customersHint": "{active} active · {grace} in dunning · {shadow} in shadow mode",
+      "cameras": "Cameras online",
+      "camerasHint": "{up} of {total} streaming",
+      "delivered": "Alerts delivered (24 h)",
+      "deliveredHint": "{failed} failed · {rate} success",
+      "latency": "p95 event → WhatsApp",
+      "latencyHint": "SLO {slo} s · median {p50} s",
+      "aiCost": "AI spend today",
+      "falseAlarms": "Cameras over false-alarm target",
+      "falseAlarmsHint": "Target ≤ {target} false alarms per camera per day"
+    },
+    "aiTrend": {
+      "title": "AI spend, last 14 days",
+      "subtitle": "{total} across all providers",
+      "series": "Spend"
+    },
+    "fleet": {
+      "title": "Camera fleet",
+      "subtitle": "{n} cameras across all customers",
+      "online": "Online",
+      "degraded": "Degraded",
+      "tampered": "Tampered",
+      "authFailed": "Password rejected",
+      "offline": "Offline / unreachable",
+      "up": "streaming",
+      "shards": "Stream gateway shards",
+      "shardCams": "{up}/{total} cameras"
+    },
+    "latency": {
+      "title": "Delivery latency",
+      "subtitle": "Event start to first WhatsApp delivery, last 7 days. SLO {slo} s.",
+      "empty": "No delivered alerts in the last 7 days.",
+      "p50": "Median",
+      "p95": "p95",
+      "max": "Slowest",
+      "within": "Within SLO",
+      "withinText": "{pct} of {n} alerts reached a phone within the SLO."
+    },
+    "fa": {
+      "title": "False alarms per camera",
+      "subtitle": "Worst cameras, last 7 days. Target ≤ {target} per day.",
+      "empty": "No false alarms marked in the last 7 days.",
+      "perDay": "{n}/day",
+      "meter": "False alarms per day for {camera}"
+    },
+    "open": {
+      "title": "Open alerts",
+      "subtitle": "{n} open across all customers",
+      "footer": "{alerts} alerts in 24 h · {failed} failed deliveries in the last hour"
+    },
+    "attention": {
+      "title": "Customers needing attention",
+      "subtitle": "Dunning, paused and shadow mode ending within 3 days",
+      "empty": "Every customer is in good standing.",
+      "shadowEnds": "Shadow mode ends",
+      "graceEnds": "Grace ends",
+      "since": "Since"
+    },
+    "services": {
+      "title": "Services",
+      "subtitle": "Heartbeats from every platform service",
+      "database": "Database",
+      "nats": "NATS JetStream",
+      "dlq": "{n, plural, =0 {DLQ empty} one {# in DLQ} other {# in DLQ}}"
+    },
+    "gpu": {
+      "title": "GPU capacity",
+      "subtitle": "Inference nodes",
+      "unavailable": "GPU telemetry is not reporting.",
+      "util": "Utilisation of {gpu}"
+    },
+    "recent": {
+      "title": "Newest customers",
+      "empty": "No customers yet."
+    },
+    "desk": {
+      "title": "Queues",
+      "tickets": "Open support tickets",
+      "requests": "Overdue data requests",
+      "emergencies": "Active emergency controls",
+      "vehicles": "Vehicles on site now"
+    }
+  },
   "customers": {},
   "onboardingPipeline": {},
   "dealersAdmin": {},
+  "commissionsAdmin": {},
   "plansAdmin": {},
   "invoicing": {},
   "dunning": {},
@@ -10,6 +161,7 @@
   "aiCost": {},
   "models": {},
   "flags": {},
+  "ruleCatalogAdmin": {},
   "globalEmergency": {},
   "platformIncidents": {},
   "dlq": {},
@@ -17,8 +169,11 @@
   "streamFleet": {},
   "waTemplates": {},
   "platformAudit": {},
+  "retentionAdmin": {},
   "viewAs": {},
   "maintenanceAdmin": {},
   "supportDesk": {},
-  "systemHealth": {}
+  "systemHealth": {},
+  "operatorConsole": {},
+  "crimeModeration": {}
 }
