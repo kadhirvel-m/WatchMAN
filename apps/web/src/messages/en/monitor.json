@@ -1350,5 +1350,235 @@
     "notConnected": "Not connected yet",
     "setUp": "Set it up",
     "search": "Search"
+  },
+  "ops": {
+    "escrow": {
+      "title": "Evidence escrow",
+      "description": "While the shop is armed, key frames and alarm clips are copied off-site into locked storage — so the footage survives even if the recorder is smashed or taken.",
+      "summary": "Escrow summary",
+      "stats": {
+        "objects": "Copied in 24 hours",
+        "objectsHint": "Key frames and clips",
+        "cameras": "Cameras protected",
+        "data": "Data this month",
+        "cost": "Cost this month",
+        "costHint": "Upload bandwidth and locked storage"
+      },
+      "offlineTitle": "Recorder offline at {site} while armed — possible removal",
+      "offlineBody": "The last key frame reached escrow at {when}. Call the site or send someone now. Everything copied so far is safe.",
+      "sites": "Sites",
+      "status": {
+        "ok": "Healthy",
+        "degraded": "Some cameras missing",
+        "recorder_offline": "Recorder offline",
+        "disabled": "Off"
+      },
+      "recorderOnline": "Recorder online",
+      "recorderOffline": "Recorder offline",
+      "armed": "Armed",
+      "disarmed": "Disarmed",
+      "disabledHint": "Escrow is off for this site. Turn it on in the site settings to keep an off-site copy.",
+      "coverage": "{n} of {total} cameras copied off-site",
+      "buffer": "Kept",
+      "hours": "{n} hr",
+      "thisMonth": "This month",
+      "cost": "Cost",
+      "lastKeyframe": "Last key frame {when}",
+      "objects": "Copied footage (last 7 days)",
+      "kind": {
+        "clip": "Clip",
+        "keyframe": "Key frame"
+      },
+      "trigger": {
+        "critical_alert": "Critical alert",
+        "armed_buffer": "Armed hours",
+        "recorder_offline": "Recorder went offline"
+      },
+      "case": "Case file",
+      "alert": "Alert",
+      "empty": "Nothing copied in the last 7 days",
+      "emptyHint": "Footage is copied only while armed or when a critical alert fires.",
+      "cols": {
+        "kind": "Type",
+        "trigger": "Why copied",
+        "lock": "Locked until",
+        "link": "Linked to"
+      }
+    },
+    "checklists": {
+      "title": "Opening & closing checklists",
+      "description": "Every morning and night the cameras check the list for you — shutter, safe, trays and lights — with a picture for each item.",
+      "summary": "Checklist summary",
+      "kind": "Checklist",
+      "kinds": {
+        "all": "All",
+        "opening": "Opening",
+        "closing": "Closing"
+      },
+      "stats": {
+        "runs": "Checks done",
+        "runsHint": "Last 7 days",
+        "passRate": "All clear",
+        "failed": "Something missed",
+        "partlyOpen": "Shutter left partly open",
+        "partlyOpenHint": "At closing time"
+      },
+      "status": {
+        "passed": "All clear",
+        "failed": "Missed items",
+        "partial": "Partly done",
+        "pending": "Waiting"
+      },
+      "shutter": {
+        "open": "Shutter open",
+        "closed": "Shutter down",
+        "partly_open": "Shutter partly open",
+        "unknown": "Shutter not visible"
+      },
+      "by": "by {name}",
+      "showItems": "{count, plural, one {Show # item} other {Show # items}}{failed, plural, =0 {} other { (# missed)}}",
+      "hideItems": "Hide items",
+      "keyframe": "Camera picture for {item}",
+      "noKeyframe": "No picture available — the camera was offline or dark.",
+      "result": {
+        "pass": "Done",
+        "fail": "Missed",
+        "unknown": "Could not check"
+      },
+      "empty": "No checklists in the last 7 days",
+      "emptyHint": "Set up opening and closing checklists in the site settings."
+    },
+    "patrol": {
+      "title": "Night patrol",
+      "description": "Did the night watchman walk every round? Checkpoint visits, missed windows, time the guard post sat empty and possible sleeping.",
+      "summary": "Patrol summary",
+      "stats": {
+        "compliance": "Rounds completed",
+        "complianceHint": "Average over the last 14 nights",
+        "missed": "Missed checkpoint windows",
+        "empty": "Guard post empty",
+        "sleeping": "Possible sleeping"
+      },
+      "trend": "Rounds completed per night",
+      "trendLabel": "Percentage of patrol rounds completed each night",
+      "armed": "Armed {from} to {to}",
+      "noData": "No data",
+      "visits": "{visited} of {expected}",
+      "visitsLabel": "{name}: {visited} of {expected} visits",
+      "missed": "Missed: {windows}",
+      "postEmpty": "Post empty {duration}",
+      "sleeping": "{count, plural, one {# possible sleeping alert} other {# possible sleeping alerts}}",
+      "openAlert": "Alert {n}",
+      "empty": "No armed nights in the last 14 days",
+      "emptyHint": "Patrol is checked only on nights the shop is armed. Set checkpoints in the site settings."
+    },
+    "synopsis": {
+      "title": "Overnight synopsis",
+      "description": "Each armed night shrunk into one short reel of everything that moved, with a written summary.",
+      "nights": "Nights",
+      "quiet": "Quiet night",
+      "building": "Preparing",
+      "failed": "Failed",
+      "objects": "{count, plural, one {# thing moved} other {# things moved}}",
+      "reelLabel": "Overnight reel for {night}",
+      "nothing": "Nothing moved while the shop was armed. All quiet.",
+      "buildingHint": "The reel for this night is still being put together.",
+      "failedHint": "This reel could not be made. The full recordings are still in playback.",
+      "nightOf": "Night of {night}",
+      "armedWindow": "Armed {from} to {to}",
+      "moments": "What moved",
+      "class": {
+        "person": "Person",
+        "vehicle": "Vehicle",
+        "animal": "Animal",
+        "other": "Movement"
+      },
+      "fullClip": "Full clip",
+      "recorder": "In recorder",
+      "empty": "No overnight reels yet",
+      "emptyHint": "Reels are made each morning for nights the shop was armed."
+    },
+    "packing": {
+      "title": "Packing-station video",
+      "description": "Every scanned order gets a clip of the packing table — answer a \"box arrived empty\" claim in seconds.",
+      "find": "Order ID",
+      "placeholder": "e.g. OD4021",
+      "findHint": "Scan or type the order ID from the marketplace claim.",
+      "summary": "Packing summary",
+      "stats": {
+        "orders": "Orders with video",
+        "forOrder": "For {order}",
+        "last30": "Last 30 days",
+        "ready": "Ready to watch",
+        "stations": "Packing stations",
+        "scanners": "Scanners online",
+        "scannersHint": "Barcode scanner agents"
+      },
+      "stations": "Packing stations",
+      "scanner": {
+        "online": "Scanner online",
+        "offline": "Scanner offline",
+        "unknown": "Scanner status unknown"
+      },
+      "window": "{pre}s before · {post}s after",
+      "source": {
+        "scanner": "Scanner",
+        "erp_webhook": "ERP",
+        "csv": "CSV upload"
+      },
+      "status": {
+        "ready": "Ready",
+        "pending": "Preparing",
+        "expired": "Expired"
+      },
+      "watch": "Watch",
+      "recorder": "In recorder",
+      "expiredHint": "Recording deleted",
+      "noOrder": "No video for {order}",
+      "noOrderHint": "Check the order ID. Orders packed more than 30 days ago may have expired.",
+      "empty": "No packed orders yet",
+      "emptyHint": "Connect a barcode scanner or your ERP so each scan saves a clip.",
+      "cols": {
+        "order": "Order",
+        "scanned": "Scanned",
+        "station": "Station",
+        "source": "From",
+        "clip": "Clip"
+      }
+    },
+    "access": {
+      "title": "Access & alarm events",
+      "description": "Door access, fingerprint punches and alarm-panel events next to the camera that saw them.",
+      "summary": "Access summary",
+      "kind": {
+        "door_open": "Door opened",
+        "door_forced": "Door forced",
+        "door_held": "Door held open",
+        "punch": "Punch",
+        "arm": "Armed",
+        "disarm": "Disarmed",
+        "alarm": "Alarm"
+      },
+      "source": {
+        "access_control": "Access control",
+        "biometric": "Biometric",
+        "alarm_panel": "Alarm panel"
+      },
+      "clip": "Clip",
+      "alert": "Alert",
+      "recorder": "Recorder",
+      "noConnector": "No access or alarm system connected",
+      "noConnectorHint": "Connect your door controller, biometric device or alarm panel to see its events beside your cameras.",
+      "connect": "Connect a system",
+      "empty": "No events in the last 7 days",
+      "rulesNote": "Rules can flag tailgating (two people on one card) and buddy punching (a punch with no matching person on camera).",
+      "cols": {
+        "kind": "Event",
+        "door": "Door",
+        "person": "Card / staff",
+        "source": "System",
+        "proof": "Proof"
+      }
+    }
   }
 }

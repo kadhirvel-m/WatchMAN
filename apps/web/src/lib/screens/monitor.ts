@@ -129,7 +129,7 @@ export const MONITOR_SCREENS: ScreenDef[] = [
   },
   // ---- competitor-study backlog (docs/research/07-backlog.json) ----
   {
-    route: '/escrow', key: 'evidenceEscrow', title: 'Evidence escrow', shell: 'app', perm: 'clips:view', status: 'placeholder', bl: ['BL-01'],
+    route: '/escrow', key: 'evidenceEscrow', title: 'Evidence escrow', shell: 'app', perm: 'clips:view', status: 'v2', bl: ['BL-01'],
     ops: ['GET /escrow', 'GET /escrow/objects', 'GET /sites'],
     edge: ['"Recorder offline during armed hours – possible removal" banner', 'per-site monthly bandwidth cost', 'hash copy and object-lock expiry', 'escrow disabled sites'],
   },
@@ -139,12 +139,12 @@ export const MONITOR_SCREENS: ScreenDef[] = [
     edge: ['one acknowledgement closes all child alerts', 'late child alerts arrive in realtime', 'WhatsApp reply count'],
   },
   {
-    route: '/checklists', key: 'checklistRuns', title: 'Opening & closing checklists', shell: 'app', perm: 'events:read', status: 'placeholder', bl: ['BL-07'],
+    route: '/checklists', key: 'checklistRuns', title: 'Opening & closing checklists', shell: 'app', perm: 'events:read', status: 'v2', bl: ['BL-07'],
     ops: ['GET /checklist-runs', 'GET /sites'],
     edge: ['shutter partly open', 'item result unknown (no keyframe)', 'IST day boundary', 'per-site filter'],
   },
   {
-    route: '/patrol', key: 'patrolCompliance', title: 'Night patrol compliance', shell: 'app', perm: 'events:read', status: 'placeholder', bl: ['BL-22'],
+    route: '/patrol', key: 'patrolCompliance', title: 'Night patrol compliance', shell: 'app', perm: 'events:read', status: 'v2', bl: ['BL-22'],
     ops: ['GET /patrol/rounds', 'GET /sites'],
     edge: ['missed checkpoint windows', 'guard post empty while armed', 'possible-sleeping alerts link to clips'],
   },
@@ -154,7 +154,7 @@ export const MONITOR_SCREENS: ScreenDef[] = [
     edge: ['no face recognition notice', 'start from a clip / event track or attributes', 'results < 5 s with skeleton', 'add matches to a case file'],
   },
   {
-    route: '/synopsis', key: 'overnightSynopsis', title: 'Overnight synopsis', shell: 'app', perm: 'clips:view', status: 'placeholder', bl: ['BL-14'],
+    route: '/synopsis', key: 'overnightSynopsis', title: 'Overnight synopsis', shell: 'app', perm: 'clips:view', status: 'v2', bl: ['BL-14'],
     ops: ['GET /synopsis-reels', 'GET /clips/{id}/url'],
     edge: ['"Nothing detected" nights', 'reel still building', 'tap-through to full clip'],
   },
@@ -179,7 +179,7 @@ export const MONITOR_SCREENS: ScreenDef[] = [
     edge: ['share needs evidence export', 'proof not ready (409)', 'client opens list'],
   },
   {
-    route: '/packing', key: 'packingClips', title: 'Packing-station video', shell: 'app', perm: 'clips:view', status: 'placeholder', bl: ['BL-25'],
+    route: '/packing', key: 'packingClips', title: 'Packing-station video', shell: 'app', perm: 'clips:view', status: 'v2', bl: ['BL-25'],
     ops: ['GET /packing-clips', 'GET /clips/{id}/url', 'POST /clips'],
     edge: ['search by order ID < 5 s', 'clip pending / expired', 'marketplace-friendly export'],
   },
@@ -229,7 +229,7 @@ export const MONITOR_SCREENS: ScreenDef[] = [
     edge: ['opt-in', 'faces blurred in stills', 'pending moderation', '30-day expiry'],
   },
   {
-    route: '/access-events', key: 'accessEvents', title: 'Access & alarm events', shell: 'app', perm: 'events:read', status: 'placeholder', bl: ['BL-41'],
+    route: '/access-events', key: 'accessEvents', title: 'Access & alarm events', shell: 'app', perm: 'events:read', status: 'v2', bl: ['BL-41'],
     ops: ['GET /access-events', 'GET /clips/{id}/url'],
     edge: ['door forced / held', 'tailgating and buddy punching rules', 'no connector yet → setup CTA'],
   },
