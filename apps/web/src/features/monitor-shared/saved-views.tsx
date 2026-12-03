@@ -4,7 +4,7 @@
  * localStorage (per browser — a per-viewer convenience) and re-applies them with router.replace.
  * Candidate for promotion to components/ds next to DataGrid.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Bookmark, BookmarkPlus, Trash2 } from 'lucide-react';
@@ -43,10 +43,9 @@ export function SavedViews({ scope, presets = [] }: { scope: string; presets?: S
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const [views, setViews] = useState<SavedView[]>([]);
+  const [views, setViews] = useState<SavedView[]>(() => (typeof window === 'undefined' ? [] : read(scope)));
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
-  useEffect(() => setViews(read(scope)), [scope]);
   const current = params.toString();
 
   const apply = useCallback((q: string) => router.replace(q ? `${pathname}?${q}` : pathname, { scroll: false }), [router, pathname]);

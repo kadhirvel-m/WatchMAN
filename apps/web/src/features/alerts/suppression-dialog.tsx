@@ -20,6 +20,7 @@ import { Switch } from '@/components/ds/controls';
 import { useErrorMessage } from '@/components/ds/states';
 import { toast } from '@/components/ds/toast';
 import { safeMediaUrl } from '@/features/monitor-shared/format';
+import { SignedImg } from '@/features/monitor-shared/media';
 import { useRuleNames } from '@/features/monitor-shared/ui';
 
 const CLASSES = ['person', 'vehicle', 'animal', 'shadow', 'reflection'] as const;
@@ -76,7 +77,7 @@ export function SuppressionDialog({ alert: a, onClose }: { alert: Alert; onClose
             <fieldset>
               <legend className="mb-2 text-sm font-medium">{t('area')}</legend>
               <div className="relative aspect-video overflow-hidden rounded-lg bg-black">
-                {src ? <img src={src} alt="" className="absolute inset-0 size-full object-cover opacity-80" /> : null}
+                {src ? <SignedImg src={src} alt="" className="absolute inset-0 size-full object-cover opacity-80" /> : null}
                 <div className="absolute inset-0 grid grid-cols-3 grid-rows-3">
                   {Array.from({ length: 9 }, (_, i) => {
                     const on = cells.has(i);

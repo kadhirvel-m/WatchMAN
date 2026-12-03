@@ -21,7 +21,7 @@ export function RecorderFallback({ cameraId, from, to, onPlay }: { cameraId: str
   const ok = Number.isFinite(from) && Number.isFinite(to);
   const rec = useRecordings(cameraId, { from: ok ? new Date(from).toISOString() : undefined, to: ok ? new Date(to).toISOString() : undefined }, ok && can('clips:view'));
   const playback = usePlayback();
-  const covered = (rec.data?.segments ?? []).some((s) => Date.parse(s.start) <= from && Date.parse(s.end) >= Math.min(to, Date.now()));
+  const covered = (rec.data?.segments ?? []).some((s) => Date.parse(s.start) <= from && Date.parse(s.end) >= to - 1000);
   const gap = rec.data?.gaps.find((g) => Date.parse(g.start) < to && Date.parse(g.end) > from);
   const play = () =>
     playback.mutate(

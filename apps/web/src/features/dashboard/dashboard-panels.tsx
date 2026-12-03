@@ -1,5 +1,4 @@
 'use client';
-import { useMemo } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { useLocale, useTranslations } from 'next-intl';
@@ -16,19 +15,14 @@ import { EmptyState, ErrorState, Skeleton } from '@/components/ds/states';
 import { Timeline, TimelineItem, type TimelineTone } from '@/components/ds/timeline';
 import { tileState } from '@/components/wm/camera-tile';
 import { SEVERITY_META, SEVERITY_ORDER } from '@/components/wm/severity';
-import type { AlertPoint, PeriodStats } from './alert-history';
+import type { PeriodStats } from './alert-history';
 
 /** Severity donut + the rules that fired most in the period. */
-export function SeverityMix({ stats, loading, points, from }: { stats: PeriodStats; loading: boolean; points: readonly AlertPoint[]; from: number }) {
+export function SeverityMix({ stats, loading, top }: { stats: PeriodStats; loading: boolean; top: [string, number][] }) {
   const ts = useTranslations('severity');
   const td = useTranslations('dash');
   const locale = useLocale();
   const defs = useQuery({ queryKey: ['rule-definitions'], queryFn: () => api.ruleDefinitions(), staleTime: 600_000, select: (p) => new Map(p.items.map((r) => [r.id ?? '', r.name])) });
-  const top = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const p of points) if (p.at >= from) m.set(p.ruleId, (m.get(p.ruleId) ?? 0) + 1);
-    return [...m].sort((a, b) => b[1] - a[1]).slice(0, 4);
-  }, [points, from]);
   if (loading) return <Skeleton className="h-[184px] w-full" />;
   const data = SEVERITY_ORDER.map((s) => ({ key: s, label: ts(s), value: stats.by[s], color: SEVERITY_META[s].chart }));
   const max = top[0]?.[1] ?? 1;

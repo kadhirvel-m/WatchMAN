@@ -9,7 +9,7 @@
 import type * as T from '@/lib/api/types';
 import { toJson } from '@/lib/api/json';
 import type { MockDb } from '../fixtures';
-import { audit, byQuery, findScoped, invalid, isUuid, mockRoute, newest, notFound, nowIso, paginate, problem, scope, type Ctx, type RouteDef } from '../kit';
+import { audit, byQuery, invalid, isUuid, mockRoute, newest, notFound, nowIso, paginate, problem, scope, type Ctx, type RouteDef } from '../kit';
 import { MON, monitorId, monitorStore, sha256Of, type Attendance, type Report } from './monitor.fixtures';
 
 const DAY = 86_400_000;

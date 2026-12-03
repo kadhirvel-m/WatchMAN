@@ -39,6 +39,7 @@ import { ListSkeleton, MonError, gateHint, useRuleNames, useWriteGate } from '@/
 import { SavedViews } from '@/features/monitor-shared/saved-views';
 import { useUndoable } from '@/features/monitor-shared/use-undoable';
 import { safeMediaUrl } from '@/features/monitor-shared/format';
+import { SignedImg } from '@/features/monitor-shared/media';
 import { useAlertAction, ACTION_STATUS } from './use-alert-action';
 import { SuppressionDialog } from './suppression-dialog';
 import { ThreadsPanel } from './threads-panel';
@@ -170,7 +171,7 @@ export function AlertsView({ undoMs }: { undoMs?: number } = {}) {
     commit: async ({ ids, act }) => {
       for (const id of ids) await api.ackAlert(id, act);
     },
-    invalidate: () => [['alerts'], ['dashboard'], ['alert-history']],
+    invalidate: () => [['alerts'], ['dashboard'], ['analytics']],
     ...(undoMs !== undefined ? { undoMs } : {}),
   });
   const runBulk = (act: 'ack' | 'false_alarm', ids: string[]) => {
@@ -409,7 +410,7 @@ function AlertPreview({ alert: a, canAck, canResolve, onRespond, onSuppress }: {
   return (
     <Card className="overflow-hidden" data-testid="alert-preview">
       <div className="relative aspect-video bg-black">
-        {snap.isLoading ? <Skeleton className="absolute inset-0 rounded-none" /> : src ? <img src={src} alt={t('snapshotOf', { title })} className="size-full object-cover" /> : <div className="grid size-full place-items-center text-xs text-white/70">{ti('noSnapshot')}</div>}
+        {snap.isLoading ? <Skeleton className="absolute inset-0 rounded-none" /> : <SignedImg src={src} alt={t('snapshotOf', { title })} className="size-full object-cover" fallbackLabel={ti('noSnapshot')} />}
         <div className="absolute start-2 top-2 flex gap-1.5">
           <SeverityBadge severity={a.severity} size="sm" />
           <AlertStatusBadge status={a.status} size="sm" />

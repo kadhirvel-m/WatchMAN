@@ -11,7 +11,6 @@ import { Card, CardContent, CardHeader } from '@/components/ds/card';
 import { AreaTrendChart, ChartLegend, type ChartDatum } from '@/components/ds/charts';
 import { EmptyState, ErrorState, PermissionDenied, Skeleton } from '@/components/ds/states';
 import { Table, TableScroll, TBody, Td, Th, THead, Tr } from '@/components/ds/table';
-import type { AlertPoint } from './alert-history';
 
 const IST = 330 * 60_000;
 const istDay = (ms: number) => Math.floor((ms + IST) / 86_400_000);
@@ -32,11 +31,13 @@ function MetricRow({ children }: { children: ReactNode }) {
 }
 
 /** Vertical-aware block: showroom floor for jewellery, gate & dock for logistics. */
-export function VerticalPanel({ vertical, siteId, now, vehiclesOnSite, points }: { vertical: 'jewellery' | 'logistics'; siteId: string; now: number; vehiclesOnSite?: number | undefined; points: readonly AlertPoint[] }) {
-  return vertical === 'logistics' ? <LogisticsPanel siteId={siteId} now={now} vehiclesOnSite={vehiclesOnSite} points={points} /> : <JewelleryPanel siteId={siteId} now={now} points={points} />;
+export type RuleCount = (match: (ruleId: string) => boolean, sinceMs: number) => number;
+
+export function VerticalPanel({ vertical, siteId, now, vehiclesOnSite, ruleCount }: { vertical: 'jewellery' | 'logistics'; siteId: string; now: number; vehiclesOnSite?: number | undefined; ruleCount: RuleCount }) {
+  return vertical === 'logistics' ? <LogisticsPanel siteId={siteId} now={now} vehiclesOnSite={vehiclesOnSite} ruleCount={ruleCount} /> : <JewelleryPanel siteId={siteId} now={now} ruleCount={ruleCount} />;
 }
 
-function JewelleryPanel({ siteId, now, points }: { siteId: string; now: number; points: readonly AlertPoint[] }) {
+function JewelleryPanel({ siteId, now, ruleCount }: { siteId: string; now: number; ruleCount: RuleCount }) {
   const t = useTranslations('dash.jewellery');
   const f = useFormatter();
   const { can } = useMe();
@@ -72,9 +73,8 @@ function JewelleryPanel({ siteId, now, points }: { siteId: string; now: number; 
     return { data: chart, total: sum, yesterdaySoFar: ySoFar, peak: best };
   })();
   const week = now - 7 * 86_400_000;
-  const counter = points.filter((p) => p.at >= week && p.ruleId.startsWith('jewellery.counter.'));
-  const alone = counter.filter((p) => p.ruleId === 'jewellery.counter.customer_alone_with_tray').length;
-  const tray = counter.filter((p) => p.ruleId === 'jewellery.counter.tray_out_too_long').length;
+  const alone = ruleCount((r) => r === 'jewellery.counter.customer_alone_with_tray', week);
+  const tray = ruleCount((r) => r === 'jewellery.counter.tray_out_too_long', week);
   const change = yesterdaySoFar ? Math.round(((total - yesterdaySoFar) / yesterdaySoFar) * 100) : null;
   const series = [
     { key: 'today', label: beforeOpen ? t('yesterday') : t('today'), color: 'var(--chart-2)' },
@@ -99,7 +99,7 @@ function JewelleryPanel({ siteId, now, points }: { siteId: string; now: number; 
           <MetricRow>
             <Metric label={beforeOpen ? t('footfallYesterday') : t('footfallToday')} value={q.isPending ? '—' : f.number(total)} sub={change === null ? t('noBasis') : t(beforeOpen ? 'vsDayBefore' : 'vsYesterday', { pct: `${change > 0 ? '+' : change < 0 ? '−' : ''}${Math.abs(change)}%` })} />
             <Metric label={t('peakHour')} value={peak ? `${String(peak[0]).padStart(2, '0')}:00` : '—'} sub={peak ? t('visitors', { count: peak[1] }) : undefined} />
-            <Metric label={t('counterAlerts')} value={f.number(counter.length)} sub={t('last7')} />
+            <Metric label={t('counterAlerts')} value={f.number(ruleCount((r) => r.startsWith('jewellery.counter.'), week))} sub={t('last7')} />
             <Metric label={t('trayRisk')} value={f.number(tray + alone)} sub={t('trayRiskSub', { alone })} tone={alone > 0 ? 'warning' : undefined} />
           </MetricRow>
           <CardContent>
@@ -122,7 +122,7 @@ function JewelleryPanel({ siteId, now, points }: { siteId: string; now: number; 
   );
 }
 
-function LogisticsPanel({ siteId, now, vehiclesOnSite, points }: { siteId: string; now: number; vehiclesOnSite?: number | undefined; points: readonly AlertPoint[] }) {
+function LogisticsPanel({ siteId, now, vehiclesOnSite, ruleCount }: { siteId: string; now: number; vehiclesOnSite?: number | undefined; ruleCount: RuleCount }) {
   const t = useTranslations('dash.logistics');
   const f = useFormatter();
   const { can } = useMe();
@@ -150,7 +150,7 @@ function LogisticsPanel({ siteId, now, vehiclesOnSite, points }: { siteId: strin
       recent: [...rows].sort((a, b) => (b.entry_at ?? '').localeCompare(a.entry_at ?? '')).slice(0, 5),
     };
   })();
-  const dockIdle = points.filter((p) => p.at >= dayAgo && p.ruleId === 'logistics.dock.idle_with_truck').length;
+  const dockIdle = ruleCount((r) => r === 'logistics.dock.idle_with_truck', dayAgo);
   const series = [
     { key: 'entries', label: t('entries'), color: 'var(--chart-1)' },
     { key: 'exits', label: t('exits'), color: 'var(--chart-2)' },
