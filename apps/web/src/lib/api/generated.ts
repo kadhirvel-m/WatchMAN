@@ -10,7 +10,7 @@ export interface paths {
         };
         /**
          * Access-control, biometric and alarm-panel events linked to clips (BL-41)
-         * @description Requires permission `event:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `event:read` at the target scope.
          */
         get: operations["list_access_events"];
         put?: never;
@@ -50,7 +50,7 @@ export interface paths {
         };
         /**
          * Crime-alert moderation queue (BL-43)
-         * @description Requires permission `platform:ops` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `platform:ops` at the target scope.
          */
         get: operations["admin_list_crime_alerts"];
         put?: never;
@@ -76,7 +76,7 @@ export interface paths {
         head?: never;
         /**
          * Publish / reject / expire a crime alert (audited) (BL-43)
-         * @description Requires permission `platform:ops` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `platform:ops` at the target scope.
          */
         patch: operations["moderate_crime_alert"];
         trace?: never;
@@ -90,7 +90,7 @@ export interface paths {
         };
         /**
          * Dead-letter queue subjects, counts and redacted samples
-         * @description Requires permission `platform:ops` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `platform:ops` at the target scope.
          */
         get: operations["list_dlq"];
         put?: never;
@@ -187,7 +187,7 @@ export interface paths {
         };
         /**
          * Vision model registry: versions, stages, canary cohorts and eval metrics
-         * @description Requires permission `platform:ops` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `platform:ops` at the target scope.
          */
         get: operations["list_models"];
         put?: never;
@@ -209,7 +209,7 @@ export interface paths {
         put?: never;
         /**
          * Move a model version to shadow / canary (percent or tenant cohort) / GA, or roll back (audited)
-         * @description Requires permission `platform:ops` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `platform:ops` at the target scope.
          */
         post: operations["rollout_model"];
         delete?: never;
@@ -227,7 +227,7 @@ export interface paths {
         };
         /**
          * Monitoring-centre prioritised alert queue with SOP cards (BL-42)
-         * @description Requires permission `support_ticket:manage` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `support_ticket:manage` at the target scope.
          */
         get: operations["operator_queue"];
         put?: never;
@@ -249,7 +249,7 @@ export interface paths {
         put?: never;
         /**
          * Record an operator disposition (audited) (BL-42)
-         * @description Requires permission `support_ticket:manage` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `support_ticket:manage` at the target scope.
          */
         post: operations["operator_disposition"];
         delete?: never;
@@ -287,7 +287,7 @@ export interface paths {
         };
         /**
          * stream-gateway shards: cameras, health, spool
-         * @description Requires permission `platform:ops` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `platform:ops` at the target scope.
          */
         get: operations["stream_fleet"];
         put?: never;
@@ -344,7 +344,7 @@ export interface paths {
         };
         /**
          * WhatsApp Business phone quality and template approval / delivery health
-         * @description Requires permission `platform:ops` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `platform:ops` at the target scope.
          */
         get: operations["whatsapp_templates"];
         put?: never;
@@ -536,7 +536,7 @@ export interface paths {
         };
         /**
          * Related alerts grouped into incident threads (same site, window, track/zone/rule family) (BL-06)
-         * @description Requires permission `alert:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `alert:read` at the target scope.
          */
         get: operations["list_alert_threads"];
         put?: never;
@@ -556,7 +556,7 @@ export interface paths {
         };
         /**
          * One incident thread (BL-06)
-         * @description Requires permission `alert:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `alert:read` at the target scope.
          */
         get: operations["get_alert_thread"];
         put?: never;
@@ -578,7 +578,7 @@ export interface paths {
         put?: never;
         /**
          * Acknowledge a thread: closes the escalation for every child alert (BL-06)
-         * @description Requires permission `alert:ack` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `alert:ack` at the target scope.
          */
         post: operations["ack_alert_thread"];
         delete?: never;
@@ -741,7 +741,7 @@ export interface paths {
         };
         /**
          * Alert counts by weekday × hour (IST)
-         * @description Requires permission `alert:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `alert:read` at the target scope.
          */
         get: operations["alert_heatmap"];
         put?: never;
@@ -761,7 +761,7 @@ export interface paths {
         };
         /**
          * Alert counts per time bucket grouped by severity, rule, site or camera, with false-alarm and acknowledgement stats
-         * @description Requires permission `alert:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `alert:read` at the target scope.
          */
         get: operations["alert_timeseries"];
         put?: never;
@@ -781,7 +781,7 @@ export interface paths {
         };
         /**
          * Branch league table with trend per site (BL-33)
-         * @description Requires permission `report:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `report:read` at the target scope.
          */
         get: operations["branch_league"];
         put?: never;
@@ -801,7 +801,7 @@ export interface paths {
         };
         /**
          * Nightly image-quality score per camera (sharpness, exposure, IR, noise, near-lens blobs) (BL-20)
-         * @description Requires permission `camera:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `camera:read` at the target scope.
          */
         get: operations["camera_quality"];
         put?: never;
@@ -821,7 +821,7 @@ export interface paths {
         };
         /**
          * Per-camera uptime %, outages and daily uptime from camera_health
-         * @description Requires permission `camera:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `camera:read` at the target scope.
          */
         get: operations["camera_uptime"];
         put?: never;
@@ -841,7 +841,7 @@ export interface paths {
         };
         /**
          * Visitor entries/exits per bucket and site, joined with ERP bills for conversion
-         * @description Requires permission `report:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `report:read` at the target scope.
          */
         get: operations["footfall"];
         put?: never;
@@ -861,7 +861,7 @@ export interface paths {
         };
         /**
          * Headcount per zone and shift (vs contractor claims) (BL-29)
-         * @description Requires permission `report:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `report:read` at the target scope.
          */
         get: operations["occupancy_analytics"];
         put?: never;
@@ -881,7 +881,7 @@ export interface paths {
         };
         /**
          * Vehicle/billing queue length and wait per zone (BL-26)
-         * @description Requires permission `report:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `report:read` at the target scope.
          */
         get: operations["queue_analytics"];
         put?: never;
@@ -901,7 +901,7 @@ export interface paths {
         };
         /**
          * Acknowledge / resolve latency percentiles and escalation rate per bucket and group
-         * @description Requires permission `alert:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `alert:read` at the target scope.
          */
         get: operations["response_times"];
         put?: never;
@@ -921,7 +921,7 @@ export interface paths {
         };
         /**
          * Time-to-greet and abandonment per counter (BL-17)
-         * @description Requires permission `report:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `report:read` at the target scope.
          */
         get: operations["service_time_analytics"];
         put?: never;
@@ -1164,12 +1164,12 @@ export interface paths {
         };
         /**
          * Billing exception rules and the WhatsApp digest switch (BL-16)
-         * @description Requires permission `integration:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `integration:read` at the target scope.
          */
         get: operations["get_billing_exception_rules"];
         /**
          * Replace billing exception rules (BL-16)
-         * @description Requires permission `integration:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `integration:write` at the target scope.
          */
         put: operations["put_billing_exception_rules"];
         post?: never;
@@ -1188,7 +1188,7 @@ export interface paths {
         };
         /**
          * ERP billing exceptions with the counter-camera clip window (BL-16)
-         * @description Requires permission `report:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `report:read` at the target scope.
          */
         get: operations["list_billing_exceptions"];
         put?: never;
@@ -1208,7 +1208,7 @@ export interface paths {
         };
         /**
          * One billing exception (BL-16)
-         * @description Requires permission `report:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `report:read` at the target scope.
          */
         get: operations["get_billing_exception"];
         put?: never;
@@ -1218,7 +1218,7 @@ export interface paths {
         head?: never;
         /**
          * Mark a billing exception reviewed / flagged / dismissed (If-Match) (BL-16)
-         * @description Requires permission `incident:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `incident:write` at the target scope.
          */
         patch: operations["review_billing_exception"];
         trace?: never;
@@ -1326,7 +1326,7 @@ export interface paths {
         put?: never;
         /**
          * Start a browser live view: short-lived signed WebRTC/HLS/MJPEG URL proxied by the gateway, expiry and a snapshot fallback (audited)
-         * @description Requires permission `camera:live_view` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `camera:live_view` at the target scope.
          */
         post: operations["create_live_session"];
         delete?: never;
@@ -1347,7 +1347,7 @@ export interface paths {
         post?: never;
         /**
          * End a live view session early (frees the DVR channel)
-         * @description Requires permission `camera:live_view` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `camera:live_view` at the target scope.
          */
         delete: operations["end_live_session"];
         options?: never;
@@ -1366,7 +1366,7 @@ export interface paths {
         put?: never;
         /**
          * Signed playback URL (HLS or MP4) for a recorded time range (≤ 2 h; audited)
-         * @description Requires permission `clip:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `clip:read` at the target scope.
          */
         post: operations["create_playback"];
         delete?: never;
@@ -1384,12 +1384,12 @@ export interface paths {
         };
         /**
          * Privacy mask polygons applied before inference, storage and live view (BL-09)
-         * @description Requires permission `zone:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `zone:read` at the target scope.
          */
         get: operations["get_privacy_masks"];
         /**
          * Replace privacy masks of a camera (versioned, audited) (BL-09)
-         * @description Requires permission `zone:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `zone:write` at the target scope.
          */
         put: operations["put_privacy_masks"];
         post?: never;
@@ -1428,7 +1428,7 @@ export interface paths {
         };
         /**
          * Recorded segments, gaps and event markers of a camera for a time range (≤ 7 days)
-         * @description Requires permission `clip:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `clip:read` at the target scope.
          */
         get: operations["list_camera_recordings"];
         put?: never;
@@ -1468,13 +1468,13 @@ export interface paths {
         };
         /**
          * Monthly insurer / ROI certificates with verification QR (BL-32)
-         * @description Requires permission `report:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `report:read` at the target scope.
          */
         get: operations["list_certificates"];
         put?: never;
         /**
          * Generate a monthly insurer / ROI certificate (async) (BL-32)
-         * @description Requires permission `report:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `report:read` at the target scope.
          */
         post: operations["create_certificate"];
         delete?: never;
@@ -1492,7 +1492,7 @@ export interface paths {
         };
         /**
          * Opening / closing checklist runs with shutter state and per-item VLM results (BL-07)
-         * @description Requires permission `event:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `event:read` at the target scope.
          */
         get: operations["list_checklist_runs"];
         put?: never;
@@ -1627,13 +1627,13 @@ export interface paths {
         };
         /**
          * Association crime-alert feed (text, plates, redacted stills) (BL-43)
-         * @description Requires permission `alert:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `alert:read` at the target scope.
          */
         get: operations["list_crime_alerts"];
         put?: never;
         /**
          * Share a crime alert with the association (moderated; 30-day expiry) (BL-43)
-         * @description Requires permission `incident:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `incident:write` at the target scope.
          */
         post: operations["create_crime_alert"];
         delete?: never;
@@ -1908,7 +1908,7 @@ export interface paths {
         };
         /**
          * Recorded Tamil + English warning messages (built-in and custom) (BL-13)
-         * @description Requires permission `camera:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `camera:read` at the target scope.
          */
         get: operations["list_deterrence_messages"];
         put?: never;
@@ -1928,7 +1928,7 @@ export interface paths {
         };
         /**
          * Sirens, IP speakers, SIP horns and DVR alarm outputs per site (BL-13)
-         * @description Requires permission `camera:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `camera:read` at the target scope.
          */
         get: operations["list_deterrence_outputs"];
         put?: never;
@@ -1950,7 +1950,7 @@ export interface paths {
         put?: never;
         /**
          * Manually trigger a siren / talk-down message (cooldown enforced; logged on the incident timeline) (BL-13)
-         * @description Requires permission `emergency:trigger` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `emergency:trigger` at the target scope.
          */
         post: operations["trigger_deterrence"];
         delete?: never;
@@ -1968,7 +1968,7 @@ export interface paths {
         };
         /**
          * Edge boxes: status, queued events/escrow, SMS fallback (BL-40)
-         * @description Requires permission `site:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `site:read` at the target scope.
          */
         get: operations["list_edge_boxes"];
         put?: never;
@@ -2023,12 +2023,12 @@ export interface paths {
         };
         /**
          * Panic inputs, silent mode, police contact and live-link length (BL-10)
-         * @description Requires permission `emergency:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `emergency:read` at the target scope.
          */
         get: operations["get_emergency_config"];
         /**
          * Update robbery-mode settings (typed confirm in UI; audited) (BL-10)
-         * @description Requires permission `emergency:trigger` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `emergency:trigger` at the target scope.
          */
         put: operations["put_emergency_config"];
         post?: never;
@@ -2047,13 +2047,13 @@ export interface paths {
         };
         /**
          * Monthly panic-chain drills and their results (BL-10)
-         * @description Requires permission `emergency:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `emergency:read` at the target scope.
          */
         get: operations["list_emergency_drills"];
         put?: never;
         /**
          * Schedule or start a drill (contacts are not alarmed) (BL-10)
-         * @description Requires permission `emergency:trigger` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `emergency:trigger` at the target scope.
          */
         post: operations["create_emergency_drill"];
         delete?: never;
@@ -2163,7 +2163,7 @@ export interface paths {
         };
         /**
          * Evidence escrow status per site: armed keyframe buffer, escrowed cameras, bandwidth cost (BL-01)
-         * @description Requires permission `clip:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `clip:read` at the target scope.
          */
         get: operations["escrow_status"];
         put?: never;
@@ -2183,7 +2183,7 @@ export interface paths {
         };
         /**
          * Write-once escrowed clips and keyframes with SHA-256 and object-lock expiry (BL-01)
-         * @description Requires permission `clip:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `clip:read` at the target scope.
          */
         get: operations["list_escrow_objects"];
         put?: never;
@@ -2286,7 +2286,7 @@ export interface paths {
         put?: never;
         /**
          * Generate the BSA s.63 court certificate or an insurer claim variant for a sealed pack; places a legal hold (audited) (BL-08)
-         * @description Requires permission `evidence:create` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `evidence:create` at the target scope.
          */
         post: operations["create_evidence_certificate"];
         delete?: never;
@@ -2599,7 +2599,7 @@ export interface paths {
         put?: never;
         /**
          * Send a signed test delivery to a webhook / probe an ERP connector
-         * @description Requires permission `integration:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `integration:write` at the target scope.
          */
         post: operations["test_integration"];
         delete?: never;
@@ -2651,7 +2651,7 @@ export interface paths {
         };
         /**
          * Dealer stock and technician parts: connectors, NVRs, cameras and their assignment
-         * @description Requires permission `dealer:read | survey:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `dealer:read | survey:read` at the target scope.
          */
         get: operations["list_inventory"];
         put?: never;
@@ -2788,7 +2788,7 @@ export interface paths {
         put?: never;
         /**
          * Razorpay payment link for an issued invoice (allowed while read-only for non-payment)
-         * @description Requires permission `billing:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `billing:read` at the target scope.
          */
         post: operations["create_payment_link"];
         delete?: never;
@@ -2894,13 +2894,13 @@ export interface paths {
         };
         /**
          * Time-boxed live share links with views and last viewer IP (BL-35)
-         * @description Requires permission `camera:live_view` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `camera:live_view` at the target scope.
          */
         get: operations["list_live_shares"];
         put?: never;
         /**
          * Create a revocable live link for chosen cameras (5–120 min; audited) (BL-35)
-         * @description Requires permission `camera:live_view` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `camera:live_view` at the target scope.
          */
         post: operations["create_live_share"];
         delete?: never;
@@ -2921,7 +2921,7 @@ export interface paths {
         post?: never;
         /**
          * Revoke a live share link (BL-35)
-         * @description Requires permission `camera:live_view` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `camera:live_view` at the target scope.
          */
         delete: operations["revoke_live_share"];
         options?: never;
@@ -2991,10 +2991,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /**
-         * Update the caller's profile (name, language, timezone, WhatsApp opt-out)
-         * @description Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
-         */
+        /** Update the caller's profile (name, language, timezone, WhatsApp opt-out) */
         patch: operations["update_me"];
         trace?: never;
     };
@@ -3056,10 +3053,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * The caller's signed-in sessions and devices
-         * @description Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
-         */
+        /** The caller's signed-in sessions and devices */
         get: operations["list_my_sessions"];
         put?: never;
         post?: never;
@@ -3079,10 +3073,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /**
-         * Sign out one of the caller's other sessions
-         * @description Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
-         */
+        /** Sign out one of the caller's other sessions */
         delete: operations["revoke_my_session"];
         options?: never;
         head?: never;
@@ -3219,7 +3210,7 @@ export interface paths {
         };
         /**
          * Packing-station clips bookmarked by order scan; search by order ID (BL-25)
-         * @description Requires permission `clip:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `clip:read` at the target scope.
          */
         get: operations["list_packing_clips"];
         put?: never;
@@ -3239,12 +3230,12 @@ export interface paths {
         };
         /**
          * Packing station → camera mapping (BL-25)
-         * @description Requires permission `camera:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `camera:read` at the target scope.
          */
         get: operations["get_packing_stations"];
         /**
          * Replace the packing station mapping (BL-25)
-         * @description Requires permission `camera:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `camera:write` at the target scope.
          */
         put: operations["put_packing_stations"];
         post?: never;
@@ -3263,7 +3254,7 @@ export interface paths {
         };
         /**
          * Nightly patrol compliance per site: checkpoint visits, guard post empty minutes, sleeping alerts (BL-22)
-         * @description Requires permission `event:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `event:read` at the target scope.
          */
         get: operations["list_patrol_rounds"];
         put?: never;
@@ -3342,7 +3333,7 @@ export interface paths {
         put?: never;
         /**
          * Score a camera's placement for a pack from a live frame (installer tool) (BL-36)
-         * @description Requires permission `survey:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `survey:write` at the target scope.
          */
         post: operations["score_camera_placement"];
         delete?: never;
@@ -3408,7 +3399,7 @@ export interface paths {
         };
         /**
          * Per-camera purpose, lawful basis, retention and masking register (exportable for audits) (BL-09)
-         * @description Requires permission `retention:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `retention:read` at the target scope.
          */
         get: operations["privacy_register"];
         put?: never;
@@ -3430,7 +3421,7 @@ export interface paths {
         put?: never;
         /**
          * Tamil + English DPDP CCTV notice (A4/A3 PDF) with purpose, retention, grievance contact and an intake QR code (BL-09)
-         * @description Requires permission `retention:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `retention:read` at the target scope.
          */
         post: operations["create_privacy_signage"];
         delete?: never;
@@ -3518,7 +3509,7 @@ export interface paths {
         };
         /**
          * DVR/NVR health: HDD status, recording per channel, 24 h coverage and gaps, clock drift, open issues with fix steps (BL-02)
-         * @description Requires permission `camera:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `camera:read` at the target scope.
          */
         get: operations["recorder_health"];
         put?: never;
@@ -3898,7 +3889,7 @@ export interface paths {
         put?: never;
         /**
          * Compile a Tamil/English plain-language prompt into a structured rule draft (nothing is enabled) (BL-11)
-         * @description Requires permission `rule:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `rule:write` at the target scope.
          */
         post: operations["compile_rule_prompt"];
         delete?: never;
@@ -3918,7 +3909,7 @@ export interface paths {
         put?: never;
         /**
          * Dry-run a rule configuration on a stored clip or a camera time range (async job; nothing is alerted)
-         * @description Requires permission `rule:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `rule:write` at the target scope.
          */
         post: operations["create_rule_test"];
         delete?: never;
@@ -3936,7 +3927,7 @@ export interface paths {
         };
         /**
          * Rule test job: detections, would-fire timeline and verdicts
-         * @description Requires permission `rule:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `rule:read` at the target scope.
          */
         get: operations["get_rule_test"];
         put?: never;
@@ -4010,7 +4001,7 @@ export interface paths {
         put?: never;
         /**
          * Find similar people/vehicles across a site's cameras by appearance embedding or attributes (no face ID) (BL-15)
-         * @description Requires permission `event:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `event:read` at the target scope.
          */
         post: operations["appearance_search"];
         delete?: never;
@@ -4028,7 +4019,7 @@ export interface paths {
         };
         /**
          * Dock sessions matched to LRs with their load/unload proof status (BL-24)
-         * @description Requires permission `vehicle:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `vehicle:read` at the target scope.
          */
         get: operations["list_shipments"];
         put?: never;
@@ -4048,7 +4039,7 @@ export interface paths {
         };
         /**
          * One shipment with its proof and share history (BL-24)
-         * @description Requires permission `vehicle:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `vehicle:read` at the target scope.
          */
         get: operations["get_shipment"];
         put?: never;
@@ -4069,8 +4060,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Share the proof as an expiring link with a client contact (opens are logged) (BL-24)
-         * @description Requires permission `clip:export` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * Share the proof as an expiring link with a client contact, optionally sent as the WhatsApp shipment_proof template (opens are logged) (BL-24)
+         * @description Requires permission `clip:export` at the target scope.
          */
         post: operations["share_shipment_proof"];
         delete?: never;
@@ -4247,6 +4238,30 @@ export interface paths {
         patch: operations["update_sites"];
         trace?: never;
     };
+    "/api/v1/sites/{id}/arm-state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Current arm state of a site: armed / disarmed override or schedule, until, reason, source (BL-07)
+         * @description Requires permission `site:read` at the target scope.
+         */
+        get: operations["get_site_arm_state"];
+        /**
+         * Arm, disarm, extend or return a site to its schedule (audited; pushed to every stream-gateway shard; publishes cmd.emergency arm/disarm) (BL-07)
+         * @description Requires permission `schedule:write` at the target scope.
+         */
+        put: operations["put_site_arm_state"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sites/{id}/bandwidth": {
         parameters: {
             query?: never;
@@ -4256,7 +4271,7 @@ export interface paths {
         };
         /**
          * Live uplink usage, monthly projection, cap and budget mode of a site (BL-21)
-         * @description Requires permission `site:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `site:read` at the target scope.
          */
         get: operations["site_bandwidth"];
         put?: never;
@@ -4277,7 +4292,7 @@ export interface paths {
         get?: never;
         /**
          * Set the budget mode (Normal / Saver / Event-only), monthly cap and auto step-down (BL-21)
-         * @description Requires permission `site:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `site:write` at the target scope.
          */
         put: operations["put_site_bandwidth_mode"];
         post?: never;
@@ -4296,12 +4311,12 @@ export interface paths {
         };
         /**
          * Shutter cameras, auto-arm and closing checklist items of a site (BL-07)
-         * @description Requires permission `site:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `site:read` at the target scope.
          */
         get: operations["get_site_checklists"];
         /**
          * Update shutter / checklist settings of a site (BL-07)
-         * @description Requires permission `site:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `site:write` at the target scope.
          */
         put: operations["put_site_checklists"];
         post?: never;
@@ -4320,12 +4335,12 @@ export interface paths {
         };
         /**
          * Escrow settings of a site (buffer hours, keyframe interval, cameras) with the monthly cost estimate (BL-01)
-         * @description Requires permission `site:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `site:read` at the target scope.
          */
         get: operations["get_escrow_config"];
         /**
          * Update escrow settings of a site (audited) (BL-01)
-         * @description Requires permission `site:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `site:write` at the target scope.
          */
         put: operations["put_escrow_config"];
         post?: never;
@@ -4364,12 +4379,12 @@ export interface paths {
         };
         /**
          * Patrol checkpoints and intervals of a site (BL-22)
-         * @description Requires permission `site:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `site:read` at the target scope.
          */
         get: operations["get_patrol_config"];
         /**
          * Update patrol checkpoints and intervals (BL-22)
-         * @description Requires permission `site:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `site:write` at the target scope.
          */
         put: operations["put_patrol_config"];
         post?: never;
@@ -4388,7 +4403,7 @@ export interface paths {
         };
         /**
          * Camera placement scores per rule pack (pass / warn / fail with reasons) (BL-36)
-         * @description Requires permission `site:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `site:read` at the target scope.
          */
         get: operations["site_placement_scores"];
         put?: never;
@@ -4408,7 +4423,7 @@ export interface paths {
         };
         /**
          * Active camera/rule snoozes (set from WhatsApp, web or mobile) and who set them (BL-04)
-         * @description Requires permission `alert:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `alert:read` at the target scope.
          */
         get: operations["list_snoozes"];
         put?: never;
@@ -4431,7 +4446,7 @@ export interface paths {
         post?: never;
         /**
          * Cancel a snooze early (BL-04)
-         * @description Requires permission `alert:ack` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `alert:ack` at the target scope.
          */
         delete: operations["cancel_snooze"];
         options?: never;
@@ -4448,12 +4463,12 @@ export interface paths {
         };
         /**
          * Tenant SSO (OIDC/SAML) settings (BL-46)
-         * @description Requires permission `role:manage` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `role:manage` at the target scope.
          */
         get: operations["get_sso_config"];
         /**
          * Update tenant SSO (client secret is write-only; audited) (BL-46)
-         * @description Requires permission `role:manage` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `role:manage` at the target scope.
          */
         put: operations["put_sso_config"];
         post?: never;
@@ -4587,7 +4602,7 @@ export interface paths {
         put?: never;
         /**
          * Enrol face photos of a consented staff member (multipart photos[] ≤ 5; needs an active face_attendance consent; encrypted by vision-worker)
-         * @description Requires permission `face_template:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `face_template:write` at the target scope.
          */
         post: operations["enrol_face_templates"];
         /** Delete a staff member's face templates */
@@ -4604,10 +4619,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Customer-facing platform status: components, incidents and planned maintenance
-         * @description Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
-         */
+        /** Customer-facing platform status: components, incidents and planned maintenance */
         get: operations["platform_status"];
         put?: never;
         post?: never;
@@ -4696,7 +4708,7 @@ export interface paths {
         put?: never;
         /**
          * Preview (dry_run) or request a plan change with GST proration; downgrades below usage need WatchMAN approval
-         * @description Requires permission `tenant:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `tenant:write` at the target scope.
          */
         post: operations["change_plan"];
         delete?: never;
@@ -4806,13 +4818,13 @@ export interface paths {
         };
         /**
          * Learned 'not a threat here' suppressions (region + class + optional appearance embedding) (BL-05)
-         * @description Requires permission `rule:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `rule:read` at the target scope.
          */
         get: operations["list_suppressions"];
         put?: never;
         /**
          * Create a suppression from alert feedback or the shadow-mode tuner; fire/smoke classes are refused (BL-05)
-         * @description Requires permission `rule:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `rule:write` at the target scope.
          */
         post: operations["create_suppression"];
         delete?: never;
@@ -4833,7 +4845,7 @@ export interface paths {
         post?: never;
         /**
          * Undo a suppression (BL-05)
-         * @description Requires permission `rule:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `rule:write` at the target scope.
          */
         delete: operations["revoke_suppression"];
         options?: never;
@@ -4850,7 +4862,7 @@ export interface paths {
         };
         /**
          * Overnight synopsis reels built from armed-hours escrow (BL-14)
-         * @description Requires permission `clip:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `clip:read` at the target scope.
          */
         get: operations["list_synopsis_reels"];
         put?: never;
@@ -5086,7 +5098,7 @@ export interface paths {
         };
         /**
          * Gate photo set of a vehicle visit (best frames from every gate camera, seal OCR vs ERP) (BL-23)
-         * @description Requires permission `vehicle:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `vehicle:read` at the target scope.
          */
         get: operations["vehicle_photo_set"];
         put?: never;
@@ -5106,13 +5118,13 @@ export interface paths {
         };
         /**
          * Opt-in face watch-list entries (off by default; DPIA required) (BL-38)
-         * @description Requires permission `incident:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `incident:read` at the target scope.
          */
         get: operations["list_watchlist"];
         put?: never;
         /**
          * Add a watch-list entry linked to an incident (409 unless enabled for the tenant) (BL-38)
-         * @description Requires permission `incident:write` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `incident:write` at the target scope.
          */
         post: operations["create_watchlist_entry"];
         delete?: never;
@@ -5130,7 +5142,7 @@ export interface paths {
         };
         /**
          * Watch-list matches awaiting human review (BL-38)
-         * @description Requires permission `incident:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `incident:read` at the target scope.
          */
         get: operations["list_watchlist_matches"];
         put?: never;
@@ -5150,7 +5162,7 @@ export interface paths {
         };
         /**
          * Weighbridge tickets reconciled against plate reads (BL-31)
-         * @description Requires permission `vehicle:read` at the target scope. Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
+         * @description Requires permission `vehicle:read` at the target scope.
          */
         get: operations["list_weighbridge_tickets"];
         put?: never;
@@ -5264,6 +5276,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/internal/v1/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Control action from ai-brain / notifier (Bearer WM_INTERNAL_API_TOKEN; X-WM-Tenant-Id = tenant_id; Idempotency-Key = action_id). The actor is re-authorised for the kind's permission at the site; exactly-once per action_id (contracts/schemas/gateway.action.request.json) */
+        post: operations["internal_action"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/v1/stream-state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Arm overrides and bandwidth budgets of every site, as stream-gateway PUT bodies; pulled by each shard on start (Bearer WM_INTERNAL_API_TOKEN) */
+        get: operations["internal_stream_state"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/v1/whatsapp/media/{media_id}": {
         parameters: {
             query?: never;
@@ -5307,10 +5353,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Open a time-boxed live share link (no download; viewer IP logged) (BL-35)
-         * @description Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
-         */
+        /** Open a time-boxed live share link (no download; viewer IP logged) (BL-35) */
         post: operations["public_live_share_session"];
         delete?: never;
         options?: never;
@@ -5327,10 +5370,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Privacy request intake from the CCTV signage QR code (rate limited; creates a data request with SLA) (BL-09)
-         * @description Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
-         */
+        /** Privacy request intake from the CCTV signage QR code (rate limited; creates a data request with SLA) (BL-09) */
         post: operations["public_privacy_request"];
         delete?: never;
         options?: never;
@@ -5345,10 +5385,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Client view of a shipment's load/unload proof (expiring link; opens logged) (BL-24)
-         * @description Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
-         */
+        /** Client view of a shipment's load/unload proof (expiring link; opens logged) (BL-24) */
         get: operations["public_shipment_proof"];
         put?: never;
         post?: never;
@@ -5365,10 +5402,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Public evidence verification: is this SHA-256 (computed in the browser) a sealed WatchMAN evidence file or certificate? (BL-08)
-         * @description Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).
-         */
+        /** Public evidence verification: is this SHA-256 (computed in the browser) a sealed WatchMAN evidence file or certificate? (BL-08) */
         get: operations["public_verify_hash"];
         put?: never;
         post?: never;
@@ -5603,6 +5637,8 @@ export interface components {
             suppressed_reason?: string | null;
             /** Format: uuid */
             tenant_id?: string | null;
+            /** Format: uuid */
+            thread_id?: string | null;
             /** @description JSON value */
             title?: Record<string, never> | unknown[] | string | number | boolean | null;
             unverified?: boolean | null;
@@ -5744,10 +5780,16 @@ export interface components {
             created_at?: string | null;
             /** Format: date-time */
             credentials_updated_at?: string | null;
+            day_night?: string | null;
             /** Format: date-time */
             deleted_at?: string | null;
+            detector?: string | null;
+            /** @description JSON value */
+            escrow?: Record<string, never> | unknown[] | string | number | boolean | null;
             /** @description Credentials are write-only; only their presence is exposed. */
             has_credentials?: boolean;
+            /** @description JSON value */
+            heatmap?: Record<string, never> | unknown[] | string | number | boolean | null;
             /** Format: uuid */
             id?: string | null;
             kind?: string | null;
@@ -5755,12 +5797,14 @@ export interface components {
             last_frame_at?: string | null;
             name?: string | null;
             onvif_profile?: string | null;
+            priority?: number | null;
             /** @description JSON value */
             profiles?: Record<string, never> | unknown[] | string | number | boolean | null;
             /** Format: uuid */
             recorder_id?: string | null;
             reference_snapshot_key?: string | null;
             resolution?: string | null;
+            role?: string | null;
             rtsp_url_main?: string | null;
             rtsp_url_sub?: string | null;
             /** Format: uuid */
@@ -5916,6 +5960,7 @@ export interface components {
             salesperson_ref?: string | null;
             /** Format: date-time */
             scheduled_at?: string | null;
+            seal_number?: string | null;
             /** Format: uuid */
             site_id?: string | null;
             /** Format: uuid */
@@ -6583,6 +6628,8 @@ export interface components {
         RuleDefinitions: {
             /** Format: date-time */
             created_at?: string | null;
+            /** Format: uuid */
+            custom_tenant_id?: string | null;
             default_cooldown_s?: number | null;
             default_schedule_kind?: string | null;
             default_severity?: string | null;
@@ -6682,6 +6729,16 @@ export interface components {
         Sites: {
             /** @description JSON value */
             address?: Record<string, never> | unknown[] | string | number | boolean | null;
+            armed?: boolean | null;
+            /** Format: date-time */
+            armed_at?: string | null;
+            /** Format: uuid */
+            armed_by?: string | null;
+            armed_mode?: string | null;
+            armed_reason?: string | null;
+            armed_source?: string | null;
+            /** Format: date-time */
+            armed_until?: string | null;
             /** @description JSON value */
             business_hours?: Record<string, never> | unknown[] | string | number | boolean | null;
             code?: string | null;
@@ -6962,6 +7019,7 @@ export interface components {
         VehiclesSeen: {
             /** Format: date-time */
             created_at?: string | null;
+            damage_notes?: string | null;
             dwell_seconds?: number | null;
             /** Format: date-time */
             entry_at?: string | null;
@@ -6982,8 +7040,12 @@ export interface components {
             expected?: boolean | null;
             /** Format: uuid */
             id?: string | null;
+            /** @description JSON value */
+            photo_frames?: Record<string, never> | unknown[] | string | number | boolean | null;
             plate?: string | null;
             plate_confidence?: number | null;
+            seal_erp?: string | null;
+            seal_ocr?: string | null;
             /** Format: uuid */
             site_id?: string | null;
             status?: string | null;
@@ -7015,8 +7077,10 @@ export interface components {
             deleted_at?: string | null;
             direction?: string | null;
             enabled?: boolean | null;
+            group_key?: string | null;
             /** Format: uuid */
             id?: string | null;
+            in_direction?: number | null;
             kind?: string | null;
             name?: string | null;
             /** @description JSON value */
@@ -7167,15 +7231,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7447,15 +7502,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -7609,15 +7655,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -7741,15 +7778,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8425,15 +8453,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -8581,15 +8600,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -8725,15 +8735,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8893,15 +8894,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9196,15 +9188,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9596,15 +9579,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11037,15 +11011,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -11174,15 +11139,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11327,15 +11283,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -12432,15 +12379,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -12592,15 +12530,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -12728,15 +12657,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -12883,15 +12803,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -13021,15 +12932,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -13182,15 +13084,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -13336,15 +13229,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -13480,15 +13364,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -13649,15 +13524,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -13784,15 +13650,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -15666,15 +15523,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -15805,15 +15653,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -15974,15 +15813,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -16118,15 +15948,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -16295,15 +16116,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -17315,15 +17127,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -17431,15 +17234,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -17601,15 +17395,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -17723,15 +17508,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -17870,15 +17646,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -18158,15 +17925,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -18423,15 +18181,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -18582,15 +18331,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -18727,15 +18467,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -19686,15 +19417,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -19834,15 +19556,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -22591,15 +22304,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -22723,15 +22427,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -22880,15 +22575,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -23011,15 +22697,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -23672,15 +23349,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -23841,15 +23509,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -23975,15 +23634,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -24129,15 +23779,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -25117,15 +24758,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -25268,15 +24900,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -26001,15 +25624,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -28787,15 +28401,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -29174,15 +28779,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -30169,15 +29765,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -31122,15 +30709,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -31276,15 +30854,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -31391,15 +30960,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -31923,8 +31483,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        active_emergencies?: {
+                            action: string;
+                            /** Format: uuid */
+                            camera_id?: string | null;
+                            /** Format: date-time */
+                            expires_at?: string | null;
+                            /** Format: uuid */
+                            id: string;
+                            is_drill: boolean;
+                            scope: string;
+                            /** Format: uuid */
+                            site_id?: string | null;
+                            /** Format: date-time */
+                            started_at: string;
+                            /** Format: uuid */
+                            tenant_id: string;
+                        }[];
+                        active_maintenance?: {
+                            /** Format: uuid */
+                            camera_id?: string | null;
+                            /** Format: date-time */
+                            ends_at: string;
+                            /** Format: uuid */
+                            id: string;
+                            reason?: string;
+                            scope: string;
+                            /** Format: uuid */
+                            site_id?: string | null;
+                            /** Format: date-time */
+                            starts_at: string;
+                            /** Format: uuid */
+                            tenant_id: string;
+                        }[];
                         api_key_id?: string;
                         auth_method: string;
+                        /** @enum {string} */
+                        billing_state?: "active" | "grace" | "read_only" | "paused";
                         /** Format: uuid */
                         default_tenant_id?: string | null;
                         display_name: string;
@@ -31968,10 +31563,18 @@ export interface operations {
                         /** Format: uuid */
                         tenant_id?: string | null;
                         tenants: {
+                            /** @enum {string} */
+                            billing_state?: "active" | "grace" | "read_only" | "paused";
+                            /** Format: date-time */
+                            grace_until?: string | null;
                             /** Format: uuid */
                             id: string;
                             name: string;
+                            /** Format: date-time */
+                            paused_since?: string | null;
                             permissions: string[];
+                            /** Format: date-time */
+                            read_only_since?: string | null;
                             roles: string[];
                             slug?: string | null;
                             status?: string;
@@ -32098,8 +31701,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        active_emergencies?: {
+                            action: string;
+                            /** Format: uuid */
+                            camera_id?: string | null;
+                            /** Format: date-time */
+                            expires_at?: string | null;
+                            /** Format: uuid */
+                            id: string;
+                            is_drill: boolean;
+                            scope: string;
+                            /** Format: uuid */
+                            site_id?: string | null;
+                            /** Format: date-time */
+                            started_at: string;
+                            /** Format: uuid */
+                            tenant_id: string;
+                        }[];
+                        active_maintenance?: {
+                            /** Format: uuid */
+                            camera_id?: string | null;
+                            /** Format: date-time */
+                            ends_at: string;
+                            /** Format: uuid */
+                            id: string;
+                            reason?: string;
+                            scope: string;
+                            /** Format: uuid */
+                            site_id?: string | null;
+                            /** Format: date-time */
+                            starts_at: string;
+                            /** Format: uuid */
+                            tenant_id: string;
+                        }[];
                         api_key_id?: string;
                         auth_method: string;
+                        /** @enum {string} */
+                        billing_state?: "active" | "grace" | "read_only" | "paused";
                         /** Format: uuid */
                         default_tenant_id?: string | null;
                         display_name: string;
@@ -32143,10 +31781,18 @@ export interface operations {
                         /** Format: uuid */
                         tenant_id?: string | null;
                         tenants: {
+                            /** @enum {string} */
+                            billing_state?: "active" | "grace" | "read_only" | "paused";
+                            /** Format: date-time */
+                            grace_until?: string | null;
                             /** Format: uuid */
                             id: string;
                             name: string;
+                            /** Format: date-time */
+                            paused_since?: string | null;
                             permissions: string[];
+                            /** Format: date-time */
+                            read_only_since?: string | null;
                             roles: string[];
                             slug?: string | null;
                             status?: string;
@@ -32242,15 +31888,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -32739,15 +32376,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -32854,15 +32482,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -34461,15 +34080,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -34586,15 +34196,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -34745,15 +34346,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -34890,15 +34482,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -35373,15 +34956,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -36020,15 +35594,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -36161,15 +35726,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -37209,15 +36765,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -40793,15 +40340,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -40936,15 +40474,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -41111,15 +40640,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -41910,15 +41430,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -42077,15 +41588,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -42232,15 +41734,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -42269,10 +41762,14 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @enum {string} */
+                    channel?: "link" | "whatsapp";
                     contact_name: string;
                     /** Format: email */
                     email?: string;
                     expires_hours?: number;
+                    /** @enum {string} */
+                    locale?: "en" | "ta";
                     phone?: string;
                 };
             };
@@ -42294,6 +41791,12 @@ export interface operations {
                         /** Format: uuid */
                         shipment_id: string;
                         url: string;
+                        whatsapp: null | {
+                            error: string | null;
+                            message_id: string | null;
+                            /** @enum {string} */
+                            status: "sent" | "failed" | "unavailable";
+                        };
                     };
                 };
             };
@@ -42371,15 +41874,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -44127,6 +43621,279 @@ export interface operations {
             };
         };
     };
+    get_site_arm_state: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422. */
+                "X-WM-Tenant-Id"?: string;
+                /** @description Support view-as token from POST /admin/impersonations (read-only; staff with platform:impersonate). */
+                "X-WM-View-As"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        armed: boolean | null;
+                        /** Format: date-time */
+                        armed_at?: string | null;
+                        /** Format: uuid */
+                        armed_by?: string | null;
+                        /** Format: date-time */
+                        armed_until: string | null;
+                        mode?: string | null;
+                        reason: string | null;
+                        /** Format: uuid */
+                        site_id: string;
+                        source: string;
+                        /** @enum {string} */
+                        state: "armed" | "disarmed" | "schedule";
+                        /** Format: uuid */
+                        tenant_id: string;
+                        version: number;
+                    };
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (also returned for other tenants' resources) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited / locked out */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_site_arm_state: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422. */
+                "X-WM-Tenant-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    action: "arm" | "disarm" | "extend" | "schedule";
+                    /** @enum {string} */
+                    mode?: "away" | "night" | "perimeter" | "manual";
+                    reason?: string;
+                    /** @enum {string} */
+                    source?: "web" | "mobile";
+                    /** Format: date-time */
+                    until?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        armed: boolean | null;
+                        /** Format: date-time */
+                        armed_at?: string | null;
+                        /** Format: uuid */
+                        armed_by?: string | null;
+                        /** Format: date-time */
+                        armed_until: string | null;
+                        mode?: string | null;
+                        reason: string | null;
+                        /** Format: uuid */
+                        site_id: string;
+                        source: string;
+                        /** @enum {string} */
+                        state: "armed" | "disarmed" | "schedule";
+                        /** Format: uuid */
+                        tenant_id: string;
+                        version: number;
+                    };
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Tenant is read-only/paused for non-payment (P11) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (also returned for other tenants' resources) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited / locked out */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     site_bandwidth: {
         parameters: {
             query?: never;
@@ -44242,15 +44009,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -44408,15 +44166,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -44538,15 +44287,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -44709,15 +44449,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -44832,15 +44563,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -44978,15 +44700,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -45250,15 +44963,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -45406,15 +45110,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -45536,15 +45231,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -45683,15 +45369,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -45798,15 +45475,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -45929,15 +45597,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -46080,15 +45739,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -47319,15 +46969,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -47593,15 +47234,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -48358,15 +47990,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -49348,15 +48971,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -49510,15 +49124,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -49625,15 +49230,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -49779,15 +49375,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -51692,15 +51279,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -51824,15 +51402,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -51984,15 +51553,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -52117,15 +51677,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -52266,15 +51817,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -53169,6 +52711,300 @@ export interface operations {
             };
         };
     };
+    internal_action: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-WM-Tenant-Id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    action_id: string;
+                    actor_user_id: string;
+                    /** Format: uuid */
+                    alert_id?: string | null;
+                    /** Format: uuid */
+                    camera_id?: string | null;
+                    confirmed: boolean;
+                    conversation_id?: string | null;
+                    emergency?: Record<string, never> | null;
+                    /** @enum {string} */
+                    kind: "site.arm" | "site.disarm" | "site.status" | "schedule.extend_hours" | "schedule.holiday" | "snooze.create" | "emergency" | "deterrence.trigger" | "contacts.list" | "alert.raise_platform";
+                    params: Record<string, never>;
+                    reason: string;
+                    /** Format: date-time */
+                    requested_at: string;
+                    rule_id?: string | null;
+                    schema_version: string;
+                    /** Format: uuid */
+                    site_id?: string | null;
+                    source: string;
+                    /** Format: uuid */
+                    tenant_id: string;
+                } & {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        action_id: string;
+                        audit_id?: string;
+                        error?: {
+                            code?: string;
+                            message?: string;
+                        } | null;
+                        /** @description Kind-specific result (see the contract) */
+                        result?: {
+                            armed?: boolean;
+                            armed_mode?: string | null;
+                            contacts?: (Record<string, never> | unknown[] | string | number | boolean | null)[];
+                            cooldown_until_local?: string;
+                            /** Format: date-time */
+                            muted_until?: string | null;
+                            outputs_triggered?: number;
+                            snooze_id?: string;
+                            snoozes?: (Record<string, never> | unknown[] | string | number | boolean | null)[];
+                            until?: string | null;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        /** @enum {string} */
+                        status: "applied" | "noop" | "rejected";
+                    };
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Tenant is read-only/paused for non-payment (P11) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (also returned for other tenants' resources) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited / locked out */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    internal_stream_state: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-WM-Tenant-Id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        arm_states: {
+                            actor: string;
+                            armed: boolean | null;
+                            reason: string;
+                            /** Format: uuid */
+                            site_id: string;
+                            /** Format: uuid */
+                            tenant_id: string;
+                            /** Format: date-time */
+                            until: string | null;
+                        }[];
+                        bandwidth_budgets: {
+                            /** @enum {string} */
+                            mode: "auto" | "normal" | "saver" | "event_only";
+                            monthly_mb?: number;
+                            /** Format: uuid */
+                            site_id: string;
+                            /** Format: uuid */
+                            tenant_id: string;
+                            total_cameras: number;
+                        }[];
+                        /** Format: date-time */
+                        generated_at: string;
+                    };
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (also returned for other tenants' resources) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited / locked out */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     internal_whatsapp_media: {
         parameters: {
             query?: never;
@@ -53413,15 +53249,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -53555,15 +53382,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -53682,15 +53500,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Dependency unavailable */
             503: {
                 headers: {
@@ -53797,15 +53606,6 @@ export interface operations {
             };
             /** @description Internal error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501) */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };

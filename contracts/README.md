@@ -1,12 +1,29 @@
-# WatchMAN Service Contracts (source of truth, v1.2)
+# WatchMAN Service Contracts (source of truth, v1.2.1)
 
-_Last consolidated 2026-12-03: v1.2 folds in `contracts/additions/*.md` (ai-brain, notifier, stream-gateway, vision-worker) and implements every UI v2 / competitor-backlog operation (§4.6). v1.1 items from `docs/enterprise/PENDING_CONTRACT_CHANGES.md` remain folded in._
+_Last consolidated 2026-12-04 (v1.2.1 gap closing, see changelog). v1.2 (2026-12-03): v1.2 folds in `contracts/additions/*.md` (ai-brain, notifier, stream-gateway, vision-worker) and implements every UI v2 / competitor-backlog operation (§4.6). v1.1 items from `docs/enterprise/PENDING_CONTRACT_CHANGES.md` remain folded in._
 
 Every service MUST conform to these. Change requires updating this file + `contracts/schemas/*.json` + tests in all affected services.
 This file is the single source; `RESOLUTIONS-v1.1.md` is kept as the changelog of the v1.1 decisions (R1–R9) that are folded in below.
 Payload `schema_version` stays `1`: v1.1 and v1.2 only add subjects, optional fields and enum values (consumers MUST ignore unknown fields).
 
 ### Changelog
+- **v1.2.1 (2026-12-04): gap closing.** Every open item of the v1.2 §6 list is resolved. Migration `20261205000100_gap_closing.sql`, pgTAP `17_gap_closing.test.sql`.
+  - **New consumers:**
+    - stream-gateway consumes `wm.cmd.deterrence` (durable `stream-gateway-deterrence`): DVR alarm outputs (Hikvision ISAPI, Dahua CGI, ONVIF relay) and talk-down audio (Hikvision TwoWayAudio, Dahua `audio.cgi`). It publishes the result on the new subject `wm.event.deterrence.<t>` (`event.deterrence.result.json`). The gateway consumes that with durable `gateway-deterrence-result` and stores `deterrence_triggers.exec_status|exec_result|exec_error`.
+    - vision-worker consumes `wm.cmd.face.enrol` (durable `vision-worker-face-enrol`): YuNet + SFace, consent re-checked by RPC, AES-256-GCM templates, photos deleted after processing.
+  - **Alerts:** recorder health (`platform.health.hdd_error|recording_stopped|recording_gap|clock_drift|recorder_unreachable|recorder_auth_failed`) and persistent poor image quality (`platform.health.image_quality`: 2 poor camera-hours in 3 h) raise alerts through the normal policy. They have per-rule cooldown, one open alert per (site, camera or site-wide, rule), and auto-resolve when the condition clears. The `rule_definitions` rows are seeded.
+  - **Custom rules:** `custom.<family>.<key>` configs get a tenant-owned `rule_definitions` row from a trigger (`wm.ensure_custom_rule_definition`), and the gateway accepts the family on the event path, so these events are no longer DLQ'd.
+  - **Drills:** `platform.emergency.drill` goes through the notifier with `flags.drill`. Titles are prefixed `DRILL:` / `பயிற்சி:`, there are no voice calls and no incident grouping, and support is never paged unless `WM_DRILL_PAGE_SUPPORT=true`. The drill passes on an ack within `WM_DRILL_ACK_WINDOW` (15 min) and fails otherwise.
+  - **Shipment proof:** `POST /shipments/{id}/share` takes `channel: link|whatsapp` and `locale`. WhatsApp goes through the notifier `POST /internal/v1/shares/whatsapp` using template `shipment_proof` (`wm_shipment_proof_v1`).
+  - **Payment links:** Razorpay adapter for `POST /invoices/{id}/payment-link`. It answers 503 only while `WM_RAZORPAY_KEY_ID/_KEY_SECRET` are unset. The `payment_link.paid|expired|cancelled` webhooks update the link and the invoice.
+  - **Tamil PDFs:** generated PDFs (invoices, evidence packs, DPDP certificates) shape Tamil with HarfBuzz (go-text/typesetting) and embed Noto Sans Tamil (OFL) as a CID font with ToUnicode and ActualText, so text extraction works.
+  - **Arm state:**
+    - New public `GET|PUT /sites/{id}/arm-state`: typed, ETag/412, audited, pushed to stream-gateway.
+    - `sites.armed` is nullable (null = follow schedule) and new `sites.armed_source` records where the state came from.
+    - stream-gateway pulls `GET /internal/v1/stream-state` on start.
+    - The gateway's session-touch cache is a bounded LRU.
+  - **Platform config:** `wm.cmd.config.changed.global` with the nil tenant and `scope: platform` is handled by every consumer as "all tenants".
+  - **Schemas:** notifier and gateway embedded schemas re-synced (`make sync-contracts`); golangci-lint clean in gateway and notifier.
 - **v1.2 (2026-12-03)**
   - All 25 UI v2 operations, 74 authenticated backlog operations and 4 public links are implemented; no route answers 501 (§4.6).
   - New internal control endpoint `POST /internal/v1/actions` for ai-brain and the notifier (§4.2).
@@ -77,15 +94,17 @@ Streams (defined only in `infra/nats/streams/*.json`, created by the bootstrap j
 | `wm.health.recorder.<t>` / `wm.health.bandwidth.<t>` | stream-gateway | gateway (`gateway-health-recorder` / `gateway-health-bandwidth`) | `health.recorder.json` / `health.bandwidth.json` | Writes recorder health, and `bandwidth_usage` per (site, day, shard). |
 | `wm.health.quality.<t>` | vision-worker | gateway (`gateway-health-quality`) | `health.quality.json` | Writes `camera_quality`, one row per camera-hour: good/fair/poor, score = overall × 100. |
 | `wm.event.detected.<t>` with `rule_id = recorder_offline_armed` | stream-gateway | gateway (`gateway-events`) | `event.detected.recorder_offline_armed.json` | Normal event path. |
-| `wm.cmd.deterrence.<t>` | gateway | stream-gateway / edge (no consumer yet) | `cmd.deterrence.json` | Output triggers. Rows are recorded in `deterrence_triggers` with a cooldown. |
-| `wm.cmd.face.enrol.<t>` | gateway | vision-worker (no consumer yet) | `cmd.face.enrol.json` | Face enrolment jobs (BL staff face templates). |
+| `wm.cmd.deterrence.<t>` | gateway | stream-gateway (`stream-gateway-deterrence`, WM_CMD; v1.2.1) | `cmd.deterrence.json` | Output triggers. Rows are recorded in `deterrence_triggers` with a cooldown; the shard owning the recorder drives the outputs. |
+| `wm.event.deterrence.<t>` (v1.2.1) | stream-gateway | gateway (`gateway-deterrence-result`) | `event.deterrence.result.json` | Stores the output result in `deterrence_triggers.exec_status` / `exec_result` / `exec_error`. |
+| `wm.cmd.face.enrol.<t>` | gateway | vision-worker (`vision-worker-face-enrol`, WM_CMD; v1.2.1) | `cmd.face.enrol.json` | Face enrolment jobs. Results are written by RPC to `face_enrolment_jobs` and `staff_face_templates`; nothing biometric is published. |
 
 Events carrying `attributes.shadow_mode=true` are stored with decision reason `shadow_mode` and never raise an alert. An event with rule `logistics.gate.shutter_state` and `attributes.state=closed` + `auto_arm=true` arms the site, unless the site's checklist config sets `auto_arm:false`.
 
 Consumers:
 - Durable consumers (bootstrap-defined in `infra/nats/consumers/`, services bind by name) exist only where one logical consumer must process each message once: `gateway-events`, `gateway-health-camera`, `gateway-health-service`, `gateway-alert-delivery`, `gateway-clip-ready` (on `WM_CTRL`), `notifier-alert-raise`, `notifier-alert-ack`, `notifier-chat-outbound`, `ai-brain-events`, `ai-brain-chat-inbound`, `ai-brain-clip-ready`, `stream-gateway-clip-request` (per partition), `ops-dlq`.
   - v1.2 adds `gateway-alert-incident`, `gateway-escrow`, `gateway-escrow-keyframe` (WM_CMD), `gateway-heatmap`, `gateway-appearance`, `gateway-suppression-proposed`, `gateway-suppression-hits`, `gateway-rule-test`, `gateway-health-recorder`, `gateway-health-bandwidth`, `gateway-health-quality` and `vision-worker-feedback`.
-  - Bootstrap creates 23 static durables plus the per-partition clip-request durables.
+  - v1.2.1 adds `stream-gateway-deterrence` (WM_CMD), `vision-worker-face-enrol` (WM_CMD) and `gateway-deterrence-result`.
+  - Bootstrap creates 26 static durables plus the per-partition clip-request durables.
 - Settings: explicit ack, `ack_wait` 30 s, `max_deliver` 8, backoff `5s,15s,30s,60s,120s,300s,600s`, then DLQ (`wm.dlq.<origin_subject>`). NATS applies the first backoff step (5 s) as the effective ack deadline, so handlers send in-progress acks (gateway/notifier every 2 s) while working.
 - Per-replica fan-out (config.changed, emergency, chat.inbound session tracking in notifier) uses **ephemeral ordered consumers** with DeliverNew.
 - Idempotent on message id (`Nats-Msg-Id` = `event_id`/`alert_id`; duplicate window 2 min).
@@ -147,7 +166,7 @@ StatefulSet; camera ownership = `fnv1a32(lower(camera_id)) % N`; replica `n` is 
 - `GET /v1/cameras` status list; `POST /v1/cameras/{id}/reconnect`
 - v1.2 (`contracts/additions/stream-gateway.md`; bodies in `http.stream-gateway.*.json`):
   - `POST|DELETE /v1/cameras/{id}/live-sessions[/{sid}]`, `GET /v1/cameras/{id}/recordings`, `POST /v1/cameras/{id}/playback`, `GET /v1/recorders/{id}/health`
-  - `PUT /v1/sites/{id}/arm-state` and `PUT /v1/sites/{id}/bandwidth-budget`, sent to every shard. The gateway re-sends both every 5 min (`stream_state_resync`).
+  - `PUT /v1/sites/{id}/arm-state` and `PUT /v1/sites/{id}/bandwidth-budget`, sent to every shard. The gateway re-sends both every 5 min (`stream_state_resync`). v1.2.1: on start each shard also pulls `GET {WM_GATEWAY_INTERNAL_URL}/internal/v1/stream-state` (backoff 2 s to 60 s), so a restarted shard does not wait for the next resync.
   - `POST /v1/cameras/{id}/escrow/hints`
 - Media: the gateway's public `GET /media/{camera_id}/{token}/*` proxies to the owning shard's `/v1/media/...`.
   - The upstream comes from configuration only.
@@ -181,6 +200,8 @@ Mobile: `GET /cameras/{id}/snapshot` (live frame from the owning stream-gateway 
 ### 4.2 Gateway internal API (`/internal/*`, Bearer `WM_INTERNAL_API_TOKEN`)
 `GET /internal/v1/whatsapp/media/{media_id}` — header `X-WM-Tenant-Id` required; also accepts Bearer `WM_MEDIA_FETCH_TOKEN`. Streams the inbound WhatsApp media (Graph API, SSRF-guarded, size-capped) only if that media id arrived for that tenant (7-day binding); otherwise 404.
 
+`GET /internal/v1/stream-state` (v1.2.1): `{arm_states[{site_id, tenant_id, armed, until, reason, actor}], bandwidth_budgets[{site_id, tenant_id, mode, monthly_mb, total_cameras}]}` for stream-gateway start-up (sites whose arm state is an explicit override, and every bandwidth budget).
+
 `POST /internal/v1/actions` (v1.2): control actions from ai-brain and the notifier. Body and response are `gateway.action.request.json` / `gateway.action.response.json`.
 - **Auth:** the full `WM_INTERNAL_API_TOKEN` only; the media-fetch token is refused with 403.
 - **Headers:** `X-WM-Tenant-Id` must equal the body `tenant_id` (403 otherwise). `Idempotency-Key` must equal `action_id`.
@@ -201,6 +222,8 @@ Mobile: `GET /cameras/{id}/snapshot` (live frame from the owning stream-gateway 
 - **Audit:** every action is audited as `action.<kind>` with redacted params, and `audit_id = action_id`.
 
 ### 4.3 Notifier internal API
+`POST /internal/v1/shares/whatsapp` (v1.2.1): `{share_id, tenant_id, phone (E.164), contact, reference, site, link (https), expires_at, locale}`, with header `Idempotency-Key: share:<share_id>`. It sends WhatsApp template `shipment_proof` and returns `{status: sent|duplicate, message_id}`. Errors: 400 invalid, 502 provider error, 503 WhatsApp not configured. Called by the gateway for `POST /shipments/{id}/share` with `channel: whatsapp`.
+
 `POST /internal/v1/ops-alerts` — Alertmanager webhook (v4) → WhatsApp template (`WM_OPS_ALERT_TEMPLATE`) to every `WM_OPS_ONCALL_PHONES` number, SMS fallback, de-duplicated per (fingerprint, status, startsAt) for 24 h; 503 when no on-call could be reached (Alertmanager retries).
 
 ### 4.5 v1.2 panel completion (gateway; all typed in `openapi.yaml`, RBAC + tenant scope + audit)
@@ -254,28 +277,33 @@ Gateway: `wm_alert_delivery_latency_seconds{severity,channel}` (alert created �
 Storage buckets (all private; every object key starts with `<tenant_id>/`, enforced by storage RLS and by the services): `clips`, `snapshots` (`<tenant>/<site>/<camera>/<yyyy>/<mm>/<dd>/<event_id>.jpg`; live snapshots `.../live-<ms>.jpg`), `surveys` (`<tenant>/<site>/<survey_id>/<uuid>.<jpg|png|webp>`), `evidence`, `exports`, `imports`, `avatars`, `assistant` (`<tenant>/assistant/<conversation_id|uploads>/<id>.<ext>`). This is the complete list (`supabase/migrations`).
 Enums (v1.1): `delivery_status` + `suppressed`, `opted_out`; `ack_action` + `resolve`; `ack_via` + `system`; `verification_status` includes `unverified`. Rule ids added: `platform.health.site_back_online`, `platform.emergency.lockdown`, `platform.emergency.panic`, `platform.notify.digest`. Evidence pack signature = `hmac-sha256:<hex>` (Ed25519 roadmap).
 
-## 6. v1.2 decisions and open mismatches
+## 6. Decisions and mismatches (v1.2, resolved in v1.2.1)
 Decisions:
 - **Incident threads:** notifier incidents are stored in `alert_threads`, with id = incident_id.
-- **Arm state:** stored in `sites.armed*`. Bandwidth budgets are `site_configs` kind `bandwidth`, and usage is stored per shard. Both are pushed to stream-gateway every 5 min instead of separate `site_arm_state` / `site_bandwidth_budgets` tables.
+- **Arm state:**
+  - Stored in `sites.armed`, `armed_until`, `armed_reason`, `armed_by` and `armed_source` (v1.2.1). `armed = null` means "follow the schedule". `armed_source` is one of `web|mobile|whatsapp|api|system|auto|assistant|schedule`.
+  - Bandwidth budgets are `site_configs` kind `bandwidth`, and usage is stored per shard.
+  - Both are pushed to stream-gateway: on every change, every 5 min, and pulled by each shard on start (`/internal/v1/stream-state`). There are no separate `site_arm_state` / `site_bandwidth_budgets` tables.
+  - Public API: `GET|PUT /sites/{id}/arm-state` `{armed: true|false|null, until?, reason?}`, ETag = arm version (the arm change time in ms, `1` if the site was never armed), `If-Match` → 412.
 - **Escrow keyframes:** the gateway bridges escrow keyframe commands to the shard.
-- **Shipment proof sharing:** link-only.
+- **Shipment proof sharing:** link by default. `channel: whatsapp` sends the link through the notifier template `shipment_proof` (v1.2.1).
 
-Open mismatches (owner in brackets):
-- **Additions vs implementation:**
-  - `heatmap_hourly` (vision-worker additions) is realised as `camera_heatmaps` [vision-worker docs].
-  - `suppression_rules` region and id types differ from the additions [vision-worker].
-  - `camera_quality` is hourly history, not latest-only [vision-worker docs].
-  - The `rule_test_jobs` status enum is `queued|running|succeeded|failed` [vision-worker].
-  - The additions use the name `erp_records` [docs].
-- **Missing consumers:** `wm.cmd.deterrence` and `wm.cmd.face.enrol` have no consumer yet [stream-gateway / edge, vision-worker]. On the work-queue stream these messages wait until max age.
-- **Not raised yet:**
-  - Emergency drills are recorded but do not exercise the notifier, because consumers ignore the drill flag [notifier].
-  - Recorder issues and poor image quality do not raise alerts yet [gateway follow-up].
-- **Custom rules:** `custom.*` rule ids need `rule_definitions` rows, otherwise their events are DLQ'd [ai-brain / gateway].
-- **Missing integrations:**
-  - The shipment share is link-only, with no WhatsApp send [notifier].
-  - There is no payment-link provider adapter, so `POST /invoices/{id}/payment-link` answers 503 [billing].
-- **Platform config:** `wm.cmd.config.changed` for platform models uses the zero tenant id [all consumers].
-- **PDFs:** Tamil text is not supported in generated PDFs [gateway].
-- **Embedded schemas:** the notifier's embedded schemas need a `make sync-contracts` [notifier].
+Resolved in v1.2.1 (formerly open):
+- **Additions vs implementation (documented as built):**
+  - `heatmap_hourly` (vision-worker additions) is realised as `camera_heatmaps`.
+  - `suppression_rules` uses uuid ids and `region` as jsonb `[x1,y1,x2,y2]`. vision-worker validates each row on its own: a bad row is skipped and logged, never the whole tenant config. Exemplars may be float arrays or `{embedding: [...]}` objects.
+  - `camera_quality` is hourly history; view `camera_quality_latest` gives the latest row per camera.
+  - The `rule_test_jobs` status enum is `queued|running|succeeded|failed`. The worker's result statuses `ok|error|rejected` map to `succeeded|failed|failed`, and the error text is stored in `rule_test_jobs.error`.
+  - ERP data lives in `erp_records(record_type, scheduled_at, occurred_at, vehicle_number, document_number, data)`. vision-worker reads `record_type in (trip, lr, dock_schedule)` scheduled or occurred in the last 24 h, with the seal number from `data.seal_number`.
+- **Consumers:** `wm.cmd.deterrence` (stream-gateway) and `wm.cmd.face.enrol` (vision-worker) are consumed (§1).
+- **Alerts:** drills exercise the notifier; recorder issues and persistent poor quality raise alerts (changelog).
+- **Custom rules:** `custom.*` events are accepted (changelog).
+- **Integrations:** the shipment share can go by WhatsApp, and there is a Razorpay payment-link adapter (503 only when unconfigured).
+- **Platform config:** `wm.cmd.config.changed.global` carries `tenant_id = 00000000-0000-0000-0000-000000000000` and `scope: platform`. vision-worker reloads every tenant, ai-brain invalidates every tenant policy (kinds `models` / `ai_policy` / `subscription`), and no consumer treats the nil UUID as a tenant.
+- **PDFs:** Tamil is supported (changelog).
+- **Embedded schemas:** synced.
+
+Known limitations (v1.2.1):
+- Deterrence: a target camera that is not mapped to a recorder channel or relay output is reported `unsupported`. ONVIF talk-down audio is not implemented (alarm relays only).
+- Face enrolment needs Supabase storage plus the YuNet/SFace weights. Without the weights a job is retried, and after `WM_FACE_ENROL_MAX_ATTEMPTS` it fails with `face_models_unavailable`.
+- The notifier marks a shipment share as seen before the provider call, so a provider failure is reported to the gateway (`whatsapp.status = failed`) but is not retried automatically.
