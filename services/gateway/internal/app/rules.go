@@ -59,6 +59,9 @@ func validateRuleConfig(ctx context.Context, a *App, op Op, tenantID string, bod
 	if existing != nil {
 		ruleID = existing.Str("rule_id")
 	}
+	if IsCustomRule(ruleID) {
+		return a.validateCustomRuleConfig(ctx, tenantID, ruleID, body, existing)
+	}
 	def, err := a.ruleDefinition(ctx, ruleID)
 	if err != nil {
 		return err

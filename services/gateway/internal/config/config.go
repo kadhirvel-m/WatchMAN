@@ -90,7 +90,20 @@ type Config struct {
 	OTLPEndpoint string
 	TraceSample  float64
 
-	SupportUserIDs    []string
+	SupportUserIDs []string
+	// DrillPageSupport lets emergency drills page the WatchMAN support desk
+	// (WM_DRILL_PAGE_SUPPORT, default false: drills never page support).
+	DrillPageSupport bool
+	// DrillAckWindow is how long a drill waits for an acknowledgement before it fails.
+	DrillAckWindow time.Duration
+	// NotifierURL is the notifier internal API (WM_NOTIFIER_URL) used for
+	// WhatsApp template sends (shipment proof). Empty = WhatsApp share unavailable.
+	NotifierURL string
+	// Razorpay payment-link credentials (WM_RAZORPAY_KEY_ID / _KEY_SECRET);
+	// unset = POST /invoices/{id}/payment-link answers 503.
+	RazorpayKeyID     string
+	RazorpayKeySecret string
+	RazorpayAPIBase   string
 	SupplierStateCode string
 	SupplierGSTIN     string
 	StormThreshold    int
@@ -198,6 +211,12 @@ func Load(r *envcfg.Reader) (Config, error) {
 		OTLPEndpoint:           r.String("WM_OTEL_EXPORTER_OTLP_ENDPOINT", ""),
 		TraceSample:            r.Float("WM_TRACE_SAMPLE_RATIO", 0.1),
 		SupportUserIDs:         r.List("WM_SUPPORT_USER_IDS", nil),
+		DrillPageSupport:       r.Bool("WM_DRILL_PAGE_SUPPORT", false),
+		DrillAckWindow:         r.Duration("WM_DRILL_ACK_WINDOW", 15*time.Minute),
+		NotifierURL:            strings.TrimSuffix(r.String("WM_NOTIFIER_URL", ""), "/"),
+		RazorpayKeyID:          r.String("WM_RAZORPAY_KEY_ID", ""),
+		RazorpayKeySecret:      r.String("WM_RAZORPAY_KEY_SECRET", ""),
+		RazorpayAPIBase:        strings.TrimSuffix(r.String("WM_RAZORPAY_API_BASE", "https://api.razorpay.com/v1"), "/"),
 		SupplierStateCode:      r.String("WM_SUPPLIER_STATE_CODE", "33"),
 		SupplierGSTIN:          r.String("WM_SUPPLIER_GSTIN", ""),
 		StormThreshold:         r.Int("WM_STORM_THRESHOLD", 6),

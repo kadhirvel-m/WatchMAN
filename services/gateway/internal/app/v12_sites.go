@@ -706,9 +706,21 @@ func (a *App) pushBandwidthBudget(ctx context.Context, site ports.Row, cfg map[s
 	if a.Streams == nil {
 		return
 	}
+	body := a.bandwidthBody(ctx, site, cfg)
+	if body == nil {
+		return
+	}
+	if _, err := a.Streams.SetBandwidthBudget(ctx, site.Str("tenant_id"), site.Str("id"), body); err != nil {
+		a.Metrics.Upstream.WithLabelValues("bandwidth_budget", "error").Inc()
+		a.Log.Warn("bandwidth budget push failed", "site_id", site.Str("id"), "err", err)
+	}
+}
+
+// bandwidthBody is the stream-gateway PUT /v1/sites/{id}/bandwidth-budget body (nil: no cameras).
+func (a *App) bandwidthBody(ctx context.Context, site ports.Row, cfg map[string]any) map[string]any {
 	cams, err := a.siteCameras(ctx, site)
 	if err != nil || len(cams) == 0 {
-		return
+		return nil
 	}
 	body := map[string]any{"tenant_id": site.Str("tenant_id"), "mode": cfgStr(cfg, "mode", "normal"), "total_cameras": len(cams)}
 	if c := cfgNum(cfg, "month_cap_gb"); c != nil {
@@ -717,10 +729,7 @@ func (a *App) pushBandwidthBudget(ctx context.Context, site ports.Row, cfg map[s
 	if cfgBool(cfg, "auto_step_down", true) && cfgStr(cfg, "mode", "normal") == "normal" && body["monthly_mb"] != nil {
 		body["mode"] = "auto"
 	}
-	if _, err := a.Streams.SetBandwidthBudget(ctx, site.Str("tenant_id"), site.Str("id"), body); err != nil {
-		a.Metrics.Upstream.WithLabelValues("bandwidth_budget", "error").Inc()
-		a.Log.Warn("bandwidth budget push failed", "site_id", site.Str("id"), "err", err)
-	}
+	return body
 }
 
 // HandleBandwidthHealth consumes wm.health.bandwidth.<tenant> (per site and shard).
@@ -1239,7 +1248,7 @@ func drillView(d ports.Row) map[string]any {
 		}
 	}
 	return map[string]any{"id": d.Str("id"), "tenant_id": d.Str("tenant_id"), "site_id": d.Str("site_id"), "status": d.Str("status"), "scheduled_at": d["scheduled_at"],
-		"completed_at": d["completed_at"], "steps": steps, "next_due_at": d["next_due_at"]}
+		"completed_at": d["completed_at"], "steps": steps, "next_due_at": d["next_due_at"], "alert_id": nilIfEmpty(d.Str("alert_id"))}
 }
 
 // ListEmergencyDrills is GET /emergency/drills.
@@ -1286,16 +1295,9 @@ func (a *App) CreateEmergencyDrill(ctx context.Context, r Req) (map[string]any, 
 		}
 		at = t.UTC()
 	}
-	status := "scheduled"
 	startNow := at.Sub(a.Now()) <= time.Minute
-	if startNow {
-		status = "running"
-	}
-	row := ports.Row{"id": ids.NewV4(), "tenant_id": tenantID, "site_id": site.Str("id"), "status": status, "scheduled_at": at, "steps": []any{},
+	row := ports.Row{"id": ids.NewV4(), "tenant_id": tenantID, "site_id": site.Str("id"), "status": "scheduled", "scheduled_at": at, "steps": []any{},
 		"next_due_at": at.AddDate(0, 1, 0)}
-	if startNow {
-		row["started_at"] = a.Now()
-	}
 	optUser(row, "created_by", ctx)
 	var saved ports.Row
 	err = a.Store.Tx(ctx, func(ctx context.Context) error {
@@ -1309,9 +1311,15 @@ func (a *App) CreateEmergencyDrill(ctx context.Context, r Req) (map[string]any, 
 	if err != nil {
 		return nil, err
 	}
-	// A drill is never published as a real cmd.emergency panic: consumers
-	// ignore unknown properties, so a "drill" flag would alarm real contacts.
-	// The drill row is the record; the panic-chain exercise is run by the
-	// notifier once it supports drills (see contracts/README.md v1.2 gaps).
+	// A drill is never published as a real cmd.emergency panic. It exercises
+	// the notifier end to end as an alert.raise of platform.emergency.drill
+	// with flags.drill (messages marked DRILL, support desk not paged).
+	if startNow {
+		if started, err := a.startDrill(ctx, saved); err == nil {
+			saved = started
+		} else {
+			return nil, err
+		}
+	}
 	return drillView(saved), nil
 }

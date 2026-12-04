@@ -70,7 +70,7 @@
         "site_config",
         "tenant_config"
       ],
-      "description": "site/recorder edits are published as kind=camera. staff_faces/staff/consent trigger vision-worker face-template reload (P10). v1.2: suppression (suppression_rules changed; vision-worker reloads the tenant), models (platform model registry stage change, subject wm.cmd.config.changed.platform), site_config / tenant_config (a site_configs / tenant_configs document changed; config_kind names it)."
+      "description": "site/recorder edits are published as kind=camera. staff_faces/staff/consent trigger vision-worker face-template reload (P10). v1.2: suppression (suppression_rules changed; vision-worker reloads the tenant), models (platform model registry stage change, subject wm.cmd.config.changed.global, scope platform, nil tenant_id), site_config / tenant_config (a site_configs / tenant_configs document changed; config_kind names it)."
     },
     "entity_id": {
       "oneOf": [

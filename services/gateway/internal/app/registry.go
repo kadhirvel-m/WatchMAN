@@ -150,7 +150,11 @@ func NewRegistry() *Registry {
 	reg.add(&Resource{Name: "rule-definitions", Table: tables.RuleDefinitions, ReadPerm: domain.PermRulesRead, WritePerm: domain.PermRuleCatalogWrite, Global: true, PublicRead: true,
 		UpdateSchema: Partial(Obj(S{"enabled": Bool(), "default_thresholds": OpenObj(), "threshold_schema": OpenObj(), "default_cooldown_s": Int(0, 86400), "default_severity": Enum(severities...)})),
 		Filters:      map[string]FilterParam{"pack": {Col: "pack", Op: ports.OpEq}, "vertical": enumFilter("vertical", "jewellery", "logistics", "platform"), "phase": enumFilter("phase", "v1", "v1.5", "v2")},
-		OrderCol:     "id"})
+		// v1.2.1: tenant-owned custom.* prompt rules never appear in the shared catalogue.
+		Scope: func(_ context.Context, q *ports.Query) {
+			q.Filters = append(q.Filters, ports.Filter{Col: "custom_tenant_id", Op: ports.OpIsNull})
+		},
+		OrderCol: "id"})
 
 	staff := S{"tenant_id": UUID(), "site_id": Nullable(UUID()), "profile_id": Nullable(UUID()), "employee_code": Str(64), "full_name": StrMin(1, 200),
 		"phone_e164": Nullable(Phone()), "designation": Str(100), "erp_salesperson_ref": Str(100), "attendance_mode": Enum("face", "manual", "pin"),

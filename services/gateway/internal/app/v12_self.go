@@ -8,6 +8,7 @@ package app
 
 import (
 	"bytes"
+	"container/list"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -32,7 +33,87 @@ import (
 // ---------------------------------------------------------------------------
 // sessions
 
-var sessionTouch sync.Map // session id -> time.Time of the last upsert
+// sessionTouch remembers when each session was last upserted so a request
+// writes user_sessions at most every 5 minutes. It is bounded (LRU, at most
+// sessionTouchMax entries) and entries expire after sessionTouchTTL, so the
+// map cannot grow with the number of distinct sessions seen.
+var sessionTouch = newTouchCache(sessionTouchMax, sessionTouchTTL)
+
+const (
+	sessionTouchMax      = 50_000
+	sessionTouchTTL      = 10 * time.Minute
+	sessionTouchInterval = 5 * time.Minute
+)
+
+type touchEntry struct {
+	key string
+	at  time.Time
+}
+
+// touchCache is a mutex-guarded LRU with a TTL.
+type touchCache struct {
+	mu    sync.Mutex
+	max   int
+	ttl   time.Duration
+	ll    *list.List
+	items map[string]*list.Element
+}
+
+func newTouchCache(maxEntries int, ttl time.Duration) *touchCache {
+	return &touchCache{max: maxEntries, ttl: ttl, ll: list.New(), items: map[string]*list.Element{}}
+}
+
+// Load returns the last touch time when present and not expired.
+func (c *touchCache) Load(key string, now time.Time) (time.Time, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	e, ok := c.items[key]
+	if !ok {
+		return time.Time{}, false
+	}
+	t := e.Value.(*touchEntry).at
+	if now.Sub(t) > c.ttl {
+		c.ll.Remove(e)
+		delete(c.items, key)
+		return time.Time{}, false
+	}
+	c.ll.MoveToFront(e)
+	return t, true
+}
+
+// Store records a touch, evicting the least recently used entries over max.
+func (c *touchCache) Store(key string, at time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if e, ok := c.items[key]; ok {
+		e.Value.(*touchEntry).at = at
+		c.ll.MoveToFront(e)
+		return
+	}
+	c.items[key] = c.ll.PushFront(&touchEntry{key: key, at: at})
+	for c.ll.Len() > c.max {
+		last := c.ll.Back()
+		c.ll.Remove(last)
+		delete(c.items, last.Value.(*touchEntry).key)
+	}
+}
+
+// Delete forgets a key.
+func (c *touchCache) Delete(key string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if e, ok := c.items[key]; ok {
+		c.ll.Remove(e)
+		delete(c.items, key)
+	}
+}
+
+// Len is the number of entries held.
+func (c *touchCache) Len() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.ll.Len()
+}
 
 // TouchSession records the caller's session (user_sessions) at most every 5
 // minutes per session. Failures are logged, never fatal for the request.
@@ -41,7 +122,7 @@ func (a *App) TouchSession(ctx context.Context, p *domain.Principal, ua, ip stri
 		return
 	}
 	now := a.Now()
-	if last, ok := sessionTouch.Load(p.SessionID); ok && now.Sub(last.(time.Time)) < 5*time.Minute {
+	if last, ok := sessionTouch.Load(p.SessionID, now); ok && now.Sub(last) < sessionTouchInterval {
 		return
 	}
 	sessionTouch.Store(p.SessionID, now)
@@ -929,7 +1010,7 @@ func (a *App) RolloutModel(ctx context.Context, r Req) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	_ = a.Publish(ctx, "wm.cmd.config.changed.platform", "", map[string]any{"schema_version": 1, "tenant_id": "00000000-0000-0000-0000-000000000000", "kind": "models",
+	_ = a.Publish(ctx, "wm.cmd.config.changed.global", "", map[string]any{"schema_version": 1, "tenant_id": PlatformTenantID, "scope": "platform", "kind": "models",
 		"entity_id": out.Str("id"), "version": a.Now().Unix(), "op": "update", "at": a.Now().UTC()})
 	return modelView(out), nil
 }

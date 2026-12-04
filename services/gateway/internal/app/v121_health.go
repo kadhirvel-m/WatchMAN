@@ -212,7 +212,6 @@ func recorderConditions(m map[string]any) (map[condKey]condition, []condKey) {
 	return active, managed
 }
 
-
 // recorderHealthAlerts applies recorderConditions for one recorder report.
 func (a *App) recorderHealthAlerts(ctx context.Context, tenantID, siteID string, m map[string]any) ([]func(context.Context) error, error) {
 	active, managed := recorderConditions(m)

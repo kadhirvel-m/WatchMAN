@@ -33,6 +33,8 @@ type Config struct {
 	APIKeyPepper         []byte
 	APIKeyEnv            string // live | test
 	SupportUserIDs       []string
+	DrillPageSupport     bool          // v1.2.1: drills may page WatchMAN support
+	DrillAckWindow       time.Duration // v1.2.1: drill passes when acked within this window
 	SupplierStateCode    string
 	SupplierGSTIN        string
 	PublicBaseURL        string
@@ -111,6 +113,9 @@ func New(store ports.Store, secrets ports.SecretStore, pub ports.Publisher, sign
 	}
 	if cfg.EmergencyDefault <= 0 {
 		cfg.EmergencyDefault = 2 * time.Hour
+	}
+	if cfg.DrillAckWindow <= 0 {
+		cfg.DrillAckWindow = 15 * time.Minute
 	}
 	if cfg.ClipURLTTL <= 0 {
 		cfg.ClipURLTTL = 15 * time.Minute

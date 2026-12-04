@@ -106,7 +106,7 @@ func run() error {
 
 	a := app.New(store, secrets, pub, signer, clock.Real{}, log, metrics, app.Config{
 		StormThreshold: cfg.StormThreshold, StormWindow: cfg.StormWindow, EvidenceKeyID: cfg.EvidenceKeyID, EvidenceKey: cfg.EvidenceKey,
-		APIKeyPepper: cfg.APIKeyPepper, SupportUserIDs: cfg.SupportUserIDs, SupplierStateCode: cfg.SupplierStateCode, SupplierGSTIN: cfg.SupplierGSTIN,
+		APIKeyPepper: cfg.APIKeyPepper, SupportUserIDs: cfg.SupportUserIDs, DrillPageSupport: cfg.DrillPageSupport, DrillAckWindow: cfg.DrillAckWindow, SupplierStateCode: cfg.SupplierStateCode, SupplierGSTIN: cfg.SupplierGSTIN,
 		PublicBaseURL: cfg.PublicBaseURL, APIKeyEnv: map[bool]string{true: "live", false: "test"}[cfg.Env == "prod"],
 		DetentionLimit: cfg.DetentionLimit, VisitPairWindow: cfg.VisitPairWindow, MediaFetchToken: cfg.MediaFetchToken, InternalAPIToken: cfg.InternalAPIToken,
 		AIBrainURL: cfg.AIBrainURL, WhatsAppAPIBase: cfg.WhatsAppAPIBase, WhatsAppToken: cfg.WhatsAppToken, MediaMaxBytes: cfg.MediaMaxBytes,

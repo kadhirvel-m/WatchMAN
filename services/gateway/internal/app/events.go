@@ -77,6 +77,13 @@ func (a *App) IngestEvent(ctx context.Context, subjectTenant string, raw []byte)
 			return out, err
 		}
 	}
+	if IsCustomRule(ev.RuleID) {
+		// v1.2.1: custom prompt rules are tenant-owned; never DLQ an event of a
+		// rule the tenant configured, never accept another tenant's rule.
+		if def, err = a.customRuleDefinition(ctx, ev.TenantID, ev.RuleID); err != nil {
+			return out, err
+		}
+	}
 	if def == nil {
 		return out, Permanent(fmt.Errorf("unknown rule %s", ev.RuleID))
 	}
