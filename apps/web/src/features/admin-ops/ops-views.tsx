@@ -239,7 +239,7 @@ export function StreamFleetView() {
   const cams = useAllCameras();
   const sites = useAllSites();
   const look = useLookups();
-  const shards = fleet.data?.shards ?? [];
+  const shards = useMemo(() => fleet.data?.shards ?? [], [fleet.data]);
   const rows = useMemo<CamRow[]>(
     () =>
       (cams.data ?? []).map((c) => {
