@@ -46,7 +46,7 @@ export function useReview() {
 }
 
 export function BillingExceptionsView() {
-  const t = useTranslations('billing');
+  const t = useTranslations('billingExceptions');
   return (
     <>
       <WriteGateBanner />
@@ -59,7 +59,7 @@ export function BillingExceptionsView() {
 }
 
 function Inner() {
-  const t = useTranslations('billing');
+  const t = useTranslations('billingExceptions');
   const tg = useTranslations('monShared');
   const fmt = useFmt();
   const locale = useLocale();

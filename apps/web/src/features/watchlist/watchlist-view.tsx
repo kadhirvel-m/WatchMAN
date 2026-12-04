@@ -179,6 +179,7 @@ function AddDialog({ onClose, onDisabled }: { onClose: () => void; onDisabled: (
         <DialogHeader title={t('add')} description={t('addHint')} />
         <form id="wl-form" className="grid gap-3" onSubmit={form.handleSubmit((v) => m.mutate(entrySchema.parse(v)))} noValidate>
           <Field label={t('cols.label')} error={err.label ? t('errors.label') : undefined}>{(p) => <Input {...p} {...form.register('label')} placeholder={t('labelPlaceholder')} />}</Field>
+          <span className="-mb-2 text-sm font-medium" aria-hidden>{t('cols.case')}</span>
           <Select
             label={t('cols.case')}
             value={incident || undefined}

@@ -103,12 +103,12 @@ export const MONITOR_SCREENS: ScreenDef[] = [
     edge: ['no ERP bills → conversion hidden', 'closed hours', 'compare periods', 'backend 501 until aggregates land', 'heatmap overlay on snapshot / floor plan, compare two ranges, PNG/CSV export (BL-19)'],
   },
   {
-    route: '/assistant', key: 'assistant', title: 'AI assistant', shell: 'app', perm: 'assistant:use', status: 'v1', bl: ['BL-04'],
+    route: '/assistant', key: 'assistant', title: 'AI assistant', shell: 'app', perm: 'assistant:use', status: 'v2', bl: ['BL-04'],
     ops: ['POST /assistant/query', 'GET /assistant/conversations', 'GET /assistant/conversations/{id}/messages'],
     edge: ['voice note ≤ 2 min / 5 MB (A10)', 'refused answer', 'citations link to events', 'Tamil / Tanglish (A09)', 'arm / disarm / holiday commands in Tamil, English, Tanglish (BL-04)'],
   },
   {
-    route: '/assistant/history', key: 'assistantHistory', title: 'Assistant history', shell: 'app', perm: 'assistant:use', status: 'placeholder',
+    route: '/assistant/history', key: 'assistantHistory', title: 'Assistant history', shell: 'app', perm: 'assistant:use', status: 'v2',
     ops: ['GET /assistant/conversations', 'GET /assistant/conversations/{id}/messages'],
     edge: ['tenant scope needs assistant audit permission (audited)', 'redacted messages', 'WhatsApp channel conversations'],
   },

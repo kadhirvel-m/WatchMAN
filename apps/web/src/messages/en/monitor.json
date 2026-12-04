@@ -905,7 +905,7 @@
   },
   "timeline": {},
   "monitorReports": {},
-  "billing": {
+  "billingExceptions": {
     "title": "Billing exceptions",
     "description": "Bills your billing software flagged — big discounts, voids, returns, hand-typed prices — matched to the counter camera at that moment.",
     "summary": "Exceptions summary",
@@ -1159,6 +1159,62 @@
       "started": "Certificate is being prepared",
       "empty": "No certificates yet",
       "emptyHint": "Create one for last month to share with your insurer."
+    }
+  },
+  "monAssistant": {
+    "allHistory": "All conversations",
+    "voiceNote": "Voice note",
+    "voiceSeconds": "{s} sec voice note",
+    "listening": "Listening to your voice note…",
+    "refused": "Cannot answer",
+    "sources": "Sources:",
+    "sourceLabel": "Open source event {n}",
+    "suggested": "Suggested questions",
+    "suggestions": {
+      "offline": "Which cameras are offline?",
+      "yesterday": "How many visitors yesterday?",
+      "night": "Anything unusual last night?",
+      "tamil": "இன்று எத்தனை எச்சரிக்கைகள்?",
+      "tanglish": "Counter 2 la tray evlo neram veliya irundhuchu?",
+      "arm": "Arm T. Nagar at 9 pm tonight"
+    },
+    "record": "Record a voice note",
+    "recordHint": "Up to 2 minutes, in Tamil or English",
+    "stop": "Stop recording ({s} seconds)",
+    "tooBig": "That voice note is over 5 MB. Try a shorter one.",
+    "tooShort": "That was too short. Hold on a little longer.",
+    "micDenied": "Microphone permission is off. Allow it in your browser to send voice notes.",
+    "history": {
+      "back": "Back to the assistant",
+      "title": "Assistant history",
+      "description": "Every conversation with the assistant — here, on WhatsApp and in the mobile app.",
+      "scope": "Show",
+      "scopeMine": "My conversations",
+      "scopeTenant": "Whole business",
+      "audited": "Viewing other people's conversations is recorded in the audit log.",
+      "channel": {
+        "web": "Web",
+        "whatsapp": "WhatsApp",
+        "mobile": "Mobile app",
+        "mcp": "Connected app"
+      },
+      "noSummary": "No summary",
+      "mine": "Mine",
+      "other": "Another user",
+      "cols": {
+        "channel": "Where",
+        "summary": "About",
+        "language": "Language",
+        "who": "Whose"
+      },
+      "empty": "No conversations yet",
+      "emptyHint": "Ask the assistant something to start one.",
+      "thread": "Conversation",
+      "readOnly": "Read-only — this view is audited.",
+      "user": "User said:",
+      "bot": "Assistant said:",
+      "redacted": "Message removed under the retention policy",
+      "continue": "Continue this conversation"
     }
   },
   "monCamera": {

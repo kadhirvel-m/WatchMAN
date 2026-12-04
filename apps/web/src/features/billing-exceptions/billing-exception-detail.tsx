@@ -34,7 +34,7 @@ export function clipWindow(e: Pick<BillingException, 'bill_at' | 'clip_from' | '
 }
 
 export function BillingExceptionDetail({ id }: { id: string }) {
-  const t = useTranslations('billing');
+  const t = useTranslations('billingExceptions');
   return (
     <>
       <WriteGateBanner />
@@ -47,7 +47,7 @@ export function BillingExceptionDetail({ id }: { id: string }) {
 }
 
 function Inner({ id }: { id: string }) {
-  const t = useTranslations('billing');
+  const t = useTranslations('billingExceptions');
   const tg = useTranslations('monShared');
   const fmt = useFmt();
   const locale = useLocale();
