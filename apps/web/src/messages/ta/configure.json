@@ -1403,7 +1403,7 @@
     "empty": "API சாவிகள் இல்லை",
     "emptyHint": "வேறு அமைப்பு எச்சரிக்கைகள் அல்லது நிகழ்வுகளைப் படிக்க வேண்டும்போது ஒரு சாவியை உருவாக்குங்கள்.",
     "createdTitle": "“{name}” உருவாக்கப்பட்டது",
-    "createdSubtitle": "Authorization header-இல் இந்தச் சாவியைப் பயன்படுத்துங்கள்: Bearer <key>.",
+    "createdSubtitle": "Authorization header-இல் இந்தச் சாவியைப் பயன்படுத்துங்கள்: Bearer YOUR_KEY.",
     "yourKey": "உங்கள் புதிய API சாவி",
     "yourKeyHint": "உங்கள் கடவுச்சொல் மேலாளரில் அல்லது மற்ற அமைப்பின் அமைப்புகளில் சேமியுங்கள்.",
     "errors": {

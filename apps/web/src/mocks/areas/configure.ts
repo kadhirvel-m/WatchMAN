@@ -13,7 +13,8 @@ import type { MockDb } from '../fixtures';
 import { audit, byQuery, findScoped, invalid, mockRoute, notFound, nowIso, paginate, problem, recordVersion, scope, type Ctx, type RouteDef } from '../kit';
 import { CFG, configureStore } from './configure.fixtures';
 
-const nid = (db: MockDb, group: number) => `00000000-0000-4000-8${String(group).padStart(3, '0')}-${String(++db.seq).padStart(12, '0')}`;
+/** Core groups (< 1000) keep the kit format; area groups 83xx are already 4 hex digits (variant 8), so they are used as-is to stay a valid UUID. */
+const nid = (db: MockDb, group: number) => `00000000-0000-4000-${group >= 1000 ? group : `8${String(group).padStart(3, '0')}`}-${String(++db.seq).padStart(12, '0')}`;
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const PLAN_SITE_LIMIT = 5;
 
@@ -116,13 +117,9 @@ export const handlers: RouteDef[] = [
     audit(db, ctx, 'site.decommission', 'sites', s.id ?? null);
     return reply(undefined, 204);
   }),
-  mockRoute('get', '/site-connectors', 'connector:read', ({ ctx, db, query, reply }) => reply(paginate(byQuery(scope(configureStore(db).siteConnectors, ctx, query), query, ['site_id']), query))),
+  mockRoute('get', '/site-connectors', ['connector:read', 'site:read'], ({ ctx, db, query, reply }) => reply(paginate(byQuery(scope(configureStore(db).siteConnectors, ctx, query), query, ['site_id']), query))),
 
   // ---------------- recorders ----------------
-  mockRoute('get', '/recorders/{id}', 'camera:read', ({ ctx, db, params, reply }) => {
-    const r = findScoped(db.recorders, ctx, params.id!);
-    return r ? reply(r) : notFound();
-  }),
   mockRoute('patch', '/recorders/{id}', 'camera:write', async ({ ctx, db, params, request, body, reply }) => {
     const r = findScoped(db.recorders, ctx, params.id!);
     if (!r) return notFound();
@@ -233,10 +230,6 @@ export const handlers: RouteDef[] = [
 
   // ---------------- schedules ----------------
   mockRoute('get', '/schedules', 'schedule:read', ({ ctx, db, query, reply }) => reply(paginate(byQuery(scope(configureStore(db).schedules.filter((s) => !s.deleted_at), ctx, query), query, ['site_id']), query, 200)), { override: true }),
-  mockRoute('get', '/schedules/{id}', 'schedule:read', ({ ctx, db, params, reply }) => {
-    const s = findScoped(configureStore(db).schedules, ctx, params.id!);
-    return s && !s.deleted_at ? reply(s) : notFound();
-  }),
   mockRoute('post', '/schedules', 'schedule:write', async ({ ctx, db, body, reply }) => {
     const b = await body();
     if (typeof b.name !== 'string' || !b.name.trim()) return invalid('name is required');
@@ -280,10 +273,6 @@ export const handlers: RouteDef[] = [
   }),
 
   // ---------------- escalation chains ----------------
-  mockRoute('get', '/escalation-policies/{id}', ['alert_policy:read', 'alert:read'], ({ ctx, db, params, reply }) => {
-    const p = findScoped(db.escalationPolicies, ctx, params.id!);
-    return p && !p.deleted_at ? reply(p) : notFound();
-  }),
   mockRoute('post', '/escalation-policies', 'alert_policy:write', async ({ ctx, db, body, reply }) => {
     const b = await body();
     if (typeof b.name !== 'string' || !b.name.trim()) return invalid('name is required');
@@ -374,10 +363,6 @@ export const handlers: RouteDef[] = [
   }),
 
   // ---------------- integrations ----------------
-  mockRoute('get', '/integrations/{id}', 'integration:read', ({ ctx, db, params, reply }) => {
-    const it = findScoped(db.integrations, ctx, params.id!);
-    return it ? reply(it) : notFound();
-  }),
   mockRoute('patch', '/integrations/{id}', 'integration:write', async ({ ctx, db, params, request, body, reply }) => {
     const it = findScoped(db.integrations, ctx, params.id!);
     if (!it) return notFound();
@@ -397,9 +382,5 @@ export const handlers: RouteDef[] = [
     audit(db, ctx, b.credentials?.webhook_secret ? 'integration.rotate_secret' : 'integration.update', 'integrations', it.id ?? null);
     return reply(it);
   }, { override: true }),
-  mockRoute('get', '/integration-runs/{id}', 'integration:read', ({ ctx, db, params, reply }) => {
-    const r = findScoped(db.integrationRuns, ctx, params.id!);
-    return r ? reply(r) : notFound();
-  }),
 ];
 

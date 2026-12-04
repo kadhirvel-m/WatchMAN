@@ -1403,7 +1403,7 @@
     "empty": "No API keys",
     "emptyHint": "Create a key when another system needs to read alerts or events.",
     "createdTitle": "“{name}” created",
-    "createdSubtitle": "Use this key in the Authorization header: Bearer <key>.",
+    "createdSubtitle": "Use this key in the Authorization header: Bearer YOUR_KEY.",
     "yourKey": "Your new API key",
     "yourKeyHint": "Store it in your password manager or the other system's settings.",
     "errors": {

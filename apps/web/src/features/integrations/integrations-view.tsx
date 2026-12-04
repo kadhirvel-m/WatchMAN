@@ -355,13 +355,15 @@ function EwayBill() {
 const RUN_TONE: Record<string, 'success' | 'warning' | 'danger' | 'neutral' | 'info'> = { succeeded: 'success', partial: 'warning', failed: 'danger', cancelled: 'neutral', queued: 'info', running: 'info' };
 
 /** Delivery history of ERP imports (CSV uploads, signed webhook pushes) with retry of failed runs. */
+/** This panel lists ERP imports only; webhook deliveries and device connectors have their own history in v2. */
+const ERP_IMPORT_KINDS = ['csv_import', 'jewellery_erp', 'logistics_erp', 'tally'];
 function DeliveryHistory({ canRetry }: { canRetry: boolean }) {
   const t = useTranslations('integrations');
   const qc = useQueryClient();
   const errMsg = useErrorMessage();
   const [status, setStatus] = useState('');
   const runs = useQuery({ queryKey: ['integration-runs', status], queryFn: () => api.integrationRuns({ limit: 100, ...(status ? { status } : {}) }), select: (p) => p.items, refetchInterval: 30_000 });
-  const integrations = useQuery({ queryKey: ['integrations'], queryFn: () => api.integrations(), select: (p) => new Map(p.items.map((i) => [i.id ?? '', i.name ?? ''])) });
+  const integrations = useQuery({ queryKey: ['integrations'], queryFn: () => api.integrations(), select: (p) => new Map(p.items.filter((i) => ERP_IMPORT_KINDS.includes(i.kind ?? '')).map((i) => [i.id ?? '', i.name ?? ''])) });
   const retry = useMutation({
     mutationFn: (id: string) => api.retryIntegrationRun(id),
     onSuccess: (r) => {
@@ -384,7 +386,9 @@ function DeliveryHistory({ canRetry }: { canRetry: boolean }) {
       </CardHeader>
       <CardContent>
         <QueryView query={runs} rows={3} empty={<EmptyState title={t('noRuns')} />}>
-          {(xs) => (
+          {(all) => {
+            const xs = integrations.data ? all.filter((r) => integrations.data.has(r.integration_id ?? '')) : [];
+            return (
             <Table label={t('deliveries')}>
               <THead><TR><TH>{t('when')}</TH><TH>{t('integration')}</TH><TH>{t('trigger')}</TH><TH>{t('runStatus')}</TH><TH className="text-end">{t('rowsOk')}</TH><TH className="text-end">{t('rowsRejected')}</TH><TH><span className="sr-only">{t('retry')}</span></TH></TR></THead>
               <TBody>
@@ -412,7 +416,8 @@ function DeliveryHistory({ canRetry }: { canRetry: boolean }) {
                 })}
               </TBody>
             </Table>
-          )}
+            );
+          }}
         </QueryView>
       </CardContent>
     </Card>

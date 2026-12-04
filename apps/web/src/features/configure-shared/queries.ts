@@ -36,6 +36,14 @@ export type RuleTestJob = ResponseOf<'/rules/test/{job_id}', 'get'>;
 export type Recordings = ResponseOf<'/cameras/{id}/recordings', 'get'>;
 
 const byId = (id: string) => ({ params: { id } });
+/**
+ * Detail reads first look in the (small, tenant-scoped) list the screens already cache and only fall back to the
+ * item operation when the row is not on the first page, so a deep link still works for large tenants.
+ */
+async function fromList<T extends { id?: string | null }>(list: () => Promise<{ items: T[] }>, one: () => Promise<T>, id: string): Promise<T> {
+  const hit = (await list()).items.find((x) => x.id === id);
+  return hit ?? one();
+}
 
 // ---- sites --------------------------------------------------------------------------------------
 export const useSiteList = () => useQuery({ queryKey: ['sites'], queryFn: () => get('/sites', { query: { limit: LIST } }), select: (p) => p.items, staleTime: MIN });
@@ -55,7 +63,7 @@ export const usePlacement = (id: string, enabled = true) => useQuery({ queryKey:
 // ---- recorders & cameras ------------------------------------------------------------------------
 export const useRecorders = (siteId?: string) =>
   useQuery({ queryKey: ['recorders', siteId ?? ''], queryFn: () => get('/recorders', { query: siteId ? { site_id: siteId, limit: LIST } : { limit: LIST } }), select: (p) => p.items, refetchInterval: MIN });
-export const useRecorder = (id: string) => useQuery({ queryKey: ['recorders', 'one', id], queryFn: () => get('/recorders/{id}', byId(id)), enabled: !!id });
+export const useRecorder = (id: string) => useQuery({ queryKey: ['recorders', 'one', id], queryFn: () => fromList(() => get('/recorders', { query: { limit: LIST } }), () => get('/recorders/{id}', byId(id)), id), enabled: !!id });
 export const useRecorderHealth = (id: string, enabled = true) => useQuery({ queryKey: ['recorders', 'one', id, 'health'], queryFn: () => get('/recorders/{id}/health', byId(id)), enabled: enabled && !!id, refetchInterval: 2 * MIN });
 export const useCameraList = (siteId?: string) =>
   useQuery({ queryKey: ['cameras', { site: siteId ?? '' }], queryFn: () => get('/cameras', { query: siteId ? { site_id: siteId, limit: LIST } : { limit: LIST } }), select: (p) => p.items, staleTime: 30_000 });
@@ -83,9 +91,9 @@ export const useRuleDefinition = (id: string) => useQuery({ queryKey: ['rule-def
 
 // ---- schedules & notifications ------------------------------------------------------------------
 export const useSchedules = (siteId?: string) => useQuery({ queryKey: ['schedules', siteId ?? ''], queryFn: () => get('/schedules', { query: siteId ? { site_id: siteId, limit: LIST } : { limit: LIST } }), select: (p) => p.items });
-export const useSchedule = (id: string) => useQuery({ queryKey: ['schedules', 'one', id], queryFn: () => get('/schedules/{id}', byId(id)), enabled: !!id });
+export const useSchedule = (id: string) => useQuery({ queryKey: ['schedules', 'one', id], queryFn: () => fromList(() => get('/schedules', { query: { limit: LIST } }), () => get('/schedules/{id}', byId(id)), id), enabled: !!id });
 export const useEscalationPolicies = () => useQuery({ queryKey: ['escalation-policies'], queryFn: () => get('/escalation-policies', { query: { limit: LIST } }), select: (p) => p.items });
-export const useEscalationPolicy = (id: string) => useQuery({ queryKey: ['escalation-policies', id], queryFn: () => get('/escalation-policies/{id}', byId(id)), enabled: !!id });
+export const useEscalationPolicy = (id: string) => useQuery({ queryKey: ['escalation-policies', id], queryFn: () => fromList(() => get('/escalation-policies', { query: { limit: LIST } }), () => get('/escalation-policies/{id}', byId(id)), id), enabled: !!id });
 export const useMembers = (enabled = true) => useQuery({ queryKey: ['members'], queryFn: () => get('/members'), select: (r) => r.items, staleTime: 5 * MIN, enabled });
 export const useNotificationPolicies = (q: QueryOf<'/notification-policies', 'get'> = {}) =>
   useQuery({ queryKey: ['notification-policies', q], queryFn: () => get('/notification-policies', { query: { limit: LIST, ...q } }), select: (p) => p.items });
@@ -95,10 +103,10 @@ export const useDeliveries = (q: QueryOf<'/alert-deliveries', 'get'> = {}, enabl
 
 // ---- integrations -------------------------------------------------------------------------------
 export const useIntegrations = (kind?: string) => useQuery({ queryKey: ['integrations', kind ?? ''], queryFn: () => get('/integrations', { query: kind ? { kind, limit: LIST } : { limit: LIST } }), select: (p) => p.items });
-export const useIntegration = (id: string) => useQuery({ queryKey: ['integrations', 'one', id], queryFn: () => get('/integrations/{id}', byId(id)), enabled: !!id });
+export const useIntegration = (id: string) => useQuery({ queryKey: ['integrations', 'one', id], queryFn: () => fromList(() => get('/integrations', { query: { limit: LIST } }), () => get('/integrations/{id}', byId(id)), id), enabled: !!id });
 export const useIntegrationRuns = (q: QueryOf<'/integration-runs', 'get'> = {}, enabled = true) =>
   useQuery({ queryKey: ['integration-runs', q], queryFn: () => get('/integration-runs', { query: { limit: LIST, ...q } }), select: (p) => p.items, enabled, refetchInterval: MIN });
-export const useIntegrationRun = (id: string) => useQuery({ queryKey: ['integration-runs', 'one', id], queryFn: () => get('/integration-runs/{id}', byId(id)), enabled: !!id });
+export const useIntegrationRun = (id: string) => useQuery({ queryKey: ['integration-runs', 'one', id], queryFn: () => fromList(() => get('/integration-runs', { query: { limit: LIST } }), () => get('/integration-runs/{id}', byId(id)), id), enabled: !!id });
 export const useApiKeys = () => useQuery({ queryKey: ['api-keys'], queryFn: () => get('/api-keys', { query: { limit: LIST } }), select: (p) => p.items });
 export const usePermissionCatalog = () => useQuery({ queryKey: ['permissions'], queryFn: () => get('/permissions'), select: (r) => r.items, staleTime: 30 * MIN });
 export const useExceptionRules = () => useQuery({ queryKey: ['billing-exception-rules'], queryFn: () => get('/billing-exception-rules') });
