@@ -60,9 +60,9 @@ export function CustomerNew() {
     defaultValues: { name: '', slug: '', vertical: 'jewellery', legal_name: '', gstin: '', billing_email: '', default_locale: 'ta', dealer_id: '', shadow_days: 14, owner_name: '', owner_email: '', owner_phone: '', plan_id: '', quantity: 8 },
   });
   const name = useWatch({ control: form.control, name: 'name' });
-  const vertical = form.watch('vertical');
-  const planId = form.watch('plan_id');
-  const qty = Number(form.watch('quantity')) || 0;
+  const vertical = useWatch({ control: form.control, name: 'vertical' });
+  const planId = useWatch({ control: form.control, name: 'plan_id' });
+  const qty = Number(useWatch({ control: form.control, name: 'quantity' })) || 0;
   useEffect(() => {
     if (!slugTouched.current) form.setValue('slug', slugify(name));
   }, [name, form]);

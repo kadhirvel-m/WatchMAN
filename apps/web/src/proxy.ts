@@ -27,7 +27,7 @@ export function isPublicPath(pathname: string): boolean {
 export async function proxy(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
   const isHttps = request.nextUrl.protocol === 'https:' || request.headers.get('x-forwarded-proto') === 'https';
-  const csp = buildCsp({ nonce, isDev: process.env.NODE_ENV === 'development', supabaseUrl: publicEnv.NEXT_PUBLIC_SUPABASE_URL, upgradeInsecure: isHttps });
+  const csp = buildCsp({ nonce, isDev: process.env.NODE_ENV === 'development', supabaseUrl: publicEnv.NEXT_PUBLIC_SUPABASE_URL, upgradeInsecure: isHttps, mediaOrigins: process.env.WM_MEDIA_ORIGINS });
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('x-nonce', nonce);

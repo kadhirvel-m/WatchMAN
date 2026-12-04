@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, BellOff, Cctv, CheckCheck, FileText, Receipt, TriangleAlert } from 'lucide-react';
+import { Bell, BellOff, Cctv, CheckCheck, FileText, Receipt, Settings, TriangleAlert } from 'lucide-react';
 import { api } from '@/lib/api/client';
 import type { InboxItem } from '@/lib/api/types';
 import { cn, localized } from '@/lib/utils';
@@ -124,16 +124,29 @@ export function NotificationsBell() {
             <CheckCheck aria-hidden />
             {t('markAllRead')}
           </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setOpen(false);
-              router.push('/notifications');
-            }}
-          >
-            {t('settings')}
-          </Button>
+          <div className="flex items-center gap-0.5">
+            <IconButton
+              label={t('settings')}
+              size="sm"
+              onClick={() => {
+                setOpen(false);
+                router.push('/notifications');
+              }}
+            >
+              <Settings aria-hidden />
+            </IconButton>
+            <Button
+              variant="ghost"
+              size="sm"
+              data-testid="inbox-view-all"
+              onClick={() => {
+                setOpen(false);
+                router.push('/inbox');
+              }}
+            >
+              {t('viewAll')}
+            </Button>
+          </div>
         </div>
       </PopoverContent>
     </Popover>

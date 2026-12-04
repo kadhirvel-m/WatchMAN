@@ -132,7 +132,7 @@ class Service:
             recover_after=settings.oom_recover_after_batches,
         )
         self.emergency = EmergencyState()
-        self.gallery = StaffGallery()
+        self.gallery = StaffGallery(**self._face_match_settings())
         self.membership = Membership(
             settings.index,
             None if settings.shard_membership is MembershipMode.DYNAMIC else settings.worker_count,
@@ -225,8 +225,50 @@ class Service:
             if s.env == "prod":
                 raise ValueError("WM_INFERENCE_BACKEND=fake is not allowed in prod")
             return ModelHub(None, fakes=FakeModels())
-        registry = ModelRegistry.from_yaml(s.models_file, s.models_dir, s.model_pins)
-        return ModelHub(registry, s.onnx_providers, s.trt_cache_dir, s.intra_op_threads)
+        registry = ModelRegistry.from_yaml(s.models_file, s.models_dir, s.model_pins, s.models_extra_dirs)
+        return ModelHub(
+            registry,
+            s.onnx_providers,
+            s.trt_cache_dir,
+            s.intra_op_threads,
+            face_target=s.face_dnn_target,
+            face_retry_s=s.face_model_retry_s,
+        )
+
+    def _face_match_settings(self) -> dict[str, Any]:
+        """Gallery operating point: WM_FACE_MATCH_THRESHOLD, else the registry's calibrated
+        face-sface thresholds (ml/models.yaml), else the built-in defaults."""
+        out: dict[str, Any] = {}
+        reg = self.hub.registry
+        if reg is not None and "face-sface" in reg.names():
+            try:
+                t = reg.resolve("face-sface").thresholds
+            except KeyError:
+                t = {}
+            if "cosine_match" in t:
+                out["threshold"] = float(t["cosine_match"])
+            if "match_margin" in t:
+                out["margin"] = float(t["match_margin"])
+            if "cosine_min_override" in t and "cosine_max_override" in t:
+                out["bounds"] = (float(t["cosine_min_override"]), float(t["cosine_max_override"]))
+        if self.s.face_match_threshold is not None:
+            out["threshold"] = self.s.face_match_threshold
+        return out
+
+    async def _check_face_models(self) -> None:
+        """Startup integrity check of the stable face models (sha256 + load) so a missing or tampered
+        artifact shows up in logs / metrics / ``/readyz`` before the first enrolment job."""
+        reg = self.hub.registry
+        if reg is None or not {"face-yunet", "face-sface"} <= set(reg.names()):
+            return
+        await asyncio.to_thread(self.hub.face_engine, None)
+        st = self.hub.face_status()
+        if st.get("status") == "ok":
+            log.info("face_models_verified", **st)
+        elif self.s.face_models_required:
+            log.error("face_models_check_failed", required=True, **st)
+        else:
+            log.warning("face_models_check_failed", required=False, **st)
 
     def _mjpeg(self, cam: CameraConfig, fps: float) -> FrameSource:
         s = self.s
@@ -264,6 +306,7 @@ class Service:
             membership=self.s.shard_membership.value,
         )
         await self.health.start()
+        await self._check_face_models()
         if isinstance(self.bus, NatsBus):
             await self.bus.connect()
         # R1: per-replica fan-out through ephemeral ordered consumers on WM_CTRL.
@@ -346,8 +389,11 @@ class Service:
         return ok, {"scheduler_healthy": ok}
 
     def readiness(self) -> tuple[bool, dict[str, Any]]:
-        ok = self._loaded and self.scheduler.healthy
+        faces = self.hub.face_status()
+        faces_ok = faces.get("status") == "ok" or not self.s.face_models_required
+        ok = self._loaded and self.scheduler.healthy and faces_ok
         return ok, {
+            "face_models": faces,
             "config_loaded": self._loaded,
             "scheduler_healthy": self.scheduler.healthy,
             "nats_connected": self.bus.connected,  # NATS down => degraded (spooling, P04), still ready
@@ -384,6 +430,7 @@ class Service:
             log.error("config_load_failed", tenant_id=tenant_id, error=str(e))
             return False
         self.tenants[tenant_id] = cfg
+        self.gallery.set_threshold(tenant_id, cfg.face_match_threshold)
         m.CONFIG_RELOADS.labels(result="ok").inc()
         log.info("config_loaded", tenant_id=tenant_id, version=cfg.version, cameras=len(cfg.cameras))
         if rebalance:

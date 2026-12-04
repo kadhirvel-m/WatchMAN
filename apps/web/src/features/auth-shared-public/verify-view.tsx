@@ -8,11 +8,10 @@ import { Badge } from '@/components/ds/badge';
 import { Button } from '@/components/ds/button';
 import { Field, Input } from '@/components/ds/input';
 import { Progress } from '@/components/ds/progress';
-import { Timeline, TimelineItem } from '@/components/ds/timeline';
 import { useOnline } from '@/features/auth-shared-kit/hooks';
 import { hashBlob, isSha256 } from '@/features/auth-shared-kit/sha256';
 import { CopyButton, FormAlert, KeyValue } from '@/features/auth-shared-kit/widgets';
-import { PublicError, verifyHash, type EvidenceCertificate } from './public-api';
+import { PublicError, verifyHash, type VerifyResult } from './public-api';
 
 type Hashing = { name: string; size: number; progress: number } | null;
 
@@ -171,7 +170,7 @@ export function VerifyView({ initialHash }: { initialHash: string | null }) {
               {q.error instanceof PublicError && q.error.status === 429 ? t('rateLimited') : q.error instanceof PublicError && q.error.status === 501 ? t('unavailable') : t('error')}
             </FormAlert>
           ) : result?.match ? (
-            <Certificate c={result.certificate} />
+            <Certificate c={result} />
           ) : (
             <div className="grid gap-3 rounded-2xl border border-warning/40 bg-warning-bg p-5" data-testid="verify-nomatch" role="status">
               <p className="flex items-center gap-2 text-base font-semibold text-warning">
@@ -215,7 +214,7 @@ export function VerifyView({ initialHash }: { initialHash: string | null }) {
   );
 }
 
-function Certificate({ c }: { c: EvidenceCertificate }) {
+function Certificate({ c }: { c: VerifyResult }) {
   const t = useTranslations('evidenceVerify');
   const f = useFormatter();
   const dt = (iso: string) => f.dateTime(new Date(iso), { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -227,29 +226,24 @@ function Certificate({ c }: { c: EvidenceCertificate }) {
           <h2 id="cert-title" className="text-base font-semibold text-success">
             {t('match')}
           </h2>
-          <p className="text-xs text-muted-foreground">{t('matchBody', { org: c.organisation })}</p>
+          <p className="text-xs text-muted-foreground">{t('matchBody', { org: c.issuer_masked ?? t('issuerUnknown') })}</p>
         </div>
-        <Badge tone="success">{c.evidence_id}</Badge>
+        {c.kind ? <Badge tone="success">{t(`kind.${c.kind}`)}</Badge> : null}
       </div>
       <dl className="grid gap-3 p-5 sm:grid-cols-2">
-        <KeyValue label={t('cert.file')}>{c.file_name}</KeyValue>
-        <KeyValue label={t('cert.size')}>{formatBytes(c.bytes)}{c.duration_s ? ` · ${Math.floor(c.duration_s / 60)}:${String(c.duration_s % 60).padStart(2, '0')}` : ''}</KeyValue>
-        <KeyValue label={t('cert.site')}>{c.site} · {c.camera}</KeyValue>
-        <KeyValue label={t('cert.recorded')}>{dt(c.recorded_at)} IST</KeyValue>
-        <KeyValue label={t('cert.exported')}>{dt(c.exported_at)} · {c.exported_by}</KeyValue>
-        {c.case_ref ? <KeyValue label={t('cert.case')}>{c.case_ref}</KeyValue> : null}
-        <KeyValue label={t('cert.signature')}>
-          <span className="font-mono text-2xs">{c.signature_alg.toUpperCase()} · {c.key_fingerprint}</span>
-        </KeyValue>
+        {c.issuer_masked ? <KeyValue label={t('cert.issuer')}>{c.issuer_masked}</KeyValue> : null}
+        {c.sealed_at ? <KeyValue label={t('cert.sealed')}>{dt(c.sealed_at)} IST</KeyValue> : null}
+        {c.evidence_pack_id ? (
+          <KeyValue label={t('cert.pack')}>
+            <span className="break-all font-mono text-2xs" data-testid="verify-pack">{c.evidence_pack_id}</span>
+          </KeyValue>
+        ) : null}
+        <KeyValue label={t('cert.checked')}>{dt(c.checked_at)} IST</KeyValue>
       </dl>
-      <div className="border-t border-border-subtle px-5 py-4">
-        <h3 className="mb-3 text-xs font-semibold">{t('custody')}</h3>
-        <Timeline label={t('custody')}>
-          {c.custody.map((e, i) => (
-            <TimelineItem key={e.at} icon={<ShieldCheck />} tone={i === 0 ? 'success' : 'neutral'} title={`${t(`action.${e.action}`)} · ${e.by}`} meta={dt(e.at)} last={i === c.custody.length - 1} />
-          ))}
-        </Timeline>
-      </div>
+      <p className="flex items-start gap-2 border-t border-border-subtle px-5 py-3 text-xs leading-5 text-muted-foreground">
+        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-faint" aria-hidden />
+        {t('privacyNote')}
+      </p>
     </article>
   );
 }

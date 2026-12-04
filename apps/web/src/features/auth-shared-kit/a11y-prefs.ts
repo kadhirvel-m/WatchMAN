@@ -3,8 +3,7 @@ import { store } from './hooks';
 
 /**
  * Personal display preferences that live on this device (not in the profile API): text size and reduced motion.
- * Applied to <html> here; the shell should call `applyDisplayPrefs()` on boot so they hold on every page
- * (shared-file patch listed in the auth-shared report).
+ * Applied to <html> here; the app shell calls `applyDisplayPrefs()` on boot so they hold on every page.
  */
 export type TextSize = 'normal' | 'large' | 'larger';
 export const TEXT_SIZES: readonly TextSize[] = ['normal', 'large', 'larger'];

@@ -1,7 +1,11 @@
 import '@testing-library/jest-dom/vitest';
 import { afterAll, afterEach, beforeAll, vi } from 'vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { server, resetTestDb, installRelativeFetch, takeContractViolations, watchContract } from './msw';
+
+// findBy*/waitFor default to 1 s, which flakes on a loaded machine (full suite in parallel). 5 s still fails a
+// genuinely missing element quickly compared with the 15 s test timeout.
+configure({ asyncUtilTimeout: 5000 });
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn(), prefetch: vi.fn() }),

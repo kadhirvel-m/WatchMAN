@@ -1,5 +1,5 @@
 'use client';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -210,7 +210,11 @@ export function MaintenanceNew() {
   const tenants = useAllTenants();
   const sites = useAllSites();
   const existing = useMaintenanceWindows();
-  const start = useMemo(() => { const d = new Date(Date.now() + 2 * 3_600_000); d.setMinutes(0, 0, 0); return d; }, []);
+  const [start] = useState(() => {
+    const d = new Date(Date.now() + 2 * 3_600_000);
+    d.setMinutes(0, 0, 0);
+    return d;
+  });
   type In = z.input<typeof maintenanceSchema>;
   type Out = z.output<typeof maintenanceSchema>;
   const form = useForm<In, unknown, Out>({
@@ -219,7 +223,9 @@ export function MaintenanceNew() {
   });
   const e = form.formState.errors;
   const tenantId = useWatch({ control: form.control, name: 'tenant_id' });
-  const [s, en] = [form.watch('starts_at'), form.watch('ends_at')];
+  const s = useWatch({ control: form.control, name: 'starts_at' });
+  const en = useWatch({ control: form.control, name: 'ends_at' });
+  const allowCritical = useWatch({ control: form.control, name: 'allow_critical' });
   const hours = s && en ? (Date.parse(en) - Date.parse(s)) / 3_600_000 : 0;
   const tenantSites = (sites.data ?? []).filter((x) => x.tenant_id === tenantId);
   const overlap = (existing.data ?? []).filter((w) => w.tenant_id === tenantId && !w.cancelled_at && s && en && Date.parse(w.starts_at ?? '') < Date.parse(en) && Date.parse(w.ends_at ?? '') > Date.parse(s));
@@ -264,7 +270,7 @@ export function MaintenanceNew() {
             <Field label={t('cols.ends')} error={msg('ends_at')} hint={hours > 0 && !e.ends_at ? t('length', { n: f.number(Math.round(hours * 10) / 10) }) : t('maxHint', { max: MAX_HOURS })}>{(p) => <Input {...p} type="datetime-local" {...form.register('ends_at')} />}</Field>
           </div>
           <Field label={t('cols.reason')} hint={t('reasonHint')} error={msg('reason')}>{(p) => <Textarea {...p} rows={3} {...form.register('reason')} placeholder={t('reasonPh')} />}</Field>
-          <label className={cn('flex items-start gap-2 rounded-lg border p-3 text-sm', form.watch('allow_critical') ? 'border-border' : 'border-warning/40 bg-warning-bg')}>
+          <label className={cn('flex items-start gap-2 rounded-lg border p-3 text-sm', allowCritical ? 'border-border' : 'border-warning/40 bg-warning-bg')}>
             <input type="checkbox" {...form.register('allow_critical')} className="mt-0.5 size-4 accent-[var(--primary)]" />
             <span className="grid"><span className="font-medium">{t('allowCritical')}</span><span className="text-xs text-muted-foreground">{t('allowCriticalHint')}</span></span>
           </label>

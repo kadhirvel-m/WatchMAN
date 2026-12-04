@@ -1,16 +1,6 @@
 'use client';
-import { useSyncExternalStore } from 'react';
 import { SCREENS } from '@/lib/screens';
 import type { PermissionRequirement } from '@/lib/rbac/check';
-
-const subscribeOnline = (cb: () => void) => {
-  window.addEventListener('online', cb);
-  window.addEventListener('offline', cb);
-  return () => {
-    window.removeEventListener('online', cb);
-    window.removeEventListener('offline', cb);
-  };
-};
 
 /** Browser connectivity (promoted to components/common/use-online). */
 export { useOnline } from '@/components/common/use-online';

@@ -97,13 +97,10 @@ See them all live at `/styleguide` in mock mode. Use design tokens (`bg-surface`
 
 ## 5. Banners and global states
 
-The shell already shows **offline**, **demo (mock mode)**, **view-as** and **emergency** banners. Do not duplicate them.
-`useMe().readOnly` is true in view-as, and `can()` then denies writes.
-
-**Non-payment read-only and maintenance are not in the shell yet.** Until they are:
-- a write rejected with 403 shows `ErrorState`;
-- a screen whose main purpose is writing may show `Banner kind="readonly"` when the tenant is read-only;
-- during an active window (`GET /maintenance-windows`) it may show `Banner kind="info"`.
+The shell shows **offline**, **demo (mock mode)**, **view-as**, **emergency** (incl. drills), **non-payment**
+(grace / read-only / paused, from `/me` billing state) and **active maintenance** banners. Do not duplicate them.
+`useMe().readOnly` is true in view-as, and `can()` then denies writes; `useWriteGate()` (`components/common/write-gate`)
+also covers offline and non-payment read-only. A write rejected with 403 still shows `ErrorState`.
 
 Every screen handles the universal edge cases U1–U20 in SCREENS.md §2, plus its own edge list.
 
@@ -154,9 +151,9 @@ Every screen handles the universal edge cases U1–U20 in SCREENS.md §2, plus i
   their file.
 - Every mock response is validated against the spec in `src/mocks/contract.test.ts`. Mocks must be realistic: Indian
   names, ₹ in paise, IST times, and both verticals (jewellery and logistics).
-- **Public no-login pages** (`/verify`, `/share/[token]`, `/proof/[token]`, `/privacy-request/[code]`) call root
-  `/public/*` operations, which MSW does not serve. Build them against a typed local fixture behind a small fetch
-  wrapper in your feature folder, and keep that wrapper's real path pointing at the spec operation.
+- **Public no-login pages** (`/verify`, `/share/[token]`, `/proof/[token]`, `/privacy-request/[code]`) call the root
+  `/public/*` operations through the same-origin `/api/public/*` proxy (`src/lib/server/public-bff.ts`); in mock mode
+  they are answered by `src/mocks/public.ts`, validated against the spec like every other mock.
 
 ## 9. Tests
 

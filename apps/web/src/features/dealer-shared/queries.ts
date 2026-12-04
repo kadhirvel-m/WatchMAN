@@ -3,7 +3,6 @@
  * TanStack Query hooks of the dealer portal. Keys start with the resource name so other areas' invalidations
  * (tenants, dealer-leads, commissions, support-tickets…) reach them.
  */
-import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { get } from '@/lib/api/client';
 import type { Commission, Dealer, DealerLead, SupportTicket, Tenant } from '@/lib/api/types';

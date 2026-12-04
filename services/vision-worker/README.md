@@ -153,6 +153,11 @@ severity override, per-profile (day/night) thresholds, and verification policy
 | `WM_TENANT_IDS` | all active | restrict tenants |
 | `WM_CONFIG_REFRESH_S` | `300` | periodic reload (in addition to `config.changed`) |
 | `WM_MODELS_FILE` / `WM_MODELS_DIR` | `/app/ml/models.yaml` / `/models` | registry + weights volume |
+| `WM_MODELS_EXTRA_DIRS` | unset (image: `/app/models`) | CSV of extra weight roots searched after `WM_MODELS_DIR`; the images bake the sha256-verified face weights into `/app/models` |
+| `WM_FACE_DNN_TARGET` | `cpu` | `cpu`, `cuda` or `cuda_fp16` for YuNet/SFace (OpenCV DNN). CUDA needs a CUDA OpenCV build and a visible device, otherwise it falls back to CPU with a warning. The pip wheels are CPU-only |
+| `WM_FACE_MATCH_THRESHOLD` | unset (= registry `cosine_match` 0.45) | service-wide SFace cosine threshold. Per tenant: feature flag `face_match_threshold` (`{"value": 0.5}`). Both are clamped to [0.363, 0.8] |
+| `WM_FACE_MODELS_REQUIRED` | `false` | `true`: `/readyz` fails while the face models are missing or unverified (attendance sites) |
+| `WM_FACE_MODEL_RETRY_S` | `300` | after a failed face model load, wait this long before re-reading and re-hashing (recovers without restart) |
 | `WM_MODEL_PINS` | `{}` | JSON `{name: version}` global pins (A08 rollback) |
 | `WM_INFERENCE_BACKEND` | `onnx` | `onnx` or `fake` |
 | `WM_ONNX_PROVIDERS` | `Tensorrt…,CUDA…,CPU…` | provider preference |
@@ -188,7 +193,9 @@ severity override, per-profile (day/night) thresholds, and verification policy
 ```bash
 cd services/vision-worker
 uv venv .venv && uv pip install -e '.[dev]'          # or: pip install -r requirements.lock -e '.[dev]'
-.venv/bin/pytest -q                                   # ~385 tests, CPU only, no weights, no Docker
+.venv/bin/pytest -q                                   # ~450 tests, CPU only, no Docker
+python ../../ml/scripts/fetch_models.py --dest ~/.cache/watchman/models   # YuNet + SFace (sha256-verified)
+.venv/bin/pytest -q -m real_models                     # real-weight face tests (skipped without the fetch)
 NATS_SERVER_BIN=/path/to/nats-server .venv/bin/pytest tests/integration/test_nats_ctrl_real.py  # R1 WM_CTRL fan-out (skipped without the binary)
 .venv/bin/ruff check src tests && .venv/bin/ruff format --check src tests
 .venv/bin/mypy src                                     # strict
@@ -234,13 +241,17 @@ liveness `/healthz`, readiness `/readyz`, `terminationGracePeriodSeconds` ≥ 30
   against that tenant's templates; embeddings are never logged, stored or published.
 - Logs: JSON, secrets redacted by key, phone numbers masked to last 4 digits.
 - Models: only registry entries with permissive licences and matching sha256 are loaded; model
-  paths cannot escape `WM_MODELS_DIR`.
+  paths cannot escape `WM_MODELS_DIR` / `WM_MODELS_EXTRA_DIRS`. Face models are read once and their
+  size + sha256 checked on exactly the bytes OpenCV then parses (no swap between check and load).
 - Service-role key is used only cluster-internally (config read + snapshot upload).
 
 ## Known limitations / needs real hardware or credentials
 
-- No trained weights are in the repo: `ml/models.yaml` entries have `sha256: TBD` until exported
-  with `ml/export/export_onnx.py --write-registry`; real accuracy needs labelled site data.
+- No trained weights are in the repo: our own `ml/models.yaml` entries have `sha256: TBD` until
+  exported with `ml/export/export_onnx.py --write-registry`. Real accuracy needs labelled site data.
+  The exception is the third-party face models (YuNet 2023mar MIT, SFace 2021dec Apache-2.0). They
+  are pinned by sha256 and fetched at image build (`ml/scripts/fetch_models.py`, see
+  `ml/README.md`).
 - DB names follow R6: `public.vision_staff_face_templates(p_tenant_id)` (service role) returns base64
   AES-256-GCM ciphertext + `key_id`/`nonce`/`algo`; vision-worker decrypts with
   `WM_FACE_TEMPLATE_KEYS` (plaintext = float32 LE vector, empty AAD) and skips any row that fails to
@@ -249,7 +260,26 @@ liveness `/healthz`, readiness `/readyz`, `terminationGracePeriodSeconds` ≥ 30
 - Face enrolment (v1.2.1, `face_enrol.py`) consumes `wm.cmd.face.enrol.<t>` through the durable pull consumer `vision-worker-face-enrol`.
   - Flow: claim with RPC `vision_start_face_enrolment` (consent active?), download the photos from `imports/<tenant>/face-enrolment/<job>/`, run YuNet + SFace (exactly one face ≥ 80 px, score ≥ 0.9, sharp), seal with AES-256-GCM, then `vision_complete_face_enrolment` (consent re-checked under lock). Photos are deleted whatever the outcome.
   - No embedding is logged or published.
-  - Without the YuNet/SFace weights, jobs are retried and then fail with `face_models_unavailable`.
+  - Without verified YuNet/SFace weights (missing or tampered), jobs are retried and then fail with
+    `face_models_unavailable`. The startup check logs the reason, counts it in
+    `wm_vw_model_integrity_failures_total{name,reason}`, sets `wm_vw_face_models_ready` and shows it
+    under `face_models` in `/readyz`.
+- Faces in detail (`models/faces.py`):
+  - YuNet finds the face and its 5 landmarks (enrolment: the whole photo, downscaled to at most
+    1280 px; cameras: the top 45 % of each person box).
+  - `FaceRecognizerSF.alignCrop` warps the face to 112x112, and SFace returns a 128-d feature that
+    is L2-normalised.
+  - Matching is by cosine: default 0.45, with OpenCV's 0.363 as the floor for tenant overrides. A
+    match must beat the next *different* staff member by 0.05.
+  - Camera faces under 36 px are skipped.
+  - Enrolment quality gates are unchanged: exactly one face, ≥ 80 px, score ≥ 0.9, Laplacian
+    sharpness ≥ 40.
+  - `tests/integration/test_face_models_real.py` runs the real weights on public-domain portraits:
+    detection, enrolment, same-person match, impostor rejection, no-face and multi-face rejection,
+    the full enrol → encrypt → decrypt → camera match → `face_attendance` record path, and tamper
+    refusal.
+  - There is no presentation-attack (liveness) model. Spoofing with a printed photo is mitigated
+    only by the enrolment gates, the camera placement and the ambiguity margin.
 - `wm.cmd.config.changed.global` (nil tenant, `scope: platform`, v1.2.1) reloads every served tenant.
 - Events are validated against `contracts/schemas/event.detected.json` before publish.
 - Walk-out / conversion analytics need the ERP join in gateway/ai-brain (worker emits sessions).

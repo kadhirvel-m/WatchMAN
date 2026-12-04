@@ -49,9 +49,21 @@ export function PrivacyView({ code, lang, signage, unknown = false }: { code: st
     setBusy(true);
     setError(null);
     try {
-      setReceipt(await submitPrivacyRequest({ code, kind, name: name.trim(), phone_e164: toE164(phone)!, visited_on: visited || null, details: details.trim(), locale: lang }));
+      const text = details.trim();
+      setReceipt(
+        await submitPrivacyRequest({
+          code,
+          // The contract has no "withdraw consent" type: it is an erasure request, labelled in the details.
+          request_type: kind === 'withdraw_consent' ? 'erasure' : kind,
+          subject_type: 'visitor',
+          name: name.trim().slice(0, 120),
+          phone: toE164(phone)!,
+          ...(visited ? { occurred_at: new Date(`${visited}T12:00:00+05:30`).toISOString() } : {}),
+          details: (kind === 'withdraw_consent' ? `[Withdraw consent] ${text}` : text).slice(0, 2000),
+        }),
+      );
     } catch (err) {
-      setError(err instanceof PublicError ? { code: err.status === 429 ? 'rate' : err.status === 404 ? 'unknown' : err.status === 410 ? 'revoked' : err.status === 501 ? 'unavailable' : 'generic', retry: err.retryAfter } : { code: 'generic' });
+      setError(err instanceof PublicError ? { code: err.status === 429 ? 'rate' : err.code === 'revoked' ? 'revoked' : err.status === 404 ? 'unknown' : err.status === 501 ? 'unavailable' : 'generic', retry: err.retryAfter } : { code: 'generic' });
     } finally {
       setBusy(false);
     }

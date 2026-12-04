@@ -47,6 +47,12 @@ export function stubOperations(): { method: SpecMethod; path: string }[] {
   );
 }
 
+/** Root no-login operations (`/public/*`), with their full spec path. */
+export function publicOperations(): { method: SpecMethod; path: string }[] {
+  const paths = (load().spec.paths ?? {}) as Record<string, Json>;
+  return Object.entries(paths).flatMap(([p, ops]) => (p.startsWith('/public/') ? METHODS.filter((m) => m in ops).map((method) => ({ method, path: p })) : []));
+}
+
 export function hasOperation(method: string, path: string): boolean {
   return specOperations().some((o) => o.method === method.toLowerCase() && o.path === path);
 }
@@ -88,7 +94,9 @@ export function validateResponse(method: string, path: string, status: number, b
   const key = `${method.toLowerCase()} ${path} ${status}`;
   let entry = validators.get(key);
   if (entry === undefined) {
-    const op = ((spec.paths as Record<string, Json>)[`/api/v1${path}`] ?? {})[method.toLowerCase()] as Json | undefined;
+    // Root operations (/public/*) are declared without the /api/v1 prefix.
+    const specPath = path.startsWith('/public/') ? path : `/api/v1${path}`;
+    const op = ((spec.paths as Record<string, Json>)[specPath] ?? {})[method.toLowerCase()] as Json | undefined;
     const responses = (op?.responses ?? {}) as Record<string, Json>;
     const resp = responses[String(status)] ?? responses.default;
     const content = (resp?.content ?? {}) as Record<string, Json>;

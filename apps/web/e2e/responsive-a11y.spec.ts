@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { login, resetMock, USERS } from './helpers';
+import { login, resetMock, USERS, baseUrl } from './helpers';
 
 const AXE = readFileSync(join(process.cwd(), 'node_modules', 'axe-core', 'axe.min.js'), 'utf8');
 
@@ -20,7 +20,7 @@ test.describe('@mobile responsive layout at 360px', () => {
   }
 
   test('@mobile Tamil text does not overflow at 360px', async ({ page, context }) => {
-    await context.addCookies([{ name: 'NEXT_LOCALE', value: 'ta', url: process.env.E2E_BASE_URL ?? 'http://127.0.0.1:3100' }]);
+    await context.addCookies([{ name: 'NEXT_LOCALE', value: 'ta', url: baseUrl() }]);
     await page.setViewportSize({ width: 360, height: 740 });
     await page.goto('/login');
     await page.getByRole('textbox', { name: 'மின்னஞ்சல்' }).fill(USERS.manager);

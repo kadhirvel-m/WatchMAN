@@ -76,8 +76,9 @@ export function CommandPalette({
               <Command.Input autoFocus placeholder={placeholder} className="h-12 w-full bg-transparent text-sm outline-none placeholder:text-faint" />
               <Kbd className="hidden sm:inline-flex">Esc</Kbd>
             </div>
-            <Command.List className="scrollbar-thin max-h-[min(26rem,56vh)] overflow-y-auto overscroll-contain p-1.5 [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-2.5 [&_[cmdk-group-heading]]:text-2xs [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-faint">
-              {loading ? <Command.Loading>{null}</Command.Loading> : null}
+            {/* Loading sits outside the listbox: a progressbar child of role=listbox fails aria-required-children. */}
+            {loading ? <div role="status" aria-label={label} className="h-0.5 w-full animate-pulse bg-primary/40" /> : null}
+            <Command.List aria-busy={loading || undefined} className="scrollbar-thin max-h-[min(26rem,56vh)] overflow-y-auto overscroll-contain p-1.5 [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-2.5 [&_[cmdk-group-heading]]:text-2xs [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-faint">
               <Command.Empty className="px-4 py-10 text-center text-[13px] text-faint">{emptyText}</Command.Empty>
               {groups
                 .filter((g) => g.items.length)

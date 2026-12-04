@@ -10,7 +10,8 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { http, HttpResponse } from 'msw';
 import { MOCK_ROUTES, MOCK_ROUTE_HEADER, MOCK_HEADERS } from './handlers';
-import { hasOperation, matchSpecPath, specOperations, stubOperations, validateResponse } from '@/test/contract';
+import { hasOperation, matchSpecPath, publicOperations, specOperations, stubOperations, validateResponse } from '@/test/contract';
+import { PUBLIC_MOCK_ROUTES } from './public';
 import { actAs, getTestDb, server, takeContractViolations } from '@/test/msw';
 
 const OWNER = '00000000-0000-4000-8009-000000000004';
@@ -214,6 +215,32 @@ describe('web app API calls ⊆ openapi.yaml', () => {
     const need = ['get /dashboard', 'get /admin/overview', 'post /recorders/test', 'post /recorders/discover', 'post /assistant/query', 'get /notification-settings', 'put /notification-settings', 'get /reports/summary', 'post /admin/dlq/replay', 'post /admin/impersonations', 'delete /admin/impersonations/{id}', 'post /push/subscriptions', 'delete /push/subscriptions', 'get /me'];
     const have = new Set(specOperations().map((o) => `${o.method} ${o.path}`));
     expect(need.filter((n) => !have.has(n))).toEqual([]);
+  });
+});
+
+describe('public (no-login) mock routes ⊆ openapi.yaml', () => {
+  it('serves exactly the /public/* operations of the contract, with schema-valid answers', async () => {
+    const ops = publicOperations().map((o) => `${o.method} ${o.path}`).sort();
+    expect(PUBLIC_MOCK_ROUTES.map((r) => `${r.method} ${r.path}`).sort()).toEqual(ops);
+    const db = getTestDb();
+    const pack = db.evidencePacks.find((p) => p.status === 'sealed' && p.manifest_sha256);
+    const calls: [string, string, number, unknown?][] = [
+      ['GET', `/public/verify/${pack?.manifest_sha256 ?? 'a'.repeat(64)}`, 200],
+      ['GET', `/public/verify/${'0'.repeat(64)}`, 200],
+      ['GET', '/public/verify/not-a-hash', 422],
+      ['POST', '/public/live-shares/demo-live/session', 201],
+      ['POST', '/public/live-shares/demo-expired/session', 404],
+      ['GET', '/public/proof/demo-proof', 200],
+      ['GET', '/public/proof/nope', 404],
+      ['POST', '/public/privacy-requests', 201, { code: 'LJ-TNR-01', name: 'Revathi', request_type: 'access', subject_type: 'visitor', phone: '+919840055667', details: 'Visited on 28 Nov' }],
+      ['POST', '/public/privacy-requests', 404, { code: 'LJ-OLD-09', name: 'Revathi', request_type: 'access', subject_type: 'visitor' }],
+      ['POST', '/public/privacy-requests', 422, { code: 'LJ-TNR-01', name: '', request_type: 'withdraw', subject_type: 'visitor' }],
+    ];
+    for (const [method, path, status, body] of calls) {
+      const res = await fetch(`/api${path}`, { method, headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
+      expect(res.status, `${method} ${path}`).toBe(status);
+    }
+    expect(await takeContractViolations()).toEqual([]);
   });
 });
 

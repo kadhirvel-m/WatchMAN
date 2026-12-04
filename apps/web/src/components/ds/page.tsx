@@ -37,13 +37,13 @@ export function Breadcrumbs({ items, label, className }: { items: Crumb[]; label
 /** Page title block: optional eyebrow/meta row, h1, description and right-aligned actions. */
 export function PageHeader({ title, description, actions, meta, className }: { title: ReactNode; description?: ReactNode; actions?: ReactNode; meta?: ReactNode; className?: string }) {
   return (
-    <header className={cn('mb-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-3', className)}>
-      <div className="min-w-0 flex-1 basis-64">
-        <h1 className="text-xl font-semibold leading-tight tracking-tight sm:text-[22px]">{title}</h1>
-        {description ? <p className="mt-1 max-w-2xl text-[13px] text-muted-foreground">{description}</p> : null}
-        {meta ? <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">{meta}</div> : null}
+    <header className={cn('mb-5 grid gap-y-1', className)}>
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+        <h1 className="min-w-0 flex-1 basis-48 text-xl font-semibold leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-[22px]">{title}</h1>
+        {actions ? <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{actions}</div> : null}
       </div>
-      {actions ? <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{actions}</div> : null}
+      {description ? <p className="max-w-3xl text-[13px] text-muted-foreground">{description}</p> : null}
+      {meta ? <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">{meta}</div> : null}
     </header>
   );
 }

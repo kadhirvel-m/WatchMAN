@@ -7,15 +7,15 @@
 import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useFormatter, useNow, useTranslations } from 'next-intl';
-import { ArrowLeft, Check, Clock, Copy, Construction, RefreshCw, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, Check, Clock, Copy, Construction, RefreshCw } from 'lucide-react';
 import { ApiError } from '@/lib/api/client';
 import { cn } from '@/lib/utils';
 import { Badge, type BadgeProps } from '@/components/ds/badge';
 import { Button, IconButton, type ButtonProps } from '@/components/ds/button';
-import { Card } from '@/components/ds/card';
 import { ErrorState, LoadingRegion, Skeleton } from '@/components/ds/states';
 import { Tooltip } from '@/components/ds/tooltip';
 import type { WriteGate } from './standing';
+import { ConflictNotice as BaseConflictNotice } from '@/components/common/conflict-notice';
 
 /** Key/value grid for detail pages (stacks on phones). */
 export function DetailList({ items, className, cols = 1 }: { items: ({ label: string; value: ReactNode; mono?: boolean; full?: boolean } | false | null | undefined)[]; className?: string; cols?: 1 | 2 }) {

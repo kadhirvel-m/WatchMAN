@@ -21,6 +21,8 @@ Enforcement (CI fails the PR):
 - All PRs: `actions/dependency-review-action` `deny-licenses` (security.yml); Trivy licence scan
 - Model weights: the model registry entry must record source URL + licence; vision-worker refuses
   to load a model without a licence record in its manifest (owned by vision-worker / ml).
+  `ml/scripts/check_licences.py` gates `ml/models.yaml` in CI; `ml/scripts/fetch_models.py` refuses
+  to download an entry that is unpinned (no sha256 / size) or not permissively licensed.
 
 Adding a dependency with a licence not on the allow-list requires an entry in §2 approved by the founder.
 
@@ -59,12 +61,28 @@ component replaced.
 | Detection | RF-DETR, D-FINE / DEIM, RT-DETR (original repo), YOLOX | Apache-2.0 |
 | Tracking | ByteTrack, BoT-SORT | MIT |
 | Pose | RTMPose (MMPose) | Apache-2.0 |
-| Faces (consented staff only) | YuNet, SFace (OpenCV Zoo) | Apache-2.0 / MIT |
+| Faces (consented staff only) | YuNet (OpenCV Zoo / libfacedetection.train), SFace (OpenCV Zoo) | MIT / Apache-2.0 (weights bundled, see §4) |
 | OCR | PaddleOCR | Apache-2.0 |
 | Inference runtime | ONNX Runtime, TensorRT | MIT, NVIDIA licence |
 | VLM (self-hosted fallback) | Qwen2.5/3-VL (Apache-2.0 variants only), vLLM | Apache-2.0 |
 | Web | Next.js, React | MIT |
 | Mobile | Expo, React Native | MIT |
 | Edge | Cloudflare Workers runtime (watchdog has no npm dependencies) | — |
+
+## 4. Bundled model weights (redistributed in the vision-worker images)
+
+The images bake these files into `/app/models` (`ml/scripts/fetch_models.py`, sha256-verified at
+build time and again when the worker starts). The upstream licence texts ship next to them in
+`/app/models/LICENSES/` (copies in `ml/licenses/`). Weights are unmodified.
+
+| Registry entry | File | sha256 | Licence | Copyright / authors | Source (commit-pinned) |
+|---|---|---|---|---|---|
+| `face-yunet@2023.3.0` | `face_detection_yunet_2023mar.onnx` (232,589 B) | `8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4` | MIT | © 2020 Shiqi Yu; model from libfacedetection.train | [opencv_zoo@48b10fa/models/face_detection_yunet](https://github.com/opencv/opencv_zoo/tree/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_detection_yunet) |
+| `face-sface@2021.12.0` | `face_recognition_sface_2021dec.onnx` (38,696,353 B) | `0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79` | Apache-2.0 (no NOTICE file upstream) | Yaoyao Zhong (SFace), ONNX conversion by Chengrui Wang | [opencv_zoo@48b10fa/models/face_recognition_sface](https://github.com/opencv/opencv_zoo/tree/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_recognition_sface) |
+
+Use is limited to consented staff attendance. Customers are never matched (product spec, DPDP P10).
+The test portraits in `services/vision-worker/tests/fixtures/faces/` are US-government public-domain
+works. They are not shipped in images (the `tests/` directory is excluded) and their provenance is in
+the README there.
 
 Questions: open a PR touching this file; CODEOWNERS routes it to the maintainers.

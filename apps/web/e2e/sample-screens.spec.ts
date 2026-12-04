@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { login, PASSWORD, resetMock, USERS } from './helpers';
+import { login, PASSWORD, resetMock, USERS, baseUrl } from './helpers';
 
 /** UI v2 design sample: operations dashboard, alert detail, live wall, shell (⌘K, inbox) and the styleguide. */
 const AXE = readFileSync(join(process.cwd(), 'node_modules', 'axe-core', 'axe.min.js'), 'utf8');
@@ -279,7 +279,7 @@ test.describe('@mobile sample screens at 360px', () => {
   }
 
   test('@mobile Tamil renders without overflow on the sample screens', async ({ page, context }) => {
-    await context.addCookies([{ name: 'NEXT_LOCALE', value: 'ta', url: process.env.E2E_BASE_URL ?? 'http://127.0.0.1:3100' }]);
+    await context.addCookies([{ name: 'NEXT_LOCALE', value: 'ta', url: baseUrl() }]);
     await page.setViewportSize({ width: 360, height: 740 });
     await page.goto('/login');
     await page.getByRole('textbox', { name: 'மின்னஞ்சல்' }).fill(USERS.manager);

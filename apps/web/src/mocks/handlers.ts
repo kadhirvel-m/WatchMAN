@@ -9,6 +9,7 @@
  * Authorization mirrors the gateway: gateway permission keys per active tenant (`X-WM-Tenant-Id`),
  * tenant isolation on every row, and read-only support view-as (`X-WM-View-As` token).
  */
+import { createPublicHandlers } from './public';
 import { http, delay } from 'msw';
 import type * as T from '@/lib/api/types';
 import type { Method, ResponseOf, RoutesWith } from '@/lib/api/types';
@@ -1508,6 +1509,8 @@ export function createHandlers(getDb: () => MockDb) {
   all.sort((a, b) => specificity(a.path) - specificity(b.path));
   const handlers = all.map((d) => buildHandler(d, getDb));
   MOCK_ROUTES.splice(0, MOCK_ROUTES.length, ...all.map(({ method, path, area }) => ({ method, path, area })));
+  // Root no-login operations (/public/*): served for the /api/public proxy and the public pages' tests.
+  handlers.push(...createPublicHandlers(getDb));
   // Anything else under /api/v1 is a contract gap in the web app: fail loudly.
   handlers.push(http.all(`${PREFIX}/*`, ({ request }) => tagged(problem(404, 'no_mock_route', `No mock handler for ${request.method} ${new URL(request.url).pathname}`), 'none')));
   return handlers;

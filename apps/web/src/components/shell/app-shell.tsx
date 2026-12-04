@@ -2,12 +2,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useLocale, useTranslations } from 'next-intl';
+import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { useQuery } from '@tanstack/react-query';
 import { MotionConfig } from 'motion/react';
 import { BellRing, Languages, LogOut, Menu, Search, SwatchBook } from 'lucide-react';
 import { NAV, visibleAccountNav, visibleNav } from '@/lib/nav';
 import { APP_ROUTE_KEYS } from '@/lib/screens/route-keys';
+import { applyDisplayPrefs } from '@/features/auth-shared-kit/a11y-prefs';
+import { CHANGELOG, CHANGELOG_SEEN_KEY, portalOf } from '@/features/auth-shared-help/changelog-entries';
 import { isMockMode } from '@/lib/env';
 import { api } from '@/lib/api/client';
 import { useLiveUpdates, type LiveAlert, type LiveStatus } from '@/lib/realtime';
@@ -186,6 +188,7 @@ function TopBar({ onOpenMenu, live }: { onOpenMenu: () => void; live: LiveStatus
               return (
                 <DropdownMenuItem key={item.href} icon={<Icon aria-hidden />} onSelect={() => router.push(item.href)}>
                   {tna(item.key)}
+                  {item.href === '/changelog' ? <ChangelogUnread /> : null}
                 </DropdownMenuItem>
               );
             })}
@@ -217,6 +220,60 @@ function TopBar({ onOpenMenu, live }: { onOpenMenu: () => void; live: LiveStatus
   );
 }
 
+/** "N new" pill on the account-menu changelog item: entries for the user's portal newer than the last visit. */
+function ChangelogUnread() {
+  const t = useTranslations('shell');
+  const { me, permissions } = useMe();
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    let seen = '';
+    try {
+      seen = window.localStorage.getItem(`${CHANGELOG_SEEN_KEY}:${me.user.id}`) ?? '';
+    } catch {
+      return;
+    }
+    const portal = portalOf([...permissions]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is client-only; read when the menu opens
+    setCount(CHANGELOG.filter((e) => e.portals.includes(portal) && e.date > seen).length);
+  }, [me.user.id, permissions]);
+  if (!count) return null;
+  return (
+    <span data-testid="changelog-unread-badge" className="ms-auto rounded-full bg-primary px-1.5 py-px text-2xs font-semibold text-primary-foreground">
+      <span aria-hidden>{count > 9 ? '9+' : count}</span>
+      <span className="sr-only">{t('changelogNew', { count })}</span>
+    </span>
+  );
+}
+
+/** Non-payment strip from /me billing state: grace (pay by date), read-only, or paused monitoring. */
+function BillingBanner() {
+  const t = useTranslations('shell.billing');
+  const fmt = useFormatter();
+  const { me, can } = useMe();
+  const hydrated = useHydrated();
+  const billing = me.billing;
+  if (!hydrated || !billing || billing.state === 'active') return null;
+  const kind = billing.state === 'grace' ? 'warning' : billing.state === 'read_only' ? 'readonly' : 'error';
+  const action = can('billing:manage') ? (
+    <Link href="/billing" className="font-medium underline underline-offset-2">
+      {t('pay')}
+    </Link>
+  ) : (
+    <span className="text-xs opacity-90">{t('contact')}</span>
+  );
+  const text =
+    billing.state === 'grace'
+      ? billing.grace_until
+        ? t('grace', { date: fmt.dateTime(new Date(billing.grace_until), { dateStyle: 'medium' }) })
+        : t('graceNoDate')
+      : t(billing.state);
+  return (
+    <Banner kind={kind} data-testid="billing-banner" action={action}>
+      {text}
+    </Banner>
+  );
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   const t = useTranslations('shell');
   const tn = useTranslations('nav');
@@ -231,6 +288,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const names = useNames(tenantScope);
   const online = useOnline();
   const hydrated = useHydrated();
+  const fmt = useFormatter();
 
   const emergency = useQuery({ queryKey: ['emergency', 'active'], queryFn: () => api.emergencies(), enabled: can('emergency:read') && tenantScope, refetchInterval: 30_000 });
   const dash = useQuery({ queryKey: ['dashboard'], queryFn: api.dashboard, enabled: tenantScope && can('alerts:read'), refetchInterval: 30_000 });
@@ -245,6 +303,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const live = useLiveUpdates(tenantScope ? me.active_tenant_id : null, onAlert, can('alerts:read'));
   const openPalette = useCallback(() => setPaletteOpen(true), []);
 
+  // Device display preferences (text size, reduced motion) saved on the profile page hold on every page.
+  useEffect(() => {
+    applyDisplayPrefs();
+  }, []);
+
   // "/" focuses search like most ops tools (ignored while typing)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -258,7 +321,17 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const activeEmergencies = hydrated ? (emergency.data?.items ?? []) : [];
+  // Active emergencies: the live query when this user can read it (it refreshes after a stop), otherwise the
+  // /me snapshot (every role, incl. drills). Drill flags come from the snapshot.
+  const activeEmergencies = useMemo(() => {
+    if (!hydrated) return [];
+    const snapshot = me.active_emergencies ?? [];
+    const drill = new Map(snapshot.map((e) => [e.id, e.is_drill]));
+    if (emergency.isSuccess) return (emergency.data?.items ?? []).map((e) => ({ id: e.id, action: e.action, drill: drill.get(e.id) ?? false }));
+    return snapshot.map((e) => ({ id: e.id, action: e.action, drill: e.is_drill }));
+  }, [hydrated, me.active_emergencies, emergency.isSuccess, emergency.data]);
+  const activeMaintenance = hydrated ? (me.active_maintenance ?? []) : [];
+  const maintenanceUntil = activeMaintenance.reduce((max, m) => (m.ends_at > max ? m.ends_at : max), activeMaintenance[0]?.ends_at ?? '');
   const counts = { '/alerts': hydrated ? (dash.data?.alerts.open_total ?? 0) : 0 };
 
   return (
@@ -312,7 +385,19 @@ export function AppShell({ children }: { children: ReactNode }) {
                 }
               >
                 <span className="font-semibold">{t('emergencyActive', { count: activeEmergencies.length })}</span>
-                <span className="hidden sm:inline"> · {activeEmergencies.map((e) => t(`emergencyAction.${e.action}`)).join(', ')}</span>
+                <span className="hidden sm:inline">
+                  {' · '}
+                  {activeEmergencies
+                    .map((e) => `${t.has(`emergencyAction.${e.action}`) ? t(`emergencyAction.${e.action}`) : e.action}${e.drill ? ` (${t('emergencyDrill')})` : ''}`)
+                    .join(', ')}
+                </span>
+              </Banner>
+            ) : null}
+            <BillingBanner />
+            {activeMaintenance.length > 0 ? (
+              <Banner kind="maintenance" data-testid="maintenance-banner">
+                {t('maintenanceBanner', { count: activeMaintenance.length, until: fmt.dateTime(new Date(maintenanceUntil), { dateStyle: 'medium', timeStyle: 'short' }) })}
+                <span className="hidden sm:inline"> · {[...new Set(activeMaintenance.map((m) => (t.has(`maintenanceScope.${m.scope}`) ? t(`maintenanceScope.${m.scope}`) : m.scope)))].join(', ')}</span>
               </Banner>
             ) : null}
           </div>

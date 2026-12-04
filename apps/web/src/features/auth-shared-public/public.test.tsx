@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MESSAGES } from '@/messages';
+import { http, HttpResponse } from 'msw';
 import { renderWithProviders } from '@/test/render';
+import { getTestDb, server } from '@/test/msw';
 
 vi.mock('@/lib/env', async (orig) => ({ ...(await orig<typeof import('@/lib/env')>()), isMockMode: true }));
 
@@ -13,17 +15,27 @@ const { PrivacyView } = await import('./privacy-view');
 const { DEMO_HASH, DEMO_TEXT, signageFixture } = await import('./fixtures');
 const { sha256Hex } = await import('@/features/auth-shared-kit/sha256');
 
-const msg = MESSAGES.en as unknown as Record<string, Record<string, string>>;
+const msg = MESSAGES.en as unknown as Record<string, Record<string, string> & { kind?: Record<string, string> }>;
 
 describe('/verify', () => {
   it('the demo hash is the sha256 of the demo text', () => {
     expect(sha256Hex(new TextEncoder().encode(DEMO_TEXT))).toBe(DEMO_HASH);
     expect(formatBytes(48_213_504)).toBe('46.0 MB');
   });
-  it('a ?h= deep link shows the certificate and chain of custody', async () => {
+  it('a ?h= deep link shows the sealed match with the masked issuer (GET /public/verify/{sha256})', async () => {
     renderWithProviders(<VerifyView initialHash={DEMO_HASH.toUpperCase()} />);
-    expect(await screen.findByTestId('verify-match')).toBeInTheDocument();
-    expect(screen.getByText('EVD-2611-0192')).toBeInTheDocument();
+    expect(await screen.findByTestId('verify-match')).toHaveTextContent('La******');
+    expect(screen.getByText(msg.evidenceVerify!.kind!.evidence_file!)).toBeInTheDocument();
+  });
+  it('a sealed evidence pack manifest hash from the mock gateway matches', async () => {
+    const pack = getTestDb().evidencePacks.find((p) => p.status === 'sealed' && p.manifest_sha256)!;
+    renderWithProviders(<VerifyView initialHash={pack.manifest_sha256!} />);
+    expect(await screen.findByTestId('verify-pack')).toHaveTextContent(pack.id!);
+  });
+  it('shows "not available" when the gateway answers 501', async () => {
+    server.use(http.get('*/public/verify/:sha', () => HttpResponse.json({ title: 'not_implemented', status: 501 }, { status: 501 })));
+    renderWithProviders(<VerifyView initialHash={'c'.repeat(64)} />);
+    expect(await screen.findByText(msg.evidenceVerify!.unavailable!)).toBeInTheDocument();
   });
   it('a pasted hash that is not on record shows "no match" with reasons', async () => {
     const user = userEvent.setup();
@@ -54,7 +66,8 @@ describe('/share/[token]', () => {
     renderWithProviders(<ShareView token="demo-live" />);
     expect(await screen.findByTestId('share')).toBeInTheDocument();
     expect(screen.getByTestId('share-countdown')).toHaveTextContent(/2[45]:\d\d/);
-    expect(screen.getByTestId('share-notice')).toHaveTextContent('49.204');
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getByTestId('share-notice')).toHaveTextContent(msg.liveShareViewer!.ipLoggedGeneric!);
     expect(screen.queryByRole('link', { name: /download/i })).toBeNull();
   });
   it('explains expired, revoked and unknown links', async () => {
@@ -75,7 +88,7 @@ describe('/proof/[token]', () => {
     expect(await screen.findByTestId('proof')).toBeInTheDocument();
     expect(screen.getByText('Shipment KL/CBE/26-27/04571')).toBeInTheDocument();
     expect(screen.getByTestId('proof-stills').querySelectorAll('li')).toHaveLength(4);
-    expect(screen.getByTestId('proof-footer')).toHaveTextContent('3');
+    expect(screen.getByTestId('proof-footer')).toHaveTextContent(msg.shipmentProof!.opensLogged!);
   });
   it('explains an expired link', async () => {
     renderWithProviders(<ProofView token="demo-proof-expired" />);
@@ -97,7 +110,7 @@ describe('/privacy-request/[code]', () => {
     await user.click(screen.getByRole('checkbox'));
     await user.click(screen.getByTestId('privacy-submit'));
     expect(await screen.findByTestId('privacy-receipt')).toBeInTheDocument();
-    expect(screen.getByTestId('privacy-reference')).toHaveTextContent(/DPR-2612-\d+/);
+    expect(screen.getByTestId('privacy-reference')).toHaveTextContent(/DR-[0-9A-F]{8}/);
   });
   it('explains unknown and revoked signage codes with a WhatsApp alternative', () => {
     const { unmount } = renderWithProviders(<PrivacyView code="XX-1" lang="en" signage={null} unknown />);

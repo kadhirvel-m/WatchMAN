@@ -116,6 +116,9 @@ class TenantConfig(BaseModel):
     suppressions: list[SuppressionEntry] | None = None
     # BL-11 per-tenant daily cap for custom-rule VLM checks (paise); None = service default.
     custom_rule_vlm_cap_paise: int | None = Field(default=None, ge=0)
+    # Per-tenant SFace cosine threshold (feature flag ``face_match_threshold``, value {"value": 0.5});
+    # None = service default. The gallery clamps it to the registry bounds [0.363, 0.8].
+    face_match_threshold: float | None = Field(default=None, ge=0, le=1)
 
     @model_validator(mode="after")
     def _refs(self) -> TenantConfig:
@@ -407,6 +410,7 @@ class SupabaseConfigSource:
             ],
             "suppressions": suppressions,
             "custom_rule_vlm_cap_paise": _flag_int(flags, "custom_rule_vlm_cap_paise"),
+            "face_match_threshold": _flag_float(flags, "face_match_threshold"),
         }
         return validate_tenant(raw)
 
@@ -471,6 +475,23 @@ def _flag_int(flags: list[dict[str, Any]], key: str) -> int | None:
                 val = val.get("value")
             if isinstance(val, int | float | str) and str(val).strip().lstrip("-").isdigit():
                 return int(val)
+    return None
+
+
+def _flag_float(flags: list[dict[str, Any]], key: str) -> float | None:
+    """Enabled ``feature_flags`` row ``{key, value: 0.5 | "0.5" | {"value": 0.5}}`` -> 0.5 (0..1)."""
+    for f in flags:
+        if str(f.get("key")) == key and f.get("enabled") is not False:
+            val = f.get("value")
+            if isinstance(val, dict):
+                val = val.get("value")
+            if isinstance(val, bool) or not isinstance(val, int | float | str):
+                return None
+            try:
+                x = float(val)
+            except ValueError:
+                return None
+            return x if 0.0 <= x <= 1.0 else None
     return None
 
 

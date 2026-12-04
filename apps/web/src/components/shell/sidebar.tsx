@@ -41,15 +41,15 @@ export function NavList({ groups, collapsed, counts, onNavigate, layoutId }: { g
                   aria-current={active ? 'page' : undefined}
                   aria-label={collapsed ? t(`items.${item.key}`) : undefined}
                   className={cn(
-                    'group/nav relative flex h-8 items-center gap-2.5 rounded-md text-[13px] outline-none transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring pointer-coarse:h-10',
-                    collapsed ? 'w-9 justify-center' : 'px-2.5',
+                    'group/nav relative flex min-h-8 items-center gap-2.5 rounded-md py-1 text-[13px] leading-snug outline-none transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring pointer-coarse:min-h-10',
+                    collapsed ? 'h-8 w-9 justify-center py-0' : 'px-2.5',
                     active ? 'font-medium text-foreground' : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground',
                   )}
                 >
                   {active ? <motion.span layoutId={layoutId} aria-hidden className="absolute inset-0 rounded-md bg-surface-3 ring-1 ring-inset ring-border" transition={{ type: 'spring', stiffness: 520, damping: 42 }} /> : null}
                   {active ? <span aria-hidden className="absolute inset-y-1.5 start-0 w-0.5 rounded-full bg-primary" /> : null}
                   <Icon className={cn('relative size-4 shrink-0', active ? 'text-primary' : 'text-faint group-hover/nav:text-muted-foreground')} aria-hidden />
-                  {collapsed ? null : <span className="relative min-w-0 flex-1 truncate">{t(`items.${item.key}`)}</span>}
+                  {collapsed ? null : <span className="relative line-clamp-2 min-w-0 flex-1 break-words">{t(`items.${item.key}`)}</span>}
                   {count > 0 ? (
                     collapsed ? (
                       <span aria-hidden className="absolute end-1 top-1 size-1.5 rounded-full bg-sev-critical" />

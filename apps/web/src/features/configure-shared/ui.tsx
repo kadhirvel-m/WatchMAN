@@ -4,11 +4,11 @@
  * write-access gating with a reason, page sections, key/value lists, status badges, a sticky save bar,
  * a conflict notice, maintenance banner, tabs bound to the URL and small formatters.
  */
-import { useSyncExternalStore, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { useFormatter, useNow, useTranslations } from 'next-intl';
 import { parseAsString, useQueryState } from 'nuqs';
-import { ArrowLeft, RefreshCw, TriangleAlert } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { ApiError } from '@/lib/api/client';
 import type { Permission } from '@/lib/rbac/permissions';
 import { cn } from '@/lib/utils';
@@ -19,19 +19,14 @@ import { Button, buttonVariants } from '@/components/ds/button';
 import { Card, CardContent, CardHeader } from '@/components/ds/card';
 import { Tooltip } from '@/components/ds/tooltip';
 import { LoadingRegion, Skeleton } from '@/components/ds/states';
+import { useOnline } from '@/components/common/use-online';
+import { ConflictNotice as BaseConflictNotice } from '@/components/common/conflict-notice';
+import { KeyValues as DsKeyValues } from '@/components/ds/key-values';
 import { useMaintenance } from './queries';
 
 // ---------------------------------------------------------------------------------------------------
 // Online / write access
 // ---------------------------------------------------------------------------------------------------
-function subscribeOnline(cb: () => void) {
-  window.addEventListener('online', cb);
-  window.addEventListener('offline', cb);
-  return () => {
-    window.removeEventListener('online', cb);
-    window.removeEventListener('offline', cb);
-  };
-}
 /** Current time for render-time comparisons (ticks every `interval` ms; pure for the React compiler). */
 export function useNowMs(interval = 60_000) {
   return useNow({ updateInterval: interval }).getTime();

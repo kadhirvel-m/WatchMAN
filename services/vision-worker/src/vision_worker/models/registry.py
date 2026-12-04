@@ -40,7 +40,11 @@ class LicenceError(ValueError):
 
 
 class IntegrityError(RuntimeError):
-    pass
+    """The artifact is unrecorded (sha256 TBD), tampered (size / sha256 mismatch) or escapes the dir."""
+
+
+class ArtifactMissingError(IntegrityError, FileNotFoundError):
+    """The registry entry is valid but its weights file is not present in any models directory."""
 
 
 class ModelSpec(BaseModel):
@@ -69,6 +73,13 @@ class ModelSpec(BaseModel):
     canary_percent: float = Field(default=0.0, ge=0, le=100)
     min_score: float = Field(default=0.3, ge=0, le=1)
     notes: str = ""
+    # Third-party artifacts fetched by ml/scripts/fetch_models.py (commit-pinned URL, exact size).
+    url: str | None = Field(default=None, pattern=r"^https://")
+    size_bytes: int | None = Field(default=None, gt=0)
+    licence_url: str | None = None
+    embedding_dim: int | None = Field(default=None, gt=0)
+    # Calibrated operating points of the artifact (e.g. YuNet score / NMS, SFace cosine thresholds).
+    thresholds: dict[str, float] = Field(default_factory=dict)
 
     @field_validator("licence", "weights_licence")
     @classmethod
@@ -108,8 +119,17 @@ def tenant_bucket(tenant_id: str, name: str) -> float:
 
 
 class ModelRegistry:
+    """``models_dir`` is the primary weights root (``WM_MODELS_DIR``, a read-only PVC in k8s);
+    ``extra_dirs`` are searched after it (``WM_MODELS_EXTRA_DIRS``, e.g. ``/app/models`` with the
+    third-party face weights baked into the image). Whatever directory a file is found in, its sha256
+    must match the registry before it is loaded."""
+
     def __init__(
-        self, specs: list[ModelSpec], models_dir: Path, global_pins: dict[str, str] | None = None
+        self,
+        specs: list[ModelSpec],
+        models_dir: Path,
+        global_pins: dict[str, str] | None = None,
+        extra_dirs: list[Path] | None = None,
     ) -> None:
         self._by_name: dict[str, list[ModelSpec]] = {}
         for s in specs:
@@ -120,6 +140,7 @@ class ModelRegistry:
             if len(keys) != len(set(keys)):
                 raise ValueError(f"duplicate versions for model {lst[0].name}")
         self.models_dir = models_dir
+        self.extra_dirs: list[Path] = list(extra_dirs or [])
         self._lock = threading.Lock()
         self.global_pins: dict[str, str] = dict(global_pins or {})
         self.tenant_pins: dict[str, dict[str, str]] = {}
@@ -128,13 +149,17 @@ class ModelRegistry:
 
     @classmethod
     def from_yaml(
-        cls, path: Path, models_dir: Path, global_pins: dict[str, str] | None = None
+        cls,
+        path: Path,
+        models_dir: Path,
+        global_pins: dict[str, str] | None = None,
+        extra_dirs: list[Path] | None = None,
     ) -> ModelRegistry:
         data: Any = yaml.safe_load(path.read_text(encoding="utf-8"))
         if not isinstance(data, dict) or "models" not in data:
             raise ValueError(f"{path}: expected a mapping with 'models'")
         specs = [ModelSpec(**m) for m in data["models"]]
-        return cls(specs, models_dir, global_pins)
+        return cls(specs, models_dir, global_pins, extra_dirs)
 
     def names(self) -> list[str]:
         return sorted(self._by_name)
@@ -197,20 +222,47 @@ class ModelRegistry:
         return target
 
     def path_of(self, spec: ModelSpec) -> Path:
-        p = (self.models_dir / spec.file).resolve()
-        if self.models_dir.resolve() not in p.parents:
-            raise IntegrityError(f"model path escapes models dir: {spec.file}")
+        """First existing candidate in ``models_dir`` then ``extra_dirs`` (else the primary path)."""
+        candidates = []
+        for root in [self.models_dir, *self.extra_dirs]:
+            p = (root / spec.file).resolve()
+            if root.resolve() not in p.parents:
+                raise IntegrityError(f"model path escapes models dir: {spec.file}")
+            candidates.append(p)
+        return next((p for p in candidates if p.is_file()), candidates[0])
+
+    def _precheck(self, spec: ModelSpec) -> Path:
+        p = self.path_of(spec)
+        if spec.sha256 == "TBD":
+            raise IntegrityError(f"{spec.key}: sha256 not recorded; refusing to load")
+        if not p.is_file():
+            raise ArtifactMissingError(
+                f"{spec.key}: weights not found at {spec.file} under "
+                f"{', '.join(str(d) for d in [self.models_dir, *self.extra_dirs])} "
+                "(fetch with ml/scripts/fetch_models.py)"
+            )
+        size = p.stat().st_size
+        if spec.size_bytes is not None and size != spec.size_bytes:
+            raise IntegrityError(f"{spec.key}: size mismatch ({size} != {spec.size_bytes} bytes)")
         return p
 
     def verified_path(self, spec: ModelSpec) -> Path:
         """Return the weights path after verifying its sha256 (never load an unverified artifact)."""
-        p = self.path_of(spec)
-        if spec.sha256 == "TBD":
-            raise IntegrityError(f"{spec.key}: sha256 not recorded; refusing to load")
+        p = self._precheck(spec)
         digest = sha256_file(p)
         if digest != spec.sha256:
             raise IntegrityError(f"{spec.key}: sha256 mismatch ({digest[:12]} != {spec.sha256[:12]})")
         return p
+
+    def verified_bytes(self, spec: ModelSpec) -> bytes:
+        """Read the artifact once and verify exactly those bytes: what is hashed is what is loaded
+        (no window to swap the file between the check and the load)."""
+        p = self._precheck(spec)
+        data = p.read_bytes()
+        digest = hashlib.sha256(data).hexdigest()
+        if digest != spec.sha256:
+            raise IntegrityError(f"{spec.key}: sha256 mismatch ({digest[:12]} != {spec.sha256[:12]})")
+        return data
 
 
 def sha256_file(p: Path) -> str:

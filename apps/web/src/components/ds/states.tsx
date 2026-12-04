@@ -21,6 +21,28 @@ export function LoadingRegion({ label, children, className }: { label?: string; 
   );
 }
 
+/** Page-shaped loading skeleton: title, subtitle, optional stat cards and a list of rows. */
+export function PageSkeleton({ cards = 3, rows = 6, className }: { cards?: number; rows?: number; className?: string }) {
+  return (
+    <LoadingRegion className={cn('grid gap-4', className)}>
+      <Skeleton className="h-7 w-full max-w-64" />
+      <Skeleton className="h-4 w-full max-w-96" />
+      {cards ? (
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {Array.from({ length: cards }, (_, i) => (
+            <Skeleton key={i} className="h-28" />
+          ))}
+        </div>
+      ) : null}
+      <div className="grid gap-2 rounded-lg border border-border bg-surface p-4">
+        {Array.from({ length: rows }, (_, i) => (
+          <Skeleton key={i} className="h-9 w-full" />
+        ))}
+      </div>
+    </LoadingRegion>
+  );
+}
+
 export function SkeletonRows({ rows = 4, className }: { rows?: number; className?: string }) {
   return (
     <LoadingRegion className={cn('grid gap-2', className)}>

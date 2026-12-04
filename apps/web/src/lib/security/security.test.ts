@@ -26,6 +26,15 @@ describe('Content-Security-Policy', () => {
   it('ignores malformed Supabase URLs', () => {
     expect(buildCsp({ nonce: 'n', isDev: false, supabaseUrl: 'not a url' })).toContain("connect-src 'self';");
   });
+  it('allows configured media origins in media-src and connect-src, exact https origins only', () => {
+    const csp = buildCsp({ nonce: 'n', isDev: false, mediaOrigins: 'https://media.example.in/hls/x.m3u8, http://insecure.example.in, https://*.cdn.example.in javascript:alert(1)' });
+    expect(csp).toContain("media-src 'self' blob: https://media.example.in;");
+    expect(csp).toContain("connect-src 'self' https://media.example.in;");
+    expect(csp).not.toContain('insecure.example.in');
+    expect(csp).not.toContain('cdn.example.in');
+    expect(csp).not.toContain('javascript');
+  });
+
   it('static headers include HSTS, nosniff, DENY framing and a locked-down Permissions-Policy', () => {
     const h = Object.fromEntries(staticSecurityHeaders().map((x) => [x.key, x.value]));
     expect(h['Strict-Transport-Security']).toMatch(/max-age=\d+/);

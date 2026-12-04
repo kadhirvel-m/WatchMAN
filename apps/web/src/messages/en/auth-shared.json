@@ -979,27 +979,24 @@
     "how": {
       "one": "1. Your browser computes the file’s SHA-256 fingerprint.",
       "two": "2. Only the 64-character fingerprint is sent to WatchMAN.",
-      "three": "3. If it matches a signed export, the certificate and chain of custody are shown."
+      "three": "3. If it matches a sealed WatchMAN export, the sealing date and the (partly hidden) business are shown."
     },
     "match": "Authentic — unchanged since export",
-    "matchBody": "This file matches evidence exported and signed by {org}.",
+    "matchBody": "This file matches evidence sealed by {org} (name partly hidden for privacy).",
     "cert": {
-      "file": "Original file",
-      "size": "Size · length",
-      "site": "Site · camera",
-      "recorded": "Recorded",
-      "exported": "Exported",
-      "case": "Case reference",
-      "signature": "Signature"
+      "issuer": "Sealed by",
+      "sealed": "Sealed on",
+      "pack": "Evidence pack ID",
+      "checked": "Checked on"
     },
-    "custody": "Chain of custody",
-    "action": {
-      "captured": "Captured",
-      "exported": "Exported",
-      "shared": "Shared",
-      "downloaded": "Downloaded"
+    "unavailable": "Online verification is not available yet. Compare the SHA-256 above with the one printed on the evidence certificate.",
+    "issuerUnknown": "a WatchMAN customer",
+    "kind": {
+      "evidence_file": "Evidence file",
+      "certificate": "Certificate",
+      "report": "Report"
     },
-    "unavailable": "Online verification is not available yet. Compare the SHA-256 above with the one printed on the evidence certificate."
+    "privacyNote": "Only the sealing date and a partly hidden business name are shown here. Ask the business for the full evidence certificate."
   },
   "liveShareViewer": {
     "loading": "Opening the shared view",
@@ -1030,12 +1027,13 @@
     "snapshotMode": "Snapshot view",
     "liveBadge": "LIVE",
     "snapshot": "Snapshot",
-    "sharedBy": "Shared by {name} · {reason}",
     "endsIn": "Ends in",
     "watermark": "shared view",
     "snapshotNote": "A low-data view: pictures refresh every few seconds instead of full video. Good on slow mobile networks.",
-    "ipLogged": "Your IP address ({ip}) and viewing time are recorded and visible to the business.",
-    "noDownload": "Viewing only. Recording, downloading or forwarding this view is not allowed."
+    "noDownload": "Viewing only. Recording, downloading or forwarding this view is not allowed.",
+    "title": "Shared live view",
+    "cameraCount": "{count, plural, one {# camera} other {# cameras}}",
+    "ipLoggedGeneric": "Your IP address and viewing time are recorded and visible to the business."
   },
   "privacyIntake": {
     "eyebrow": "Your data rights · DPDP Act 2023",
@@ -1125,17 +1123,21 @@
     "sealed": "Loaded and sealed",
     "title": "Shipment {ref}",
     "consignee": "Consignee",
-    "vehicle": "Vehicle",
-    "packages": "Packages",
-    "seal": "Seal number",
-    "from": "Loaded at",
-    "loaded": "Loading started",
-    "sealedAt": "Door sealed",
+    "loaded": "Started",
+    "sealedAt": "Completed",
     "stills": "Loading photos",
-    "clip": "Loading video (about {min} min)",
     "play": "Play loading video",
     "onlyThis": "This link shows only this shipment. No other footage from the site is visible.",
-    "opens": "{count, plural, one {Opened # time. Each open is recorded.} other {Opened # times. Each open is recorded.}}",
-    "expires": "Link expires on {date}."
+    "expires": "Link expires on {date}.",
+    "unloaded": "Unloaded",
+    "inProgress": "In progress",
+    "directionLabel": "Movement",
+    "direction": {
+      "load": "Loading",
+      "unload": "Unloading"
+    },
+    "stillAlt": "Photo {n}",
+    "clipTitle": "Loading video",
+    "opensLogged": "Each open of this link is recorded."
   }
 }

@@ -67,6 +67,7 @@ export function PlanForm({ plan, subscribers = 0, onDone }: { plan?: Plan; subsc
   const online = useOnline();
   const { can } = useMe();
   const form = useForm<PlanFormValues, unknown, z.output<typeof planSchema>>({ resolver: zodResolver(planSchema), defaultValues: defaults(plan) });
+  const active = useWatch({ control: form.control, name: 'active' });
   const price = Number(useWatch({ control: form.control, name: 'price_rupees' })) || 0;
   const priceChanged = plan && Math.round(price * 100) !== (plan.price_paise ?? 0);
   const m = useMutation({
@@ -189,7 +190,7 @@ export function PlanForm({ plan, subscribers = 0, onDone }: { plan?: Plan; subsc
           {(p) => <Textarea {...p} rows={2} {...r('description')} />}
         </Field>
         <div className="flex items-center gap-3 sm:col-span-2">
-          <Switch id="plan-active" checked={form.watch('active')} onCheckedChange={(v) => form.setValue('active', v, { shouldDirty: true })} />
+          <Switch id="plan-active" checked={active} onCheckedChange={(v) => form.setValue('active', v, { shouldDirty: true })} />
           <Label htmlFor="plan-active">{t('active')}</Label>
           <span className="text-xs text-faint">{t('activeHint')}</span>
         </div>

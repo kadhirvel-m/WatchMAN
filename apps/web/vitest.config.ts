@@ -19,5 +19,10 @@ export default defineConfig({
     css: false,
     restoreMocks: true,
     testTimeout: 15000,
+    hookTimeout: 20000,
+    // jsdom suites are CPU-heavy: forks isolate them and a bounded worker count keeps a loaded CI box from starving
+    // timers and findBy* polls (override with VITEST_MAX_WORKERS).
+    pool: 'forks',
+    maxWorkers: process.env.VITEST_MAX_WORKERS ? Number(process.env.VITEST_MAX_WORKERS) : '50%',
   },
 });

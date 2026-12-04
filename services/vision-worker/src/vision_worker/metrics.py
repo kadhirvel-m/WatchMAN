@@ -69,6 +69,14 @@ CONFIG_RELOADS = Counter("wm_vw_config_reloads_total", "Config reloads", ["resul
 PAUSED = Gauge("wm_vw_analysis_paused", "1 when analysis is paused by an emergency command", ["scope"])
 TAMPER_STATUS = Gauge("wm_vw_tamper_state", "1 when a tamper condition is currently observed", ["camera_id"])
 MODEL_INFO = Gauge("wm_vw_model_info", "Model versions in use", ["name", "version", "role"])
+MODEL_INTEGRITY_FAILURES = Counter(
+    "wm_vw_model_integrity_failures_total",
+    "Model artifacts refused at load (missing|unrecorded|size_mismatch|sha256_mismatch|load_error)",
+    ["name", "reason"],
+)
+FACE_MODELS_READY = Gauge(
+    "wm_vw_face_models_ready", "1 if YuNet + SFace are present, sha256-verified and loaded, else 0"
+)
 
 # --- competitor backlog (contracts/additions/vision-worker.md §7) --------------------------------
 CAMERA_QUALITY = Gauge(

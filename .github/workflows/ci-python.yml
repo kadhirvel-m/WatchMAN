@@ -2,10 +2,10 @@
 name: ci-python
 on:
   pull_request:
-    paths: ["services/vision-worker/**", "services/ai-brain/**", "contracts/**", ".github/workflows/ci-python.yml"]
+    paths: ["services/vision-worker/**", "services/ai-brain/**", "contracts/**", "ml/models.yaml", "ml/scripts/**", ".github/workflows/ci-python.yml"]
   push:
     branches: [main]
-    paths: ["services/vision-worker/**", "services/ai-brain/**", "contracts/**", ".github/workflows/ci-python.yml"]
+    paths: ["services/vision-worker/**", "services/ai-brain/**", "contracts/**", "ml/models.yaml", "ml/scripts/**", ".github/workflows/ci-python.yml"]
 permissions:
   contents: read
 concurrency:
@@ -36,6 +36,16 @@ jobs:
         run: |
           python -m pip install --upgrade pip==24.3.1
           pip install -e ".[dev]"
+      - name: Cache pinned face models
+        if: matrix.service == 'vision-worker'
+        uses: actions/cache@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
+        with:
+          path: ~/.cache/watchman/models
+          key: face-models-${{ hashFiles('ml/models.yaml') }}
+      - name: Fetch pinned models (sha256-verified) for real-model tests
+        if: matrix.service == 'vision-worker'
+        working-directory: .
+        run: python ml/scripts/fetch_models.py --dest ~/.cache/watchman/models
       - name: ruff lint
         run: ruff check .
       - name: ruff format

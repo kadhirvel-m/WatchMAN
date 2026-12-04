@@ -86,6 +86,8 @@ class Settings(BaseSettings):
     # --- models ----------------------------------------------------------------------------
     models_file: Path = Path("/app/ml/models.yaml")
     models_dir: Path = Path("/models")
+    # searched after models_dir; the image bakes the fetched third-party face weights into /app/models
+    models_extra_dirs: Annotated[list[Path], NoDecode] = Field(default_factory=list)
     model_pins: dict[str, str] = Field(default_factory=dict)
     inference_backend: InferenceBackend = InferenceBackend.ONNX
     onnx_providers: Annotated[list[str], NoDecode] = Field(
@@ -143,6 +145,14 @@ class Settings(BaseSettings):
     face_template_active_key_id: str | None = None
     face_enrol_enabled: bool = True  # wm.cmd.face.enrol consumer (durable vision-worker-face-enrol)
     face_enrol_max_attempts: int = Field(default=5, ge=1, le=8)
+    # Consented staff face models (YuNet + SFace, ml/models.yaml). CPU by default; "cuda"/"cuda_fp16"
+    # need an OpenCV build with CUDA and fall back to CPU (warning) when no CUDA device is visible.
+    face_dnn_target: str = Field(default="cpu", pattern=r"^(cpu|cuda|cuda_fp16)$")
+    # global cosine threshold; None = the registry's face-sface thresholds.cosine_match (0.45)
+    face_match_threshold: float | None = Field(default=None, ge=0.3, le=0.95)
+    # when true, /readyz fails while the face models are missing or unverified (attendance sites)
+    face_models_required: bool = False
+    face_model_retry_s: float = Field(default=300.0, ge=5, le=86400)
     default_timezone: str = "Asia/Kolkata"
     shutdown_grace_s: float = Field(default=20.0, gt=0)
     feature_flags: dict[str, bool] = Field(default_factory=dict)
@@ -161,7 +171,7 @@ class Settings(BaseSettings):
     rule_test_max_clip_bytes: int = Field(default=200 * 1024 * 1024, ge=1024 * 1024)
     clip_bucket: str = "clips"
 
-    @field_validator("nats_url", "tenant_ids", "onnx_providers", mode="before")
+    @field_validator("nats_url", "tenant_ids", "onnx_providers", "models_extra_dirs", mode="before")
     @classmethod
     def _csv(cls, v: Any) -> Any:
         return _split_csv(v)

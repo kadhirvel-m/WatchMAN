@@ -367,7 +367,7 @@ Dealer portal and technician app.
 | `/dealer/commissions` | **Commissions**<br>`dealerCommissions` | `dealer:commissions` | v2 | `GET /dealers/{id}/commissions` | pending vs approved vs paid | — |
 | `/dealer/payouts` | **Payouts**<br>`dealerPayouts` | `dealer:commissions` | v2 | `GET /dealers/{id}/commissions` | TDS deduction shown<br>bank details missing | — |
 | `/dealer/devices` | **Devices & stock**<br>`dealerDevices` | `dealer:customers` | v2 | `GET /inventory`<br>`GET /site-connectors` | RMA items<br>assigned to technician<br>backend 501 until implemented | — |
-| `/dealer/support` | **Dealer support**<br>`dealerSupport` | `support:read` | v2 | `GET /support-tickets`<br>`POST /support-tickets` | tickets on behalf of customers | — |
+| `/dealer/support` | **Dealer support**<br>`dealerSupport` | all of `support:read`, `dealer:leads` | v2 | `GET /support-tickets`<br>`POST /support-tickets` | tickets on behalf of customers | — |
 | `/dealer/training` | **Training**<br>`dealerTraining` | `dealer:leads` | v2 | `static:training-modules` | video unavailable offline<br>progress per user (local) | — |
 | `/dealer/profile` | **Dealer profile**<br>`dealerProfile` | `dealer:leads` | v2 | `GET /dealers`<br>`PATCH /dealers/{id}` | edit needs dealer write<br>GSTIN / bank details | — |
 | `/tech` | **Jobs**<br>`techJobs` | `tech:surveys` | v2 | `GET /technician/jobs` | today / upcoming / done<br>offline cached list<br>auto-opened health / image-quality tickets | BL-02, BL-20 |

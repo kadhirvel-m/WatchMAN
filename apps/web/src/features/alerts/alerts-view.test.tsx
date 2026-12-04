@@ -28,7 +28,8 @@ describe('Alert inbox & triage', () => {
   it('rolls back when the server rejects the acknowledgement', async () => {
     server.use(
       http.post('*/api/v1/alerts/:id/ack', async () => {
-        await delay(20);
+        // long enough that the optimistic state (4 rows) outlives waitFor's 50 ms polling even on a loaded machine
+        await delay(400);
         return HttpResponse.json({ title: 'server', status: 503 }, { status: 503 });
       }),
     );

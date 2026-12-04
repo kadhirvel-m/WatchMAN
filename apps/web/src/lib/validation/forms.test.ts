@@ -7,7 +7,7 @@ import { apiKeySchema, checkCsvFile, ewaySchema, webhookSchema } from '@/feature
 import { dataRequestSchema, retentionSchema } from '@/features/privacy/privacy-view';
 import { buildConfirmSchema } from '@/components/common/confirm-dialog';
 import { onboardSchema } from '@/features/dealer/dealer-views';
-import { maintenanceSchema, moveInChain } from '@/features/admin/ops';
+import { moveInChain } from '@/features/admin-ai/ai-data';
 import { consentSchema, staffSchema } from '@/features/staff/staff-view';
 import { eventSearchSchema } from '@/features/events/events-view';
 import { inviteSchema } from '@/features/users/users-view';
@@ -164,13 +164,7 @@ describe('privacy, emergency and admin form validation', () => {
     expect(s.safeParse({ reason: 'Robbery in progress', duration: 15, phrase: 'panic' }).success).toBe(true);
     expect(s.safeParse({ reason: 'Robbery in progress', duration: 15, phrase: 'PANC' }).success).toBe(false);
   });
-  it('maintenance windows need a tenant, end after start and last at most 72 h', () => {
-    const base = { tenant_id: 'x', site_id: '', starts_at: '2026-12-02T10:00', ends_at: '2026-12-02T12:00', reason: 'DVR firmware', suppress_non_critical: true };
-    expect(maintenanceSchema.safeParse(base).success).toBe(true);
-    expect(maintenanceSchema.safeParse({ ...base, tenant_id: '' }).success).toBe(false);
-    expect(maintenanceSchema.safeParse({ ...base, ends_at: '2026-12-02T09:00' }).success).toBe(false);
-    expect(maintenanceSchema.safeParse({ ...base, ends_at: '2026-12-06T09:00' }).success).toBe(false);
-  });
+  // Maintenance window validation is covered with the v2 form (src/features/admin-ops/ops-data.test.ts).
   it('AI fallback chain reordering', () => {
     expect(moveInChain(['a', 'b', 'c'], 2, -1)).toEqual(['a', 'c', 'b']);
     expect(moveInChain(['a', 'b'], 0, -1)).toEqual(['a', 'b']);

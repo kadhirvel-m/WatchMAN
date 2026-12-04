@@ -9,7 +9,11 @@ import { Skeleton } from '@/components/ds/states';
 import { SimScene } from '@/components/wm/sim-scene';
 import { clock, useCountdown } from '@/features/auth-shared-kit/utils';
 import { FormAlert } from '@/features/auth-shared-kit/widgets';
+import { isMockMode } from '@/lib/env';
+import type { SceneKind } from '@/components/wm/sim-scene';
 import { PublicError, startLiveShare } from './public-api';
+
+const SCENES: SceneKind[] = ['entrance', 'counter_overhead', 'general', 'perimeter'];
 
 /** /share/[token] — time-limited live view for a third party: countdown, no download, viewer IP logged. */
 export function ShareView({ token }: { token: string }) {
@@ -51,16 +55,17 @@ export function ShareView({ token }: { token: string }) {
   }
   const s = q.data;
   const urgent = left <= 120;
+  const snapshotOnly = s.cameras.length > 0 && s.cameras.every((c) => c.mode === 'snapshot');
   return (
     <div className="grid gap-5" data-testid="share" onContextMenu={(e) => e.preventDefault()}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="grid min-w-0 gap-1">
           <p className="inline-flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wide text-destructive">
             <Radio className="size-3.5 animate-pulse motion-reduce:animate-none" aria-hidden />
-            {s.snapshot_only ? t('snapshotMode') : t('live')}
+            {snapshotOnly ? t('snapshotMode') : t('live')}
           </p>
-          <h1 className="text-lg font-semibold tracking-tight sm:text-xl">{s.site}</h1>
-          <p className="text-xs text-muted-foreground">{t('sharedBy', { name: s.shared_by, reason: s.reason })}</p>
+          <h1 className="text-lg font-semibold tracking-tight sm:text-xl">{t('title')}</h1>
+          <p className="text-xs text-muted-foreground">{t('cameraCount', { count: s.cameras.length })}</p>
         </div>
         <div className={cn('flex items-center gap-2 rounded-xl border px-3 py-2', urgent ? 'border-warning/40 bg-warning-bg text-warning' : 'border-border bg-surface')} data-testid="share-countdown">
           <Clock className="size-4" aria-hidden />
@@ -71,12 +76,19 @@ export function ShareView({ token }: { token: string }) {
         </div>
       </div>
       <ul className="grid gap-3 md:grid-cols-2">
-        {s.camera.map((c) => (
-          <li key={c.name} className="relative overflow-hidden rounded-xl border border-border bg-black select-none">
-            <SimScene kind={c.kind} seed={c.name} className="aspect-video w-full" time={s.snapshot_only ? 12 : undefined} />
+        {s.cameras.map((c, i) => (
+          <li key={c.camera_id} className="relative overflow-hidden rounded-xl border border-border bg-black select-none">
+            {isMockMode ? (
+              <SimScene kind={SCENES[i % SCENES.length]!} seed={c.name} className="aspect-video w-full" time={c.mode === 'snapshot' ? 12 : undefined} />
+            ) : c.mode === 'snapshot' ? (
+              // eslint-disable-next-line @next/next/no-img-element -- signed, short-lived snapshot URL from the gateway
+              <img src={c.url} alt="" className="aspect-video w-full object-cover" draggable={false} />
+            ) : (
+              <video src={c.url} autoPlay muted playsInline disablePictureInPicture controlsList="nodownload noremoteplayback" className="aspect-video w-full object-cover" aria-label={c.name} />
+            )}
             <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-2 bg-gradient-to-b from-black/70 to-transparent px-3 py-2 text-white">
               <span className="text-xs font-medium">{c.name}</span>
-              {s.snapshot_only ? (
+              {c.mode === 'snapshot' ? (
                 <Badge tone="outline" size="sm" className="border-white/30 text-white">
                   {t('snapshot')}
                 </Badge>
@@ -87,16 +99,16 @@ export function ShareView({ token }: { token: string }) {
               )}
             </div>
             <span aria-hidden className="pointer-events-none absolute bottom-2 end-3 text-[10px] font-medium text-white/50">
-              {s.organisation} · {t('watermark')}
+              WatchMAN · {t('watermark')}
             </span>
           </li>
         ))}
       </ul>
-      {s.snapshot_only ? <FormAlert tone="info">{t('snapshotNote')}</FormAlert> : null}
+      {snapshotOnly ? <FormAlert tone="info">{t('snapshotNote')}</FormAlert> : null}
       <div className="grid gap-2 rounded-xl border border-border bg-surface p-4 text-xs leading-5 text-muted-foreground sm:grid-cols-2" data-testid="share-notice">
         <p className="flex items-start gap-2">
           <ShieldCheck className="mt-0.5 size-4 shrink-0 text-faint" aria-hidden />
-          {t('ipLogged', { ip: s.viewer_ip })}
+          {t('ipLoggedGeneric')}
         </p>
         <p className="flex items-start gap-2">
           <EyeOff className="mt-0.5 size-4 shrink-0 text-faint" aria-hidden />

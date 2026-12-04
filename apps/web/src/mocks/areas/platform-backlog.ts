@@ -26,6 +26,8 @@ const hash = (s: string) => {
   for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
   return h >>> 0;
 };
+/** Token in a live share URL (the public /share/{token} page opens it via /public/live-shares/{token}/session). */
+export const liveShareToken = (id: string) => sha(id).slice(0, 24);
 const sha = (s: string) => Array.from({ length: 8 }, (_, i) => hash(`${s}:${i}`).toString(16).padStart(8, '0')).join('');
 const rnd = (seed: string, min: number, max: number) => min + (hash(seed) % 10_000) / 10_000 * (max - min);
 const round = (n: number, d = 1) => Math.round(n * 10 ** d) / 10 ** d;
@@ -163,7 +165,7 @@ function exceptionsOf(db: MockDb, tenantId: string): Exception[] {
     return { ...base, ...store.exceptions[id] };
   });
 }
-function shipmentsOf(db: MockDb, tenantId: string): Res<'/shipments/{id}', 'get'>[] {
+export function shipmentsOf(db: MockDb, tenantId: string): Res<'/shipments/{id}', 'get'>[] {
   const store = backlogStore(db);
   const sites = db.sites.filter((s) => s.tenant_id === tenantId);
   const vehicles = db.vehicles.filter((v) => v.tenant_id === tenantId);
@@ -879,7 +881,7 @@ export const handlers: RouteDef[] = [
     const row: LiveShare = { id, tenant_id: tenantOf(db, ctx, query), camera_ids: ids, label: asString(b.label) || null, created_by: ctx.user.id, created_at: nowIso(), expires_at: iso(Date.now() + mins * 60_000), revoked_at: null, views: 0, last_viewer_ip_masked: null, status: 'active', url: null };
     backlogStore(db).shares.unshift(row);
     audit(db, ctx, 'live_share.create', 'live_shares', id, { cameras: ids.length, minutes: mins });
-    return reply({ ...row, url: `https://watchman.in/share/${sha(id).slice(0, 24)}` }, 201);
+    return reply({ ...row, url: `https://watchman.in/share/${liveShareToken(id)}` }, 201);
   }),
   mockRoute('delete', '/live-shares/{id}', 'camera:live_view', ({ ctx, db, params, reply }) => {
     const row = backlogStore(db).shares.find((s) => s.id === params.id && (ctx.platform || s.tenant_id === ctx.tenantId));

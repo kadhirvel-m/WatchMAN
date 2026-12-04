@@ -6,8 +6,11 @@
 #   (non-commercial), no InsightFace weights (non-commercial).
 # - sha256 is recorded by ml/export/export_onnx.py --write-registry after export. Entries with
 #   sha256 "TBD" can never be loaded (vision-worker refuses unverified artifacts).
+# - Third-party artifacts that are used as published carry `url` (commit-pinned) + `size_bytes`:
+#   ml/scripts/fetch_models.py downloads them, verifies size + sha256 and refuses any mismatch.
 # - status: stable | canary (tenant list / percentage) | shadow (replay-only) | retired.
-# - file paths are relative to WM_MODELS_DIR (mounted read-only volume / PVC).
+# - file paths are relative to WM_MODELS_DIR (mounted read-only volume / PVC), then to each of
+#   WM_MODELS_EXTRA_DIRS (the image bakes the fetched third-party weights into /app/models).
 schema_version: 1
 models:
   # ---------------------------------------------------------------- detection
@@ -228,31 +231,73 @@ models:
       crops with the head stripped - never face identity. Fallback - hsv-parts-v1 CPU descriptor
       (vision_worker.appearance.HistogramEmbedder). Public re-id weights trained on Market-1501 / MSMT17
       are research-only and must not be used.
+  # Faces: third-party OpenCV Zoo artifacts, pinned to opencv_zoo commit 48b10fa505aeb51fbd127fc60a5c660040e823b7
+  # (main on 2026-12-04). Weights are NOT committed to git (*.onnx is git-ignored); they are fetched and
+  # sha256-verified by ml/scripts/fetch_models.py and baked into the vision-worker image at /app/models
+  # (WM_MODELS_EXTRA_DIRS). Templates are model-specific: changing face-sface means re-enrolling staff.
   - name: face-yunet
     task: face_detection
     family: yunet
     version: 2023.3.0
     licence: MIT
     weights_licence: MIT
-    source: https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet (face_detection_yunet_2023mar.onnx)
+    licence_url: https://raw.githubusercontent.com/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_detection_yunet/LICENSE
+    source: https://github.com/opencv/opencv_zoo/tree/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_detection_yunet
+      (face_detection_yunet_2023mar.onnx, fp32; upstream libfacedetection.train by Shiqi Yu, MIT)
+    url: https://media.githubusercontent.com/media/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_detection_yunet/face_detection_yunet_2023mar.onnx
     file: face-yunet/2023.3.0/face_detection_yunet_2023mar.onnx
-    sha256: TBD
+    sha256: 8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4
+    size_bytes: 232589
     input_size: [320, 320]
     input_format: bgr_raw
     output_format: yunet
     status: stable
-    notes: consented staff attendance only (never customers)
+    min_score: 0.8
+    thresholds:
+      score: 0.8              # FaceDetectorYN score_threshold (camera frames)
+      nms: 0.3                # FaceDetectorYN nms_threshold
+      top_k: 50
+      enrol_min_score: 0.9    # enrolment photo gate (contracts/additions/vision-worker.md)
+      enrol_min_face_px: 80   # min(face w, h) in px after downscaling the photo to <= 1280 px
+    notes: >-
+      Consented staff attendance only (never customers). Nominal input 320x320; the worker calls
+      setInputSize() to the crop / photo size (OpenCV DNN reshapes the fixed-shape graph; verified on
+      opencv-python-headless 5.1). Output rows are [x, y, w, h, 5 landmarks (x, y), score] = 15 floats.
+      Upstream also ships face_detection_yunet_2023mar_int8.onnx (100,416 B,
+      sha256 321aa5a6afabf7ecc46a3d06bfab2b579dc96eb5c3be7edd365fa04502ad9294); not registered because
+      fp32 already runs in about 2.5 ms per 640 px photo on one CPU core.
   - name: face-sface
     task: face_recognition
     family: sface
     version: 2021.12.0
     licence: Apache-2.0
     weights_licence: Apache-2.0
-    source: https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface (face_recognition_sface_2021dec.onnx)
+    licence_url: https://raw.githubusercontent.com/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_recognition_sface/LICENSE
+    source: https://github.com/opencv/opencv_zoo/tree/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_recognition_sface
+      (face_recognition_sface_2021dec.onnx, fp32 MobileFaceNet trained with the SFace loss by Yaoyao Zhong,
+      ONNX conversion by Chengrui Wang; Apache-2.0)
+    url: https://media.githubusercontent.com/media/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_recognition_sface/face_recognition_sface_2021dec.onnx
     file: face-sface/2021.12.0/face_recognition_sface_2021dec.onnx
-    sha256: TBD
+    sha256: 0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79
+    size_bytes: 38696353
     input_size: [112, 112]
     input_format: bgr_raw
     output_format: sface
+    embedding_dim: 128
     status: stable
-    notes: matching only against staff_face_templates of the same tenant with active consent
+    thresholds:
+      cosine_opencv: 0.363      # OpenCV reference operating point (FaceRecognizerSF, LFW-calibrated)
+      cosine_match: 0.45        # WatchMAN production default for 1:N staff matching (stricter)
+      cosine_min_override: 0.363  # per-tenant face_match_threshold is clamped to [min, max]
+      cosine_max_override: 0.8
+      match_margin: 0.05        # best match must beat the next *different* staff member by this much
+      l2_opencv: 1.128          # OpenCV reference (normalised L2), informational
+      enrol_min_sharpness: 40.0 # variance of the Laplacian on the aligned 112x112 crop
+    notes: >-
+      Matching only against staff_face_templates of the same tenant with active consent. Input is the
+      112x112 crop from FaceRecognizerSF.alignCrop() using the YuNet 5-point landmarks; output is a
+      128-d feature, L2-normalised by the worker and compared by cosine similarity. Upstream also ships
+      face_recognition_sface_2021dec_int8.onnx (9,896,933 B,
+      sha256 2b0e941e6f16cc048c20aee0c8e31f569118f65d702914540f7bfdc14048d78a); not registered: no CPU
+      speed-up measured, similarity drifts by about 0.03, and its templates are not interchangeable with
+      fp32 ones (switching would force every tenant to re-enrol).

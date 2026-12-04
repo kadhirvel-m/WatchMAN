@@ -34,7 +34,7 @@ test.describe('auth-shared: public pages (no login)', () => {
   test('verify: ?h= deep link shows the certificate; a dropped file is hashed in the browser and matched', async ({ page }) => {
     await page.goto(`/verify?h=${DEMO_HASH}`);
     await expect(page.getByTestId('verify-match')).toBeVisible();
-    await expect(page.getByText('EVD-2611-0192')).toBeVisible();
+    await expect(page.getByTestId('verify-match')).toContainText('La******');
     await page.getByTestId('verify-again').click();
     await page.getByTestId('verify-file').setInputFiles({ name: 'TNagar_Counter2.mp4', mimeType: 'video/mp4', buffer: Buffer.from(DEMO_TEXT) });
     await expect(page.getByTestId('verify-match')).toBeVisible();
@@ -45,10 +45,11 @@ test.describe('auth-shared: public pages (no login)', () => {
     await expect(page.getByTestId('verify-nomatch')).toBeVisible();
   });
 
-  test('share: live tiles with countdown and IP notice; expired and unknown links explained', async ({ page }) => {
+  test('share: live tiles with countdown and viewing notice; expired and unknown links explained', async ({ page }) => {
     await page.goto('/share/demo-live');
     await expect(page.getByTestId('share-countdown')).toContainText(/\d+:\d\d/);
-    await expect(page.getByTestId('share-notice')).toContainText('49.204');
+    await expect(page.getByTestId('share').getByRole('listitem')).toHaveCount(2);
+    await expect(page.getByTestId('share-notice')).toBeVisible();
     await page.goto('/share/demo-expired');
     await expect(page.getByTestId('share-expired')).toBeVisible();
     await page.goto('/share/not-a-real-link');
@@ -73,7 +74,7 @@ test.describe('auth-shared: public pages (no login)', () => {
     await page.getByLabel('Details').fill('Visited on 28 Nov around 6 pm, blue saree, near Counter 2.');
     await page.getByRole('checkbox').click();
     await page.getByTestId('privacy-submit').click();
-    await expect(page.getByTestId('privacy-reference')).toContainText(/DPR-2612-\d+/);
+    await expect(page.getByTestId('privacy-reference')).toContainText(/DR-[0-9A-F]{8}/);
     await page.goto('/privacy-request/LJ-OLD-09');
     await expect(page.getByTestId('privacy-revoked')).toBeVisible();
   });
