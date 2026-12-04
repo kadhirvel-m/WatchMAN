@@ -905,6 +905,133 @@
   },
   "timeline": {},
   "monitorReports": {},
+  "billing": {
+    "title": "Billing exceptions",
+    "description": "Bills your billing software flagged — big discounts, voids, returns, hand-typed prices — matched to the counter camera at that moment.",
+    "summary": "Exceptions summary",
+    "stats": {
+      "new": "To review",
+      "flagged": "Flagged for follow-up",
+      "atRisk": "Amount under review",
+      "atRiskHint": "New and flagged bills",
+      "reviewed": "Reviewed"
+    },
+    "rule": {
+      "discount_over": "Large discount",
+      "void": "Bill voided",
+      "return": "Return",
+      "manual_price": "Price typed by hand",
+      "amount_over": "Large amount"
+    },
+    "ruleLong": {
+      "discount_over": "Discount above your limit for this counter.",
+      "void": "The bill was cancelled after it was rung up.",
+      "return": "Goods were returned against this bill.",
+      "manual_price": "The price was typed in by hand instead of scanned.",
+      "amount_over": "The bill is above your large-amount limit."
+    },
+    "status": {
+      "new": "New",
+      "reviewed": "Looks fine",
+      "flagged": "Flagged",
+      "dismissed": "Dismissed"
+    },
+    "markReviewed": "Mark as fine",
+    "dismiss": "Dismiss",
+    "markedReviewed": "{count, plural, one {# bill marked as fine} other {# bills marked as fine}}",
+    "dismissed": "{count, plural, one {# bill dismissed} other {# bills dismissed}}",
+    "noErp": "No billing data yet",
+    "noErpHint": "Connect your billing software so unusual bills show up here with the counter video.",
+    "connect": "Connect billing software",
+    "empty": "No bills match these filters",
+    "cols": {
+      "bill": "Bill",
+      "rule": "Why flagged",
+      "amount": "Amount",
+      "staff": "Billed by",
+      "counter": "Counter"
+    },
+    "detail": {
+      "back": "Back to billing exceptions",
+      "title": "Bill {bill}",
+      "video": "Counter video",
+      "videoHint": "Two minutes either side of the bill.",
+      "counterCam": "Counter camera",
+      "watch": "Watch this window",
+      "savedClip": "Saved clip",
+      "offset": "The recorder clock is {s} seconds off — the window is already corrected.",
+      "noCamera": "No camera covers this counter, so there is no video to check.",
+      "bill": "Bill details",
+      "billTime": "Billed at",
+      "discount": "Discount",
+      "erp": "Billing record",
+      "decide": "Your review",
+      "lastReview": "Marked {status} on {when}",
+      "outcome": "What did the video show?",
+      "opt": {
+        "reviewed": "Looks fine",
+        "flagged": "Needs follow-up",
+        "dismissed": "Not relevant"
+      },
+      "optHint": {
+        "reviewed": "The customer and goods match the bill.",
+        "flagged": "Something does not add up. Talk to the staff member.",
+        "dismissed": "A false flag, for example a test bill."
+      },
+      "note": "Note",
+      "noteNeeded": "Say what you saw (at least 5 characters).",
+      "noteOptional": "Optional.",
+      "save": "Save review",
+      "saved": {
+        "reviewed": "Marked as fine",
+        "flagged": "Flagged for follow-up",
+        "dismissed": "Dismissed"
+      },
+      "audited": "Your name and the time are kept in the audit log."
+    }
+  },
+  "crimeNet": {
+    "title": "Association crime alerts",
+    "description": "Jewellers in your district warn each other about recces, suspicious vehicles and thefts.",
+    "share": "Share an alert",
+    "shareHint": "Members in your district see it after a moderator checks it.",
+    "rules": "You chose to join this network. Posts are checked by a moderator before they go out, faces in pictures are blurred, your shop name is hidden, and every alert disappears after 30 days.",
+    "district": "District",
+    "allDistricts": "All districts",
+    "districts": {
+      "Chennai": "Chennai",
+      "Coimbatore": "Coimbatore",
+      "Madurai": "Madurai",
+      "Tiruchirappalli": "Tiruchirappalli",
+      "Salem": "Salem"
+    },
+    "status": {
+      "pending": "Waiting for review",
+      "published": "Shared",
+      "rejected": "Not shared",
+      "expired": "Expired"
+    },
+    "stillAlt": "Picture {n}, faces blurred",
+    "expires": "Disappears on {date}",
+    "empty": "No alerts in your district",
+    "emptyHint": "When a member shares a warning, it shows up here.",
+    "f": {
+      "title": "Headline",
+      "titlePh": "e.g. Two men on a black Pulsar checking shutters",
+      "body": "What happened",
+      "bodyPh": "When, where, what they did, which way they went.",
+      "plates": "Vehicle numbers",
+      "platesHint": "Separate with commas."
+    },
+    "moderation": "A moderator reviews every alert. Do not name people or share faces.",
+    "send": "Send for review",
+    "sent": "Sent — it will be shared after review",
+    "errors": {
+      "title": "At least 5 characters",
+      "body": "At least 10 characters",
+      "plates": "Use the format TN 09 AB 1234"
+    }
+  },
   "insights": {
     "headcount": {
       "title": "Headcount by zone & shift",
@@ -1579,6 +1706,65 @@
         "source": "System",
         "proof": "Proof"
       }
+    }
+  },
+  "watchlist": {
+    "title": "Face watch-list",
+    "description": "People linked to a past theft at your shop. If a camera sees a likely match, a person checks it before anyone acts.",
+    "add": "Add to watch-list",
+    "addHint": "Only for someone linked to a recorded incident. The entry is deleted automatically when it expires.",
+    "safeguards": "Off by default. Turning it on needs a privacy impact assessment and a signed undertaking. Every entry needs a case file, expires on its own, and every match is reviewed by a person. All of it is recorded in the audit log.",
+    "off": "The watch-list is turned off",
+    "offHint": "Complete the privacy impact assessment and sign the undertaking to use it.",
+    "offCta": "Open privacy settings",
+    "summary": "Watch-list summary",
+    "stats": {
+      "active": "Active entries",
+      "pending": "Matches to review",
+      "pendingHint": "Check each one before acting",
+      "confirmed": "Confirmed matches",
+      "expired": "Expired or removed"
+    },
+    "tabs": {
+      "entries": "Entries",
+      "matches": "Matches"
+    },
+    "status": {
+      "active": "Active",
+      "expired": "Expired",
+      "removed": "Removed"
+    },
+    "review": {
+      "pending": "Needs review",
+      "confirmed": "Confirmed",
+      "rejected": "Not a match"
+    },
+    "openCase": "Open case",
+    "cols": {
+      "label": "Label",
+      "reason": "Reason",
+      "case": "Case file",
+      "photos": "Photos",
+      "matches": "Matches",
+      "expires": "Expires"
+    },
+    "empty": "No one on the watch-list",
+    "emptyHint": "Add someone only from a case file with clear footage.",
+    "noMatches": "No matches",
+    "noMatchesHint": "Possible matches appear here for a person to check.",
+    "matchAlt": "Possible match for {label}",
+    "unknownEntry": "Removed entry",
+    "score": "Similarity {pct}",
+    "labelPlaceholder": "e.g. Man in grey cap, chain snatch 12 Nov",
+    "pickCase": "Choose a case file",
+    "expiresIn": "Keep for (days)",
+    "expiresOn": "Deleted automatically on {date}",
+    "added": "Added to the watch-list",
+    "errors": {
+      "label": "Give a short label (3–80 characters)",
+      "case": "Choose the case file this person is linked to",
+      "reason": "Explain why (at least 10 characters)",
+      "days": "Between 1 and 90 days"
     }
   }
 }

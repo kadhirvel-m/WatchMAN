@@ -159,12 +159,12 @@ export const MONITOR_SCREENS: ScreenDef[] = [
     edge: ['"Nothing detected" nights', 'reel still building', 'tap-through to full clip'],
   },
   {
-    route: '/billing-exceptions', key: 'billingExceptions', title: 'Billing exceptions', shell: 'app', perm: 'reports:read', status: 'placeholder', bl: ['BL-16'],
+    route: '/billing-exceptions', key: 'billingExceptions', title: 'Billing exceptions', shell: 'app', perm: 'reports:read', status: 'v2', bl: ['BL-16'],
     ops: ['GET /billing-exceptions', 'PATCH /billing-exceptions/{id}'],
     edge: ['jewellery tenants only', 'bulk mark reviewed (optimistic + undo)', 'review needs incidents write', 'no ERP data yet → connector setup CTA'],
   },
   {
-    route: '/billing-exceptions/[id]', key: 'billingException', title: 'Billing exception review', shell: 'app', perm: 'reports:read', status: 'placeholder', bl: ['BL-16'],
+    route: '/billing-exceptions/[id]', key: 'billingException', title: 'Billing exception review', shell: 'app', perm: 'reports:read', status: 'v2', bl: ['BL-16'],
     ops: ['GET /billing-exceptions/{id}', 'PATCH /billing-exceptions/{id}', 'POST /cameras/{id}/playback'],
     edge: ['clip window ±2 min with DVR clock-offset correction', 'counter camera missing', '412 conflict'],
   },
@@ -219,12 +219,12 @@ export const MONITOR_SCREENS: ScreenDef[] = [
     edge: ['legal review banner before release', 'pack not sealed (409)', 'insurer template field order', 'signer name / designation', 'auto legal hold'],
   },
   {
-    route: '/watchlist', key: 'faceWatchlist', title: 'Face watch-list', shell: 'app', perm: 'incidents:read', status: 'placeholder', bl: ['BL-38'],
+    route: '/watchlist', key: 'faceWatchlist', title: 'Face watch-list', shell: 'app', perm: 'incidents:read', status: 'v2', bl: ['BL-38'],
     ops: ['GET /watchlist', 'POST /watchlist', 'GET /watchlist/matches'],
     edge: ['off by default: DPIA + signed undertaking (409)', 'entries need an incident reference, auto-expiry', 'every match is human-reviewed and audited'],
   },
   {
-    route: '/crime-network', key: 'crimeNetwork', title: 'Association crime alerts', shell: 'app', perm: 'alerts:read', status: 'placeholder', bl: ['BL-43'],
+    route: '/crime-network', key: 'crimeNetwork', title: 'Association crime alerts', shell: 'app', perm: 'alerts:read', status: 'v2', bl: ['BL-43'],
     ops: ['GET /crime-alerts', 'POST /crime-alerts'],
     edge: ['opt-in', 'faces blurred in stills', 'pending moderation', '30-day expiry'],
   },

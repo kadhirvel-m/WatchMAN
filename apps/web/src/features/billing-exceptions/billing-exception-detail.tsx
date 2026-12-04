@@ -13,7 +13,7 @@ import { ApiError, get, patch } from '@/lib/api/client';
 import { useNames } from '@/lib/api/hooks';
 import { Badge } from '@/components/ds/badge';
 import { Button } from '@/components/ds/button';
-import { Card, CardContent } from '@/components/ds/card';
+import { Card } from '@/components/ds/card';
 import { Field, Textarea } from '@/components/ds/input';
 import { PageHeader } from '@/components/ds/page';
 import { RadioGroup, Radio } from '@/components/ds/controls';
