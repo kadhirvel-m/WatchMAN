@@ -220,7 +220,29 @@ func (a *App) HandleQuality(ctx context.Context, subjectTenant string, raw []byt
 		row["ir_ok"] = ir
 	}
 	hour := at.UTC().Truncate(time.Hour)
-	return a.Store.Tx(ctx, func(ctx context.Context) error {
+	var pubs []func(context.Context) error
+	err = a.Store.Tx(ctx, func(ctx context.Context) error {
+		if err := a.persistQuality(ctx, tenantID, cam, row, hour, at); err != nil {
+			return err
+		}
+		var err error
+		pubs, err = a.qualityAlerts(ctx, tenantID, cam.Str("site_id"), cam.Str("id"), row.Str("status"), issues, at)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	for _, p := range pubs {
+		if err := p(ctx); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// persistQuality keeps one camera_quality row per camera-hour (latest wins).
+func (a *App) persistQuality(ctx context.Context, tenantID string, cam, row ports.Row, hour, at time.Time) error {
+	{
 		cur, err := a.Store.Find(ctx, tables.CameraQuality, ports.Query{TenantIDs: []string{tenantID}, Filters: []ports.Filter{{Col: "camera_id", Op: ports.OpEq, Val: cam.Str("id")},
 			{Col: "checked_at", Op: ports.OpGte, Val: hour}}, OrderBy: []ports.Order{{Col: "checked_at", Desc: true}}, Limit: 1, ForUpdate: true})
 		if err != nil {
@@ -236,7 +258,7 @@ func (a *App) HandleQuality(ctx context.Context, subjectTenant string, raw []byt
 		row["id"], row["tenant_id"], row["site_id"], row["camera_id"] = ids.NewV4(), tenantID, cam.Str("site_id"), cam.Str("id")
 		_, _, err = a.Store.Insert(ctx, tables.CameraQuality, row, ports.InsertOpts{DoNothing: true})
 		return a.StoreErrOrNil(err, "camera quality")
-	})
+	}
 }
 
 // shutterAutoArm turns a closed-shutter event with attributes.auto_arm=true

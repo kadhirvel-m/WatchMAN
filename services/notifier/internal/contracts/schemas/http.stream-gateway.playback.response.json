@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.watchman.in/v1/http.stream-gateway.playback.response.json",
+  "title": "Playback",
+  "description": "Response of POST .../playback (201) and GET .../playback/{playback_id}. source=dvr playlists are EVENT playlists that end with EXT-X-ENDLIST once state=complete; mp4 is available only when complete.",
+  "type": "object",
+  "required": [
+    "playback_id",
+    "camera_id",
+    "url",
+    "expires_at",
+    "source",
+    "state"
+  ],
+  "properties": {
+    "playback_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "camera_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "from": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "to": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "format": {
+      "enum": [
+        "hls",
+        "mp4"
+      ]
+    },
+    "source": {
+      "enum": [
+        "buffer",
+        "dvr"
+      ]
+    },
+    "quality": {
+      "enum": [
+        "main",
+        "sub"
+      ]
+    },
+    "url": {
+      "type": "string"
+    },
+    "hls_url": {
+      "type": "string"
+    },
+    "mp4_url": {
+      "type": "string"
+    },
+    "token": {
+      "type": "string"
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "ttl_seconds": {
+      "type": "integer"
+    },
+    "coverage_ratio": {
+      "type": "number"
+    },
+    "gaps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "reason"
+        ],
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reason": {
+            "enum": [
+              "offline",
+              "no_recording",
+              "retention",
+              "unknown"
+            ]
+          }
+        }
+      }
+    },
+    "state": {
+      "enum": [
+        "complete",
+        "recording"
+      ]
+    }
+  },
+  "additionalProperties": true
+}

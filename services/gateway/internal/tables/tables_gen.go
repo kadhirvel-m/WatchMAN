@@ -825,6 +825,8 @@ var DeterrenceOutputs = &ports.Table{
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
 		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
 		{Name: "deleted_at", Type: ports.TTime},
+		{Name: "camera_id", Type: ports.TUUID},
+		{Name: "config", Type: ports.TJSON, Default: map[string]any{}},
 	},
 }
 
@@ -846,6 +848,10 @@ var DeterrenceTriggers = &ports.Table{
 		{Name: "triggered_by", Type: ports.TUUID},
 		{Name: "triggered_at", Type: ports.TTime, Default: "now()"},
 		{Name: "cooldown_until", Type: ports.TTime},
+		{Name: "exec_status", Type: ports.TText},
+		{Name: "executed_at", Type: ports.TTime},
+		{Name: "exec_result", Type: ports.TJSON, Default: map[string]any{}},
+		{Name: "exec_error", Type: ports.TText},
 	},
 }
 
@@ -946,6 +952,8 @@ var EmergencyDrills = &ports.Table{
 		{Name: "created_by", Type: ports.TUUID},
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
 		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+		{Name: "alert_id", Type: ports.TUUID},
+		{Name: "result", Type: ports.TJSON, Default: map[string]any{}},
 	},
 }
 
@@ -1165,6 +1173,10 @@ var FaceEnrolmentJobs = &ports.Table{
 		{Name: "created_by", Type: ports.TUUID},
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
 		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+		{Name: "started_at", Type: ports.TTime},
+		{Name: "finished_at", Type: ports.TTime},
+		{Name: "template_ids", Type: ports.TUUIDArr, Default: []string{}},
+		{Name: "attempts", Type: ports.TInt, Default: int64(0)},
 	},
 }
 
@@ -1642,6 +1654,7 @@ var PaymentLinks = &ports.Table{
 		{Name: "created_by", Type: ports.TUUID},
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
 		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+		{Name: "paid_at", Type: ports.TTime},
 	},
 }
 
@@ -2055,6 +2068,7 @@ var RuleDefinitions = &ports.Table{
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
 		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
 		{Name: "internal", Type: ports.TBool, Default: false},
+		{Name: "custom_tenant_id", Type: ports.TUUID},
 	},
 }
 
@@ -2122,6 +2136,9 @@ var ShipmentShares = &ports.Table{
 		{Name: "revoked_at", Type: ports.TTime},
 		{Name: "created_by", Type: ports.TUUID},
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "wa_status", Type: ports.TText},
+		{Name: "wa_message_id", Type: ports.TText},
+		{Name: "wa_error", Type: ports.TText},
 	},
 }
 

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.watchman.in/v1/cmd.deterrence.json",
   "title": "CmdDeterrence",
-  "description": "Subject wm.cmd.deterrence.<tenant_id> (stream WM_CMD, contract v1.2, BL-13). Producer gateway (manual trigger from the web, ai-brain one-tap / chat and notifier auto_verified via POST /internal/v1/actions). Consumer: the site output driver (stream-gateway DVR alarm-out / IP speaker / SIP horn) - NOT YET IMPLEMENTED by any service. One message per output actually fired (cooldown is enforced by the gateway, rows in deterrence_triggers). Unknown properties MUST be ignored.",
+  "description": "Subject wm.cmd.deterrence.<tenant_id> (stream WM_CMD, work-queue, contract v1.2 / v1.2.1, BL-13). Producer gateway (manual trigger from the web, ai-brain one-tap / chat and notifier auto_verified via POST /internal/v1/actions). Consumer: stream-gateway durable stream-gateway-deterrence (any shard; recorder/camera credentials come from its full camera index): DVR/NVR alarm output via Hikvision ISAPI / Dahua CGI / ONVIF DeviceIO relay, talk-down audio via Hikvision ISAPI two-way audio or Dahua audio.cgi (ONVIF backchannel reported unsupported). Result published on wm.event.deterrence.<tenant_id> (event.deterrence.result.json). One message per output actually fired (cooldown is enforced by the gateway, rows in deterrence_triggers; the driver adds a per-output in-memory cooldown as a second guard). Unknown properties MUST be ignored.",
   "type": "object",
   "required": [
     "schema_version",
@@ -125,6 +125,54 @@
     "at": {
       "type": "string",
       "format": "date-time"
+    },
+    "camera_id": {
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "config": {
+      "type": "object",
+      "description": "deterrence_outputs.config driver hints: api (hikvision_isapi|dahua_cgi|onvif), relay_token, audio_channel, audio_codec"
+    },
+    "audio": {
+      "type": "array",
+      "maxItems": 4,
+      "description": "Talk-down clips in play order (Tamil first). url is a short-lived signed URL or the public static path.",
+      "items": {
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "message_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "language": {
+            "enum": [
+              "en",
+              "ta"
+            ]
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "pattern": "^https?://"
+          },
+          "duration_s": {
+            "type": "number"
+          }
+        }
+      }
     }
   },
   "additionalProperties": true

@@ -334,8 +334,8 @@ func (a *App) triggerOutputs(ctx context.Context, tenantID string, outputs []por
 		}
 		until := last.Add(time.Duration(max(o.Int("cooldown_s"), 30)) * time.Second)
 		tid := ids.NewV4()
-		row := ports.Row{"id": tid, "tenant_id": tenantID, "site_id": o.Str("site_id"), "output_id": o.Str("id"), "status": "sent", "duration_s": duration, "reason": nilIfEmpty(firstN(reason, 500)),
-			"source": source, "triggered_at": now}
+		row := ports.Row{"id": tid, "tenant_id": tenantID, "site_id": o.Str("site_id"), "output_id": o.Str("id"), "status": "sent", "duration_s": min(max(duration, 3), 120), "reason": nilIfEmpty(firstN(reason, 500)),
+			"source": deterrenceDBSource(source), "triggered_at": now, "exec_status": "pending"}
 		if ids.Valid(messageID) {
 			row["message_id"] = messageID
 		}
@@ -344,7 +344,7 @@ func (a *App) triggerOutputs(ctx context.Context, tenantID string, outputs []por
 		}
 		optUser(row, "triggered_by", ctx)
 		if now.Before(until) {
-			row["status"], row["cooldown_until"] = "cooldown", until
+			row["status"], row["cooldown_until"], row["exec_status"] = "cooldown", until, nil
 			if cooldownUntil == nil || until.Before(*cooldownUntil) {
 				u := until
 				cooldownUntil = &u
@@ -369,12 +369,122 @@ func (a *App) triggerOutputs(ctx context.Context, tenantID string, outputs []por
 		triggerIDs = append(triggerIDs, tid)
 		if row["status"] == "sent" {
 			sent++
+			cfg := o.Map("config")
+			if cfg == nil {
+				cfg = map[string]any{}
+			}
 			_ = a.Publish(ctx, "wm.cmd.deterrence."+tenantID, "deter:"+tid, map[string]any{"schema_version": 1, "trigger_id": tid, "tenant_id": tenantID, "site_id": o.Str("site_id"),
-				"output_id": o.Str("id"), "kind": o.Str("kind"), "recorder_id": o["recorder_id"], "channel": o["channel"], "message_id": row["message_id"], "message_key": nilIfEmpty(messageKey), "duration_s": duration,
+				"output_id": o.Str("id"), "kind": o.Str("kind"), "recorder_id": o["recorder_id"], "camera_id": o["camera_id"], "channel": o["channel"], "config": cfg,
+				"message_id": row["message_id"], "message_key": nilIfEmpty(messageKey), "duration_s": duration, "audio": a.deterrenceAudio(ctx, tenantID, messageID, messageKey),
 				"alert_id": row["alert_id"], "source": source, "at": now.UTC()})
 		}
 	}
 	return sent, cooldownUntil, triggerIDs, nil
+}
+
+// deterrenceDBSource maps the cmd.deterrence source vocabulary (web|chat|auto)
+// onto deterrence_triggers.source (manual|auto|assistant|drill).
+func deterrenceDBSource(s string) string {
+	switch s {
+	case "auto", "drill", "manual", "assistant":
+		return s
+	case "chat":
+		return "assistant"
+	}
+	return "manual"
+}
+
+// deterrenceAudio resolves the talk-down clip(s) for the output driver: a
+// chosen message, else the built-in messages of the key (Tamil first, then
+// English). URLs are short-lived signed URLs (tenant messages) or the public
+// static path (built-in catalogue).
+func (a *App) deterrenceAudio(ctx context.Context, tenantID, messageID, messageKey string) []any {
+	sys := WithPrincipal(ctx, SystemPrincipal())
+	var rows []ports.Row
+	switch {
+	case ids.Valid(messageID):
+		rows, _ = a.Store.Find(sys, tables.DeterrenceMessages, ports.Query{AllTenants: true, Filters: []ports.Filter{{Col: "id", Op: ports.OpEq, Val: messageID}}, Limit: 1})
+	case messageKey != "":
+		all, _ := a.Store.Find(sys, tables.DeterrenceMessages, ports.Query{AllTenants: true, Filters: []ports.Filter{{Col: "builtin", Op: ports.OpEq, Val: true}}, Limit: 200})
+		for _, lang := range []string{"ta", "en"} {
+			for _, m := range all {
+				if m.Str("language") == lang && strings.Contains(m.Str("audio_key"), "/"+messageKey+"_") {
+					rows = append(rows, m)
+				}
+			}
+		}
+	}
+	out := []any{}
+	for _, m := range rows {
+		t := m.Str("tenant_id")
+		var u any
+		switch {
+		case t == "":
+			u = a.publicURL("/static/deterrence/" + m.Str("audio_key"))
+		case t == tenantID:
+			u = a.signKey(sys, tenantID, "assistant", m.Str("audio_key"))
+		}
+		if s, ok := u.(string); ok && strings.HasPrefix(s, "http") {
+			out = append(out, map[string]any{"message_id": m.Str("id"), "language": m.Str("language"), "url": s, "duration_s": m.Float("duration_s")})
+		}
+	}
+	return out
+}
+
+// HandleDeterrenceResult consumes wm.event.deterrence.<tenant> (stream-gateway
+// output driver): records the result on the trigger row, the output health
+// and an audit / timeline entry. Idempotent on trigger_id (the first terminal
+// result wins).
+func (a *App) HandleDeterrenceResult(ctx context.Context, subjectTenant string, raw []byte) error {
+	m, err := ValidatedMap("event.deterrence.result", subjectTenant, raw)
+	if err != nil {
+		return err
+	}
+	ctx = WithPrincipal(ctx, SystemPrincipal())
+	tenantID := strings.ToLower(cfgStr(m, "tenant_id", ""))
+	tid := strings.ToLower(cfgStr(m, "trigger_id", ""))
+	tq := []string{tenantID}
+	return a.Store.Tx(ctx, func(ctx context.Context) error {
+		rows, err := a.Store.Find(ctx, tables.DeterrenceTriggers, ports.Query{TenantIDs: tq, Filters: []ports.Filter{{Col: "id", Op: ports.OpEq, Val: tid}}, Limit: 1, ForUpdate: true})
+		if err != nil {
+			return a.StoreErr(err, "deterrence trigger")
+		}
+		if len(rows) == 0 {
+			return nil // trigger of another tenant or deleted: ignore
+		}
+		tr := rows[0]
+		if st := tr.Str("exec_status"); st != "" && st != "pending" {
+			return nil
+		}
+		status := cfgStr(m, "status", "failed")
+		at := a.Now()
+		if t, err := time.Parse(time.RFC3339Nano, cfgStr(m, "at", "")); err == nil {
+			at = t
+		}
+		result := map[string]any{}
+		for _, k := range []string{"api", "actions", "audio_played", "duration_ms", "shard"} {
+			if v, ok := m[k]; ok {
+				result[k] = v
+			}
+		}
+		set := ports.Row{"exec_status": status, "executed_at": at.UTC(), "exec_result": result, "exec_error": nilIfEmpty(firstN(cfgStr(m, "error", ""), 500))}
+		if _, err := a.Store.Update(ctx, tables.DeterrenceTriggers, ports.Query{TenantIDs: tq, Filters: []ports.Filter{{Col: "id", Op: ports.OpEq, Val: tid}}}, set); err != nil {
+			return a.StoreErr(err, "deterrence trigger")
+		}
+		outStatus := "ok"
+		switch status {
+		case "failed":
+			outStatus = "offline"
+		case "unsupported":
+			outStatus = "unknown"
+		}
+		if _, err := a.Store.Update(ctx, tables.DeterrenceOutputs, ports.Query{TenantIDs: tq, Filters: []ports.Filter{{Col: "id", Op: ports.OpEq, Val: tr.Str("output_id")}}},
+			ports.Row{"status": outStatus}); err != nil {
+			return a.StoreErr(err, "deterrence output")
+		}
+		return a.Audit(ctx, AuditEntry{TenantID: tenantID, SiteID: tr.Str("site_id"), Action: "deterrence.executed", ResourceType: "deterrence_outputs", ResourceID: tr.Str("output_id"),
+			Details: map[string]any{"trigger_id": tid, "status": status, "alert_id": tr.Str("alert_id"), "error": firstN(cfgStr(m, "error", ""), 200)}})
+	})
 }
 
 // TriggerDeterrence is POST /deterrence/outputs/{id}/trigger.

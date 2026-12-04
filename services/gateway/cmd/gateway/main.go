@@ -256,6 +256,10 @@ func run() error {
 				}
 				return a.HandleAlertIncident(ctx, natsbus.LastToken(subj), b)
 			}},
+			// v1.2.1: stream-gateway deterrence output results
+			{"WM_EVENTS", p + "-deterrence-result", "wm.event.deterrence.>", func(ctx context.Context, subj string, b []byte) error {
+				return a.HandleDeterrenceResult(ctx, natsbus.LastToken(subj), b)
+			}},
 			// vision-worker escrow keyframe hints -> owning stream-gateway shard (HTTP bridge)
 			{"WM_CMD", p + "-escrow-keyframe", "wm.cmd.escrow.keyframe.>", func(ctx context.Context, subj string, b []byte) error {
 				if err := contracts.Validate("cmd.escrow.keyframe", b); err != nil {
@@ -297,6 +301,7 @@ func run() error {
 	ticker("vehicle_visits", 5*time.Minute, func(ctx context.Context) error { _, err := a.SweepVehicleVisits(ctx); return err })
 	ticker("rule_tests", 30*time.Second, func(ctx context.Context) error { a.DispatchRuleTests(ctx); return nil })
 	ticker("stream_state_resync", 5*time.Minute, a.ResyncStreamState)
+	ticker("emergency_drills", time.Minute, func(ctx context.Context) error { _, err := a.SweepDrills(ctx); return err })
 	ticker("billing_sweep", time.Hour, func(ctx context.Context) error { _, err := a.SweepBilling(ctx); return err })
 	if cfg.Store == "postgres" && cfg.DBMaintenance {
 		var lastRetention time.Time

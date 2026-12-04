@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.watchman.in/v1/health.quality.json",
+  "title": "CameraImageQuality",
+  "description": "Subject wm.health.quality.<tenant_id> (stream WM_HEALTH, covered by wm.health.>). Producer: vision-worker, every WM_QUALITY_INTERVAL_S (default 300 s) per analysed camera (BL-20). Msg-Id q:<camera_id>:<unix_s>. Consumer: api-gateway (camera_quality upsert + camera health page; raises the platform.health.image_quality alert only via the event of that rule, not from this message). Scores are 0..1, 1 = healthy; overall = min(scores).",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "tenant_id",
+    "site_id",
+    "camera_id",
+    "status",
+    "overall",
+    "scores",
+    "issues",
+    "profile",
+    "at"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "tenant_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "site_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "camera_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "status": {
+      "enum": [
+        "ok",
+        "degraded"
+      ]
+    },
+    "overall": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "scores": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "propertyNames": {
+        "enum": [
+          "sharpness",
+          "exposure_low",
+          "exposure_high",
+          "noise",
+          "haze",
+          "colour_cast",
+          "ir",
+          "obstruction",
+          "view"
+        ]
+      }
+    },
+    "issues": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "blur",
+          "dirty_lens",
+          "ir_failure",
+          "obstruction",
+          "colour_cast",
+          "underexposed",
+          "overexposed",
+          "noisy",
+          "view_shift"
+        ]
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": {
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "description": "raw statistics (luma, lap_var, dark_channel, shift_frac, ncc, ...) for support"
+    },
+    "profile": {
+      "enum": [
+        "day",
+        "night"
+      ]
+    },
+    "obstructed_cells": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 47
+      },
+      "description": "row-major cell indexes of the grid"
+    },
+    "grid": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "const": 8
+        },
+        {
+          "const": 6
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$"
+    }
+  },
+  "additionalProperties": false
+}

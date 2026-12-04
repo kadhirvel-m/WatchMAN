@@ -48,8 +48,8 @@ select set_eq($$select tablename::text from pg_publication_tables where pubname 
 select is((select count(*)::int from public.roles where is_system), 11, '11 system roles seeded');
 select ok((select count(*) from public.permissions) >= 90, 'fine-grained permissions seeded');
 select is((select count(*)::int from public.permissions p where not exists (select 1 from public.role_permissions rp join public.roles r on r.id = rp.role_id where r.key = 'super_admin' and rp.permission_key = p.key)), 0, 'super_admin holds every permission');
-select ok((select count(*) from public.rule_definitions) = 47 and
-          (select count(distinct pack) from public.rule_definitions) = 11, 'rule catalog: 47 rules in 11 packs (4 jewellery, 4 logistics, platform.health, platform.emergency, platform.notify)');
+select ok((select count(*) from public.rule_definitions where custom_tenant_id is null) = 57 and
+          (select count(distinct pack) from public.rule_definitions) = 11, 'rule catalog: 57 rules in 11 packs (4 jewellery, 4 logistics, platform.health, platform.emergency, platform.notify)');
 select results_eq($$select code, price_paise from public.plans where code in ('jewellery_basic','jewellery_pro','logistics_s','logistics_m','logistics_l') order by code$$,
   $$values ('jewellery_basic'::text, 199900::bigint), ('jewellery_pro', 299900), ('logistics_l', 2500000), ('logistics_m', 1200000), ('logistics_s', 500000)$$,
   'plan prices in paise match docs/04');

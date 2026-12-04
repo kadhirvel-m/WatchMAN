@@ -184,6 +184,54 @@
         "en",
         "ta"
       ]
+    },
+    "buttons": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "assistant",
+        "report",
+        "confirmation",
+        "duty_check",
+        "duty_missed",
+        "closing_checklist",
+        "control_result"
+      ]
+    },
+    "context_wa_message_id": {
+      "type": "string",
+      "maxLength": 256
+    },
+    "template_params": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "string",
+        "maxLength": 1024
+      }
     }
   },
   "additionalProperties": true

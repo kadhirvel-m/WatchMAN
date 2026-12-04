@@ -469,6 +469,23 @@ func (a *App) HandleRecorderHealth(ctx context.Context, subjectTenant string, ra
 			return a.StoreErr(err, "recorder")
 		}
 	}
+	// v1.2.1: raise / auto-resolve recorder alerts (BL-02) through the normal policy.
+	var pubs []func(context.Context) error
+	if err := a.Store.Tx(ctx, func(ctx context.Context) error {
+		if err := a.Store.Lock(ctx, "recorder-health:"+recID); err != nil {
+			return err
+		}
+		var err error
+		pubs, err = a.recorderHealthAlerts(ctx, tenantID, recs[0].Str("site_id"), m)
+		return err
+	}); err != nil {
+		return err
+	}
+	for _, p := range pubs {
+		if err := p(ctx); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

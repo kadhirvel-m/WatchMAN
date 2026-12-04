@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.watchman.in/v1/cmd.config.changed.json",
   "title": "CmdConfigChanged",
-  "description": "Subject wm.cmd.config.changed.<tenant_id> (stream WM_CTRL, fan-out; per-replica ephemeral ordered consumers). Producer gateway; consumers stream-gateway, vision-worker, notifier, ai-brain (hot reload). Unknown additional properties MUST be ignored by consumers (forward compatibility).",
+  "description": "Subject wm.cmd.config.changed.<tenant_id> (stream WM_CTRL, fan-out; per-replica ephemeral ordered consumers). Producer gateway; consumers stream-gateway, vision-worker, notifier, ai-brain (hot reload). Unknown additional properties MUST be ignored by consumers (forward compatibility). v1.2.1: platform-wide changes (kind models: model rollout, global AI provider config) are published on wm.cmd.config.changed.global with tenant_id = the nil UUID 00000000-0000-0000-0000-000000000000 and scope=platform; consumers treat that as 'reload platform config for every tenant' and never as a tenant id.",
   "type": "object",
   "required": [
     "schema_version",
@@ -104,6 +104,13 @@
       "type": "string",
       "maxLength": 64,
       "description": "v1.2: with kind site_config/tenant_config, the document kind (escrow, checklists, bandwidth, patrol, emergency, packing_stations, billing_exception_rules, sso, ...)."
+    },
+    "scope": {
+      "enum": [
+        "tenant",
+        "platform"
+      ],
+      "description": "v1.2.1: platform = applies to every tenant (subject suffix global, nil tenant_id)."
     }
   },
   "additionalProperties": true
