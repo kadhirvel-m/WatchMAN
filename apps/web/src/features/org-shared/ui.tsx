@@ -176,8 +176,8 @@ export function GatedButton({ gate, children, ...props }: ButtonProps & { gate: 
 export function PageSkeleton({ cards = 3, rows = 6 }: { cards?: number; rows?: number }) {
   return (
     <LoadingRegion className="grid gap-4">
-      <Skeleton className="h-7 w-64" />
-      <Skeleton className="h-4 w-96 max-w-full" />
+      <Skeleton className="h-7 w-full max-w-64" />
+      <Skeleton className="h-4 w-full max-w-96" />
       {cards ? (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {Array.from({ length: cards }, (_, i) => (
