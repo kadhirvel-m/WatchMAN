@@ -24,8 +24,8 @@ Read with [BUILDER-GUIDE.md](./BUILDER-GUIDE.md) (how to build a screen) and [PL
 | `configure` | Customer configuration: sites, recorders, cameras, zones, rules, schedules, escalation, notifications, integrations | 50 | 0 | 10 | 40 |
 | `org` | Customer organisation: users, roles, staff, billing, retention, privacy, audit, support | 30 | 0 | 5 | 25 |
 | `admin` | Super-admin console (WatchMAN staff) | 40 | 0 | 14 | 26 |
-| `dealer-tech` | Dealer portal and technician app | 22 | 0 | 6 | 16 |
-| **Total** | | **210** | 3 | 41 | 166 |
+| `dealer-tech` | Dealer portal and technician app | 22 | 22 | 0 | 0 |
+| **Total** | | **210** | 25 | 35 | 150 |
 
 Status: `v2` = rebuilt on the design system in the sample (refine, do not rewrite); `v1` = thin pre-v2 page (rebuild in
 place, keep its tests' intent); `placeholder` = `<ScreenPlaceholder>` that already enforces the permission (replace its body).
@@ -357,28 +357,28 @@ Dealer portal and technician app.
 
 | Route | Screen | Perm | Status | Operations | Edge cases | BL |
 |---|---|---|---|---|---|---|
-| `/dealer` | **Dealer overview**<br>`dealerOverview` | `dealer:customers` | v1 | `GET /dealers`<br>`GET /tenants`<br>`GET /dealer-leads`<br>`GET /dealers/{id}/commissions` | v1 page shows the customer list: move it to /dealer/customers<br>no events/clips/PII for dealers | — |
-| `/dealer/customers` | **Customers**<br>`dealerCustomers` | `dealer:customers` | placeholder | `GET /tenants`<br>`GET /sites` | grace / read-only customers<br>site health only (no video) | — |
-| `/dealer/customers/[id]` | **Customer**<br>`dealerCustomer` | `dealer:customers` | placeholder | `GET /tenants/{id}`<br>`GET /sites`<br>`GET /site-surveys`<br>`POST /invitations`<br>`GET /recorders/{id}/health`<br>`GET /analytics/cameras/quality` | manage customer users (member manage at dealer scope)<br>unlinked customer → 404 | BL-02, BL-20 |
-| `/dealer/leads` | **Leads**<br>`dealerLeads` | `dealer:leads` | v1 | `GET /dealer-leads`<br>`PATCH /dealer-leads/{id}` | follow-up overdue<br>pipeline board | — |
-| `/dealer/leads/new` | **New lead**<br>`dealerLeadNew` | `dealer:leads` | placeholder | `POST /dealer-leads` | phone or email required<br>duplicate business | — |
-| `/dealer/leads/[id]` | **Lead**<br>`dealerLead` | `dealer:leads` | placeholder | `GET /dealer-leads/{id}`<br>`PATCH /dealer-leads/{id}`<br>`DELETE /dealer-leads/{id}` | convert to customer → onboard<br>lost reason required<br>412 conflict | — |
-| `/dealer/onboard` | **Onboard customer**<br>`dealerOnboard` | `dealer:onboard` | v1 | `POST /tenants`<br>`POST /invitations`<br>`POST /site-surveys` | wizard resume<br>slug taken | — |
-| `/dealer/commissions` | **Commissions**<br>`dealerCommissions` | `dealer:commissions` | v1 | `GET /dealers/{id}/commissions` | pending vs approved vs paid | — |
-| `/dealer/payouts` | **Payouts**<br>`dealerPayouts` | `dealer:commissions` | placeholder | `GET /dealers/{id}/commissions` | TDS deduction shown<br>bank details missing | — |
-| `/dealer/devices` | **Devices & stock**<br>`dealerDevices` | `dealer:customers` | placeholder | `GET /inventory`<br>`GET /site-connectors` | RMA items<br>assigned to technician<br>backend 501 until implemented | — |
-| `/dealer/support` | **Dealer support**<br>`dealerSupport` | `support:read` | placeholder | `GET /support-tickets`<br>`POST /support-tickets` | tickets on behalf of customers | — |
-| `/dealer/training` | **Training**<br>`dealerTraining` | `dealer:leads` | placeholder | `static:training-modules` | video unavailable offline<br>progress per user (local) | — |
-| `/dealer/profile` | **Dealer profile**<br>`dealerProfile` | `dealer:leads` | placeholder | `GET /dealers`<br>`PATCH /dealers/{id}` | edit needs dealer write<br>GSTIN / bank details | — |
-| `/tech` | **Jobs**<br>`techJobs` | `tech:surveys` | v1 | `GET /technician/jobs` | today / upcoming / done<br>offline cached list<br>auto-opened health / image-quality tickets | BL-02, BL-20 |
-| `/tech/jobs/[id]` | **Job**<br>`techJob` | `tech:surveys` | placeholder | `GET /technician/jobs/{id}`<br>`GET /technician/jobs/{id}/connector`<br>`GET /technician/speed-test`<br>`POST /technician/speed-test` | connector enrolment code single-use (30 min)<br>navigate to site<br>job reassigned | — |
-| `/tech/surveys/[id]` | **Site survey**<br>`siteSurvey` | `tech:surveys` | v1 | `GET /site-surveys/{id}`<br>`PATCH /site-surveys/{id}`<br>`POST /site-surveys/photos` | photo ≤ 5 MB JPEG/PNG/WebP<br>upload queued offline<br>412 conflict | — |
-| `/tech/jobs/[id]/checklist` | **Install checklist**<br>`installChecklist` | `tech:checklist` | placeholder | `GET /site-surveys/{id}`<br>`PATCH /site-surveys/{id}` | required items block completion<br>notes per item<br>offline edits merge | — |
-| `/tech/jobs/[id]/commissioning` | **Camera commissioning**<br>`cameraCommissioning` | `tech:checklist` | placeholder | `POST /recorders/test`<br>`POST /recorders/discover`<br>`GET /cameras`<br>`GET /cameras/{id}/snapshot`<br>`POST /cameras/{id}/reconnect`<br>`PATCH /cameras/{id}`<br>`POST /placement-scores`<br>`GET /technician/speed-test` | aiming with live snapshot<br>auth_failed lockout risk (V02)<br>bandwidth test | BL-21, BL-36 |
-| `/tech/offline` | **Offline queue**<br>`offlineQueue` | `tech:surveys` | placeholder | `client:offline-queue` | retry failed uploads<br>conflict on sync (412) → choose version<br>storage quota | — |
-| `/tech/parts` | **Parts**<br>`techParts` | `tech:surveys` | placeholder | `GET /inventory` | assigned to me<br>mark installed | — |
-| `/tech/profile` | **Technician profile**<br>`techProfile` | `tech:surveys` | placeholder | `GET /me`<br>`PATCH /me` | language<br>availability | — |
-| `/tech/jobs/[id]/placement` | **Camera placement scorer**<br>`placementScorer` | `tech:checklist` | placeholder | `POST /placement-scores`<br>`GET /cameras/{id}/snapshot`<br>`GET /cameras` | pass / warn / fail with reasons<br>override needs a reason<br>works on 360 px with live snapshot | BL-36 |
+| `/dealer` | **Dealer overview**<br>`dealerOverview` | `dealer:customers` | v2 | `GET /dealers`<br>`GET /tenants`<br>`GET /dealer-leads`<br>`GET /dealers/{id}/commissions` | v1 page shows the customer list: move it to /dealer/customers<br>no events/clips/PII for dealers | — |
+| `/dealer/customers` | **Customers**<br>`dealerCustomers` | `dealer:customers` | v2 | `GET /tenants`<br>`GET /sites` | grace / read-only customers<br>site health only (no video) | — |
+| `/dealer/customers/[id]` | **Customer**<br>`dealerCustomer` | `dealer:customers` | v2 | `GET /tenants/{id}`<br>`GET /sites`<br>`GET /site-surveys`<br>`POST /invitations`<br>`GET /recorders/{id}/health`<br>`GET /analytics/cameras/quality` | manage customer users (member manage at dealer scope)<br>unlinked customer → 404 | BL-02, BL-20 |
+| `/dealer/leads` | **Leads**<br>`dealerLeads` | `dealer:leads` | v2 | `GET /dealer-leads`<br>`PATCH /dealer-leads/{id}` | follow-up overdue<br>pipeline board | — |
+| `/dealer/leads/new` | **New lead**<br>`dealerLeadNew` | `dealer:leads` | v2 | `POST /dealer-leads` | phone or email required<br>duplicate business | — |
+| `/dealer/leads/[id]` | **Lead**<br>`dealerLead` | `dealer:leads` | v2 | `GET /dealer-leads/{id}`<br>`PATCH /dealer-leads/{id}`<br>`DELETE /dealer-leads/{id}` | convert to customer → onboard<br>lost reason required<br>412 conflict | — |
+| `/dealer/onboard` | **Onboard customer**<br>`dealerOnboard` | `dealer:onboard` | v2 | `POST /tenants`<br>`POST /invitations`<br>`POST /site-surveys` | wizard resume<br>slug taken | — |
+| `/dealer/commissions` | **Commissions**<br>`dealerCommissions` | `dealer:commissions` | v2 | `GET /dealers/{id}/commissions` | pending vs approved vs paid | — |
+| `/dealer/payouts` | **Payouts**<br>`dealerPayouts` | `dealer:commissions` | v2 | `GET /dealers/{id}/commissions` | TDS deduction shown<br>bank details missing | — |
+| `/dealer/devices` | **Devices & stock**<br>`dealerDevices` | `dealer:customers` | v2 | `GET /inventory`<br>`GET /site-connectors` | RMA items<br>assigned to technician<br>backend 501 until implemented | — |
+| `/dealer/support` | **Dealer support**<br>`dealerSupport` | `support:read` | v2 | `GET /support-tickets`<br>`POST /support-tickets` | tickets on behalf of customers | — |
+| `/dealer/training` | **Training**<br>`dealerTraining` | `dealer:leads` | v2 | `static:training-modules` | video unavailable offline<br>progress per user (local) | — |
+| `/dealer/profile` | **Dealer profile**<br>`dealerProfile` | `dealer:leads` | v2 | `GET /dealers`<br>`PATCH /dealers/{id}` | edit needs dealer write<br>GSTIN / bank details | — |
+| `/tech` | **Jobs**<br>`techJobs` | `tech:surveys` | v2 | `GET /technician/jobs` | today / upcoming / done<br>offline cached list<br>auto-opened health / image-quality tickets | BL-02, BL-20 |
+| `/tech/jobs/[id]` | **Job**<br>`techJob` | `tech:surveys` | v2 | `GET /technician/jobs/{id}`<br>`GET /technician/jobs/{id}/connector`<br>`GET /technician/speed-test`<br>`POST /technician/speed-test` | connector enrolment code single-use (30 min)<br>navigate to site<br>job reassigned | — |
+| `/tech/surveys/[id]` | **Site survey**<br>`siteSurvey` | `tech:surveys` | v2 | `GET /site-surveys/{id}`<br>`PATCH /site-surveys/{id}`<br>`POST /site-surveys/photos` | photo ≤ 5 MB JPEG/PNG/WebP<br>upload queued offline<br>412 conflict | — |
+| `/tech/jobs/[id]/checklist` | **Install checklist**<br>`installChecklist` | `tech:checklist` | v2 | `GET /site-surveys/{id}`<br>`PATCH /site-surveys/{id}` | required items block completion<br>notes per item<br>offline edits merge | — |
+| `/tech/jobs/[id]/commissioning` | **Camera commissioning**<br>`cameraCommissioning` | `tech:checklist` | v2 | `POST /recorders/test`<br>`POST /recorders/discover`<br>`GET /cameras`<br>`GET /cameras/{id}/snapshot`<br>`POST /cameras/{id}/reconnect`<br>`PATCH /cameras/{id}`<br>`POST /placement-scores`<br>`GET /technician/speed-test` | aiming with live snapshot<br>auth_failed lockout risk (V02)<br>bandwidth test | BL-21, BL-36 |
+| `/tech/offline` | **Offline queue**<br>`offlineQueue` | `tech:surveys` | v2 | `client:offline-queue` | retry failed uploads<br>conflict on sync (412) → choose version<br>storage quota | — |
+| `/tech/parts` | **Parts**<br>`techParts` | `tech:surveys` | v2 | `GET /inventory` | assigned to me<br>mark installed | — |
+| `/tech/profile` | **Technician profile**<br>`techProfile` | `tech:surveys` | v2 | `GET /me`<br>`PATCH /me` | language<br>availability | — |
+| `/tech/jobs/[id]/placement` | **Camera placement scorer**<br>`placementScorer` | `tech:checklist` | v2 | `POST /placement-scores`<br>`GET /cameras/{id}/snapshot`<br>`GET /cameras` | pass / warn / fail with reasons<br>override needs a reason<br>works on 360 px with live snapshot | BL-36 |
 
 ## 5. Competitor backlog coverage
 

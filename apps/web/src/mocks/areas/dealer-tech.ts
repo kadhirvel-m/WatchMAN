@@ -207,7 +207,7 @@ export const handlers: RouteDef[] = [
     if (host.startsWith('192.0.2.')) return reply({ ...base, ok: false, error_code: 'unreachable', message: 'TCP connect timed out', latency_ms: null, channels_detected: null, result: { host, port, reachable: false, latency_ms: 3000, error: 'timeout' } });
     if (password === 'wrong') return reply({ ...base, ok: false, error_code: 'auth_failed', message: 'RTSP 401 Unauthorized', latency_ms: 40, channels_detected: null, result: { host, port, reachable: true, latency_ms: 40, auth_ok: false, auth_scheme: 'digest', rtsp_status: 401 } });
     const model = b.vendor === 'hikvision' || b.vendor === 'prama' ? 'DS-7608NI' : b.vendor === 'cpplus' ? 'CP-UVR-0801' : 'XVR5108HS';
-    return reply({ ...base, ok: true, error_code: null, message: null, latency_ms: 38, channels_detected: 8, codec: 'h264', resolution: '1920x1080', substream_ok: true, result: { host, port, reachable: true, latency_ms: 38, auth_ok: true, auth_scheme: 'digest', rtsp_status: 200, server: model, vendor_hint: asString(b.vendor) } });
+    return reply({ ...base, ok: true, error_code: null, message: null, latency_ms: 38, channels_detected: 4, codec: 'h264', resolution: '1920x1080', substream_ok: true, result: { host, port, reachable: true, latency_ms: 38, auth_ok: true, auth_scheme: 'digest', rtsp_status: 200, server: model, vendor_hint: asString(b.vendor) } });
   }, { override: true }),
   mockRoute('post', '/recorders/discover', ['camera:write', 'survey:write'], async ({ ctx, db, body, reply }) => {
     const b = await body();

@@ -1,19 +1,1160 @@
 {
-  "dealerPortal": {},
-  "leads": {},
-  "onboardCustomer": {},
-  "dealerCustomers": {},
-  "commissions": {},
-  "payouts": {},
-  "inventory": {},
-  "dealerSupport": {},
-  "training": {},
-  "dealerProfile": {},
-  "techJobs": {},
-  "survey": {},
-  "installChecklist": {},
-  "commissioning": {},
-  "offlineQueue": {},
-  "parts": {},
-  "techProfile": {}
+  "dealerPortal": {
+    "title": "Dealer overview",
+    "subtitle": "Your customers, pipeline and earnings at a glance.",
+    "subtitleNamed": "Vanakkam {name} — {dealer} at a glance: customers, pipeline and earnings.",
+    "newLead": "New lead",
+    "onboard": "Onboard a customer",
+    "kpis": "Key numbers",
+    "vsPrevMonth": "vs previous month",
+    "series": {
+      "paid": "Paid",
+      "approved": "Approved",
+      "accrued": "Accrued"
+    },
+    "kpi": {
+      "customers": "Customers",
+      "needAttention": "{count, plural, one {# needs attention} other {# need attention}}",
+      "allHealthy": "All accounts in good standing",
+      "thisMonth": "Commission, last month",
+      "monthHint": "Accrues on the 1st for the month just closed",
+      "paidFy": "Paid in FY {fy}",
+      "pending": "{amount} pending approval or payout",
+      "openLeads": "Open leads",
+      "pipelineValue": "{amount}/month if all are won",
+      "winRate": "Win rate",
+      "winHint": "Won ÷ (won + lost), all time"
+    },
+    "earnings": "Commission earnings",
+    "earningsHint": "Last 12 months by status, before TDS",
+    "earningsLabel": "Commission by month for the last 12 months. Last month: {amount}.",
+    "noEarnings": "No commission yet. It starts the month after your first customer goes live.",
+    "total": "Total",
+    "tdsNote": "TDS of 2% (s.194H) is deducted at payout.",
+    "statement": "Statement",
+    "pipeline": "Pipeline",
+    "pipelineHint": "Leads by stage",
+    "stageCount": "{count} · {cameras, plural, one {# cam} other {# cams}}",
+    "noPipeline": "Your pipeline is empty",
+    "noPipelineHint": "Add the shops and warehouses you visit.",
+    "pipelineFoot": "Move a lead along from its card.",
+    "openPipeline": "Open pipeline",
+    "myCustomers": "My customers",
+    "myCustomersHint": "{count, plural, one {# business} other {# businesses}} linked to you · site health only, never video",
+    "noCustomers": "No customers yet",
+    "noCustomersHint": "Onboard your first business; it starts in a 2-week shadow mode.",
+    "graceUntil": "grace until",
+    "shadowUntil": "shadow until",
+    "attentionFoot": "{count, plural, one {# account needs} other {# accounts need}} a call",
+    "noAttention": "Nothing needs your attention",
+    "allCustomers": "All customers",
+    "followUps": "Follow-ups due",
+    "followUpsHint": "Overdue and due in the next 24 hours",
+    "noFollowUps": "No follow-ups due. Nice.",
+    "overdue": "Overdue",
+    "dueToday": "Due",
+    "support": "Support",
+    "open": "Open",
+    "openTickets": "{count, plural, one {open ticket} other {open tickets}}",
+    "stock": "Stock",
+    "stockStates": {
+      "in_stock": "In stock",
+      "assigned": "With techs",
+      "rma": "RMA"
+    },
+    "trainingNudge": "Finish “Selling to jewellers” to unlock the Gold tier badge.",
+    "privacyNote": "Dealers see account status, site health and billing only. Alerts, clips and people data stay with the customer."
+  },
+  "leads": {
+    "undo": "Undo",
+    "deleted": "Lead {name} deleted.",
+    "csv": "Export CSV",
+    "fullForm": "Full form",
+    "offlineWrite": "You are offline. Changes are paused until the connection is back.",
+    "kpis": "Pipeline numbers",
+    "camerasInPipeline": "{count, plural, one {# camera} other {# cameras}} in open deals",
+    "pipelineValue": "Pipeline value",
+    "pipelineValueHint": "Monthly fees at ₹1,499 per camera",
+    "overdue": "Overdue follow-ups",
+    "showOverdue": "Show them",
+    "noneOverdue": "You are on top of things",
+    "winRate": "Win rate",
+    "winRateHint": "{won} won · {lost} lost",
+    "filters": "Filter leads",
+    "searchPlaceholder": "Search name, contact, city…",
+    "searchLabel": "Search leads",
+    "stageFilter": "Stage",
+    "openOnly": "Open only",
+    "dueFilter": "Follow-up",
+    "dueAll": "Any follow-up",
+    "dueOverdue": "Overdue",
+    "dueToday": "Due in 24 h",
+    "sortBy": "Sort by",
+    "sort": {
+      "newest": "Newest first",
+      "followUp": "Next follow-up",
+      "cameras": "Most cameras",
+      "name": "Name A–Z"
+    },
+    "clearFilters": "Clear filters",
+    "viewLabel": "Layout",
+    "views": {
+      "list": "List",
+      "board": "Board",
+      "table": "Table"
+    },
+    "noMatch": "No leads match these filters",
+    "noMatchHint": "Try another stage or clear the search.",
+    "refreshing": "Refreshing leads…",
+    "quickAdd": "Add a lead",
+    "quickAddHint": "Just the basics now — add details later from the lead page.",
+    "noFollowUp": "No follow-up set",
+    "due": {
+      "overdue": "Overdue",
+      "today": "Due soon",
+      "upcoming": "Next follow-up"
+    },
+    "deleteHint": "The lead is removed from your pipeline. This is recorded in the audit log.",
+    "cameras": "{count, plural, =0 {no cameras yet} one {# camera} other {# cameras}}",
+    "lostBecause": "Lost: {reason}",
+    "emptyStage": "Nothing here",
+    "followUp": "Follow-up",
+    "moveTo": "Move to {stage}",
+    "stages": {
+      "new": "New",
+      "contacted": "Contacted",
+      "qualified": "Qualified",
+      "proposal": "Proposal sent",
+      "won": "Won",
+      "lost": "Lost"
+    },
+    "form": {
+      "business": "Business name",
+      "duplicate": "You already have “{name}” in {city}.",
+      "openExisting": "Open it",
+      "camerasHint": "A rough count is fine.",
+      "followUp": "Next follow-up",
+      "followUpHint": "India time. You get a reminder on the overview."
+    },
+    "breadcrumb": "Breadcrumb",
+    "newTitle": "New lead",
+    "newSubtitle": "Record a shop or warehouse you are talking to.",
+    "tipsTitle": "Tips",
+    "tips": {
+      "one": "A mobile number lets you WhatsApp the owner from the lead page.",
+      "two": "Set a follow-up date — overdue leads are flagged on your overview.",
+      "three": "Jewellers usually decide after a 2-week shadow-mode trial; offer it early."
+    },
+    "notFound": "Lead not found",
+    "notFoundHint": "It may have been deleted, or it belongs to another dealership.",
+    "call": "Call",
+    "whatsapp": "WhatsApp",
+    "email": "Email",
+    "openCustomer": "Open customer",
+    "convert": "Convert to customer",
+    "tabsLabel": "Lead sections",
+    "tabs": {
+      "overview": "Overview",
+      "edit": "Edit",
+      "activity": "Activity"
+    },
+    "progressTitle": "Progress",
+    "progressHint": "Move the lead when something changes.",
+    "reopen": "Reopen lead",
+    "emailLabel": "Email",
+    "snooze": "{days, plural, one {Tomorrow} other {In # days}}",
+    "valueTitle": "Deal value",
+    "perMonth": "/ month",
+    "valueHint": "{count, plural, one {# camera} other {# cameras}} × ₹1,499 list price. Your commission is a share of what the customer pays.",
+    "deleteTyped": "Deleting removes the lead and its notes from your pipeline. Type DELETE to confirm.",
+    "deleteConfirm": "Delete lead",
+    "activity": {
+      "lost": "Marked lost — {reason}",
+      "won": "Won — became a customer",
+      "updated": "Moved to {stage}",
+      "created": "Lead added (source: {source})",
+      "auditNote": "Every change is kept in the audit log."
+    },
+    "saved": "Lead saved.",
+    "conflictTitle": "Someone else changed this lead",
+    "conflictHint": "The lead was updated (now “{stage}”) after you opened it,",
+    "useServer": "Use their version",
+    "keepMine": "Save mine anyway"
+  },
+  "onboardCustomer": {
+    "steps": {
+      "business": "Business",
+      "owner": "Owner",
+      "site": "Site & cameras",
+      "review": "Review & consent"
+    },
+    "stepHints": {
+      "business": "Who is the customer? The GSTIN goes on their invoices.",
+      "owner": "The owner gets the invitation and the WhatsApp alerts.",
+      "site": "Helps WatchMAN plan the technician survey.",
+      "review": "Check the details, then confirm the owner agreed to the terms."
+    },
+    "progress": "Onboarding steps",
+    "verticals": {
+      "jewellery": "Jewellery",
+      "logistics": "Logistics"
+    },
+    "slug": "Account web address",
+    "slugHint": "Lowercase letters, numbers and dashes. Used in links; cannot change later.",
+    "slugTaken": "That web address is already taken. Try another one.",
+    "locale": "Owner's language",
+    "localeHint": "Alerts and the app start in this language.",
+    "cameras": "Cameras to analyse",
+    "camerasHint": "Rough count of cameras at the main site.",
+    "surveyNote": "WatchMAN schedules a technician survey within 2 working days of sign-up.",
+    "notesPlaceholder": "DVR brand, internet line, best time to visit…",
+    "back": "Back",
+    "next": {
+      "label": "Next",
+      "invite": "The owner gets an invitation on WhatsApp/SMS.",
+      "survey": "A technician survey is scheduled and appears in the technician app.",
+      "shadow": "Two weeks of shadow mode, then the owner picks a plan."
+    },
+    "openCustomer": "Open customer",
+    "resumed": "We restored your unfinished onboarding from this device.",
+    "discard": "Discard draft",
+    "fromLead": "Converting lead “{name}”. The lead is marked won when the account is created.",
+    "draftNote": "Your progress is saved on this device until you finish. The consent tick is never saved."
+  },
+  "dealerCustomers": {
+    "title": "Customers",
+    "subtitle": "Businesses linked to your dealership: account status and site health. Video stays private to the customer.",
+    "summary": "Customer summary",
+    "attention": "Needs attention",
+    "sitesCount": "{online}/{total} online",
+    "sitesPartial": "Site health could not be loaded, so site counts are missing. Account status is up to date.",
+    "search": "Search customers…",
+    "empty": "No customers yet",
+    "emptyHint": "Onboard your first business; it starts in a 2-week shadow mode.",
+    "raiseTicket": "Raise a ticket",
+    "kpi": {
+      "total": "Customers",
+      "active": "Active",
+      "shadow": "In shadow mode",
+      "shadowHint": "Trial: alerts are recorded, not sent",
+      "attention": "Need a call",
+      "attentionHint": "Grace, read-only or trial ending"
+    },
+    "cols": {
+      "name": "Business",
+      "vertical": "Vertical",
+      "city": "City",
+      "status": "Status",
+      "sites": "Sites",
+      "since": "Customer since"
+    },
+    "verticals": {
+      "jewellery": "Jewellery",
+      "logistics": "Logistics"
+    },
+    "statuses": {
+      "active": "Active",
+      "shadow": "Shadow mode",
+      "grace": "Payment grace",
+      "read_only": "Read-only",
+      "paused": "Paused",
+      "suspended": "Suspended",
+      "other": "Other"
+    },
+    "notFound": "Customer not found",
+    "notFoundHint": "This business is not linked to your dealership, or it was removed.",
+    "breadcrumb": "Breadcrumb",
+    "tabsLabel": "Customer sections",
+    "tabs": {
+      "overview": "Overview",
+      "sites": "Sites & health",
+      "recorders": "Recorder health",
+      "quality": "Image quality",
+      "tickets": "Tickets",
+      "team": "Team"
+    },
+    "account": "Account",
+    "legalName": "Legal name",
+    "shadowUntil": "Shadow mode until",
+    "graceUntil": "Grace until",
+    "language": "Default language",
+    "region": "Data region",
+    "yourEarnings": "Commission paid to you",
+    "earningsHint": "{months, plural, one {# commission line} other {# commission lines}} from this customer.",
+    "stateHelp": {
+      "shadow": "Shadow mode: WatchMAN watches and records alerts but does not send them yet. Review the trial with the owner before it ends.",
+      "grace": "Payment is overdue. Alerts still work during the grace period; remind the owner to pay to avoid read-only mode.",
+      "read_only": "Read-only: the invoice is unpaid past grace. New alerts are paused until payment.",
+      "paused": "The owner paused the service. No alerts are sent.",
+      "suspended": "Suspended by WatchMAN. Contact support before visiting the site."
+    },
+    "noSites": "No sites yet",
+    "noSitesHint": "A technician adds sites during the survey.",
+    "health": {
+      "healthy": "Healthy",
+      "degraded": "Degraded",
+      "offline": "Offline"
+    },
+    "camerasOnline": "{online} of {total} cameras online",
+    "heartbeat": "Heartbeat",
+    "upload": "Upload {mbps} Mbps",
+    "uploadUnknown": "Upload not tested",
+    "connector": {
+      "online": "Connector online",
+      "offline": "Connector offline",
+      "pending": "Connector not enrolled",
+      "none": "No connector"
+    },
+    "noIssues": "No issues reported.",
+    "recorders": {
+      "restricted": "Detailed DVR health is not shared with dealers",
+      "restrictedHint": "The owner and WatchMAN support see disk, recording-gap and clock details. When a DVR stops recording, a ticket opens for you automatically.",
+      "none": "No recorders on this account",
+      "status": {
+        "ok": "OK",
+        "warning": "Warning",
+        "critical": "Critical",
+        "unknown": "Unknown"
+      },
+      "hdd": "Disk {slot} used",
+      "drift": "Clock drift: {s} s",
+      "autoTickets": "Auto-opened recorder tickets",
+      "noAuto": "No recorder problems reported."
+    },
+    "quality": {
+      "restricted": "Image-quality scores are not shared with dealers",
+      "restrictedHint": "WatchMAN checks every camera nightly for blur, IR failure and cobwebs. If a camera degrades, a maintenance job is opened for your technician.",
+      "none": "No quality checks yet",
+      "checked": "Nightly score, 0–100",
+      "status": {
+        "good": "Good",
+        "fair": "Fair",
+        "poor": "Poor",
+        "unknown": "Unknown"
+      },
+      "score": "Score {score} (was {prev})"
+    },
+    "ticketsRestricted": "Support tickets are not available to your role",
+    "ticketsRestrictedHint": "Ask your dealership admin for support access.",
+    "noTickets": "No tickets for this customer",
+    "team": {
+      "title": "Invite someone to this account",
+      "hint": "They get a WhatsApp/SMS invitation in the account language.",
+      "name": "Full name",
+      "role": "Role",
+      "phone": "Mobile",
+      "email": "Email",
+      "send": "Send invitation",
+      "sent": "Invitation sent.",
+      "denied": "Your dealership cannot manage this customer's users yet. Ask WatchMAN support to enable member management, or ask the owner to invite them from the app.",
+      "note": "Dealers can invite users only for accounts they onboarded. Owners can remove anyone at any time.",
+      "roles": {
+        "owner": "Owner",
+        "manager": "Manager",
+        "staff": "Staff"
+      }
+    }
+  },
+  "commissions": {
+    "subtitle": "Your statement: what each customer earned you, month by month, and where it is in approval and payout.",
+    "unknownCustomer": "Former customer",
+    "fyLabel": "Financial year",
+    "allYears": "All years",
+    "totals": "Totals",
+    "kpi": {
+      "total": "Total commission",
+      "lines": "{count, plural, one {# line} other {# lines}}",
+      "accruedHint": "Calculated, awaiting WatchMAN approval",
+      "approvedHint": "Goes out in the next NEFT batch",
+      "paidHint": "TDS deducted: {tds}"
+    },
+    "byMonth": "Commission by month",
+    "byMonthHint": "Before TDS",
+    "empty": "No commission in this period",
+    "emptyHint": "Commission starts the month after a customer's first paid invoice.",
+    "total": "Total",
+    "statement": "Commission statement",
+    "base": "Customer paid",
+    "tds": "TDS (2%)",
+    "ref": "Payout ref.",
+    "paidAt": "Paid on",
+    "footnote": "Commission is a share of what the customer actually paid, excluding GST. TDS under s.194H is shown in Form 26AS each quarter."
+  },
+  "payouts": {
+    "title": "Payouts",
+    "subtitle": "Bank transfers of your approved commission, with TDS deducted.",
+    "bankMissing": "Add your bank account to receive payouts. Approved commission is held until it is verified.",
+    "addBank": "Add bank details",
+    "summary": "Payout summary",
+    "next": "Next payout (net)",
+    "nextHint": "{gross} approved, before 2% TDS",
+    "fyNet": "Received in FY {fy}",
+    "fyTds": "TDS in FY {fy}",
+    "tdsHint": "Claim it in your income-tax return",
+    "account": "Paid to",
+    "noAccount": "No bank account on file",
+    "history": "Payout history",
+    "historyHint": "One row per NEFT transfer. Open a row to see which commissions it covers.",
+    "csv": "Export CSV",
+    "ref": "Reference",
+    "date": "Date",
+    "gross": "Gross",
+    "tds": "TDS",
+    "net": "Net",
+    "empty": "No payouts yet",
+    "emptyHint": "Approved commission is paid by NEFT around the 10th of each month.",
+    "breakdown": "Gross {gross} − TDS {tds} = {net} credited",
+    "credited": "Credited to ••••{last4}",
+    "footnote": "Payouts run around the 10th of each month. Questions? Raise a billing ticket from Support."
+  },
+  "inventory": {
+    "title": "Devices & stock",
+    "subtitle": "Connectors, IP cameras and install kit held by your dealership, and the connectors live at customer sites.",
+    "summary": "Stock summary",
+    "assignedHint": "Issued to your technicians",
+    "rmaHint": "Sent back for repair or replacement",
+    "notBuilt": "Stock tracking is not switched on yet",
+    "notBuiltHint": "WatchMAN is rolling out inventory for dealers. Connectors at customer sites are still listed below.",
+    "tabsLabel": "Device lists",
+    "tabs": {
+      "stock": "Stock",
+      "connectors": "Site connectors"
+    },
+    "kinds": {
+      "connector": "Connector",
+      "nvr": "NVR",
+      "camera": "IP camera",
+      "poe_switch": "PoE switch",
+      "cable": "Cable",
+      "other": "Other"
+    },
+    "statuses": {
+      "in_stock": "In stock",
+      "assigned": "With technician",
+      "installed": "Installed",
+      "rma": "RMA"
+    },
+    "noSerial": "Bulk item",
+    "withTech": "With a technician",
+    "warehouse": "Your store",
+    "empty": "No stock recorded",
+    "emptyHint": "WatchMAN adds items when it ships connectors and kits to you.",
+    "cols": {
+      "item": "Item",
+      "kind": "Type",
+      "serial": "Serial",
+      "status": "Status",
+      "where": "Where",
+      "updated": "Updated",
+      "customer": "Customer",
+      "site": "Site",
+      "handshake": "Last handshake",
+      "ip": "Tunnel IP"
+    },
+    "connectorsHint": "WireGuard connectors at your customers' sites. A handshake older than 10 minutes means the site is unreachable.",
+    "connStatus": {
+      "online": "Online",
+      "offline": "Offline",
+      "pending": "Not enrolled"
+    },
+    "noConnectors": "No connectors at customer sites yet",
+    "footnote": "To return a faulty item, raise a support ticket with its serial number; WatchMAN sends an RMA label."
+  },
+  "dealerSupport": {
+    "title": "Dealer support",
+    "subtitle": "Tickets you raised for your customers, and the ones WatchMAN opened for you automatically.",
+    "new": "New ticket",
+    "newHint": "Raise a ticket on behalf of one of your customers.",
+    "summary": "Ticket summary",
+    "kpi": {
+      "open": "Open tickets",
+      "breached": "Past SLA",
+      "breachedHint": "Response time has passed",
+      "waiting": "Waiting on you",
+      "waitingHint": "WatchMAN asked for information"
+    },
+    "statuses": {
+      "open": "Open",
+      "in_progress": "In progress",
+      "pending_customer": "Waiting on you",
+      "resolved": "Resolved",
+      "closed": "Closed"
+    },
+    "priorities": {
+      "p1": "P1 · Urgent",
+      "p2": "P2 · High",
+      "p3": "P3 · Normal",
+      "p4": "P4 · Low"
+    },
+    "categories": {
+      "general": "General",
+      "camera": "Camera / DVR",
+      "alerts": "Alerts",
+      "billing": "Billing",
+      "account": "Account",
+      "privacy": "Privacy",
+      "integration": "Integration",
+      "bug": "Bug",
+      "feature": "Feature request"
+    },
+    "slaBreached": "SLA passed",
+    "empty": "No tickets",
+    "emptyHint": "Problems at customer sites appear here, including ones opened automatically by recorder health checks.",
+    "cols": {
+      "number": "No.",
+      "subject": "Subject",
+      "customer": "Customer",
+      "priority": "Priority",
+      "status": "Status",
+      "sla": "Response due",
+      "updated": "Updated"
+    },
+    "ticket": "Ticket",
+    "notFound": "Ticket not found",
+    "created": "Ticket #{number} raised.",
+    "form": {
+      "customer": "Customer",
+      "choose": "Choose a customer",
+      "subject": "What is wrong?",
+      "category": "Category",
+      "priority": "Priority",
+      "priorityHint": "P1 only if the shop is unprotected now.",
+      "details": "Details",
+      "detailsHint": "Site, camera channel, when it started. No customer passwords.",
+      "onBehalf": "The customer can see this ticket and every reply.",
+      "submit": "Raise ticket"
+    },
+    "thread": "Conversation",
+    "noComments": "No replies yet.",
+    "you": "You",
+    "watchman": "WatchMAN support",
+    "closedNote": "This ticket is closed. Raise a new one if the problem returns.",
+    "reply": "Reply",
+    "replyPlaceholder": "Write a reply…",
+    "send": "Send"
+  },
+  "training": {
+    "title": "Training & certification",
+    "subtitle": "Short courses on selling and installing WatchMAN. Finish the required ones to become a certified dealer.",
+    "overall": "Your progress",
+    "lessonsDone": "{done} of {total} lessons",
+    "localNote": "Progress is saved for you on this device.",
+    "certified": "Certified WatchMAN dealer",
+    "certifiedHint": "{name} completed every required module.",
+    "notCertified": "Not certified yet",
+    "notCertifiedHint": "{count, plural, one {# required module} other {# required modules}} left.",
+    "modules": "Modules",
+    "complete": "Complete",
+    "required": "Required",
+    "minutes": "{count} min",
+    "videoOffline": "Videos need an internet connection. You can still read the lessons below and mark them done.",
+    "videoPlaying": "Playing “{title}”…",
+    "play": "Watch the video ({count} min)",
+    "lessons": "Lessons",
+    "markHint": "Tap a lesson when you have finished it.",
+    "reset": "Reset module",
+    "modules_": {
+      "product": {
+        "title": "WatchMAN in 15 minutes",
+        "desc": "What the product does, what it never does, and how the trial works.",
+        "lessons": {
+          "what": {
+            "title": "Your cameras, made smart",
+            "body": "WatchMAN reads the customer's existing DVR streams and sends WhatsApp alerts in Tamil or English. No new cameras needed."
+          },
+          "shadow": {
+            "title": "Two weeks of shadow mode",
+            "body": "Alerts are recorded but not sent, so the owner sees real results before paying."
+          },
+          "privacy": {
+            "title": "Privacy first",
+            "body": "Dealers never see video, clips or face data. Explain DPDP consent and signage to every owner."
+          }
+        }
+      },
+      "jewellers": {
+        "title": "Selling to jewellers",
+        "desc": "The questions jewellery owners ask, and the demo that answers them.",
+        "lessons": {
+          "pain": {
+            "title": "What keeps them awake",
+            "body": "Night break-ins, counter swaps and a DVR that stopped recording weeks ago."
+          },
+          "demo": {
+            "title": "The 5-minute demo",
+            "body": "Show a counter-hand alert and the morning DVR health report on the owner's own phone."
+          },
+          "objections": {
+            "title": "Handling objections",
+            "body": "Price per camera, ‘my DVR already records’, and data staying in India."
+          }
+        }
+      },
+      "logistics": {
+        "title": "Selling to warehouses",
+        "desc": "Dock monitoring, waybill matching and night patrols.",
+        "lessons": {
+          "dock": {
+            "title": "Dock door events",
+            "body": "Doors left open, loading outside hours and tailgating trucks."
+          },
+          "waybill": {
+            "title": "Waybill matching",
+            "body": "Match plates and dock times to dispatch records for audits."
+          },
+          "pricing": {
+            "title": "Pricing multi-site customers",
+            "body": "How per-camera pricing and volume tiers work for chains."
+          }
+        }
+      },
+      "install": {
+        "title": "Survey & install",
+        "desc": "For your technicians: survey, connector, placement scoring.",
+        "lessons": {
+          "survey": {
+            "title": "The site survey",
+            "body": "Bandwidth test, DVR model and photos of every camera view."
+          },
+          "connector": {
+            "title": "Enrolling the connector",
+            "body": "Use the single-use code from the job page; it expires in 30 minutes."
+          },
+          "placement": {
+            "title": "Placement score",
+            "body": "Faces at the door need 40 px or more; counters must be fully visible without glare."
+          }
+        }
+      },
+      "support": {
+        "title": "Supporting customers",
+        "desc": "Tickets, recorder health and returns.",
+        "lessons": {
+          "tickets": {
+            "title": "Raising good tickets",
+            "body": "Site, channel, time and what the owner saw — never passwords."
+          },
+          "health": {
+            "title": "Recorder health tickets",
+            "body": "WatchMAN opens a ticket for you when a DVR stops recording or its disk fails."
+          },
+          "rma": {
+            "title": "Returns (RMA)",
+            "body": "Faulty connectors are swapped next day in Chennai and Coimbatore."
+          }
+        }
+      }
+    }
+  },
+  "dealerProfile": {
+    "title": "Dealer profile",
+    "subtitle": "Your business details, tax IDs and the bank account for payouts.",
+    "none": "No dealership linked to your account",
+    "tier": "{tier} tier",
+    "readOnly": "These details are managed by WatchMAN. To change them, raise a support ticket; changes to tax IDs need a copy of your GST certificate.",
+    "conflict": "Someone else updated this profile while you were editing.",
+    "reload": "Load the latest",
+    "saved": "Profile saved.",
+    "business": "Business",
+    "businessHint": "Printed on your commission statements.",
+    "name": "Trade name",
+    "legalName": "Legal name",
+    "email": "Contact email",
+    "phone": "Contact mobile",
+    "gstinHint": "15 characters, e.g. 33AAKCS4821M1Z2",
+    "panHint": "Must match characters 3–12 of the GSTIN.",
+    "panMismatch": "PAN does not match the GSTIN.",
+    "save": "Save changes",
+    "bank": "Bank account",
+    "verified": "Verified",
+    "accountName": "Account name",
+    "account": "Account number",
+    "bankName": "Bank",
+    "noBank": "No bank account on file. Payouts are on hold.",
+    "bankChange": "For your safety, bank details are changed only by WatchMAN after verifying a cancelled cheque.",
+    "requestChange": "Request a change",
+    "terms": "Agreement",
+    "commission": "Default commission",
+    "status": "Status",
+    "since": "Dealer since",
+    "techs": "Certified technicians"
+  },
+  "techJobs": {
+    "title": "Jobs & site surveys",
+    "subtitle": "Your installs, maintenance visits and site surveys. Works offline: changes sync when you are back online.",
+    "queueEmpty": "All synced",
+    "queuePending": "{count, plural, one {# change to sync} other {# changes to sync}}",
+    "queueConflicts": "{count, plural, one {# conflict} other {# conflicts}} to resolve",
+    "queueFull": "This phone's storage is full. Free some space, or connect to save.",
+    "queued": "Saved on this phone. It will sync when you are back online.",
+    "saved": "Saved.",
+    "conflict": "This job was changed on another device. Choose which version to keep.",
+    "stale": "Offline — showing the job list saved",
+    "buckets": "When",
+    "bucket": {
+      "today": "Today",
+      "upcoming": "Upcoming",
+      "done": "Done"
+    },
+    "viewLabel": "View",
+    "list": "List",
+    "map": "Map",
+    "empty": {
+      "today": "No jobs for today",
+      "upcoming": "Nothing scheduled yet",
+      "done": "No finished jobs yet"
+    },
+    "nextUp": "{count, plural, one {# job} other {# jobs}} coming up — see Upcoming.",
+    "priority": {
+      "urgent": "Urgent",
+      "high": "High",
+      "normal": "Normal",
+      "low": "Low"
+    },
+    "origin": {
+      "recorder_health": "Auto-opened: DVR channel {channel} stopped recording (ticket #{ticket})",
+      "image_quality": "Auto-opened: {camera} image quality {score} (was {previous})"
+    },
+    "late": "late",
+    "open": "Open job",
+    "navigate": "Navigate",
+    "viewReport": "View report",
+    "mapNote": "Approximate positions · Tamil Nadu",
+    "pin": "{n}. {site}"
+  },
+  "survey": {
+    "title": "Site survey",
+    "breadcrumb": "Breadcrumb",
+    "notFound": "Job not found",
+    "notFoundHint": "It may have been reassigned to another technician.",
+    "reassigned": "This job was reassigned.",
+    "locked": "This survey has been submitted and is read-only.",
+    "conflict": "Someone changed this job on another device",
+    "useServer": "Use their version",
+    "keepMine": "Keep my changes",
+    "visit": "Visit",
+    "when": "When",
+    "window": "{minutes}-minute window",
+    "address": "Address",
+    "contact": "On-site contact",
+    "progress": "Checklist",
+    "contactNote": "Phone numbers are masked; call through the dispatcher if you need the full number.",
+    "todo": "Still to do",
+    "required": "Required",
+    "steps": {
+      "label": "Job steps",
+      "survey": "Survey",
+      "checklist": "Checklist",
+      "commissioning": "Commissioning",
+      "placement": "Placement"
+    },
+    "origin": {
+      "auto": "Opened automatically by WatchMAN's nightly checks",
+      "recorderTitle": "Recorder health problem",
+      "qualityTitle": "Image-quality drop",
+      "recorderFix": "Check the disk, the channel's cable and the record schedule. Fix the DVR clock with NTP if it drifts.",
+      "qualityFix": "Clean the lens and dome, check IR at dusk, remove cobwebs, then re-run the placement score."
+    },
+    "connector": {
+      "title": "Connector enrolment",
+      "hint": "Single-use code for the WireGuard connector. Valid for 30 minutes; every request is logged.",
+      "get": "Show code",
+      "reassigned": "This job was reassigned, so no code can be issued. Ask the dispatcher.",
+      "copy": "Copy",
+      "copied": "Code copied.",
+      "expires": "Expires in {time}",
+      "expired": "This code has expired.",
+      "new": "Get a new code",
+      "endpoint": "Endpoint",
+      "device": "Device",
+      "status": "Connector",
+      "statuses": {
+        "pending": "Waiting for enrolment",
+        "online": "Online",
+        "offline": "Offline"
+      }
+    },
+    "speed": {
+      "title": "Bandwidth test",
+      "hint": "Needs {need} Mbps upload for {cameras, plural, one {# camera} other {# cameras}} (0.6 Mbps each).",
+      "run": "Run test",
+      "rerun": "Run again",
+      "down": "Download",
+      "up": "Upload",
+      "jitter": "Jitter",
+      "phase": {
+        "down": "Measuring download…",
+        "up": "Measuring upload…",
+        "jitter": "Measuring jitter…"
+      },
+      "ok": "Enough upload: the line needs {need} Mbps.",
+      "low": "Upload too low: needs {need} Mbps. This line can carry about {max} cameras; suggest a better plan or budget mode."
+    },
+    "photos": {
+      "title": "Photos",
+      "hint": "DVR, network rack and every camera view.",
+      "add": "Add photo",
+      "type": "{name}: use a JPEG, PNG or WebP photo.",
+      "size": "{name} is larger than 5 MB.",
+      "full": "Storage on this phone is full; connect to upload.",
+      "queued": "Photo saved on this phone; it uploads when you are online.",
+      "uploaded": "Photo uploaded.",
+      "none": "No photos yet",
+      "noneHint": "Take at least the DVR label and one photo per camera.",
+      "pending": "Waiting",
+      "onServer": "Uploaded",
+      "rules": "JPEG, PNG or WebP, up to 5 MB each. Photos never include customers' faces on purpose."
+    },
+    "dvr": {
+      "title": "DVR / NVR",
+      "hint": "From the label on the recorder or its menu (System → Info).",
+      "vendor": "Brand",
+      "model": "Model",
+      "modelHint": "Exactly as on the label.",
+      "channels": "Channels",
+      "firmware": "Firmware",
+      "host": "IP address",
+      "save": "Save DVR details",
+      "unknown": "Not captured yet."
+    },
+    "vendors": {
+      "hikvision": "Hikvision",
+      "dahua": "Dahua",
+      "cpplus": "CP Plus",
+      "prama": "Prama",
+      "xmeye": "XMeye / generic Chinese",
+      "uniview": "Uniview",
+      "onvif": "Other (ONVIF)",
+      "generic": "Other (RTSP)"
+    },
+    "results": {
+      "title": "Results",
+      "hint": "Fill in after the test; submit when the visit is done.",
+      "upload": "Upload (Mbps)",
+      "jitter": "Jitter (ms)",
+      "camerasOk": "Cameras OK",
+      "notes": "Notes",
+      "submittedAt": "Submitted",
+      "saveDraft": "Save draft",
+      "submit": "Submit survey"
+    }
+  },
+  "installChecklist": {
+    "title": "Install checklist",
+    "progress": "{done} of {total} done",
+    "progressLabel": "Checklist progress",
+    "requiredLeft": "{count, plural, one {# required item left} other {# required items left}}",
+    "allRequiredDone": "All required items are done",
+    "empty": "No checklist for this job",
+    "emptyHint": "The dispatcher has not attached a checklist. Add notes on the survey instead.",
+    "lists": {
+      "checklist": "Before you start",
+      "install_steps": "Install steps"
+    },
+    "listCount": "{done}/{total}",
+    "required": "Required",
+    "note": "Note",
+    "noteFor": "Add a note to “{item}”",
+    "saveNote": "Save note",
+    "cancel": "Cancel",
+    "blocked": "{count, plural, one {# required item is} other {# required items are}} not done, starting with “{first}”.",
+    "ready": "Everything required is done. Submit when the customer has signed.",
+    "submit": "Submit job",
+    "submitTitle": "Submit this job?",
+    "submitBody": "The checklist, {parts, plural, =0 {no parts} one {# part} other {# parts}} and the signature go to the dispatcher for approval. You can no longer change them after this.",
+    "parts": {
+      "title": "Parts used",
+      "hint": "Stock assigned to you that went into this site.",
+      "used": "Parts used on this job",
+      "none": "No parts recorded yet.",
+      "available": "With you",
+      "use": "Use here",
+      "remove": "Remove"
+    },
+    "signature": {
+      "title": "Customer signature",
+      "hint": "Ask the owner or manager to sign after the walk-through.",
+      "name": "Customer name",
+      "pad": "Signature pad: draw with your finger or a stylus",
+      "typed": "Type the name instead of drawing",
+      "save": "Save signature",
+      "clear": "Clear",
+      "redo": "Sign again",
+      "signedBy": "Signed by {name}",
+      "typedBy": "Typed signature of {name}",
+      "needed": "The customer's signature is needed before you submit."
+    }
+  },
+  "commissioning": {
+    "title": "Camera commissioning",
+    "camerasOnline": "{online}/{total} cameras online",
+    "tabsLabel": "Commissioning steps",
+    "tabs": {
+      "connect": "Connect recorder",
+      "cameras": "Cameras",
+      "health": "Recorder health",
+      "handoff": "Zone hand-off"
+    },
+    "yes": "Yes",
+    "no": "No",
+    "errors": {
+      "host": "Enter an IP address or host name.",
+      "port": "Port must be between 1 and 65535.",
+      "required": "Required."
+    },
+    "connect": {
+      "title": "Find and test the recorder",
+      "hint": "Scan the shop network for RTSP devices, then check the login. The password is used once and never saved on this phone.",
+      "cidr": "Network to scan (optional)",
+      "cidrHint": "Private subnet, /24 or smaller. Leave empty to scan the connector's own network.",
+      "cidrBad": "Use a private subnet such as 192.168.1.0/24.",
+      "scan": "Scan network",
+      "found": "Devices found",
+      "noneFound": "No RTSP devices answered ({scanned} addresses scanned).",
+      "use": "Use",
+      "port": "RTSP port",
+      "username": "Username",
+      "password": "Password",
+      "passwordHint": "Ask the owner; never use a default password.",
+      "test": "Test connection",
+      "lockout": "{count} wrong passwords in a row. Many DVRs lock the admin account after 3 to 5 tries; confirm the password with the owner before trying again.",
+      "lockoutConfirm": "I have checked the password with the owner",
+      "ok": "Connected. {channels} channels found.",
+      "fail": {
+        "unreachable": "Could not reach the recorder. Check the IP address, cable and that the connector is on the same network.",
+        "auth_failed": "Wrong username or password.",
+        "max_connections": "The recorder refused: too many viewers are connected. Close the DVR app on other phones and retry.",
+        "timeout": "The recorder took too long to answer.",
+        "unsupported": "This recorder's stream format is not supported yet.",
+        "other": "The test failed. Try again, or note the error for the dispatcher."
+      },
+      "model": "Model",
+      "codec": "Stream",
+      "latency": "Latency",
+      "substream": "Sub-stream"
+    },
+    "cameras": {
+      "none": "No cameras on this site yet",
+      "noneHint": "Connect the recorder first; its channels appear here.",
+      "channel": "Channel {n}",
+      "name": "Camera name",
+      "rename": "Rename {name}",
+      "saveName": "Save",
+      "saved": "Camera updated.",
+      "snapshot": "Stream test",
+      "reconnect": "Reconnect",
+      "reconnecting": "Reconnecting {name}…",
+      "tooSoon": "This camera was reconnected moments ago. Wait 30 seconds.",
+      "score": "Placement score",
+      "analysis": "Analysis",
+      "analysisFor": "Analysis on {name}",
+      "status": {
+        "online": "Online",
+        "degraded": "Degraded",
+        "offline": "Offline",
+        "unreachable": "Unreachable",
+        "pending": "Not checked",
+        "tampered": "Tampered"
+      }
+    },
+    "snapshot": {
+      "title": "Stream test · {name}",
+      "hint": "A live frame from the stream gateway. It expires after two minutes.",
+      "alt": "Live frame from {name}",
+      "captured": "Captured",
+      "expires": "expires",
+      "refresh": "New frame",
+      "retry": "Try again",
+      "offline": "No live picture from this camera",
+      "offlineHint": "Check power, the cable and the channel on the DVR, then reconnect the camera."
+    },
+    "health": {
+      "none": "No recorder on this site yet",
+      "noneHint": "Connect the recorder first.",
+      "restricted": "Recorder health is checked by WatchMAN once the site is live. Ask the dispatcher if you need the latest result.",
+      "status": {
+        "ok": "Healthy",
+        "warning": "Needs attention",
+        "critical": "Critical",
+        "unknown": "Unknown"
+      },
+      "hdd": "Disk {slot} · {free} GB free",
+      "drift": "Clock off by {s} s",
+      "driftUnknown": "Clock not checked",
+      "channels": "Channels recording in the last 24 hours",
+      "channel": "Ch {n} · {pct}%"
+    },
+    "handoff": {
+      "title": "Zone sketch hand-off",
+      "hint": "Tell the operations team which views need zones (counter, door, dock). They draw the zones; you do not need to.",
+      "cameras": "Cameras that need zones",
+      "notes": "Notes for operations",
+      "notesHint": "For example: counter 2 tray area is on the left half; ignore the street on the door camera.",
+      "send": "Send hand-off",
+      "resend": "Send again",
+      "sent": "Sent",
+      "sentAt": "Last sent",
+      "done": "Hand-off sent to operations."
+    },
+    "placement": {
+      "title": "Placement score",
+      "hint": "Check each camera against what its rule pack needs before you leave the site.",
+      "liveHint": "Live frame; the dotted box is the area the pack expects.",
+      "camera": "Camera",
+      "pack": "Rule pack",
+      "score": "Score placement",
+      "result": "Result",
+      "notYet": "Pick a camera and score it.",
+      "history": "Scored on this visit",
+      "results": {
+        "pass": "Pass",
+        "warn": "Needs adjustment",
+        "fail": "Fail"
+      },
+      "allGood": "This view meets the pack's needs.",
+      "metrics": {
+        "face_px": "Face size (px)",
+        "counter_visible_pct": "Counter visible (%)",
+        "backlight": "Backlight"
+      },
+      "override": "Override",
+      "overrideAction": "Accept anyway",
+      "overrideTitle": "Accept this placement?",
+      "overrideBody": "The reason is saved with the score and shown to the dispatcher. Use it only when the site cannot be changed.",
+      "overridden": "Placement accepted with your reason."
+    },
+    "packs": {
+      "jewellery_counter": "Jewellery · counter",
+      "jewellery_entrance": "Jewellery · entrance",
+      "jewellery_vault": "Jewellery · strong room",
+      "security_intrusion": "Security · after-hours intrusion",
+      "logistics_dock": "Logistics · loading dock",
+      "logistics_packing": "Logistics · packing table",
+      "logistics_gate": "Logistics · gate"
+    }
+  },
+  "offlineQueue": {
+    "title": "Offline queue",
+    "subtitle": "Changes and photos saved on this phone while you had no signal. They send themselves when you are back online.",
+    "online": "Online",
+    "offline": "Offline",
+    "offlineNote": "You are offline. Keep working; everything here will send when the signal returns.",
+    "syncNow": "Sync now",
+    "kpi": {
+      "pending": "Waiting",
+      "failed": "Failed",
+      "conflicts": "Conflicts",
+      "lastSync": "Last sync"
+    },
+    "queue": "Waiting to send",
+    "queueHint": "Oldest first. A conflict means someone changed the same job on another device.",
+    "empty": "All synced",
+    "emptyHint": "Nothing is waiting on this phone.",
+    "job": "Open job",
+    "kinds": {
+      "survey-patch": "Job update",
+      "photo": "Photo"
+    },
+    "attempts": "{count, plural, one {# try} other {# tries}}",
+    "status": {
+      "pending": "Waiting",
+      "failed": "Failed",
+      "conflict": "Conflict"
+    },
+    "conflictHint": "The job was changed on another device",
+    "keepMine": "Keep mine",
+    "keepServer": "Use theirs",
+    "keptMine": "Your change was sent.",
+    "keptServer": "Your change was dropped; the other version is kept.",
+    "retry": "Retry",
+    "discard": "Discard",
+    "discardTitle": "Discard this change?",
+    "discardBody": "“{label}” will be deleted from this phone and never sent.",
+    "synced": "{count, plural, one {# change sent} other {# changes sent}}.",
+    "conflicts": "{count, plural, one {# conflict needs} other {# conflicts need}} your choice.",
+    "failedCount": "{count, plural, one {# change} other {# changes}} could not be sent.",
+    "nothing": "Nothing to send.",
+    "storage": {
+      "title": "Storage on this phone",
+      "device": "Browser storage used",
+      "used": "{used} of {quota} used",
+      "unknown": "This browser does not report its storage.",
+      "app": "Offline jobs and photos: {size}",
+      "jobsCached": "Job list saved",
+      "noCache": "No job list saved yet; open the jobs page while online.",
+      "key": "Stored under {key}"
+    }
+  },
+  "parts": {
+    "title": "Parts with me",
+    "subtitle": "Stock the dealer has handed to you. Record each part against the job it went into, so the customer's warranty and the dealer's stock stay right.",
+    "kpi": {
+      "withMe": "With me",
+      "recorded": "Recorded on a job",
+      "installed": "Installed"
+    },
+    "cols": {
+      "item": "Item",
+      "serial": "Serial",
+      "status": "Status",
+      "job": "Job",
+      "updated": "Updated",
+      "action": "Action"
+    },
+    "empty": "No parts with you",
+    "emptyHint": "Ask the dealer to assign stock before your next install.",
+    "aJob": "A job",
+    "useOnJob": "Record on a job",
+    "useTitle": "Record part on a job",
+    "useHint": "The part is added to the job's parts list. The dealer marks it installed when the job is approved.",
+    "job": "Job",
+    "noOpenJobs": "You have no open jobs to record this on.",
+    "confirm": "Record part",
+    "recorded": "{part} recorded on {job}.",
+    "conflict": "That job was changed on another device. Open it and try again.",
+    "locked": "That job has been approved and can no longer change."
+  },
+  "techProfile": {
+    "title": "My profile",
+    "subtitle": "Your name, language and availability for new jobs.",
+    "certified": "Certified installer",
+    "notCertified": "Install training pending",
+    "kpi": {
+      "open": "Open jobs",
+      "doneMonth": "Done this month",
+      "training": "Install training"
+    },
+    "details": "Details",
+    "name": "Display name",
+    "email": "Email",
+    "phone": "Mobile",
+    "role": "Role",
+    "roles": {
+      "technician": "Technician",
+      "dealer_admin": "Dealer admin"
+    },
+    "errors": {
+      "min": "Enter at least 2 characters.",
+      "max": "Use 120 characters or fewer."
+    },
+    "save": "Save",
+    "saved": "Profile saved.",
+    "conflict": "Your profile was changed elsewhere. Reload and try again.",
+    "language": "Language",
+    "languageHint": "Screens, WhatsApp messages and job notes use this language.",
+    "availability": {
+      "title": "Available for new jobs",
+      "hint": "Turn off when you are on leave so the dispatcher does not assign you.",
+      "available": "Available",
+      "away": "Away",
+      "until": "Away until",
+      "local": "Saved on this phone. Tell the dispatcher too until availability syncs to the server.",
+      "on": "You are available for new jobs.",
+      "off": "You are marked away."
+    },
+    "training": "Training",
+    "trainingLabel": "Install module",
+    "trainingDone": "Install module complete. Your certificate is with the dealer.",
+    "trainingTodo": "{left, plural, one {# lesson} other {# lessons}} left in the install module."
+  }
 }

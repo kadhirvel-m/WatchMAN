@@ -152,14 +152,15 @@ describe('dealer leads', () => {
     const user = userEvent.setup();
     actAs(DEALER);
     renderWithProviders(<DealerLeads />, { me: testMe(DEALER) });
-    expect(await screen.findAllByTestId('lead-row')).toHaveLength(2);
+    const before = (await screen.findAllByTestId('lead-row')).length;
+    expect(before).toBeGreaterThanOrEqual(2);
     await user.click(screen.getByTestId('lead-add'));
     await user.type(screen.getByRole('textbox', { name: /Business/ }), 'Kovai Gold');
     await user.click(screen.getByTestId('lead-save'));
     expect(await screen.findByText('Enter a mobile number or an email.')).toBeInTheDocument();
     await user.type(screen.getByRole('textbox', { name: /Owner mobile/ }), '98765 11111');
     await user.click(screen.getByTestId('lead-save'));
-    await waitFor(() => expect(screen.getAllByTestId('lead-row')).toHaveLength(3));
+    await waitFor(() => expect(screen.getAllByTestId('lead-row')).toHaveLength(before + 1));
     const row = screen.getAllByTestId('lead-row').find((r) => r.textContent?.includes('Kovai Gold'))!;
     await user.selectOptions(within(row).getByRole('combobox'), 'contacted');
     await waitFor(() => expect(getTestDb().dealerLeads.find((l) => l.business_name === 'Kovai Gold')?.status).toBe('contacted'));

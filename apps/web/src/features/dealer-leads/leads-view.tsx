@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useFormatter, useLocale, useNow, useTranslations } from 'next-intl';
 import { CalendarClock, Columns3, Download, LayoutList, Plus, Search, Table2, Target, Trash2, Trophy, WalletCards } from 'lucide-react';
 import { DEALER_LEAD_STATUSES, type DealerLead, type DealerLeadStatus } from '@/lib/api/types';
@@ -19,9 +19,10 @@ import { EmptyState, ErrorState, LoadingRegion, Skeleton } from '@/components/ds
 import { SegmentedControl } from '@/components/ds/tabs';
 import { downloadCsv } from '@/lib/csv';
 import { cn, formatPaise } from '@/lib/utils';
-import { maskPhone } from '@/features/dealer-shared/components';
+import { SheetBody, maskPhone } from '@/features/dealer-shared/components';
 import { LEAD_STAGES, LEAD_TONE, followUpState, isOpenLead, leadStatus, pipelineValuePaise, winRate } from '@/features/dealer-shared/model';
 import { useLeads, useOnline } from '@/features/dealer-shared/queries';
+import { useStoredRaw, writeStored } from '@/features/dealer-shared/storage';
 import { LeadForm, leadBody } from './lead-form';
 import { useCreateLead, useDeleteLead, useUpdateLead } from './lead-mutations';
 
@@ -43,21 +44,17 @@ export function DealerLeads() {
   const online = useOnline();
   const writable = can('dealer:onboard') && online;
   const q = useLeads();
-  const [view, setView] = useState<View>('list');
+  const storedView = useStoredRaw(VIEW_KEY);
+  const [chosenView, setView] = useState<View | null>(null);
+  const view: View = chosenView ?? (storedView === 'board' || storedView === 'table' ? storedView : 'list');
   const [adding, setAdding] = useState(false);
   const [search, setSearch] = useState('');
   const [stage, setStage] = useState<DealerLeadStatus | 'all' | 'open'>('all');
   const [due, setDue] = useState<Due>('all');
   const [sort, setSort] = useState<Sort>('newest');
-  useEffect(() => {
-    try {
-      const v = localStorage.getItem(VIEW_KEY);
-      if (v === 'board' || v === 'table') setView(v);
-    } catch { /* storage blocked */ }
-  }, []);
   const pickView = (v: View) => {
     setView(v);
-    try { localStorage.setItem(VIEW_KEY, v); } catch { /* storage blocked */ }
+    writeStored(VIEW_KEY, v);
   };
   const create = useCreateLead(() => setAdding(false));
 
@@ -164,7 +161,7 @@ export function DealerLeads() {
 
       <Sheet open={adding} onOpenChange={setAdding}>
         <SheetContent title={t('quickAdd')} description={t('quickAddHint')}>
-          <LeadForm compact existing={all} submitLabel={td('addLead')} pending={create.isPending} onSubmit={(v) => create.mutate(leadBody(v))} />
+          <SheetBody><LeadForm compact existing={all} submitLabel={td('addLead')} pending={create.isPending} onSubmit={(v) => create.mutate(leadBody(v))} /></SheetBody>
         </SheetContent>
       </Sheet>
     </>

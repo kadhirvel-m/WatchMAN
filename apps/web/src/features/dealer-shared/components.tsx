@@ -52,3 +52,8 @@ export function MeterRow({ label, value, max, display, tone = 'bg-primary', href
 
 /** Masks all but the last 4 digits of a phone number (no PII in dealer lists). */
 export const maskPhone = (e164: string | null | undefined) => (e164 ? `••••${e164.slice(-4)}` : null);
+
+/** Scrollable, padded body for a DS SheetContent (the sheet itself is a fixed-height flex column). */
+export function SheetBody({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain p-4', className)}>{children}</div>;
+}

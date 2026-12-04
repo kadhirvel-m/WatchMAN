@@ -25,7 +25,7 @@ export function NewLeadPage() {
       {!can('dealer:onboard') ? (
         <PermissionDenied />
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
           <Card>
             <CardContent className="pt-5">
               {!online ? <p role="status" className="mb-4 rounded-md border border-border-strong bg-surface-3 px-3 py-2 text-xs">{t('offlineWrite')}</p> : null}

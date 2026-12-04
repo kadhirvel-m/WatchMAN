@@ -136,7 +136,7 @@ export function LeadDetail({ id }: { id: string }) {
                 />
               </CardContent>
             </Card>
-            <div className="grid content-start gap-4">
+            <div className="grid min-w-0 content-start gap-4">
               <Card>
                 <CardHeader title={t('followUp')} icon={<CalendarClock />} />
                 <CardContent className="grid gap-3">
