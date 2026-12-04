@@ -62,7 +62,7 @@ export function CameraLive({ cameraId }: { cameraId: string }) {
     queryKey: ['snapshot', cameraId, 'main'],
     queryFn: () => api.cameraSnapshot(cameraId, 'main'),
     enabled: Boolean(c) && mode === 'live' && !isMockMode && !session?.url,
-    refetchInterval: () => (document.visibilityState === 'visible' ? 5_000 : false),
+    refetchInterval: () => (typeof document !== 'undefined' && document.visibilityState !== 'visible' ? false : 5_000), // also evaluated during SSR
     retry: false,
   });
 

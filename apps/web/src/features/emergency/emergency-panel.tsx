@@ -18,6 +18,7 @@ import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { Time } from '@/components/common/time';
 import { useMe } from '@/components/common/me-context';
 import { cn } from '@/lib/utils';
+import { useHydrationSafe } from '@/lib/api/hydration-safe';
 
 const ICONS: Record<EmergencyAction, typeof Siren> = { mute: BellOff, pause_analysis: PauseCircle, force_escalate: TrendingUp, lockdown: ShieldAlert, panic: Siren };
 const DURATIONS: Record<EmergencyAction, number[]> = {
@@ -39,7 +40,8 @@ export function EmergencyPanel({ scope }: { scope: 'tenant' | 'global' }) {
   const scopeName = (e: Emergency) => (e.scope.type === 'global' ? t('global') : e.site_id || e.scope.site_id ? names.site(e.site_id ?? e.scope.site_id) || t('site') : t('wholeBusiness'));
   const [target, setTarget] = useState<string>(isGlobal ? 'global' : 'tenant');
   const key = ['emergency', isGlobal ? 'global' : 'active'];
-  const states = useQuery({ queryKey: key, queryFn: () => (isGlobal ? api.admin.emergencies() : api.emergencies()), select: (p) => p.items, refetchInterval: 15_000 });
+  // The shell's emergency banner fills the same cache before the page hydrates (see hydration-safe.ts).
+  const states = useHydrationSafe(useQuery({ queryKey: key, queryFn: () => (isGlobal ? api.admin.emergencies() : api.emergencies()), select: (p) => p.items, refetchInterval: 15_000 }));
   const canTrigger = isGlobal ? can('admin:emergency') : can('emergency:trigger');
   const known = (a: string): a is EmergencyAction => (EMERGENCY_ACTIONS as readonly string[]).includes(a);
   const label = (a: string) => (known(a) ? t(`actions.${a}.label`) : a);

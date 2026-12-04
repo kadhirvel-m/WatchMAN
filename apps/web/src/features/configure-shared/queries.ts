@@ -118,7 +118,8 @@ export const useDeterrenceOutputs = (siteId?: string) => useQuery({ queryKey: ['
 export const useDeterrenceMessages = () => useQuery({ queryKey: ['deterrence', 'messages'], queryFn: () => get('/deterrence/messages'), select: (r) => r.items, staleTime: 10 * MIN });
 export const usePackingStations = () => useQuery({ queryKey: ['packing-stations'], queryFn: () => get('/packing-stations') });
 export const useEdgeBoxes = () => useQuery({ queryKey: ['edge-boxes'], queryFn: () => get('/edge-boxes'), select: (r) => r.items, refetchInterval: MIN });
-export const useEmergencies = () => useQuery({ queryKey: ['emergency', 'active'], queryFn: () => get('/emergency'), select: (r) => r.items, refetchInterval: 15_000 });
+// The shell's emergency banner fills the same cache before the page hydrates (see hydration-safe.ts).
+export const useEmergencies = () => useHydrationSafe(useQuery({ queryKey: ['emergency', 'active'], queryFn: () => get('/emergency'), select: (r) => r.items, refetchInterval: 15_000 }));
 export const useEmergencyHistory = () => useQuery({ queryKey: ['emergency', 'history'], queryFn: () => get('/emergency', { query: { include_ended: 'true' } }), select: (r) => r.items });
 export const useEmergencyConfig = () => useQuery({ queryKey: ['emergency', 'config'], queryFn: () => get('/emergency/config') });
 export const useDrills = () => useQuery({ queryKey: ['emergency', 'drills'], queryFn: () => get('/emergency/drills'), select: (r) => r.items });

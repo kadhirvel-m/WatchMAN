@@ -131,8 +131,11 @@ test.describe('technician', () => {
     await context.setOffline(false);
     await page.goto('/tech/offline');
     await expect(page.getByTestId('queue-item').or(page.getByText('All synced'))).toBeVisible();
-    if (await page.getByTestId('queue-item').count()) await page.getByTestId('sync-now').click();
-    await expect(page.getByText('All synced')).toBeVisible();
+    // A click that lands before hydration is dropped; retry until the queue drains.
+    await expect(async () => {
+      if (await page.getByTestId('queue-item').count()) await page.getByTestId('sync-now').click();
+      await expect(page.getByText('All synced')).toBeVisible({ timeout: 2_000 });
+    }).toPass();
   });
 });
 

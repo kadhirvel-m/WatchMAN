@@ -34,8 +34,13 @@ test('emergency mute needs confirmation + reason, auto-expires and can be cleare
 
 test('panic requires typing PANIC', async ({ page }) => {
   await page.goto('/emergency');
-  await page.getByTestId('emergency-panic').click();
+  await expect(page.getByText('No emergency controls active')).toBeVisible();
   const dialog = page.getByRole('alertdialog');
+  // A click that lands before hydration is dropped; retry until the dialog opens.
+  await expect(async () => {
+    await page.getByTestId('emergency-panic').click();
+    await expect(dialog).toBeVisible({ timeout: 1_000 });
+  }).toPass();
   await dialog.getByRole('textbox', { name: /Reason/ }).fill('Armed robbery at counter 2');
   await dialog.getByRole('textbox', { name: /Type PANIC to confirm/ }).fill('panik');
   await dialog.getByRole('button', { name: 'Trigger panic' }).click();

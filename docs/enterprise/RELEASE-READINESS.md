@@ -21,7 +21,7 @@ All suites were re-run on 2026-12-04 on the `ui-rebuild` branch in a Linux sandb
 | `services/stream-gateway` (Rust) | `cargo fmt --check` ✅ · `clippy -D warnings` ✅ | 180 unit + 8 clip e2e (real ffmpeg) + 7 DVR e2e + 1 contract | ✅ 196 pass |
 | `services/vision-worker` (Python) | `ruff check` ✅ · `ruff format --check` ✅ · `mypy src` ✅ (59 files) | **457 tests** (with `nats-server` on PATH) | ✅ 457/457 |
 | `services/ai-brain` (Python) | `ruff` ✅ · `ruff format` ✅ · `mypy src` ✅ (76 files) | **404 tests** | ✅ 404/404 |
-| `apps/web` (Next.js 16) | `eslint --max-warnings 0` ✅ · `tsc --noEmit` ✅ · `i18n:check` (en/ta parity) ✅ · `screens:md` (210 screens) ✅ · `next build` ✅ · `next build` (mock) ✅ | **818 unit tests / 74 files** (vitest, run twice, both green) · Playwright E2E_RESULT | ✅ |
+| `apps/web` (Next.js 16) | `eslint --max-warnings 0` ✅ · `tsc --noEmit` ✅ · `i18n:check` (en/ta parity) ✅ · `screens:md` (210 screens) ✅ · `next build` ✅ · `next build` (mock) ✅ | **818 unit tests / 74 files** (vitest, run twice, both green) · **Playwright 186/186** (16 spec files, desktop Chromium + 360 px project, incl. `hls.spec.ts` 2/2, axe WCAG 2.2 AA dark+light) against the standalone mock build | ✅ |
 | `apps/mobile` (Expo) | `tsc --noEmit` ✅ · `eslint --max-warnings 0` ✅ | **181 tests / 16 suites** (jest) · `expo export --platform web` ✅ (3,515 modules, 67 bundles) | ✅ 181/181 |
 | `infra` | `obs-check` ✅ (the generated `nats-bootstrap.yaml` was stale and was regenerated) · kustomize + kubeconform base/staging/prod (**88 resources each**, 0 invalid) + Argo CD apps (3) ✅ · `promtool check rules` (36 + 91 rules) + `promtool test rules` ✅ · `amtool check-config` ✅ · `docker compose config` (dev + GPU/objstore) ✅ · `actionlint` ✅ · `shellcheck` ✅ · `terraform fmt -check` ✅ | dvr-sim **5**, k8s manifest policy **13**, office watchdog **9**, NATS auth/bootstrap against a real `nats-server` **64 checks** | ✅ all pass. `terraform validate` could **not** run: `registry.terraform.io` is blocked in this sandbox (CI `terraform.yml` runs it) |
 | Security tooling | see [security audit](security-audit-2026-12.md) (2026-12-02) | | govulncheck and a fresh `npm audit` were **not** re-run in this pass |
@@ -33,9 +33,12 @@ All suites were re-run on 2026-12-04 on the `ui-rebuild` branch in a Linux sandb
 - **Contract v1.2.2**: public invitation, signage, shipment-proof, custody and privacy-intake links. Face enrolment now returns one rejection-reason enum, surfaced in English and Tamil in both web and mobile, and has a job status operation. `POST /snoozes` was added because the mobile app used it.
 - **Mobile alignment**: arm/disarm follows the contract (`action` armed/disarmed/schedule), and so does technician job completion (via `PATCH /site-surveys/{id}`). Staff face enrolment is new. The `/me` banners now show billing state, active maintenance and active emergencies. Permission keys are now the gateway's keys. As a result, **only `tenant_owner` has `emergency:trigger` by default**, so SOS and emergency controls are owner-only unless a custom role grants them.
 - Fixed in this pass:
-  - a hydration mismatch (React #418) on list pages whose shared site/camera caches were filled by the shell before the page hydrated;
+  - a hydration mismatch (React #418) on list pages and the emergency page, whose shared site/camera/emergency caches were filled by the shell before the page hydrated;
+  - a server-render crash (`document is not defined`, React #419) in the camera live view's refetch interval;
   - locale-dependent dates rendered with `toLocale*String()`;
   - a 3 px horizontal overflow in the deterrence card;
+  - grievance phone/e-mail links on the public privacy-request page below the 24 px target size (axe `target-size`);
+  - three timing-sensitive e2e steps (two clicks that could land before hydration, one ⌘K Enter racing async alert results), now retried or targeted directly;
   - a demo-only audio element that violated the CSP;
   - the mock refusing `maintenance:read` to tenant roles;
   - an object-URL leak in the web face-enrolment screen;

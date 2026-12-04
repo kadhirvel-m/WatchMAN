@@ -49,6 +49,9 @@ const FIXED = {
   '/help/[slug]': '/help/whatsapp-alerts',
   '/verify': `/verify?h=${VERIFY_HASH}`,
   '/reset-password': '/reset-password?token=demo-reset',
+  // The connectors list opens rows with router.push (no links), so use the first demo connector (mockId(16, 1)).
+  '/integrations/[id]': '/integrations/00000000-0000-4000-8016-000000000001',
+  '/integrations/[id]/runs': '/integrations/00000000-0000-4000-8016-000000000001/runs',
 };
 /** Where to find ids for a prefix that has no list page of its own. */
 // `src` is the page to read links from, `base` the path prefix the ids follow there.

@@ -179,8 +179,10 @@ test.describe('shell', () => {
     const palette = page.getByRole('dialog', { name: 'Search and commands' });
     await expect(palette).toBeVisible();
     await palette.getByRole('combobox').fill('tray out');
-    await expect(palette.getByRole('option', { name: /Tray out for 14 min at Counter 2/ })).toBeVisible();
-    await page.keyboard.press('Enter');
+    const hit = palette.getByRole('option', { name: /Tray out for 14 min at Counter 2/ });
+    await expect(hit).toBeVisible();
+    // Alert results load after the static commands, so the highlighted row can still move when Enter is pressed: pick it directly.
+    await hit.click();
     await expect(page).toHaveURL(/\/alerts\/0000/);
 
     await page.getByTestId('palette-trigger').click();
