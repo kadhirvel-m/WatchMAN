@@ -149,13 +149,13 @@ export function WelcomeView() {
             <div className="hidden lg:block">
               <Stepper orientation="vertical" label={t('steps')} current={index} steps={STEPS.map((s) => ({ id: s, label: t(`step.${s}.label`), description: local.skipped.includes(s) && !stepDone(s, progress, local) ? t('skipped') : OPTIONAL.includes(s) ? t('optional') : undefined }))} />
             </div>
-            <div className="mt-3 hidden flex-wrap gap-1 lg:flex">
-              {STEPS.slice(0, index).map((s) => (
-                <Button key={s} size="sm" variant="ghost" className="h-7 px-2 text-2xs" onClick={() => go(s)}>
-                  {t('back', { name: t(`step.${s}.label`) })}
+            {index > 0 ? (
+              <div className="mt-3 border-t border-border-subtle pt-3">
+                <Button size="sm" variant="ghost" className="h-8 px-2 text-xs" onClick={() => go(STEPS[index - 1] as StepId)}>
+                  {t('back', { name: t(`step.${STEPS[index - 1] as StepId}.label`) })}
                 </Button>
-              ))}
-            </div>
+              </div>
+            ) : null}
           </nav>
           <section aria-labelledby="step-title" className="min-w-0 rounded-xl border border-border bg-surface p-4 shadow-card sm:p-6" data-testid={`step-${current}`}>
             <p className="text-2xs font-semibold uppercase tracking-wide text-faint">{t('stepCount', { n: index + 1, total: STEPS.length })}</p>

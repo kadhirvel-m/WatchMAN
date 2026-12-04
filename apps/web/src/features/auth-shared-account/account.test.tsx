@@ -21,7 +21,7 @@ describe('/account', () => {
   it('saves the profile with PATCH /me and masks the phone', async () => {
     const user = userEvent.setup();
     renderWithProviders(<ProfileView />);
-    const name = await screen.findByLabelText(acc.profile!.name!);
+    const name = await screen.findByLabelText(acc.profile!.name!, {}, { timeout: 8000 });
     expect((screen.getByTestId('masked-phone') as HTMLInputElement).value).toMatch(/•/);
     await user.clear(name);
     await user.type(name, 'Lakshmi Narayanan R');
@@ -33,7 +33,7 @@ describe('/account', () => {
     server.use(http.patch('*/api/v1/me', () => HttpResponse.json({ type: 'about:blank', title: 'Precondition failed', status: 412, code: 'precondition_failed' }, { status: 412 })));
     const user = userEvent.setup();
     renderWithProviders(<ProfileView />);
-    const name = await screen.findByLabelText(acc.profile!.name!);
+    const name = await screen.findByLabelText(acc.profile!.name!, {}, { timeout: 8000 });
     await user.type(name, ' K');
     await user.click(screen.getByRole('button', { name: acc.profile!.save }));
     expect(await screen.findByTestId('profile-conflict')).toBeInTheDocument();

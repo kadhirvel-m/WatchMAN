@@ -22,7 +22,7 @@ const CERTS: Record<string, EvidenceCertificate> = {
     signature_alg: 'ed25519',
     key_fingerprint: 'WM-ED25519 7F3A 91C2 0B6E D44F',
     custody: [
-      { at: '2026-11-28T14:12:05Z', action: 'captured', by: 'Watchman · Counter 2' },
+      { at: '2026-11-28T14:12:05Z', action: 'captured', by: 'WatchMAN · Counter 2' },
       { at: '2026-11-28T16:40:00Z', action: 'exported', by: 'Lakshmi Narayanan' },
       { at: '2026-11-28T17:05:11Z', action: 'shared', by: 'Lakshmi Narayanan → Pondy Bazaar PS' },
       { at: '2026-11-29T05:22:40Z', action: 'downloaded', by: 'SI R. Karthikeyan' },

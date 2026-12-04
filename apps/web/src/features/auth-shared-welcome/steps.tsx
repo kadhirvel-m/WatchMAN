@@ -624,7 +624,7 @@ export function RecipientsStep({ siteId, writeBlocked, onNext, onSkip }: StepPro
             const nameErr = tried && (p.name.trim() || p.phone.trim()) && p.name.trim().length < 2 ? t('nameShort') : undefined;
             const phoneErr = tried && (p.name.trim() || p.phone.trim()) && !toE164(p.phone) ? t('phoneInvalid') : undefined;
             return (
-              <div key={p.key} className="grid items-start gap-2 rounded-lg border border-border p-3 sm:grid-cols-[1fr_1fr_10rem_7rem_auto]" data-testid="recipient-row">
+              <div key={p.key} className="grid items-start gap-2 rounded-lg border border-border p-3 sm:grid-cols-2 xl:grid-cols-[minmax(9rem,1fr)_minmax(9rem,1fr)_minmax(12rem,15rem)_8rem_auto]" data-testid="recipient-row">
                 <Field label={t('name')} error={nameErr}>
                   {(f) => <Input {...f} value={p.name} onChange={(e) => update(p.key, { name: e.target.value })} placeholder={i === 0 ? t('namePlaceholder') : undefined} disabled={writeBlocked} autoComplete="off" />}
                 </Field>
@@ -705,7 +705,7 @@ export function TestStep({ vertical, onNext, site, cameras }: StepProps & { site
       <figure className="mx-auto w-full max-w-[17rem] rounded-[2rem] border-4 border-border-strong bg-[#0b141a] p-3 shadow-card" aria-label={t('phoneLabel')} data-testid="wa-preview">
         <div className="mb-2 flex items-center gap-2 border-b border-white/10 pb-2 text-white">
           <span className="grid size-7 place-items-center rounded-full bg-[#00a884] text-2xs font-bold">W</span>
-          <span className="text-xs font-semibold">Watchman</span>
+          <span className="text-xs font-semibold">WatchMAN</span>
         </div>
         <div className="rounded-lg rounded-tl-none bg-[#202c33] p-2.5 text-[12.5px] leading-5 text-[#e9edef]" lang={lang}>
           <p className="flex items-center gap-1.5 font-semibold text-[#ff6b6b]">

@@ -35,7 +35,7 @@ export function invitePreviewFor(token: string): InvitePreview & { expiresAt: st
   const fixture = findInvite(token);
   const now = Date.now();
   if (!fixture) {
-    return { token, state: 'expired', tenantName: 'WatchMAN', vertical: 'jewellery', tenantStatus: 'active', roleKey: 'viewer', scopeName: null, invitedBy: '—', expiresInH: -1, demoEmail: '', locale: 'en', expiresAt: new Date(now).toISOString() };
+    return { token, state: 'expired', tenantName: 'WatchMAN', vertical: 'jewellery', tenantStatus: 'active', roleKey: 'viewer', scopeName: null, invitedBy: '', expiresInH: -1, demoEmail: '', locale: 'en', expiresAt: new Date(now).toISOString() };
   }
   return { ...fixture, expiresAt: new Date(now + fixture.expiresInH * 3_600_000).toISOString() };
 }

@@ -28,7 +28,7 @@ export async function AuthFrame({ children, wide, mockHint = true }: { children:
             <ThemeToggle />
           </div>
         </header>
-        <main id="main" className={cn('mx-auto flex w-full flex-1 flex-col justify-center py-8', wide ? 'max-w-lg' : 'max-w-sm')}>
+        <main id="main" className={cn('mx-auto flex w-full min-w-0 flex-1 flex-col justify-center py-8', wide ? 'max-w-lg' : 'max-w-sm')}>
           {children}
         </main>
         <footer className="grid gap-3 text-center text-xs text-faint">

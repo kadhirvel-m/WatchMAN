@@ -43,7 +43,7 @@ export function InviteView({ token, preview, signedInAs }: { token: string; prev
   if (preview && preview.state !== 'valid') {
     return (
       <div className="grid gap-4" data-testid={`invite-${preview.state}`}>
-        <FormAlert tone="warning">{preview.state === 'expired' ? t('expired', { inviter: preview.invitedBy }) : t('revoked')}</FormAlert>
+        <FormAlert tone="warning">{preview.state === 'expired' ? (preview.invitedBy ? t('expired', { inviter: preview.invitedBy }) : t('expiredAnon')) : t('revoked')}</FormAlert>
         <p className="text-xs text-muted-foreground">{t('askAgain', { tenant: preview.tenantName })}</p>
         <Button variant="secondary" onClick={() => router.push('/login')}>
           {t('toSignIn')}

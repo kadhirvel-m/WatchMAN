@@ -104,7 +104,7 @@ export function ProofView({ token }: { token: string }) {
             <Truck className="size-4 text-faint" aria-hidden />
             {t('clip', { min: Math.round(p.clip.duration_s / 60) })}
           </h2>
-          <div className="relative overflow-hidden rounded-xl border border-border bg-black" onContextMenu={(e) => e.preventDefault()}>
+          <div className="relative w-full max-w-3xl overflow-hidden rounded-xl border border-border bg-black" onContextMenu={(e) => e.preventDefault()}>
             <SimScene kind="dock" seed={p.token} time={playing ? undefined : 0} dim={!playing} className="aspect-video w-full" />
             {!playing ? (
               <button type="button" onClick={() => setPlaying(true)} className="absolute inset-0 grid place-items-center text-white outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={t('play')}>

@@ -214,6 +214,7 @@
       "otherAccount": "You are signed in as {name}. Switch account to accept this invitation.",
       "switchAccount": "Switch account",
       "expired": "This invitation has expired. Invitations are valid for 7 days. Ask {inviter} to send a new one.",
+      "expiredAnon": "This invitation has expired or the link is not valid. Ask the person who invited you to send a new one.",
       "revoked": "This invitation was withdrawn by the business.",
       "askAgain": "If you still need access to {tenant}, ask the owner to invite you again.",
       "toSignIn": "Go to sign in",
@@ -300,7 +301,7 @@
       "recorder": {
         "label": "Connect DVR",
         "title": "Connect your DVR or NVR",
-        "hint": "Watchman reads video from the recorder you already have. Nothing is installed on the cameras."
+        "hint": "WatchMAN reads video from the recorder you already have. Nothing is installed on the cameras."
       },
       "cameras": {
         "label": "Cameras",
@@ -369,7 +370,7 @@
         "testHint": "The recorder is on the same network as this computer, or your installer gave you the address.",
         "discover": "Find it on my network",
         "discoverHint": "Scan the shop network (up to 254 addresses) for recorders.",
-        "connector": "Use the Watchman connector",
+        "connector": "Use the WatchMAN connector",
         "connectorHint": "Best when the recorder is behind a router or you are setting up from elsewhere.",
         "recommended": "Most reliable"
       },
@@ -419,7 +420,7 @@
         "other": "The test did not pass."
       },
       "failHint": {
-        "unreachable": "It is probably behind your router. The Watchman connector solves this without opening ports.",
+        "unreachable": "It is probably behind your router. The WatchMAN connector solves this without opening ports.",
         "auth_failed": "Use the same login as the recorder’s own screen. Too many wrong tries can lock it for 30 minutes.",
         "max_connections": "Close the mobile app on other phones for a minute and test again.",
         "timeout": "The internet at the shop may be slow. Try again, or use the connector.",
@@ -428,11 +429,11 @@
       }
     },
     "connector": {
-      "title": "Install the Watchman connector at the site",
+      "title": "Install the WatchMAN connector at the site",
       "why": "A small box or Windows PC at the site talks to your recorder and sends only alerts and short clips. No port forwarding, no static IP.",
       "steps": {
         "one": "Plug the connector into the same router as the recorder.",
-        "two": "Scan the QR code on the box with the Watchman app, or enter its pairing code.",
+        "two": "Scan the QR code on the box with the WatchMAN app, or enter its pairing code.",
         "three": "Come back here — the recorder appears automatically within a minute."
       },
       "guide": "Connector install guide",
@@ -485,7 +486,7 @@
       "meLabel": "Send alerts to me",
       "others": "Add people at this site",
       "name": "Name",
-      "namePlaceholder": "e.g. Senthil Kumar",
+      "namePlaceholder": "e.g. Senthil",
       "nameShort": "Enter a name.",
       "phone": "WhatsApp number",
       "phoneInvalid": "Enter a 10-digit Indian mobile number.",
@@ -867,7 +868,7 @@
     }
   },
   "changelog": {
-    "description": "New features, improvements and fixes for your part of Watchman.",
+    "description": "New features, improvements and fixes for your part of WatchMAN.",
     "portal": {
       "customer": "Shop & warehouse app",
       "admin": "Staff console",
@@ -906,7 +907,7 @@
       "site": "One site"
     },
     "componentsTitle": "Services",
-    "componentsHint": "What each part of Watchman is doing right now.",
+    "componentsHint": "What each part of WatchMAN is doing right now.",
     "level": {
       "operational": "Working",
       "degraded": "Slow",
@@ -929,7 +930,7 @@
     "overall": {
       "operational": "All systems working",
       "degraded": "Some alerts may be slow",
-      "partial_outage": "Part of Watchman is down",
+      "partial_outage": "Part of WatchMAN is down",
       "major_outage": "Major outage",
       "maintenance": "Maintenance in progress"
     },
@@ -940,14 +941,14 @@
       "major_outage": "We are working on it now. Your recorder keeps recording; alerts will catch up once we are back.",
       "maintenance": "Planned work is under way. Alerts keep working."
     },
-    "footer": "Your DVR or NVR keeps recording even when Watchman is down."
+    "footer": "Your DVR or NVR keeps recording even when WatchMAN is down."
   },
   "evidenceVerify": {
-    "title": "Verify a Watchman evidence file",
-    "subtitle": "Check that a video or photo exported from Watchman has not been changed since it was exported. For police, insurers, lawyers and courts.",
+    "title": "Verify a WatchMAN evidence file",
+    "subtitle": "Check that a video or photo exported from WatchMAN has not been changed since it was exported. For police, insurers, lawyers and courts.",
     "badLink": "This verification link is damaged. Drop the file below or paste the full SHA-256 code instead.",
     "drop": "Drop the evidence file here",
-    "dropHint": "MP4, JPG or ZIP exported from Watchman. Any size — large videos are checked in parts.",
+    "dropHint": "MP4, JPG or ZIP exported from WatchMAN. Any size — large videos are checked in parts.",
     "choose": "Choose file",
     "neverUploaded": "The file is checked on this device and never uploaded.",
     "hashInvalid": "A SHA-256 code is 64 characters, 0–9 and a–f.",
@@ -966,7 +967,7 @@
     "rateLimited": "Too many checks from this network. Please wait a minute and try again.",
     "error": "We could not reach the verification service.",
     "noMatch": "No matching evidence found",
-    "noMatchBody": "This exact file was not exported from Watchman, or it has been changed since. Even a one-byte change gives a different fingerprint.",
+    "noMatchBody": "This exact file was not exported from WatchMAN, or it has been changed since. Even a one-byte change gives a different fingerprint.",
     "reason": {
       "edited": "The video was trimmed, edited or converted after export.",
       "whatsapp": "It was forwarded on WhatsApp or another app that compresses video — ask for the original file.",
@@ -977,7 +978,7 @@
     "howTitle": "How this works",
     "how": {
       "one": "1. Your browser computes the file’s SHA-256 fingerprint.",
-      "two": "2. Only the 64-character fingerprint is sent to Watchman.",
+      "two": "2. Only the 64-character fingerprint is sent to WatchMAN.",
       "three": "3. If it matches a signed export, the certificate and chain of custody are shown."
     },
     "match": "Authentic — unchanged since export",

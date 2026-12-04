@@ -246,8 +246,8 @@ export function LoginView({ next, reason, demo }: { next: string; reason: Reason
       {reason === 'expired' || reason === 'revoked' || reason === 'reset' || reason === 'signedOut' ? (
         <FormAlert tone={reason === 'reset' ? 'success' : 'info'}>{ts(`reason.${reason}`)}</FormAlert>
       ) : null}
-      <Tabs defaultValue="password">
-        <TabsList aria-label={t('method')} className="gap-1 rounded-lg border border-border bg-inset p-1">
+      <Tabs defaultValue="password" className="min-w-0">
+        <TabsList aria-label={t('method')} className="min-w-0 flex-wrap gap-1 rounded-lg border border-border bg-inset p-1">
           {(
             [
               ['password', KeyRound, t('tabPassword')],
