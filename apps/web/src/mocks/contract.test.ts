@@ -74,6 +74,9 @@ function sampleParams(path: string): Record<string, string> | null {
     '/cameras/{id}/privacy-masks': () => first(db.cameras), '/vehicles-seen/{id}/photos': () => first(db.vehicles),
     '/alert-threads/{id}': () => listed['/alert-threads'] ?? '', '/billing-exceptions/{id}': () => listed['/billing-exceptions'] ?? '',
     '/shipments/{id}': () => listed['/shipments'] ?? '',
+    // org area (UI v2)
+    '/staff/{id}': () => first(db.staff), '/invoices/{id}': () => first(db.invoices), '/data-requests/{id}': () => first(db.dataRequests),
+    '/legal-holds/{id}': () => first((db.ext.org as { legalHolds: { id?: string | null }[] }).legalHolds), '/support-tickets/{id}': () => first(db.tickets), '/audit-logs/{id}': () => first(db.audit),
   };
   if (path === '/rules/test/{job_id}') return { job_id: ruleTestJob };
   if (!path.includes('{')) return {};

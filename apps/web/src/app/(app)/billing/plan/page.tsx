@@ -1,7 +1,10 @@
-import { ScreenPlaceholder, screenMetadata } from '@/components/common/screen-placeholder';
+import { screenMetadata } from '@/components/common/screen-placeholder';
+import { requirePermission } from '@/lib/auth/session';
+import { PlanChangeView } from '@/features/org-billing/plan-change-view';
 
 export const generateMetadata = () => screenMetadata('planChange');
 
-export default function Page() {
-  return <ScreenPlaceholder area="org" screen="planChange" />;
+export default async function Page() {
+  await requirePermission('billing:retention');
+  return <PlanChangeView />;
 }

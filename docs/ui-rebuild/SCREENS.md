@@ -22,10 +22,10 @@ Read with [BUILDER-GUIDE.md](./BUILDER-GUIDE.md) (how to build a screen) and [PL
 | `auth-shared` | Sign-in, onboarding, public pages and the shared account screens | 22 | 0 | 2 | 20 |
 | `monitor` | Customer monitoring: dashboard, live, alerts, incidents, search, clips, evidence, operations analytics | 46 | 3 | 4 | 39 |
 | `configure` | Customer configuration: sites, recorders, cameras, zones, rules, schedules, escalation, notifications, integrations | 50 | 0 | 10 | 40 |
-| `org` | Customer organisation: users, roles, staff, billing, retention, privacy, audit, support | 30 | 0 | 5 | 25 |
+| `org` | Customer organisation: users, roles, staff, billing, retention, privacy, audit, support | 30 | 30 | 0 | 0 |
 | `admin` | Super-admin console (WatchMAN staff) | 40 | 0 | 14 | 26 |
 | `dealer-tech` | Dealer portal and technician app | 22 | 0 | 6 | 16 |
-| **Total** | | **210** | 3 | 41 | 166 |
+| **Total** | | **210** | 33 | 36 | 141 |
 
 Status: `v2` = rebuilt on the design system in the sample (refine, do not rewrite); `v1` = thin pre-v2 page (rebuild in
 place, keep its tests' intent); `placeholder` = `<ScreenPlaceholder>` that already enforces the permission (replace its body).
@@ -96,7 +96,7 @@ in two files, on en/ta drift and on missing keys). Add new namespaces to your ow
 | `auth-shared.json` | `auth-shared` | `signIn`, `onboarding`, `account`, `notificationCentre`, `help`, `changelog`, `statusPage` |
 | `monitor.json` | `monitor` | `alertInbox`, `incidentCases`, `eventSearch`, `clipLibrary`, `evidencePacks`, `vehicleLog`, `attendance`, `footfall`, `timeline`, `monitorReports` |
 | `configure.json` | `configure` | `siteSetup`, `recorders`, `cameraSetup`, `diagnostics`, `zoneEditor`, `rulePacks`, `schedules`, `escalation`, `quietHours`, `recipients`, `notifySettings`, `connectors`, `apiKeys`, `webhooks`, `tenantEmergency` |
-| `org.json` | `org` | `members`, `roles`, `staffV2`, `consent`, `faceEnrolment`, `billingV2`, `invoices`, `payments`, `planChange`, `retention`, `dataRequests`, `legalHolds`, `auditLog`, `supportTickets` |
+| `org.json` | `org` | `members`, `roles`, `staffV2`, `consent`, `faceEnrolment`, `billingV2`, `invoices`, `payments`, `planChange`, `retention`, `dataRequests`, `legalHolds`, `auditLog`, `supportTickets`, `orgProfile`, `orgShared`, `privacyKit`, `ssoConfig` |
 | `admin.json` | `admin` | `adminOverview`, `customers`, `onboardingPipeline`, `dealersAdmin`, `plansAdmin`, `invoicing`, `dunning`, `aiProviders`, `aiCost`, `models`, `flags`, `globalEmergency`, `platformIncidents`, `dlq`, `capacity`, `streamFleet`, `waTemplates`, `platformAudit`, `viewAs`, `maintenanceAdmin`, `supportDesk`, `systemHealth` |
 | `dealer-tech.json` | `dealer-tech` | `dealerPortal`, `leads`, `onboardCustomer`, `dealerCustomers`, `commissions`, `payouts`, `inventory`, `dealerSupport`, `training`, `dealerProfile`, `techJobs`, `survey`, `installChecklist`, `commissioning`, `offlineQueue`, `parts`, `techProfile` |
 
@@ -273,36 +273,36 @@ Customer organisation: users, roles, staff, billing, retention, privacy, audit, 
 
 | Route | Screen | Perm | Status | Operations | Edge cases | BL |
 |---|---|---|---|---|---|---|
-| `/users` | **Users**<br>`users` | `users:read` | v1 | `GET /members`<br>`DELETE /memberships/{id}` | cannot change own membership<br>expiring temporary access<br>masked phones | BL-46 |
-| `/users/invite` | **Invite user**<br>`userInvite` | `users:write` | placeholder | `POST /invitations`<br>`GET /roles`<br>`GET /sites` | anti-escalation: only roles whose permissions you hold<br>site-scoped grant<br>duplicate phone | — |
-| `/users/[id]` | **User**<br>`userDetail` | `users:read` | placeholder | `GET /members`<br>`POST /memberships`<br>`DELETE /memberships/{id}`<br>`GET /audit-logs` | revoke with typed confirm<br>reveal phone needs PII permission (audited) | — |
-| `/roles` | **Roles**<br>`roles` | `users:read` | placeholder | `GET /roles`<br>`DELETE /roles/{id}` | system roles read-only<br>role in use cannot be deleted | — |
-| `/roles/new` | **New custom role**<br>`roleNew` | `roles:manage` | placeholder | `POST /roles`<br>`GET /permissions` | platform-only permissions excluded<br>key format validation | — |
-| `/roles/[id]` | **Role permission matrix**<br>`permissionMatrix` | `users:read` | placeholder | `GET /roles`<br>`PATCH /roles/{id}`<br>`GET /permissions` | sensitive permissions flagged<br>grant only what you hold<br>412 conflict | — |
-| `/staff` | **Staff**<br>`staff` | `staff:read` | v1 | `GET /staff`<br>`GET /staff-consents` | consent status chips<br>left staff archived | — |
-| `/staff/new` | **Add staff member**<br>`staffNew` | `staff:write` | placeholder | `POST /staff`<br>`GET /sites` | employee code uniqueness<br>Tamil names | — |
-| `/staff/[id]` | **Staff member**<br>`staffDetail` | `staff:read` | placeholder | `GET /staff/{id}`<br>`PATCH /staff/{id}`<br>`DELETE /staff/{id}`<br>`GET /attendance` | 412 conflict<br>delete triggers template deletion | — |
-| `/staff/[id]/consent` | **Staff consent**<br>`staffConsent` | `staff:read` | placeholder | `GET /staff-consents`<br>`POST /staff-consents`<br>`POST /staff-consents/{id}/withdraw`<br>`GET /storage/signed-url` | withdrawal deletes face templates within 24 h (P10)<br>notice version<br>signed paper upload | — |
-| `/staff/[id]/face` | **Face enrolment**<br>`faceEnrolment` | `consent:manage` | placeholder | `POST /staff/{id}/face-templates`<br>`DELETE /staff/{id}/face-templates`<br>`GET /staff-consents` | blocked without active face_attendance consent (409)<br>per-photo rejection reasons<br>camera capture vs upload<br>backend 501 until implemented | — |
-| `/billing` | **Billing overview**<br>`billingOverview` | `billing:read` | v1 | `GET /subscriptions`<br>`GET /plans`<br>`GET /invoices` | grace / read-only / paused banners (P11)<br>billing reachable while frozen | — |
-| `/billing/invoices` | **Invoices**<br>`invoices` | `billing:read` | placeholder | `GET /invoices`<br>`GET /invoices/{id}/pdf` | overdue highlight<br>GST PDF download | — |
-| `/billing/invoices/[id]` | **Invoice**<br>`invoiceDetail` | `billing:read` | placeholder | `GET /invoices/{id}`<br>`GET /invoice-lines`<br>`GET /invoices/{id}/pdf`<br>`POST /invoices/{id}/payment-link`<br>`GET /payments` | pay online (Razorpay link)<br>partially paid<br>void invoice | — |
-| `/billing/payments` | **Payments**<br>`payments` | `billing:read` | placeholder | `GET /payments` | failed mandate<br>refunds | — |
-| `/billing/plan` | **Change plan**<br>`planChange` | `billing:retention` | placeholder | `GET /plans`<br>`GET /subscriptions`<br>`POST /subscriptions/{id}/plan-change` | preview proration + GST before confirm<br>downgrade below usage needs approval<br>min term | — |
-| `/billing/retention` | **Video retention**<br>`retentionTiers` | `billing:read` | placeholder | `GET /tenants/{id}/retention`<br>`PUT /tenants/{id}/retention` | lowering deletes footage → typed confirm (confirm_data_loss)<br>plan limit<br>legal holds keep footage | — |
-| `/privacy` | **Privacy (DPDP) requests**<br>`privacyRequests` | `privacy:read` | v1 | `GET /data-requests`<br>`GET /retention-policies` | due-date SLA<br>overdue<br>QR intake requests arrive in this queue with SLA | BL-09 |
-| `/privacy/new` | **Log privacy request**<br>`privacyRequestNew` | `privacy:manage` | placeholder | `POST /data-requests`<br>`GET /staff` | subject types (visitor / staff / customer)<br>received channel | — |
-| `/privacy/[id]` | **Privacy request**<br>`privacyRequestDetail` | `privacy:read` | placeholder | `GET /data-requests/{id}`<br>`POST /data-requests/{id}/verify`<br>`POST /data-requests/{id}/execute`<br>`POST /data-requests/{id}/reject`<br>`GET /data-requests/{id}/certificate` | legal hold blocks erasure (P09)<br>typed confirm for execute<br>certificate download | — |
-| `/legal-holds` | **Legal holds**<br>`legalHolds` | `legal_hold:read` | placeholder | `GET /legal-holds`<br>`POST /legal-holds` | place needs owner (legal hold manage)<br>scope: alerts / clips / incident | — |
-| `/legal-holds/[id]` | **Legal hold**<br>`legalHoldDetail` | `legal_hold:read` | placeholder | `GET /legal-holds/{id}`<br>`PATCH /legal-holds/{id}` | release with typed confirm and reason<br>412 conflict | — |
-| `/audit` | **Audit log**<br>`auditLog` | `audit:read` | v1 | `GET /audit-logs` | filters (actor, action, resource, date)<br>impersonated actions marked<br>CSV export | — |
-| `/audit/[id]` | **Audit entry**<br>`auditEntry` | `audit:read` | placeholder | `GET /audit-logs/{id}` | content hash shown<br>details JSON viewer | — |
-| `/support` | **Support tickets**<br>`supportTickets` | `support:read` | placeholder | `GET /support-tickets` | status filter<br>SLA | — |
-| `/support/new` | **New support ticket**<br>`supportTicketNew` | `support:create` | placeholder | `POST /support-tickets`<br>`POST /site-surveys/photos` | attach screenshot<br>allowed while read-only (P11) | — |
-| `/support/[id]` | **Support ticket**<br>`supportTicket` | `support:read` | placeholder | `GET /support-tickets/{id}`<br>`PATCH /support-tickets/{id}`<br>`GET /support-ticket-comments`<br>`POST /support-ticket-comments` | internal notes never shown to customers<br>reopen | — |
-| `/privacy/signage` | **CCTV signage generator**<br>`privacySignage` | `privacy:read` | placeholder | `POST /privacy/signage`<br>`GET /sites` | A4 / A3, Tamil + English<br>grievance contact<br>QR opens the public intake form | BL-09 |
-| `/privacy/register` | **Purpose & retention register**<br>`privacyRegister` | `privacy:read` | placeholder | `GET /privacy/register` | PDF export for audits<br>cameras without signage flagged | BL-09 |
-| `/sso` | **Single sign-on**<br>`singleSignOn` | `roles:manage` | placeholder | `GET /sso/config`<br>`PUT /sso/config` | client secret write-only<br>enforced SSO keeps a break-glass owner<br>OIDC vs SAML fields<br>SCIM optional | BL-46 |
+| `/users` | **Users**<br>`users` | `users:read` | v2 | `GET /members`<br>`DELETE /memberships/{id}` | cannot change own membership<br>expiring temporary access<br>masked phones | BL-46 |
+| `/users/invite` | **Invite user**<br>`userInvite` | `users:write` | v2 | `POST /invitations`<br>`GET /roles`<br>`GET /sites` | anti-escalation: only roles whose permissions you hold<br>site-scoped grant<br>duplicate phone | — |
+| `/users/[id]` | **User**<br>`userDetail` | `users:read` | v2 | `GET /members`<br>`POST /memberships`<br>`DELETE /memberships/{id}`<br>`GET /audit-logs` | revoke with typed confirm<br>reveal phone needs PII permission (audited) | — |
+| `/roles` | **Roles**<br>`roles` | `users:read` | v2 | `GET /roles`<br>`DELETE /roles/{id}` | system roles read-only<br>role in use cannot be deleted | — |
+| `/roles/new` | **New custom role**<br>`roleNew` | `roles:manage` | v2 | `POST /roles`<br>`GET /permissions` | platform-only permissions excluded<br>key format validation | — |
+| `/roles/[id]` | **Role permission matrix**<br>`permissionMatrix` | `users:read` | v2 | `GET /roles`<br>`PATCH /roles/{id}`<br>`GET /permissions` | sensitive permissions flagged<br>grant only what you hold<br>412 conflict | — |
+| `/staff` | **Staff**<br>`staff` | `staff:read` | v2 | `GET /staff`<br>`GET /staff-consents` | consent status chips<br>left staff archived | — |
+| `/staff/new` | **Add staff member**<br>`staffNew` | `staff:write` | v2 | `POST /staff`<br>`GET /sites` | employee code uniqueness<br>Tamil names | — |
+| `/staff/[id]` | **Staff member**<br>`staffDetail` | `staff:read` | v2 | `GET /staff/{id}`<br>`PATCH /staff/{id}`<br>`DELETE /staff/{id}`<br>`GET /attendance` | 412 conflict<br>delete triggers template deletion | — |
+| `/staff/[id]/consent` | **Staff consent**<br>`staffConsent` | `staff:read` | v2 | `GET /staff-consents`<br>`POST /staff-consents`<br>`POST /staff-consents/{id}/withdraw`<br>`GET /storage/signed-url` | withdrawal deletes face templates within 24 h (P10)<br>notice version<br>signed paper upload | — |
+| `/staff/[id]/face` | **Face enrolment**<br>`faceEnrolment` | `consent:manage` | v2 | `POST /staff/{id}/face-templates`<br>`DELETE /staff/{id}/face-templates`<br>`GET /staff-consents` | blocked without active face_attendance consent (409)<br>per-photo rejection reasons<br>camera capture vs upload<br>backend 501 until implemented | — |
+| `/billing` | **Billing overview**<br>`billingOverview` | `billing:read` | v2 | `GET /subscriptions`<br>`GET /plans`<br>`GET /invoices` | grace / read-only / paused banners (P11)<br>billing reachable while frozen | — |
+| `/billing/invoices` | **Invoices**<br>`invoices` | `billing:read` | v2 | `GET /invoices`<br>`GET /invoices/{id}/pdf` | overdue highlight<br>GST PDF download | — |
+| `/billing/invoices/[id]` | **Invoice**<br>`invoiceDetail` | `billing:read` | v2 | `GET /invoices/{id}`<br>`GET /invoice-lines`<br>`GET /invoices/{id}/pdf`<br>`POST /invoices/{id}/payment-link`<br>`GET /payments` | pay online (Razorpay link)<br>partially paid<br>void invoice | — |
+| `/billing/payments` | **Payments**<br>`payments` | `billing:read` | v2 | `GET /payments` | failed mandate<br>refunds | — |
+| `/billing/plan` | **Change plan**<br>`planChange` | `billing:retention` | v2 | `GET /plans`<br>`GET /subscriptions`<br>`POST /subscriptions/{id}/plan-change` | preview proration + GST before confirm<br>downgrade below usage needs approval<br>min term | — |
+| `/billing/retention` | **Video retention**<br>`retentionTiers` | `billing:read` | v2 | `GET /tenants/{id}/retention`<br>`PUT /tenants/{id}/retention` | lowering deletes footage → typed confirm (confirm_data_loss)<br>plan limit<br>legal holds keep footage | — |
+| `/privacy` | **Privacy (DPDP) requests**<br>`privacyRequests` | `privacy:read` | v2 | `GET /data-requests`<br>`GET /retention-policies` | due-date SLA<br>overdue<br>QR intake requests arrive in this queue with SLA | BL-09 |
+| `/privacy/new` | **Log privacy request**<br>`privacyRequestNew` | `privacy:manage` | v2 | `POST /data-requests`<br>`GET /staff` | subject types (visitor / staff / customer)<br>received channel | — |
+| `/privacy/[id]` | **Privacy request**<br>`privacyRequestDetail` | `privacy:read` | v2 | `GET /data-requests/{id}`<br>`POST /data-requests/{id}/verify`<br>`POST /data-requests/{id}/execute`<br>`POST /data-requests/{id}/reject`<br>`GET /data-requests/{id}/certificate` | legal hold blocks erasure (P09)<br>typed confirm for execute<br>certificate download | — |
+| `/legal-holds` | **Legal holds**<br>`legalHolds` | `legal_hold:read` | v2 | `GET /legal-holds`<br>`POST /legal-holds` | place needs owner (legal hold manage)<br>scope: alerts / clips / incident | — |
+| `/legal-holds/[id]` | **Legal hold**<br>`legalHoldDetail` | `legal_hold:read` | v2 | `GET /legal-holds/{id}`<br>`PATCH /legal-holds/{id}` | release with typed confirm and reason<br>412 conflict | — |
+| `/audit` | **Audit log**<br>`auditLog` | `audit:read` | v2 | `GET /audit-logs` | filters (actor, action, resource, date)<br>impersonated actions marked<br>CSV export | — |
+| `/audit/[id]` | **Audit entry**<br>`auditEntry` | `audit:read` | v2 | `GET /audit-logs/{id}` | content hash shown<br>details JSON viewer | — |
+| `/support` | **Support tickets**<br>`supportTickets` | `support:read` | v2 | `GET /support-tickets` | status filter<br>SLA | — |
+| `/support/new` | **New support ticket**<br>`supportTicketNew` | `support:create` | v2 | `POST /support-tickets`<br>`POST /site-surveys/photos` | attach screenshot<br>allowed while read-only (P11) | — |
+| `/support/[id]` | **Support ticket**<br>`supportTicket` | `support:read` | v2 | `GET /support-tickets/{id}`<br>`PATCH /support-tickets/{id}`<br>`GET /support-ticket-comments`<br>`POST /support-ticket-comments` | internal notes never shown to customers<br>reopen | — |
+| `/privacy/signage` | **CCTV signage generator**<br>`privacySignage` | `privacy:read` | v2 | `POST /privacy/signage`<br>`GET /sites` | A4 / A3, Tamil + English<br>grievance contact<br>QR opens the public intake form | BL-09 |
+| `/privacy/register` | **Purpose & retention register**<br>`privacyRegister` | `privacy:read` | v2 | `GET /privacy/register` | PDF export for audits<br>cameras without signage flagged | BL-09 |
+| `/sso` | **Single sign-on**<br>`singleSignOn` | `roles:manage` | v2 | `GET /sso/config`<br>`PUT /sso/config` | client secret write-only<br>enforced SSO keeps a break-glass owner<br>OIDC vs SAML fields<br>SCIM optional | BL-46 |
 
 ### admin (40)
 
