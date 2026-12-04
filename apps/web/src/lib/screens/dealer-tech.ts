@@ -53,7 +53,7 @@ export const DEALER_TECH_SCREENS: ScreenDef[] = [
     edge: ['RMA items', 'assigned to technician', 'backend 501 until implemented'],
   },
   {
-    route: '/dealer/support', key: 'dealerSupport', title: 'Dealer support', shell: 'app', perm: 'support:read', status: 'v2',
+    route: '/dealer/support', key: 'dealerSupport', title: 'Dealer support', shell: 'app', perm: { allOf: ['support:read', 'dealer:leads'] }, status: 'v2',
     ops: ['GET /support-tickets', 'POST /support-tickets'],
     edge: ['tickets on behalf of customers'],
   },

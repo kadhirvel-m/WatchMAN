@@ -10,7 +10,7 @@ import type * as T from '@/lib/api/types';
 import { toJson } from '@/lib/api/json';
 import type { MockDb } from '../fixtures';
 import { audit, byQuery, invalid, isUuid, mockRoute, newest, notFound, nowIso, paginate, problem, scope, type Ctx, type RouteDef } from '../kit';
-import { MON, monitorId, monitorStore, sha256Of, type Attendance, type Report } from './monitor.fixtures';
+import { MON, monitorId, monitorStore, sha256Of, type Report } from './monitor.fixtures';
 
 const DAY = 86_400_000;
 const istDate = (ms: number) => new Date(ms + 330 * 60_000).toISOString().slice(0, 10);
@@ -71,29 +71,6 @@ export const handlers: RouteDef[] = [
   }),
 
   // ---------------- legal holds ----------------
-  mockRoute('post', '/legal-holds', 'legal_hold:manage', async ({ ctx, db, body, reply }) => {
-    const b = await body();
-    if (typeof b.reason !== 'string' || b.reason.trim().length < 5) return invalid('reason must be at least 5 characters');
-    if (!['tenant', 'site', 'camera', 'staff', 'records'].includes(String(b.scope))) return invalid('scope is invalid');
-    if (b.scope === 'records' && !(b.record_ids ?? []).length) return invalid('record_ids are required for a records hold');
-    const store = monitorStore(db);
-    const hold = {
-      id: monitorId(MON.hold, 100 + seqOf(db)), tenant_id: ctx.tenantId, site_id: b.site_id ?? null, camera_id: b.camera_id ?? null, staff_id: b.staff_id ?? null, scope: String(b.scope), case_ref: b.case_ref ?? null,
-      reason: b.reason.trim(), record_ids: b.record_ids ?? [], from_ts: b.from_ts ?? null, to_ts: b.to_ts ?? null, created_by: ctx.user.id, created_at: nowIso(), updated_at: nowIso(), released_at: null, released_by: null,
-    };
-    store.holds.push(hold);
-    for (const rid of hold.record_ids) {
-      const c = scope(db.clips, ctx).find((x) => x.id === rid);
-      if (c) {
-        c.legal_hold = true;
-        c.expires_at = null;
-      }
-      const p = scope(db.evidencePacks, ctx).find((x) => x.id === rid);
-      if (p) p.legal_hold = true;
-    }
-    audit(db, ctx, 'legal_hold.create', 'legal_holds', hold.id, { scope: hold.scope, case_ref: hold.case_ref });
-    return reply(hold, 201);
-  }),
 
   // ---------------- security case files (incidents) ----------------
   mockRoute(
@@ -198,51 +175,6 @@ export const handlers: RouteDef[] = [
   ),
 
   // ---------------- attendance ----------------
-  mockRoute('get', '/attendance', 'attendance:read', ({ ctx, db, query, reply }) => {
-    let rows = byQuery(scope(monitorStore(db).attendance, ctx, query), query, ['site_id', 'staff_id']);
-    const from = query.get('from');
-    const to = query.get('to');
-    if (from) rows = rows.filter((r) => (r.work_date ?? '') >= from.slice(0, 10));
-    if (to) rows = rows.filter((r) => (r.work_date ?? '') <= to.slice(0, 10));
-    return reply(paginate(newest(rows, 'work_date'), query, 200));
-  }),
-  mockRoute('post', '/attendance', 'attendance:write', async ({ ctx, db, body, reply }) => {
-    const b = await body();
-    const store = monitorStore(db);
-    const st = scope(db.staff, ctx).find((x) => x.id === b.staff_id);
-    if (!st) return invalid('unknown staff member');
-    if (!scope(db.sites, ctx).some((x) => x.id === b.site_id)) return invalid('unknown site');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(b.work_date ?? ''))) return invalid('work_date must be yyyy-mm-dd');
-    if (String(b.work_date) > istDate(Date.now())) return invalid('work_date cannot be in the future');
-    if (b.source !== 'manual' && b.source !== 'pin') return invalid('source must be manual or pin');
-    if (b.first_in_at && b.last_out_at && Date.parse(b.last_out_at) <= Date.parse(b.first_in_at)) return invalid('last_out_at must be after first_in_at');
-    if (store.attendance.some((a) => a.staff_id === st.id && a.work_date === b.work_date)) return problem(409, 'conflict', 'Attendance already marked for that day', 'attendance.duplicate');
-    const row: Attendance = {
-      id: monitorId(MON.attendance, 5000 + seqOf(db)), tenant_id: ctx.tenantId, site_id: b.site_id ?? null, staff_id: st.id, work_date: String(b.work_date), first_in_at: b.first_in_at ?? null, last_out_at: b.last_out_at ?? null,
-      source: b.source, confidence: null, camera_id: null, marked_by: ctx.user.id, note: b.note ?? null, created_at: nowIso(), updated_at: nowIso(),
-    };
-    store.attendance.push(row);
-    audit(db, ctx, 'attendance.create', 'attendance', row.id ?? null, { staff_id: st.id, work_date: row.work_date });
-    return reply(row, 201);
-  }),
-  mockRoute('patch', '/attendance/{id}', 'attendance:write', async ({ ctx, db, request, params, body, reply }) => {
-    const row = scope(monitorStore(db).attendance, ctx).find((a) => a.id === params.id);
-    if (!row) return notFound();
-    const ifMatch = request.headers.get('If-Match');
-    if (ifMatch && ifMatch !== (row.updated_at ?? '')) return problem(412, 'precondition_failed', 'This record changed since you opened it', 'version_conflict');
-    const b = await body();
-    const inAt = b.first_in_at !== undefined ? b.first_in_at : row.first_in_at;
-    const outAt = b.last_out_at !== undefined ? b.last_out_at : row.last_out_at;
-    if (inAt && outAt && Date.parse(outAt) <= Date.parse(inAt)) return invalid('last_out_at must be after first_in_at');
-    row.first_in_at = inAt ?? null;
-    row.last_out_at = outAt ?? null;
-    if (b.note !== undefined) row.note = b.note;
-    row.marked_by = ctx.user.id;
-    if (row.source === 'face') row.source = 'manual';
-    row.updated_at = new Date(Math.max(Date.now(), Date.parse(row.updated_at ?? '') + 1)).toISOString();
-    audit(db, ctx, 'attendance.update', 'attendance', row.id ?? null);
-    return reply(row);
-  }),
 
   // ---------------- vehicles / ERP ----------------
   mockRoute('get', '/erp-records', ['integration:read', 'vehicle:read', 'report:read'], ({ ctx, db, query, reply }) => {

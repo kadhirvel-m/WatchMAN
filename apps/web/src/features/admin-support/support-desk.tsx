@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFormatter, useNow, useTranslations } from 'next-intl';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
@@ -217,7 +217,7 @@ export function SupportTicket({ id }: { id: string }) {
   const comments = useQuery({ queryKey: ['support-ticket-comments', id], queryFn: () => listAll((cursor) => get('/support-ticket-comments', { query: { ticket_id: id, limit: 200, ...(cursor ? { cursor } : {}) } })), refetchInterval: 30_000 });
   const upd = useTicketPatch();
   const form = useForm<z.input<typeof replySchema>>({ resolver: zodResolver(replySchema), defaultValues: { body: '', internal: false } });
-  const internal = form.watch('internal');
+  const internal = useWatch({ control: form.control, name: 'internal' });
   const send = useMutation({
     mutationFn: (v: z.output<typeof replySchema>) => post('/support-ticket-comments', { body: { ticket_id: id, tenant_id: tk?.tenant_id ?? undefined, body: v.body, internal: v.internal } }),
     onSuccess: (c) => {

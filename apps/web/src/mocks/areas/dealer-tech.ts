@@ -24,18 +24,18 @@ const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // ---------------------------------------------------------------------------------------------------------------
 const dealerIds = (ctx: Ctx) => ctx.me.grants.filter((g) => g.scope_type === 'dealer').map((g) => g.dealer_id ?? '').filter(Boolean);
 /** Tenants linked to the caller's dealership (empty for non-dealers). */
-const linkedTenants = (db: MockDb, ctx: Ctx) => {
+export const linkedTenants = (db: MockDb, ctx: Ctx) => {
   const ids = dealerIds(ctx);
   return ids.length ? db.dealerTenants.filter((l) => ids.includes(l.dealer_id)).map((l) => l.tenant_id) : [];
 };
-const isDealer = (ctx: Ctx) => !ctx.platform && dealerIds(ctx).length > 0;
+export const isDealer = (ctx: Ctx) => !ctx.platform && dealerIds(ctx).length > 0;
 
 /** Site surveys (= jobs) assigned to the calling technician. */
 const myJobs = (db: MockDb, ctx: Ctx) => db.surveys.filter((s) => s.technician_id === ctx.user.id);
 /** Sites the technician may commission now: sites of its open (not cancelled / approved) jobs. */
-const jobSites = (db: MockDb, ctx: Ctx) =>
+export const jobSites = (db: MockDb, ctx: Ctx) =>
   new Set(myJobs(db, ctx).filter((s) => s.status !== 'approved' && !asRecord(asRecord(s.checklist).cancelled).at).map((s) => s.site_id ?? ''));
-const techCamera = (db: MockDb, ctx: Ctx, id: string) => {
+export const techCamera = (db: MockDb, ctx: Ctx, id: string) => {
   const cam = db.cameras.find((c) => c.id === id);
   return cam && jobSites(db, ctx).has(cam.site_id ?? '') ? cam : undefined;
 };
@@ -182,19 +182,6 @@ export const handlers: RouteDef[] = [
     audit(db, ctx, 'camera.reconnect', 'cameras', cam.id ?? null);
     return reply({ camera_id: cam.id ?? '', status: 'reconnecting', shard: (cam.channel ?? 0) % 2, requested_at: nowIso() }, 202);
   }, { override: true }),
-  mockRoute('patch', '/cameras/{id}', ['camera:write', 'survey:write'], async ({ ctx, db, params, body, reply }) => {
-    const cam = ctx.perms.has('camera:write') ? findScoped(db.cameras, ctx, params.id!) : techCamera(db, ctx, params.id!);
-    if (!cam) return notFound();
-    const b = await body();
-    if (b.name !== undefined) cam.name = b.name;
-    if (b.analysis_enabled !== undefined) cam.analysis_enabled = b.analysis_enabled;
-    if (b.use_main_stream !== undefined) cam.use_main_stream = b.use_main_stream;
-    if (b.kind !== undefined) cam.kind = b.kind;
-    cam.updated_at = nowIso();
-    cam.config_version = (cam.config_version ?? 0) + 1;
-    audit(db, ctx, 'camera.update', 'cameras', cam.id ?? null);
-    return reply(cam);
-  }, { override: true }),
   mockRoute('post', '/recorders/test', ['camera:write', 'camera:credentials_write', 'survey:write'], async ({ ctx, db, body, reply }) => {
     const b = await body();
     if (!ctx.perms.has('camera:write') && !ctx.perms.has('camera:credentials_write') && !(isUuid(b.site_id) && jobSites(db, ctx).has(b.site_id))) return problem(403, 'forbidden', 'site is not on one of your open jobs');
@@ -253,11 +240,6 @@ export const handlers: RouteDef[] = [
       issues: cams.filter((c) => c.status !== 'online').map((c) => ({ camera_id: c.id ?? null, code: c.status ?? 'offline', message: { en: `${c.name}: ${c.status_reason ?? c.status}` }, since: c.last_frame_at ?? nowIso() })),
     });
   }, { override: true }),
-  mockRoute('get', '/site-connectors', ['connector:read', 'site:read', 'dealer:manage_tenants', 'survey:read'], ({ ctx, db, query, reply }) => {
-    const all = dealerTechStore(db).connectors;
-    const rows = ctx.platform ? all : isDealer(ctx) ? all.filter((c) => linkedTenants(db, ctx).includes(c.tenant_id ?? '')) : ctx.tenantId ? all.filter((c) => c.tenant_id === ctx.tenantId) : all.filter((c) => jobSites(db, ctx).has(c.site_id ?? ''));
-    return reply(paginate(byQuery(rows, query, ['site_id', 'tenant_id']), query));
-  }),
 
   // ---- support tickets (dealers act on behalf of linked customers) ----------------------------------------------
   mockRoute('get', '/support-tickets', ['support_ticket:manage', 'support_ticket:read'], ({ ctx, db, query, reply }) => {
@@ -268,35 +250,4 @@ export const handlers: RouteDef[] = [
         : scope(db.tickets, ctx, query, true);
     return reply(paginate(newest(byQuery(rows, query, ['status', 'priority']), 'created_at'), query));
   }, { override: true }),
-  mockRoute('post', '/support-tickets', 'support_ticket:create', async ({ ctx, db, body, reply }) => {
-    const b = await body();
-    if (typeof b.subject !== 'string' || b.subject.trim().length < 3) return invalid('subject is required (3–300 characters)');
-    const tenantId = isDealer(ctx) ? (isUuid(b.tenant_id) ? b.tenant_id : null) : ctx.platform ? (isUuid(b.tenant_id) ? b.tenant_id : null) : ctx.tenantId;
-    if (isDealer(ctx) && (!tenantId || !linkedTenants(db, ctx).includes(tenantId))) return invalid('tenant_id must be one of your customers');
-    const priority = b.priority ?? 'p3';
-    const slaH = { p1: 4, p2: 24, p3: 72, p4: 120 }[priority] ?? 72;
-    const number = Math.max(1000, ...db.tickets.map((t) => t.number ?? 0)) + 1;
-    const tk: T.SupportTicket = { id: did(DT_BLOCK.tickets, 100 + ++db.seq), number, tenant_id: tenantId, site_id: isUuid(b.site_id) ? b.site_id : null, subject: b.subject.trim(), category: b.category ?? 'general', priority, status: 'open', assignee_id: null, channel: b.channel ?? 'web', opened_by: ctx.user.id, related_alert_id: null, created_at: nowIso(), updated_at: nowIso(), sla_due_at: new Date(Date.now() + slaH * 3_600_000).toISOString(), resolved_at: null };
-    db.tickets.unshift(tk);
-    audit(db, ctx, 'support_ticket.create', 'support_tickets', tk.id ?? null, { on_behalf_of: isDealer(ctx) ? tenantId : null });
-    return reply(tk, 201);
-  }),
-  mockRoute('get', '/support-ticket-comments', ['support_ticket:read', 'support_ticket:manage'], ({ ctx, db, query, reply }) => {
-    const ticketId = query.get('ticket_id');
-    const visible = new Set((isDealer(ctx) ? db.tickets.filter((t) => linkedTenants(db, ctx).includes(t.tenant_id ?? '')) : ctx.platform ? db.tickets : db.tickets.filter((t) => t.tenant_id === ctx.tenantId || t.opened_by === ctx.user.id)).map((t) => t.id));
-    const rows = dealerTechStore(db).comments.filter((c) => visible.has(c.ticket_id ?? '') && (!ticketId || c.ticket_id === ticketId) && (ctx.platform || !c.internal));
-    return reply(paginate([...rows].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))), query));
-  }),
-  mockRoute('post', '/support-ticket-comments', ['support_ticket:create', 'support_ticket:manage'], async ({ ctx, db, body, reply }) => {
-    const b = await body();
-    const tk = db.tickets.find((t) => t.id === b.ticket_id && (ctx.platform || t.tenant_id === ctx.tenantId || linkedTenants(db, ctx).includes(t.tenant_id ?? '') || t.opened_by === ctx.user.id));
-    if (!tk) return invalid('ticket_id must be a ticket you can see');
-    if (typeof b.body !== 'string' || !b.body.trim()) return invalid('body is required');
-    if (tk.status === 'closed') return problem(409, 'conflict', 'closed tickets cannot be commented on', 'ticket.closed');
-    const c = { id: did(DT_BLOCK.comments, 100 + ++db.seq), ticket_id: tk.id ?? null, tenant_id: tk.tenant_id ?? null, author_id: ctx.user.id, body: b.body.trim(), internal: ctx.platform ? (b.internal ?? false) : false, attachment_keys: b.attachment_keys ?? [], created_at: nowIso() };
-    dealerTechStore(db).comments.push(c);
-    tk.updated_at = nowIso();
-    if (tk.status === 'pending_customer') tk.status = 'open';
-    return reply(c, 201);
-  }),
 ];

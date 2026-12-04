@@ -5,6 +5,7 @@ import { DealerSupport } from '@/features/dealer-support/support-view';
 export const generateMetadata = () => screenMetadata('dealerSupport');
 
 export default async function Page() {
-  await requirePermission('support:read');
+  // Dealers only: technicians and customers also hold support:read but have their own support screens.
+  await requirePermission({ allOf: ['support:read', 'dealer:leads'] });
   return <DealerSupport />;
 }

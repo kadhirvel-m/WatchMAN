@@ -11,8 +11,9 @@ import { BUILTIN_ROLE_PERMISSIONS, type BuiltinRole } from '@/lib/rbac/permissio
 import { GATEWAY_PERMISSION_MAP } from '@/lib/rbac/gateway-adapter';
 import { enrichDemoData } from './demo-data';
 import { seedAreas } from './areas/fixtures';
+import { mockId } from './areas/store';
 
-export const id = (group: number, n: number) => `00000000-0000-4000-8${String(group).padStart(3, '0')}-${String(n).padStart(12, '0')}`;
+export const id = mockId;
 
 export const MOCK_PASSWORD = 'WatchMAN@demo1';
 export const MOCK_OTP = '123456';
@@ -72,7 +73,7 @@ export const PERMISSION_CATALOG: T.PermissionInfo[] = [
 export function gatewayPermissionsForRole(role: BuiltinRole): string[] {
   const out = new Set<string>();
   for (const p of BUILTIN_ROLE_PERMISSIONS[role]) for (const g of GATEWAY_PERMISSION_MAP[p]) out.add(g);
-  if (role === 'tenant_owner' || role === 'tenant_admin') ['config:read', 'config:rollback', 'schedule:read', 'evidence:read', 'tenant:read', 'role:read', 'vehicle:read', 'attendance:read', 'legal_hold:read', 'integration:run', 'staff_consent:read', 'face_template:delete', 'face_template:write'].forEach((g) => out.add(g));
+  if (role === 'tenant_owner' || role === 'tenant_admin') ['config:read', 'config:rollback', 'schedule:read', 'evidence:read', 'tenant:read', 'role:read', 'vehicle:read', 'attendance:read', 'legal_hold:read', 'integration:run', 'staff_consent:read', 'face_template:delete', 'face_template:write', 'connector:read'].forEach((g) => out.add(g));
   if (role === 'site_manager') ['config:read', 'config:rollback', 'schedule:read', 'evidence:read', 'vehicle:read', 'attendance:read'].forEach((g) => out.add(g));
   if (role === 'viewer' || role === 'auditor') ['config:read', 'vehicle:read'].forEach((g) => out.add(g));
   if (role === 'super_admin') PERMISSION_CATALOG.forEach((p) => out.add(p.Key));

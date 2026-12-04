@@ -70,7 +70,7 @@ export function gatewayMeFor(db: MockDb, userId: string | null, tenantHeader: st
     const t = db.tenants.find((x) => x.id === tid);
     if (!t) return [];
     const tg = grants.filter((g) => g.tenant_id === tid);
-    return [{ id: tid, tenant_id: tid, name: t.name ?? '', slug: t.slug ?? null, status: t.status ?? 'active', vertical: t.vertical ?? 'jewellery', roles: [...new Set(tg.map((g) => g.role))], permissions: [...new Set(tg.flatMap((g) => g.permissions))].sort() }];
+    return [{ id: tid, tenant_id: tid, name: t.name ?? '', slug: t.slug ?? null, status: t.status ?? 'active', vertical: t.vertical ?? 'jewellery', roles: [...new Set(tg.map((g) => g.role))], permissions: [...new Set(tg.flatMap((g) => g.permissions))].sort(), ...billingOf(db, t) }];
   });
   const active = viewing ? imp!.tenant_id : tenantIds.includes(tenantHeader ?? '') ? tenantHeader : (tenantIds[0] ?? null);
   const globalPerms = grants.filter((g) => g.scope_type === 'global' || g.scope_type === 'dealer').flatMap((g) => g.permissions);
@@ -94,7 +94,33 @@ export function gatewayMeFor(db: MockDb, userId: string | null, tenantHeader: st
     read_only: viewing,
     impersonated_by: viewing ? actor.id : null,
     profile: { email: principal.email, full_name: principal.full_name, phone_e164: principal.phone, locale: principal.locale, timezone: 'Asia/Kolkata', mfa_required: null, whatsapp_opted_out: false },
+    ...(active ? shellStateOf(db, active, tenants.find((t) => t.id === active)?.billing_state) : {}),
   };
+}
+
+/**
+ * Non-payment state of a tenant, as the gateway reports it on GET /me: an explicit tenant status (grace / read_only /
+ * paused, set by dunning or an admin), else a past-due subscription still inside its grace period.
+ */
+export function billingOf(db: MockDb, t: T.Tenant): Pick<T.GatewayMe['tenants'][number], 'billing_state' | 'grace_until' | 'read_only_since' | 'paused_since'> {
+  const sub = db.subscriptions.find((x) => x.tenant_id === t.id);
+  const status = t.status ?? 'active';
+  const state = status === 'grace' || status === 'read_only' || status === 'paused'
+    ? status
+    : sub?.status === 'past_due' && sub.grace_until && Date.parse(sub.grace_until) > Date.now() ? 'grace' : 'active';
+  return { billing_state: state, grace_until: t.grace_until ?? sub?.grace_until ?? null, read_only_since: t.read_only_since ?? null, paused_since: t.paused_since ?? null };
+}
+
+/** Shell banners on GET /me: billing state, maintenance windows and emergencies active now for the tenant. */
+function shellStateOf(db: MockDb, tenantId: string, billing: T.GatewayMe['billing_state']): Pick<T.GatewayMe, 'billing_state' | 'active_maintenance' | 'active_emergencies'> {
+  const now = Date.now();
+  const maintenance = db.maintenance
+    .filter((w) => !w.cancelled_at && (!w.tenant_id || w.tenant_id === tenantId) && Date.parse(w.starts_at ?? '') <= now && Date.parse(w.ends_at ?? '') > now)
+    .map((w) => ({ id: w.id ?? '', tenant_id: w.tenant_id ?? tenantId, site_id: w.site_id ?? null, camera_id: w.camera_id ?? null, scope: w.camera_id ? 'camera' : w.site_id ? 'site' : w.tenant_id ? 'tenant' : 'platform', starts_at: w.starts_at ?? '', ends_at: w.ends_at ?? '', ...(w.reason ? { reason: w.reason } : {}) }));
+  const emergencies = db.emergencies
+    .filter((e) => e.tenant_id === tenantId && (e.status === 'active' || e.status === 'calling'))
+    .map((e) => ({ id: e.id ?? '', tenant_id: e.tenant_id ?? tenantId, action: e.action ?? 'panic', scope: e.scope?.type ?? 'tenant', site_id: e.scope?.site_id ?? null, camera_id: null, is_drill: false, started_at: e.started_at ?? e.created_at ?? '', expires_at: e.expires_at ?? null }));
+  return { billing_state: billing ?? 'active', active_maintenance: maintenance, active_emergencies: emergencies };
 }
 
 /** Web `Me` for a mock user — the same adapter as real mode (src/lib/rbac/gateway-adapter.ts). */

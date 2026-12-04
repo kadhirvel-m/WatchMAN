@@ -8,7 +8,7 @@
  */
 import type * as T from '@/lib/api/types';
 import { asArray, asNumber, asRecord, asString, toJson } from '@/lib/api/json';
-import { audit, byQuery, invalid, isUuid, mockRoute, newest, nextId, notFound, nowIso, paginate, problem, scope, type RouteDef } from '../kit';
+import { audit, invalid, isUuid, mockRoute, newest, nextId, notFound, nowIso, problem, scope, type RouteDef } from '../kit';
 import type { MockDb } from '../fixtures';
 import { adminStore } from './admin.fixtures';
 
@@ -50,14 +50,6 @@ export const handlers: RouteDef[] = [
   }, { override: true }),
 
   // ---- invoices -------------------------------------------------------------------------------------------------
-  mockRoute('get', '/invoice-lines', ['billing:read', 'plan:manage', 'billing:manage'], ({ ctx, db, query, reply }) => {
-    const rows = scope(adminStore(db).invoiceLines, ctx, query, true);
-    return reply(paginate(byQuery(rows, query, ['invoice_id']), query, 200));
-  }),
-  mockRoute('get', '/payments', ['billing:read', 'billing:manage'], ({ ctx, db, query, reply }) => {
-    const rows = scope(db.payments, ctx, query, true);
-    return reply(paginate([...byQuery(rows, query, ['invoice_id', 'status'])].sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? '')), query, 200));
-  }),
   mockRoute('post', '/invoices', 'billing:manage', async ({ ctx, db, body, reply }) => {
     const b = await body();
     const tenant = db.tenants.find((t) => t.id === b.tenant_id);
@@ -143,22 +135,6 @@ export const handlers: RouteDef[] = [
   // ---- incidents --------------------------------------------------------------------------------------------------
 
   // ---- support tickets ---------------------------------------------------------------------------------------------
-  mockRoute('get', '/support-ticket-comments', ['support_ticket:manage', 'support_ticket:read'], ({ ctx, db, query, reply }) => {
-    const rows = scope(adminStore(db).ticketComments, ctx, query, true).filter((c) => ctx.platform || !c.internal);
-    return reply(paginate([...byQuery(rows, query, ['ticket_id'])].sort((a, b) => (a.created_at ?? '').localeCompare(b.created_at ?? '')), query, 200));
-  }),
-  mockRoute('post', '/support-ticket-comments', ['support_ticket:manage', 'support_ticket:read'], async ({ ctx, db, body, reply }) => {
-    const b = await body();
-    const tk = scope(db.tickets, ctx, undefined, true).find((x) => x.id === b.ticket_id);
-    if (!tk) return invalid('unknown ticket');
-    const text = asString(b.body).trim();
-    if (text.length < 2 || text.length > 5000) return invalid('comment must be 2–5000 characters');
-    const c: T.Schemas['SupportTicketComments'] = { id: nextId(db, 511), ticket_id: tk.id, tenant_id: tk.tenant_id, author_id: ctx.user.id, body: text, internal: ctx.platform ? b.internal === true : false, attachment_keys: [], created_at: nowIso() };
-    adminStore(db).ticketComments.push(c);
-    tk.updated_at = nowIso();
-    audit(db, ctx, c.internal ? 'support_ticket.internal_note' : 'support_ticket.reply', 'support_tickets', tk.id ?? null);
-    return reply(c, 201);
-  }),
 
   // ---- retention policies --------------------------------------------------------------------------------------------
   mockRoute('post', '/retention-policies', 'retention:manage', async ({ ctx, db, body, reply }) => {

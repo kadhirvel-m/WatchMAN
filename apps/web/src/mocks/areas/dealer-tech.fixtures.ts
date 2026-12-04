@@ -11,10 +11,10 @@ import type * as T from '@/lib/api/types';
 import type { ResponseOf } from '@/lib/api/types';
 import { toJson } from '@/lib/api/json';
 import type { MockDb } from '../fixtures';
-import { areaStore, type AreaSeed } from './store';
+import { areaStore, type AreaSeed, mockId } from './store';
 
 /** UUID in this area's id block: block ∈ 8600..8699. */
-export const did = (block: number, n: number) => `00000000-0000-4000-${block}-${String(n).padStart(12, '0')}`;
+export const did = (block: number, n: number) => mockId(block, n);
 
 export const DT_BLOCK = { leads: 8601, commissions: 8602, surveys: 8603, tickets: 8604, comments: 8605, connectors: 8606, photos: 8607 } as const;
 export const DT_JOBS = {
@@ -132,8 +132,8 @@ export const seed: AreaSeed = (db, ctx) => {
 
   // ---- dealer-raised / auto-opened support tickets on dealer customers ----
   db.tickets.push(
-    { id: did(DT_BLOCK.tickets, 1), number: 1050, tenant_id: ctx.tenants.lakshmi, site_id: ctx.sites.tnagar, subject: 'T. Nagar DVR: channel 4 stopped recording (auto-opened by recorder health)', category: 'camera', priority: 'p2', status: 'open', assignee_id: null, channel: 'web', opened_by: DEALER_USER, created_at: ago(now, 60 * 6), updated_at: ago(now, 60 * 2), sla_due_at: ahead(now, 60 * 18) },
-    { id: did(DT_BLOCK.tickets, 2), number: 1047, tenant_id: ctx.tenants.murugan, subject: 'Owner asks for a 7-day extension of the grace period', category: 'billing', priority: 'p3', status: 'pending_customer', assignee_id: '00000000-0000-4000-8009-000000000002', channel: 'phone', opened_by: DEALER_USER, created_at: ago(now, 60 * 30), updated_at: ago(now, 60 * 9) },
+    { id: did(DT_BLOCK.tickets, 1), number: 1055, tenant_id: ctx.tenants.lakshmi, site_id: ctx.sites.tnagar, subject: 'T. Nagar DVR: channel 4 stopped recording (auto-opened by recorder health)', category: 'camera', priority: 'p2', status: 'open', assignee_id: null, channel: 'web', opened_by: DEALER_USER, created_at: ago(now, 60 * 6), updated_at: ago(now, 60 * 2), sla_due_at: ahead(now, 60 * 18) },
+    { id: did(DT_BLOCK.tickets, 2), number: 1053, tenant_id: ctx.tenants.murugan, subject: 'Owner asks for a 7-day extension of the grace period', category: 'billing', priority: 'p3', status: 'pending_customer', assignee_id: '00000000-0000-4000-8009-000000000002', channel: 'phone', opened_by: DEALER_USER, created_at: ago(now, 60 * 30), updated_at: ago(now, 60 * 9) },
   );
   const store = dealerTechStore(db);
   store.comments.push(
@@ -159,7 +159,7 @@ export const seed: AreaSeed = (db, ctx) => {
     }, installItems(4)),
     survey(DT_JOBS.tnagarRecorder, ctx.tenants.lakshmi, ctx.sites.tnagar, 'draft', {
       kind: 'maintenance', priority: 'urgent', scheduled_for: istAt(now, 1, 11, 0), window_minutes: 90, contact_name: 'Senthil M', contact_phone_last4: '3211',
-      origin: { type: 'recorder_health', code: 'recording_stopped', channel: 4, ticket_number: 1050, since: ago(now, 60 * 6) }, dvr: { vendor: 'dahua', model: 'XVR5108HS', channels: 8, host: '10.8.0.11' }, parts: [], signature: null,
+      origin: { type: 'recorder_health', code: 'recording_stopped', channel: 4, ticket_number: 1055, since: ago(now, 60 * 6) }, dvr: { vendor: 'dahua', model: 'XVR5108HS', channels: 8, host: '10.8.0.11' }, parts: [], signature: null,
     }, [
       it('hdd', 'checklist', 'Check HDD status in the DVR (Storage → HDD)', 'DVR-இல் HDD நிலையைச் சரிபார்க்கவும் (Storage → HDD)', false, true),
       it('ch4', 'checklist', 'Re-seat channel 4 BNC / power and confirm recording', 'சேனல் 4 BNC / மின் இணைப்பைச் சரிசெய்து பதிவை உறுதிசெய்யவும்', false, true),

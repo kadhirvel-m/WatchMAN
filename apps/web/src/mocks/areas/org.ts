@@ -6,10 +6,9 @@
  * Do not edit src/mocks/handlers.ts or another area's file. To replace a core handler, pass
  * `{ override: true }` as the 5th argument. Helpers (scope, paginate, audit, problem…) come from ../kit.
  */
-import type * as T from '@/lib/api/types';
 import { audit, byQuery, findScoped, invalid, newest, notFound, nowIso, paginate, problem, scope, mockRoute, type RouteDef } from '../kit';
 import { PERMISSION_CATALOG } from '../fixtures';
-import { oid, orgStore } from './org.fixtures';
+import { orgStore } from './org.fixtures';
 
 const etag = (row: { updated_at?: string | null }) => row.updated_at ?? '';
 /** `If-Match` check: the client sends the `updated_at` it last read (412 when someone saved in between). */
@@ -59,26 +58,13 @@ export const handlers: RouteDef[] = [
     audit(db, ctx, 'face_template.delete', 'staff', s.id ?? null, { templates: n });
     return reply({ deleted: n });
   }, { override: true }),
-  // SHARED: monitor also lists attendance. If the monitor area defines GET /attendance, keep one definition.
-  mockRoute('get', '/attendance', 'attendance:read', ({ ctx, db, query, reply }) => {
-    let rows = byQuery(scope(orgStore(db).attendance, ctx, query), query, ['site_id', 'staff_id']);
-    const from = query.get('from');
-    const to = query.get('to');
-    if (from) rows = rows.filter((r) => (r.work_date ?? '') >= from.slice(0, 10));
-    if (to) rows = rows.filter((r) => (r.work_date ?? '') <= to.slice(0, 10));
-    return reply(paginate(newest(rows, 'work_date'), query, 100));
-  }),
 
   // ---------------- billing ----------------
-  // SHARED with admin invoicing (GET /invoices/{id}, GET /invoice-lines, GET /payments).
+  // GET /invoice-lines and GET /payments are shared with admin: see ./shared.ts.
   mockRoute('get', '/invoices/{id}', ['billing:read', 'plan:manage', 'billing:manage'], ({ ctx, db, params, reply }) => {
     const inv = findScoped(db.invoices, ctx, params.id!);
     return inv ? reply(inv) : notFound();
   }),
-  mockRoute('get', '/invoice-lines', ['billing:read', 'plan:manage', 'billing:manage'], ({ ctx, db, query, reply }) =>
-    reply(paginate(byQuery(scope(orgStore(db).invoiceLines, ctx, query, true), query, ['invoice_id']), query, 200))),
-  mockRoute('get', '/payments', ['billing:read', 'billing:manage'], ({ ctx, db, query, reply }) =>
-    reply(paginate(newest(byQuery(scope([...db.payments, ...orgStore(db).payments], ctx, query, true), query, ['invoice_id', 'status']), 'created_at'), query, 100))),
 
   // ---------------- privacy (P09) ----------------
   mockRoute('get', '/data-requests/{id}', 'data_request:read', ({ ctx, db, params, reply }) => {
@@ -124,22 +110,7 @@ export const handlers: RouteDef[] = [
   // ---------------- legal holds ----------------
   mockRoute('get', '/legal-holds', 'legal_hold:read', ({ ctx, db, query, reply }) =>
     reply(paginate(newest(byQuery(scope(orgStore(db).legalHolds, ctx, query), query, ['scope']), 'created_at'), query, 100))),
-  // SHARED: monitor's incident case file can also place holds.
-  mockRoute('post', '/legal-holds', 'legal_hold:manage', async ({ ctx, db, body, reply }) => {
-    const b = await body();
-    if (!b.scope || typeof b.reason !== 'string' || b.reason.trim().length < 5) return invalid('scope and a reason are required');
-    if (b.scope === 'site' && !b.site_id) return invalid('site_id is required for a site hold');
-    if (b.scope === 'camera' && !b.camera_id) return invalid('camera_id is required for a camera hold');
-    if (b.scope === 'staff' && !b.staff_id) return invalid('staff_id is required for a staff hold');
-    if (b.scope === 'records' && !(b.record_ids ?? []).length) return invalid('record_ids are required for a records hold');
-    const h: T.Schemas['LegalHolds'] = {
-      id: oid(8410, 900 + ++db.seq), tenant_id: ctx.tenantId, scope: b.scope, reason: b.reason.trim(), case_ref: b.case_ref ?? null, site_id: b.site_id ?? null, camera_id: b.camera_id ?? null, staff_id: b.staff_id ?? null,
-      record_ids: b.record_ids ?? [], from_ts: b.from_ts ?? null, to_ts: b.to_ts ?? null, created_at: nowIso(), created_by: ctx.user.id, updated_at: nowIso(), released_at: null, released_by: null,
-    };
-    orgStore(db).legalHolds.unshift(h);
-    audit(db, ctx, 'legal_hold.place', 'legal_holds', h.id ?? null, { scope: h.scope, case_ref: h.case_ref });
-    return reply(h, 201);
-  }),
+  // POST /legal-holds (also used by monitor's case file), attendance, ticket create + comments: see ./shared.ts.
   mockRoute('get', '/legal-holds/{id}', 'legal_hold:read', ({ ctx, db, params, reply }) => {
     const h = findScoped(orgStore(db).legalHolds, ctx, params.id!);
     return h ? reply(h) : notFound();
@@ -162,20 +133,6 @@ export const handlers: RouteDef[] = [
   }),
 
   // ---------------- support ----------------
-  mockRoute('post', '/support-tickets', ['support_ticket:create', 'support_ticket:manage'], async ({ ctx, db, body, reply }) => {
-    const b = await body();
-    if (typeof b.subject !== 'string' || b.subject.trim().length < 5) return invalid('subject is too short');
-    const number = Math.max(1000, ...db.tickets.map((x) => x.number ?? 0)) + 1;
-    const pr = b.priority ?? 'p3';
-    const slaH = { p1: 4, p2: 8, p3: 24, p4: 72 }[pr] ?? 24;
-    const tk: T.SupportTicket = {
-      id: oid(8411, 900 + ++db.seq), number, tenant_id: ctx.tenantId, subject: b.subject.trim(), description: b.description ?? null, category: b.category ?? 'general', priority: pr, status: 'open', channel: b.channel ?? 'web',
-      site_id: b.site_id ?? null, related_alert_id: b.related_alert_id ?? null, opened_by: ctx.user.id, assignee_id: null, created_at: nowIso(), updated_at: nowIso(), sla_due_at: new Date(Date.now() + slaH * 3_600_000).toISOString(), resolved_at: null,
-    };
-    db.tickets.unshift(tk);
-    audit(db, ctx, 'support_ticket.create', 'support_tickets', tk.id ?? null, { number, priority: pr });
-    return reply(tk, 201);
-  }),
   mockRoute('get', '/support-tickets/{id}', ['support_ticket:read', 'support_ticket:manage'], ({ ctx, db, params, reply }) => {
     const tk = findScoped(db.tickets, ctx, params.id!);
     return tk ? reply(tk) : notFound();
@@ -199,26 +156,6 @@ export const handlers: RouteDef[] = [
     audit(db, ctx, 'support_ticket.update', 'support_tickets', tk.id ?? null, { status: tk.status, priority: tk.priority });
     return reply(tk);
   }, { override: true }),
-  mockRoute('get', '/support-ticket-comments', ['support_ticket:read', 'support_ticket:manage'], ({ ctx, db, query, reply }) => {
-    const ticketId = query.get('ticket_id');
-    let rows = scope(orgStore(db).comments, ctx, query, true).filter((c) => !ticketId || c.ticket_id === ticketId);
-    // Internal notes are never shown to customers.
-    if (!ctx.perms.has('support_ticket:manage')) rows = rows.filter((c) => !c.internal);
-    return reply(paginate([...rows].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))), query, 200));
-  }),
-  mockRoute('post', '/support-ticket-comments', ['support_ticket:create', 'support_ticket:manage'], async ({ ctx, db, body, reply }) => {
-    const b = await body();
-    const tk = findScoped(db.tickets, ctx, String(b.ticket_id ?? ''));
-    if (!tk) return invalid('unknown ticket');
-    if (typeof b.body !== 'string' || !b.body.trim()) return invalid('message is empty');
-    const staff = ctx.perms.has('support_ticket:manage');
-    const c: T.Schemas['SupportTicketComments'] = { id: oid(8412, 900 + ++db.seq), ticket_id: tk.id, tenant_id: tk.tenant_id, author_id: ctx.user.id, body: b.body.trim(), internal: staff ? Boolean(b.internal) : false, attachment_keys: b.attachment_keys ?? [], created_at: nowIso() };
-    orgStore(db).comments.push(c);
-    if (!staff && (tk.status === 'pending_customer' || tk.status === 'resolved')) tk.status = 'open';
-    tk.updated_at = nowIso();
-    audit(db, ctx, 'support_ticket.comment', 'support_tickets', tk.id ?? null, { internal: c.internal });
-    return reply(c, 201);
-  }),
 
   // ---------------- roles & organisation profile (core overrides: If-Match + guards) ----------------
   mockRoute('patch', '/roles/{id}', 'role:manage', async ({ ctx, db, params, request, body, reply }) => {

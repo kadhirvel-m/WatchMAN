@@ -32,7 +32,13 @@
       "system": "Automatic",
       "email": "Email",
       "mcp": "API (MCP)"
-    }
+    },
+    "copy": "Copy",
+    "copied": "Copied to clipboard.",
+    "copyFailed": "Could not copy. Select the text and copy it yourself.",
+    "reloadLatest": "Reload latest",
+    "conflictNotice": "Someone else changed this while you were editing. Your edits are kept — reload to see the latest version, then apply them again.",
+    "new": "New"
   },
   "errors": {
     "generic": "Something went wrong. Please try again.",
@@ -354,8 +360,26 @@
       "emptyUnread": "You are all caught up",
       "emptyHint": "Alerts, camera health and billing updates will appear here.",
       "markAllRead": "Mark all read",
-      "settings": "Notification settings"
-    }
+      "settings": "Notification settings",
+      "viewAll": "View all"
+    },
+    "billing": {
+      "grace": "Payment overdue. Pay by {date} to keep monitoring and alerts running.",
+      "graceNoDate": "Payment overdue. Pay now to keep monitoring and alerts running.",
+      "read_only": "Account is read-only for non-payment: you can view everything, but changes are disabled until the dues are paid.",
+      "paused": "Monitoring is paused for non-payment: alerts are not being sent. Pay the dues to resume.",
+      "pay": "Pay now",
+      "contact": "Contact your owner to pay"
+    },
+    "maintenanceBanner": "{count, plural, one {Maintenance in progress} other {# maintenance windows in progress}} until {until}: some cameras may not send alerts.",
+    "maintenanceScope": {
+      "platform": "WatchMAN platform",
+      "tenant": "All sites",
+      "site": "One site",
+      "camera": "One camera"
+    },
+    "emergencyDrill": "drill",
+    "changelogNew": "{count, plural, one {# new update} other {# new updates}}"
   },
   "auth": {
     "signInTitle": "Sign in to WatchMAN",

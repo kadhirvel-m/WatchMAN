@@ -135,6 +135,8 @@ export interface DataGridProps<T extends RowData> {
   onRetry?: () => void;
   emptyTitle?: string;
   emptyDescription?: string;
+  /** Next step shown in the empty state (e.g. "Add a camera"); hidden while a search or filter is active. */
+  emptyAction?: ReactNode;
   toolbar?: ReactNode;
   onRowClick?: (row: T) => void;
   className?: string;
@@ -209,6 +211,7 @@ function GridInner<T extends RowData>({
   onRetry,
   emptyTitle,
   emptyDescription,
+  emptyAction,
   toolbar,
   onRowClick,
   className,
@@ -448,7 +451,7 @@ function GridInner<T extends RowData>({
             ) : rows.length === 0 ? (
               <tr>
                 <Td colSpan={colCount}>
-                  <EmptyState compact title={emptyTitle ?? t('empty')} description={view.q || activeFilters.length ? t('emptyFiltered') : emptyDescription} />
+                  <EmptyState compact title={emptyTitle ?? t('empty')} description={view.q || activeFilters.length ? t('emptyFiltered') : emptyDescription} action={view.q || activeFilters.length ? undefined : emptyAction} />
                 </Td>
               </tr>
             ) : (

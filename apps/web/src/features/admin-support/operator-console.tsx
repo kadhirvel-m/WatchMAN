@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFormatter, useLocale, useNow, useTranslations } from 'next-intl';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
@@ -113,7 +113,7 @@ function QueueDetail({ item }: { item: QueueItem }) {
   type Out = z.output<typeof dispositionSchema>;
   const form = useForm<In, unknown, Out>({ resolver: zodResolver(dispositionSchema), defaultValues: { code: undefined as never, note: '', talk_down: false, called_customer: false } });
   const e = form.formState.errors;
-  const code = form.watch('code');
+  const code = useWatch({ control: form.control, name: 'code' });
   const save = useMutation({
     mutationFn: (v: Out) => post('/admin/operator/queue/{id}/disposition', { params: { id: item.id }, body: { code: v.code, note: v.note || undefined, talk_down: v.talk_down, called_customer: v.called_customer } }),
     onSuccess: (r) => {

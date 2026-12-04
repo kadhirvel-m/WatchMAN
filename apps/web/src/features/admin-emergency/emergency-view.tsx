@@ -3,7 +3,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
@@ -71,7 +71,7 @@ export function EmergencyView() {
   const liveGlobal = live.filter((e) => e.scope.type === 'global');
   const history = all.filter((e) => !isLive(e)).slice(0, 20);
   const fe = form.formState.errors;
-  const action = form.watch('action');
+  const action = useWatch({ control: form.control, name: 'action' });
   const label = (a: string) => (t.has(`actions.${a}`) ? t(`actions.${a}`) : a);
   const scopeOf = (e: Emergency) => (e.scope.type === 'global' ? t('scope.global') : `${t(`scope.${e.scope.type}`)} · ${look.tenantName(e.tenant_id)}`);
   return (

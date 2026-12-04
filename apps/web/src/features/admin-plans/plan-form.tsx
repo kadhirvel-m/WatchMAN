@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -67,7 +67,7 @@ export function PlanForm({ plan, subscribers = 0, onDone }: { plan?: Plan; subsc
   const online = useOnline();
   const { can } = useMe();
   const form = useForm<PlanFormValues, unknown, z.output<typeof planSchema>>({ resolver: zodResolver(planSchema), defaultValues: defaults(plan) });
-  const price = Number(form.watch('price_rupees')) || 0;
+  const price = Number(useWatch({ control: form.control, name: 'price_rupees' })) || 0;
   const priceChanged = plan && Math.round(price * 100) !== (plan.price_paise ?? 0);
   const m = useMutation({
     mutationFn: (v: z.output<typeof planSchema>) => {

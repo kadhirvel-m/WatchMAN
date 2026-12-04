@@ -38,12 +38,18 @@ export const SheetContent = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<
               </IconButton>
             </D.Close>
           </div>
-          {children}
+          {/* The panel is a fixed-height column: its body scrolls, the header stays put. */}
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">{children}</div>
         </D.Content>
       </D.Portal>
     );
   },
 );
+
+/** Padded body for SheetContent content (forms, details). */
+export function SheetBody({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cn('min-h-0 flex-1 p-4', className)}>{children}</div>;
+}
 
 /** Bottom drawer for touch (vaul): drag to dismiss, snap, safe-area aware. */
 export function Drawer({ open, onOpenChange, trigger, title, description, children }: { open?: boolean; onOpenChange?: (o: boolean) => void; trigger?: ReactNode; title: string; description?: string; children: ReactNode }) {

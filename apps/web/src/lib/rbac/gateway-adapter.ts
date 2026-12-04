@@ -141,6 +141,12 @@ export function adaptGatewayMe(raw: GatewayMe, opts: { tenantId: string | null; 
     scope_name: g.tenant_id ? (tenants.find((t) => t.id === g.tenant_id)?.name ?? null) : null,
   }));
   const phone = raw.profile?.phone_e164 ?? null;
+  const activeTenant = raw.tenants?.find((t) => t.id === active);
+  const billingState = activeTenant?.billing_state ?? raw.billing_state;
+  const billing: Me['billing'] = billingState
+    ? { state: billingState, grace_until: activeTenant?.grace_until ?? null, read_only_since: activeTenant?.read_only_since ?? null, paused_since: activeTenant?.paused_since ?? null }
+    : null;
+  const forActive = <X extends { tenant_id: string }>(xs: X[] | undefined) => (xs ?? []).filter((x) => !active || x.tenant_id === active);
   return {
     user: {
       id: raw.user_id,
@@ -157,5 +163,8 @@ export function adaptGatewayMe(raw: GatewayMe, opts: { tenantId: string | null; 
     active_tenant_id: active,
     mfa_required: Boolean(raw.profile?.mfa_required) || Boolean(raw.is_platform_staff) || requiresMfa(roles),
     view_as: viewAs,
+    billing,
+    active_maintenance: forActive(raw.active_maintenance),
+    active_emergencies: forActive(raw.active_emergencies),
   };
 }

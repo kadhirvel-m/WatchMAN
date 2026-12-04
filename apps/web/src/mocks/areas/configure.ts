@@ -12,14 +12,14 @@ import { asArray, asNumber, asRecord, asString, toJson } from '@/lib/api/json';
 import type { MockDb } from '../fixtures';
 import { audit, byQuery, findScoped, invalid, mockRoute, notFound, nowIso, paginate, problem, recordVersion, scope, type Ctx, type RouteDef } from '../kit';
 import { CFG, configureStore } from './configure.fixtures';
+import { mockId } from './store';
 
-/** Core groups (< 1000) keep the kit format; area groups 83xx are already 4 hex digits (variant 8), so they are used as-is to stay a valid UUID. */
-const nid = (db: MockDb, group: number) => `00000000-0000-4000-${group >= 1000 ? group : `8${String(group).padStart(3, '0')}`}-${String(++db.seq).padStart(12, '0')}`;
+const nid = (db: MockDb, group: number) => mockId(group, ++db.seq);
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const PLAN_SITE_LIMIT = 5;
 
 /** If-Match against a row's integer version; returns a 412 response on mismatch. */
-const ifMatch = (request: Request, current: number | null | undefined, what: string) => {
+export const ifMatch = (request: Request, current: number | null | undefined, what: string) => {
   const h = request.headers.get('if-match');
   return h && h.replace(/"/g, '') !== String(current ?? 0) ? problem(412, 'version_conflict', `The ${what} was changed by someone else. Reload and try again.`) : null;
 };
@@ -117,7 +117,6 @@ export const handlers: RouteDef[] = [
     audit(db, ctx, 'site.decommission', 'sites', s.id ?? null);
     return reply(undefined, 204);
   }),
-  mockRoute('get', '/site-connectors', ['connector:read', 'site:read'], ({ ctx, db, query, reply }) => reply(paginate(byQuery(scope(configureStore(db).siteConnectors, ctx, query), query, ['site_id']), query))),
 
   // ---------------- recorders ----------------
   mockRoute('patch', '/recorders/{id}', 'camera:write', async ({ ctx, db, params, request, body, reply }) => {
@@ -163,30 +162,6 @@ export const handlers: RouteDef[] = [
   }),
 
   // ---------------- cameras ----------------
-  mockRoute('patch', '/cameras/{id}', 'camera:write', async ({ ctx, db, params, request, body, reply }) => {
-    const cam = findScoped(db.cameras, ctx, params.id!);
-    if (!cam) return notFound();
-    const conflict = ifMatch(request, cam.config_version, 'camera');
-    if (conflict) return conflict;
-    const b = await body();
-    if (b.name !== undefined) {
-      if (!b.name.trim()) return invalid('name is required');
-      if (db.cameras.some((c) => c !== cam && c.site_id === cam.site_id && c.name?.toLowerCase() === b.name!.trim().toLowerCase())) return problem(409, 'conflict', 'A camera with this name already exists at the site');
-      cam.name = b.name.trim();
-    }
-    if (b.analysis_enabled !== undefined) cam.analysis_enabled = b.analysis_enabled;
-    if (b.use_main_stream !== undefined) cam.use_main_stream = b.use_main_stream;
-    if (b.kind !== undefined) cam.kind = b.kind;
-    if (b.analysis_fps !== undefined) cam.analysis_fps = b.analysis_fps;
-    if (b.codec !== undefined) cam.codec = b.codec;
-    if (b.channel !== undefined) cam.channel = b.channel;
-    if (b.resolution !== undefined) cam.resolution = b.resolution;
-    if (b.credentials !== undefined) cam.credentials_updated_at = nowIso();
-    cam.updated_at = nowIso();
-    cam.config_version = (cam.config_version ?? 0) + 1;
-    audit(db, ctx, 'camera.update', 'cameras', cam.id ?? null);
-    return reply(cam);
-  }, { override: true }),
 
   // ---------------- zones (lines / tripwires) ----------------
   mockRoute('post', '/zones', 'zone:write', async ({ ctx, db, body, reply }) => {

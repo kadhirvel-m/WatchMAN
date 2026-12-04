@@ -5,15 +5,12 @@
  */
 import type { InboxItem } from '@/lib/api/types';
 import { toJson } from '@/lib/api/json';
-import type { AreaSeed } from './store';
+import { mockId, type AreaSeed } from './store';
 
 const G = 8100;
 
-/**
- * UUID in this area's id block. `ctx.id(group, n)` only yields a valid UUID for groups below 1000 (it writes
- * "8" + the group into the 4-hex-digit clock-seq field), so blocks 8100–8199 put the group in the node field.
- */
-export const areaId = (group: number, n: number) => `00000000-0000-4000-8000-${String(group).padStart(4, '0')}${String(n).padStart(8, '0')}`;
+/** UUID in this area's id block (same as ctx.id; kept as a named helper for the area's routes). */
+export const areaId = mockId;
 
 /**
  * Notification-centre history. The owner's extra items are all read, so the shell bell keeps its seeded unread count

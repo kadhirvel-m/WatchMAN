@@ -291,7 +291,7 @@ function GrantSheet({ open, onOpenChange, userId, held, ready }: { open: boolean
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent title={t('title')} description={t('subtitle')}>
-        <form noValidate onSubmit={form.handleSubmit((v) => grant.mutate(v))} className="grid gap-4">
+        <form noValidate onSubmit={form.handleSubmit((v) => grant.mutate(v))} className="grid gap-4 p-4">
           <Field label={t('role')} error={fe(e.role_key)}>
             {(p) => (
               <Controller control={form.control} name="role_key" render={({ field }) => <Select id={p.id} value={field.value || undefined} onValueChange={field.onChange} options={options} placeholder={t('rolePlaceholder')} />} />

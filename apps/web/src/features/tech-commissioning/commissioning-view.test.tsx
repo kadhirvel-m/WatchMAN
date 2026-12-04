@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { configure, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithProviders, testMe } from '@/test/render';
-import { actAs, getTestDb } from '@/test/msw';
+import { http, HttpResponse } from 'msw';
+import { actAs, getTestDb, server } from '@/test/msw';
 import { DT_JOBS } from '@/mocks/areas/dealer-tech.fixtures';
 import { CameraCommissioning, PRIVATE_CIDR, recorderTestSchema } from './commissioning-view';
 import { PlacementScorer } from './placement-view';
@@ -80,9 +81,20 @@ describe('CameraCommissioning', () => {
     await waitFor(() => expect(within(dialog).queryByTestId('snapshot-image') ?? within(dialog).queryByTestId('snapshot-offline')).not.toBeNull());
   });
 
-  it('falls back to a hand-off note when recorder health is not available to technicians', async () => {
+  it('shows recorder health for the site of an open job', async () => {
     const user = userEvent.setup();
     actAs(TECH);
+    renderWithProviders(<CameraCommissioning id={DT_JOBS.tnagarRecorder} />, { me: testMe(TECH) });
+    await user.click(await screen.findByRole('tab', { name: 'Recorder health' }));
+    const card = (await screen.findAllByTestId('recorder-health'))[0]!;
+    expect(await within(card).findByRole('list', { name: /channel/i })).toBeInTheDocument();
+    expect(screen.queryByTestId('health-restricted')).toBeNull();
+  });
+
+  it('falls back to a hand-off note when the gateway refuses recorder health', async () => {
+    const user = userEvent.setup();
+    actAs(TECH);
+    server.use(http.get('*/api/v1/recorders/:id/health', () => HttpResponse.json({ type: 'about:blank', title: 'forbidden', status: 403 }, { status: 403, headers: { 'Content-Type': 'application/problem+json' } })));
     renderWithProviders(<CameraCommissioning id={DT_JOBS.tnagarRecorder} />, { me: testMe(TECH) });
     await user.click(await screen.findByRole('tab', { name: 'Recorder health' }));
     expect((await screen.findAllByTestId('health-restricted'))[0]).toHaveTextContent('Recorder health is checked by WatchMAN');

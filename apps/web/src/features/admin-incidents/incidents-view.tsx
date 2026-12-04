@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFormatter, useTranslations, useNow } from 'next-intl';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
@@ -155,6 +155,7 @@ export function IncidentNew() {
   const tenants = useAllTenants();
   type V = z.infer<typeof incidentSchema>;
   const form = useForm<V>({ resolver: zodResolver(incidentSchema), defaultValues: { title: '', priority: 'p2', description: '', services: [], tenant_ids: [], cert_in_reportable: false } });
+  const priority = useWatch({ control: form.control, name: 'priority' });
   const e = form.formState.errors;
   const create = useMutation({
     mutationFn: (v: V) => api.admin.createIncident({ kind: 'platform', title: v.title, priority: v.priority, status: 'investigating', description: v.description || undefined, affected_services: v.services, affected_tenant_ids: v.tenant_ids, cert_in_reportable: v.cert_in_reportable } as never),
@@ -178,7 +179,7 @@ export function IncidentNew() {
             <legend className="mb-1 text-sm font-medium">{t('cols.priority')}</legend>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
               {PRIORITIES.map((p) => (
-                <label key={p} className={cn('flex cursor-pointer items-start gap-2 rounded-lg border p-2.5 text-sm', form.watch('priority') === p ? 'border-brand-line bg-accent' : 'border-border')}>
+                <label key={p} className={cn('flex cursor-pointer items-start gap-2 rounded-lg border p-2.5 text-sm', priority === p ? 'border-brand-line bg-accent' : 'border-border')}>
                   <input type="radio" value={p} {...form.register('priority')} className="mt-1 accent-[var(--primary)]" />
                   <span className="grid"><span className="font-medium">{p.toUpperCase()}</span><span className="text-xs text-muted-foreground">{t(`priorityHint.${p}`)}</span></span>
                 </label>

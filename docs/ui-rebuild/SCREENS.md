@@ -19,13 +19,13 @@ Read with [BUILDER-GUIDE.md](./BUILDER-GUIDE.md) (how to build a screen) and [PL
 
 | Area | Scope | Screens | v2 | v1 (rebuild) | placeholder |
 |---|---|---:|---:|---:|---:|
-| `auth-shared` | Sign-in, onboarding, public pages and the shared account screens | 22 | 0 | 2 | 20 |
-| `monitor` | Customer monitoring: dashboard, live, alerts, incidents, search, clips, evidence, operations analytics | 46 | 3 | 4 | 39 |
-| `configure` | Customer configuration: sites, recorders, cameras, zones, rules, schedules, escalation, notifications, integrations | 50 | 0 | 10 | 40 |
+| `auth-shared` | Sign-in, onboarding, public pages and the shared account screens | 22 | 22 | 0 | 0 |
+| `monitor` | Customer monitoring: dashboard, live, alerts, incidents, search, clips, evidence, operations analytics | 46 | 46 | 0 | 0 |
+| `configure` | Customer configuration: sites, recorders, cameras, zones, rules, schedules, escalation, notifications, integrations | 50 | 50 | 0 | 0 |
 | `org` | Customer organisation: users, roles, staff, billing, retention, privacy, audit, support | 30 | 30 | 0 | 0 |
-| `admin` | Super-admin console (WatchMAN staff) | 40 | 0 | 14 | 26 |
-| `dealer-tech` | Dealer portal and technician app | 22 | 0 | 6 | 16 |
-| **Total** | | **210** | 33 | 36 | 141 |
+| `admin` | Super-admin console (WatchMAN staff) | 40 | 40 | 0 | 0 |
+| `dealer-tech` | Dealer portal and technician app | 22 | 22 | 0 | 0 |
+| **Total** | | **210** | 210 | 0 | 0 |
 
 Status: `v2` = rebuilt on the design system in the sample (refine, do not rewrite); `v1` = thin pre-v2 page (rebuild in
 place, keep its tests' intent); `placeholder` = `<ScreenPlaceholder>` that already enforces the permission (replace its body).
@@ -93,11 +93,11 @@ in two files, on en/ta drift and on missing keys). Add new namespaces to your ow
 | File | Owner | Namespaces |
 |---|---|---|
 | `core.json` | orchestrator (existing v1 namespaces, `nav`, `screens`, `placeholder`, DS, sample screens) | `meta`, `common`, `errors`, `validation`, `confirm`, `severity`, `cameraStatus`, `alertStatus`, `days`, `nav`, `shell`, `auth`, `mfa`, `dashboard`, `alerts`, `cameras`, `dvr`, `zones`, `rules`, `events`, `assistant`, `sites`, `reports`, `staff`, `integrations`, `notifications`, `users`, `permissions`, `billing`, `privacy`, `emergency`, `audit`, `admin`, `dealer`, `tech`, `documents`, `palette`, `ds`, `wm`, `dash`, `alertDetail`, `live`, `styleguide`, `screens`, `placeholder` |
-| `auth-shared.json` | `auth-shared` | `signIn`, `onboarding`, `account`, `notificationCentre`, `help`, `changelog`, `statusPage` |
-| `monitor.json` | `monitor` | `alertInbox`, `incidentCases`, `eventSearch`, `clipLibrary`, `evidencePacks`, `vehicleLog`, `attendance`, `footfall`, `timeline`, `monitorReports` |
-| `configure.json` | `configure` | `siteSetup`, `recorders`, `cameraSetup`, `diagnostics`, `zoneEditor`, `rulePacks`, `schedules`, `escalation`, `quietHours`, `recipients`, `notifySettings`, `connectors`, `apiKeys`, `webhooks`, `tenantEmergency` |
+| `auth-shared.json` | `auth-shared` | `signIn`, `onboarding`, `account`, `notificationCentre`, `help`, `changelog`, `statusPage`, `evidenceVerify`, `liveShareViewer`, `privacyIntake`, `shipmentProof` |
+| `monitor.json` | `monitor` | `alertInbox`, `incidentCases`, `eventSearch`, `clipLibrary`, `evidencePacks`, `vehicleLog`, `attendance`, `footfall`, `timeline`, `monitorReports`, `appearance`, `billingExceptions`, `crimeNet`, `insights`, `monAssistant`, `monCamera`, `monLive`, `monPlayback`, `monShared`, `ops`, `watchlist` |
+| `configure.json` | `configure` | `siteSetup`, `recorders`, `cameraSetup`, `diagnostics`, `zoneEditor`, `rulePacks`, `schedules`, `escalation`, `quietHours`, `recipients`, `notifySettings`, `connectors`, `apiKeys`, `webhooks`, `cfgCommon`, `deterrence`, `drills`, `edgeBoxes`, `emergencyV2`, `exceptionRules`, `packing`, `privacyMasks`, `robberyMode`, `ruleLab`, `siteExtras` |
 | `org.json` | `org` | `members`, `roles`, `staffV2`, `consent`, `faceEnrolment`, `billingV2`, `invoices`, `payments`, `planChange`, `retention`, `dataRequests`, `legalHolds`, `auditLog`, `supportTickets`, `orgProfile`, `orgShared`, `privacyKit`, `ssoConfig` |
-| `admin.json` | `admin` | `adminOverview`, `customers`, `onboardingPipeline`, `dealersAdmin`, `plansAdmin`, `invoicing`, `dunning`, `aiProviders`, `aiCost`, `models`, `flags`, `globalEmergency`, `platformIncidents`, `dlq`, `capacity`, `streamFleet`, `waTemplates`, `platformAudit`, `viewAs`, `maintenanceAdmin`, `supportDesk`, `systemHealth` |
+| `admin.json` | `admin` | `adminKit`, `adminOverview`, `customers`, `onboardingPipeline`, `dealersAdmin`, `commissionsAdmin`, `plansAdmin`, `invoicing`, `dunning`, `aiProviders`, `aiCost`, `models`, `flags`, `ruleCatalogAdmin`, `globalEmergency`, `platformIncidents`, `dlq`, `capacity`, `streamFleet`, `waTemplates`, `platformAudit`, `retentionAdmin`, `viewAs`, `maintenanceAdmin`, `supportDesk`, `systemHealth`, `operatorConsole`, `crimeModeration` |
 | `dealer-tech.json` | `dealer-tech` | `dealerPortal`, `leads`, `onboardCustomer`, `dealerCustomers`, `commissions`, `payouts`, `inventory`, `dealerSupport`, `training`, `dealerProfile`, `techJobs`, `survey`, `installChecklist`, `commissioning`, `offlineQueue`, `parts`, `techProfile` |
 
 Existing v1 namespaces in core.json (`alerts`, `cameras`, `rules` …) may be *read* by any area. To change their strings,
@@ -134,28 +134,28 @@ Sign-in, onboarding, public pages and the shared account screens.
 
 | Route | Screen | Perm | Status | Operations | Edge cases | BL |
 |---|---|---|---|---|---|---|
-| `/login` (auth shell) | **Sign in**<br>`signIn` | — | v1 | `supabase:auth.signInWithPassword`<br>`supabase:auth.signInWithOtp`<br>`GET /me` | wrong password vs unknown account (same message)<br>P07 rate limit / lockout → /locked<br>staff roles routed to MFA<br>mock mode: demo-login buttons per persona<br>?next= deep link preserved and validated (same-origin only) | — |
-| `/login/otp` (auth shell) | **Sign in with phone OTP**<br>`signInOtp` | — | placeholder | `supabase:auth.signInWithOtp`<br>`supabase:auth.verifyOtp` | resend cooldown (30 s) with countdown<br>expired / wrong code (3 tries)<br>WhatsApp vs SMS channel fallback<br>Tamil numerals / paste of full code<br>phone number not registered | — |
-| `/mfa` (auth shell) | **Two-factor check**<br>`mfaChallenge` | — | v1 | `supabase:auth.mfa.challenge`<br>`supabase:auth.mfa.verify` | clock-skewed TOTP<br>lost device → contact support path<br>too many attempts → /locked | — |
-| `/mfa/setup` (auth shell) | **Set up two-factor authentication**<br>`mfaSetup` | — | placeholder | `supabase:auth.mfa.enroll`<br>`supabase:auth.mfa.challengeAndVerify` | QR not scannable → manual secret with copy<br>enrolment required for staff/owner roles before panel access (P07)<br>factor already enrolled<br>recovery codes shown once, must confirm saved | — |
-| `/forgot-password` (auth shell) | **Forgot password**<br>`forgotPassword` | — | placeholder | `supabase:auth.resetPasswordForEmail` | same confirmation whether or not the email exists<br>rate limited<br>phone-only accounts → OTP sign-in hint | — |
-| `/reset-password` (auth shell) | **Choose a new password**<br>`resetPassword` | — | placeholder | `supabase:auth.updateUser`<br>`POST /auth/revoke-session` | expired / reused recovery link<br>password policy feedback (length, breached list)<br>other sessions signed out after reset | — |
-| `/invite/[token]` (auth shell) | **Accept invitation**<br>`inviteAccept` | — | placeholder | `supabase:auth.verifyOtp`<br>`GET /me` | expired / revoked invitation<br>invite for a different signed-in account<br>tenant suspended (P11) still lets owner join billing<br>choose language on first visit | — |
-| `/session-expired` (auth shell) | **Session expired**<br>`sessionExpired` | — | placeholder | `client:auth-session` | unsaved form draft kept in sessionStorage and restored after sign-in<br>revoked remotely vs idle timeout copy | — |
-| `/locked` (auth shell) | **Account locked**<br>`accountLocked` | — | placeholder | `static:support-contact` | lockout countdown (Retry-After)<br>contact owner / WatchMAN support<br>no account enumeration | — |
-| `/welcome` | **First-run setup**<br>`firstRunWizard` | `sites:write` | placeholder | `GET /me`<br>`POST /sites`<br>`POST /recorders/test`<br>`POST /recorders/discover`<br>`POST /recorders`<br>`GET /rule-definitions`<br>`POST /rule-configs`<br>`POST /invitations`<br>`PUT /notification-settings` | resume at the step left (server state, not local only)<br>DVR unreachable → connector install path (V01)<br>skip optional steps<br>shadow-mode explanation (14 days)<br>owner without sites:write never sees it | — |
-| `/inbox` | **Notification centre**<br>`notificationCentre` | — | placeholder | `GET /me/notifications`<br>`POST /me/notifications/{id}/read` | mark all read (sequential, optimistic, undo)<br>link to a resource the user can no longer see → permission state<br>realtime arrival while open<br>empty inbox | — |
-| `/account` | **Profile**<br>`profile` | — | placeholder | `GET /me`<br>`PATCH /me` | 412 when profile changed elsewhere<br>language switch re-renders in Tamil immediately<br>phone shown masked (last 4)<br>WhatsApp opt-out warning: critical alerts still by SMS/voice | — |
-| `/account/security` | **Sessions & devices**<br>`sessionsDevices` | — | placeholder | `GET /me/sessions`<br>`DELETE /me/sessions/{id}`<br>`GET /notification-settings`<br>`DELETE /push/subscriptions`<br>`supabase:auth.mfa.listFactors` | cannot revoke current session (use sign out)<br>revoke all others with typed confirm<br>push device revoked by provider<br>backend 501 until gateway implements /me/sessions | — |
-| `/account/notifications` | **My notification preferences**<br>`myNotificationPrefs` | — | placeholder | `GET /notification-settings`<br>`PUT /notification-settings`<br>`POST /push/subscriptions` | browser push permission denied<br>quiet hours crossing midnight<br>critical always delivered (N04) explained<br>Tamil locale for WhatsApp messages | — |
-| `/help` | **Help centre**<br>`helpCentre` | — | placeholder | `static:help-articles`<br>`POST /support-tickets` | search with Tamil keywords<br>role-aware articles<br>offline: cached articles only | — |
-| `/help/[slug]` | **Help article**<br>`helpArticle` | — | placeholder | `static:help-articles` | unknown slug → not found<br>article not translated → English with notice | — |
-| `/changelog` | **What's new**<br>`changelog` | — | placeholder | `static:changelog` | unread badge cleared per user (localStorage)<br>entries filtered to the user’s portal | — |
-| `/status` | **Service status**<br>`statusPage` | — | placeholder | `GET /status` | major outage banner<br>planned maintenance in tenant timezone<br>stale data marker when status cannot refresh<br>backend 501 until gateway implements /status | — |
-| `/verify` (auth shell) | **Verify evidence**<br>`evidenceVerify` | — | placeholder | `client:sha256-in-browser`<br>`GET /public/verify/{sha256}` | file is hashed in the browser and never uploaded<br>match vs no match vs certificate<br>QR deep link ?h=<sha256><br>large video files hashed in chunks with progress | BL-08, BL-32 |
-| `/share/[token]` (auth shell) | **Shared live view**<br>`liveShareViewer` | — | placeholder | `POST /public/live-shares/{token}/session` | expired / revoked link<br>no download controls<br>mobile low-latency player with snapshot fallback<br>viewer IP logged notice | BL-35 |
-| `/proof/[token]` (auth shell) | **Shipment proof (client view)**<br>`shipmentProofPublic` | — | placeholder | `GET /public/proof/{token}` | expired link<br>opens are logged<br>only this shipment is visible | BL-24 |
-| `/privacy-request/[code]` (auth shell) | **Privacy request form**<br>`privacyIntake` | — | placeholder | `POST /public/privacy-requests` | Tamil first, English toggle<br>unknown / revoked signage code<br>rate limited<br>reference number and SLA due date shown<br>WhatsApp alternative | BL-09 |
+| `/login` (auth shell) | **Sign in**<br>`signIn` | — | v2 | `supabase:auth.signInWithPassword`<br>`supabase:auth.signInWithOtp`<br>`GET /me` | wrong password vs unknown account (same message)<br>P07 rate limit / lockout → /locked<br>staff roles routed to MFA<br>mock mode: demo-login buttons per persona<br>?next= deep link preserved and validated (same-origin only) | — |
+| `/login/otp` (auth shell) | **Sign in with phone OTP**<br>`signInOtp` | — | v2 | `supabase:auth.signInWithOtp`<br>`supabase:auth.verifyOtp` | resend cooldown (30 s) with countdown<br>expired / wrong code (3 tries)<br>WhatsApp vs SMS channel fallback<br>Tamil numerals / paste of full code<br>phone number not registered | — |
+| `/mfa` (auth shell) | **Two-factor check**<br>`mfaChallenge` | — | v2 | `supabase:auth.mfa.challenge`<br>`supabase:auth.mfa.verify` | clock-skewed TOTP<br>lost device → contact support path<br>too many attempts → /locked | — |
+| `/mfa/setup` (auth shell) | **Set up two-factor authentication**<br>`mfaSetup` | — | v2 | `supabase:auth.mfa.enroll`<br>`supabase:auth.mfa.challengeAndVerify` | QR not scannable → manual secret with copy<br>enrolment required for staff/owner roles before panel access (P07)<br>factor already enrolled<br>recovery codes shown once, must confirm saved | — |
+| `/forgot-password` (auth shell) | **Forgot password**<br>`forgotPassword` | — | v2 | `supabase:auth.resetPasswordForEmail` | same confirmation whether or not the email exists<br>rate limited<br>phone-only accounts → OTP sign-in hint | — |
+| `/reset-password` (auth shell) | **Choose a new password**<br>`resetPassword` | — | v2 | `supabase:auth.updateUser`<br>`POST /auth/revoke-session` | expired / reused recovery link<br>password policy feedback (length, breached list)<br>other sessions signed out after reset | — |
+| `/invite/[token]` (auth shell) | **Accept invitation**<br>`inviteAccept` | — | v2 | `supabase:auth.verifyOtp`<br>`GET /me` | expired / revoked invitation<br>invite for a different signed-in account<br>tenant suspended (P11) still lets owner join billing<br>choose language on first visit | — |
+| `/session-expired` (auth shell) | **Session expired**<br>`sessionExpired` | — | v2 | `client:auth-session` | unsaved form draft kept in sessionStorage and restored after sign-in<br>revoked remotely vs idle timeout copy | — |
+| `/locked` (auth shell) | **Account locked**<br>`accountLocked` | — | v2 | `static:support-contact` | lockout countdown (Retry-After)<br>contact owner / WatchMAN support<br>no account enumeration | — |
+| `/welcome` | **First-run setup**<br>`firstRunWizard` | `sites:write` | v2 | `GET /me`<br>`GET /sites`<br>`POST /sites`<br>`POST /recorders/test`<br>`POST /recorders/discover`<br>`GET /recorders`<br>`POST /recorders`<br>`GET /cameras`<br>`POST /cameras`<br>`GET /rule-definitions`<br>`GET /rule-configs`<br>`POST /rule-configs`<br>`POST /invitations`<br>`PUT /notification-settings` | resume at the step left (server state, not local only)<br>DVR unreachable → connector install path (V01)<br>skip optional steps<br>shadow-mode explanation (14 days)<br>owner without sites:write never sees it | — |
+| `/inbox` | **Notification centre**<br>`notificationCentre` | — | v2 | `GET /me/notifications`<br>`POST /me/notifications/{id}/read` | mark all read (sequential, optimistic, undo)<br>link to a resource the user can no longer see → permission state<br>realtime arrival while open<br>empty inbox | — |
+| `/account` | **Profile**<br>`profile` | — | v2 | `GET /me`<br>`PATCH /me` | 412 when profile changed elsewhere<br>language switch re-renders in Tamil immediately<br>phone shown masked (last 4)<br>WhatsApp opt-out warning: critical alerts still by SMS/voice | — |
+| `/account/security` | **Sessions & devices**<br>`sessionsDevices` | — | v2 | `GET /me/sessions`<br>`DELETE /me/sessions/{id}`<br>`GET /notification-settings`<br>`DELETE /push/subscriptions`<br>`supabase:auth.mfa.listFactors` | cannot revoke current session (use sign out)<br>revoke all others with typed confirm<br>push device revoked by provider<br>backend 501 until gateway implements /me/sessions | — |
+| `/account/notifications` | **My notification preferences**<br>`myNotificationPrefs` | — | v2 | `GET /notification-settings`<br>`PUT /notification-settings`<br>`POST /push/subscriptions` | browser push permission denied<br>quiet hours crossing midnight<br>critical always delivered (N04) explained<br>Tamil locale for WhatsApp messages | — |
+| `/help` | **Help centre**<br>`helpCentre` | — | v2 | `static:help-articles`<br>`POST /support-tickets` | search with Tamil keywords<br>role-aware articles<br>offline: cached articles only | — |
+| `/help/[slug]` | **Help article**<br>`helpArticle` | — | v2 | `static:help-articles` | unknown slug → not found<br>article not translated → English with notice | — |
+| `/changelog` | **What's new**<br>`changelog` | — | v2 | `static:changelog` | unread badge cleared per user (localStorage)<br>entries filtered to the user’s portal | — |
+| `/status` | **Service status**<br>`statusPage` | — | v2 | `GET /status` | major outage banner<br>planned maintenance in tenant timezone<br>stale data marker when status cannot refresh<br>backend 501 until gateway implements /status | — |
+| `/verify` (auth shell) | **Verify evidence**<br>`evidenceVerify` | — | v2 | `client:sha256-in-browser`<br>`GET /public/verify/{sha256}` | file is hashed in the browser and never uploaded<br>match vs no match vs certificate<br>QR deep link ?h=<sha256><br>large video files hashed in chunks with progress | BL-08, BL-32 |
+| `/share/[token]` (auth shell) | **Shared live view**<br>`liveShareViewer` | — | v2 | `POST /public/live-shares/{token}/session` | expired / revoked link<br>no download controls<br>mobile low-latency player with snapshot fallback<br>viewer IP logged notice | BL-35 |
+| `/proof/[token]` (auth shell) | **Shipment proof (client view)**<br>`shipmentProofPublic` | — | v2 | `GET /public/proof/{token}` | expired link<br>opens are logged<br>only this shipment is visible | BL-24 |
+| `/privacy-request/[code]` (auth shell) | **Privacy request form**<br>`privacyIntake` | — | v2 | `POST /public/privacy-requests` | Tamil first, English toggle<br>unknown / revoked signage code<br>rate limited<br>reference number and SLA due date shown<br>WhatsApp alternative | BL-09 |
 
 ### monitor (46)
 
@@ -165,50 +165,50 @@ Customer monitoring: dashboard, live, alerts, incidents, search, clips, evidence
 |---|---|---|---|---|---|---|
 | `/dashboard` | **Operations dashboard**<br>`operationsDashboard` | `dashboard:view` | v2 | `GET /dashboard`<br>`GET /alerts`<br>`GET /analytics/alerts/timeseries`<br>`GET /analytics/alerts/heatmap`<br>`GET /sites`<br>`GET /cameras`<br>`POST /alerts/{id}/ack` | site scope switcher filters every panel<br>vertical-specific panel (jewellery vs logistics)<br>partial failure per panel<br>move client-side aggregation to /analytics/* aggregates<br>ROI tiles (BL-32) | BL-32, BL-33 |
 | `/live` | **Live wall**<br>`liveWall` | `cameras:live` | v2 | `GET /cameras`<br>`GET /cameras/{id}/snapshot`<br>`POST /cameras/{id}/live-sessions`<br>`DELETE /cameras/{id}/live-sessions/{session_id}` | 1/4/9/16 layouts, saved per user<br>session expiry renewal<br>max viewers per DVR channel → snapshot fallback (V03)<br>offline / tampered tiles<br>tab hidden → pause streams | — |
-| `/live/[cameraId]` | **Camera live & playback**<br>`liveCamera` | `cameras:live` | placeholder | `GET /cameras/{id}`<br>`POST /cameras/{id}/live-sessions`<br>`GET /cameras/{id}/recordings`<br>`POST /cameras/{id}/playback`<br>`POST /clips`<br>`GET /deterrence/outputs`<br>`POST /deterrence/outputs/{id}/trigger`<br>`GET /deterrence/messages`<br>`POST /live-shares` | switch live ↔ recorded on the timeline<br>gaps in recording (offline / retention)<br>clip request > 120 s rejected<br>WebRTC unsupported → HLS → MJPEG → snapshot<br>siren / talk-down button with cooldown (BL-13)<br>share a time-boxed live link (BL-35) | BL-13, BL-35 |
-| `/alerts` | **Alert inbox & triage**<br>`alertInbox` | `alerts:read` | v1 | `GET /alerts`<br>`POST /alerts/{id}/ack`<br>`POST /alerts/{id}/false-alarm`<br>`POST /alerts/{id}/real-incident`<br>`POST /alerts/{id}/escalate`<br>`POST /alerts/{id}/resolve`<br>`GET /alerts/{id}/snapshot-url`<br>`GET /alert-threads`<br>`POST /alert-threads/{id}/ack`<br>`POST /suppressions` | bulk ack with undo<br>keyboard triage (j/k/a/f)<br>realtime insert without losing scroll/selection<br>storm summary (collapsed_count)<br>unverified prefix<br>resolve needs alerts manage (not ack)<br>incident threads with expandable child alerts (BL-06)<br>❌ proposes a suppression (BL-05) | BL-05, BL-06 |
+| `/live/[cameraId]` | **Camera live & playback**<br>`liveCamera` | `cameras:live` | v2 | `GET /cameras/{id}`<br>`POST /cameras/{id}/live-sessions`<br>`GET /cameras/{id}/recordings`<br>`POST /cameras/{id}/playback`<br>`POST /clips`<br>`GET /deterrence/outputs`<br>`POST /deterrence/outputs/{id}/trigger`<br>`GET /deterrence/messages`<br>`POST /live-shares` | switch live ↔ recorded on the timeline<br>gaps in recording (offline / retention)<br>clip request > 120 s rejected<br>WebRTC unsupported → HLS → MJPEG → snapshot<br>siren / talk-down button with cooldown (BL-13)<br>share a time-boxed live link (BL-35) | BL-13, BL-35 |
+| `/alerts` | **Alert inbox & triage**<br>`alertInbox` | `alerts:read` | v2 | `GET /alerts`<br>`POST /alerts/{id}/ack`<br>`POST /alerts/{id}/false-alarm`<br>`POST /alerts/{id}/real-incident`<br>`POST /alerts/{id}/escalate`<br>`POST /alerts/{id}/resolve`<br>`GET /alerts/{id}/snapshot-url`<br>`GET /alert-threads`<br>`POST /alert-threads/{id}/ack`<br>`POST /suppressions` | bulk ack with undo<br>keyboard triage (j/k/a/f)<br>realtime insert without losing scroll/selection<br>storm summary (collapsed_count)<br>unverified prefix<br>resolve needs alerts manage (not ack)<br>incident threads with expandable child alerts (BL-06)<br>❌ proposes a suppression (BL-05) | BL-05, BL-06 |
 | `/alerts/[id]` | **Alert detail**<br>`alertDetail` | `alerts:read` | v2 | `GET /alerts/{id}`<br>`GET /alert-deliveries`<br>`GET /alert-acks`<br>`GET /events/{id}`<br>`GET /clips/{id}/url`<br>`POST /alerts/{id}/ack`<br>`POST /evidence-packs`<br>`POST /suppressions`<br>`POST /deterrence/outputs/{id}/trigger`<br>`GET /escrow/objects` | clip not in buffer → snapshot (V10)<br>escalation in progress timeline<br>legal hold badge<br>alert of another tenant → 404<br>WhatsApp video delivery status (BL-03)<br>"not a threat here" suppression preview on the snapshot (BL-05) | BL-03, BL-05, BL-13 |
-| `/incidents` | **Incident case files**<br>`incidentCases` | `incidents:read` | placeholder | `GET /incidents`<br>`GET /incident-timeline` | filter by status / site / priority<br>cases with legal hold<br>empty state explains promoting alerts to cases | — |
-| `/incidents/new` | **New incident case**<br>`incidentNew` | `incidents:write` | placeholder | `POST /incidents`<br>`GET /alerts` | prefill from ?alert_id=<br>idempotent create on double submit | — |
-| `/incidents/[id]` | **Incident case**<br>`incidentCase` | `incidents:read` | placeholder | `GET /incidents/{id}`<br>`PATCH /incidents/{id}`<br>`GET /incident-timeline`<br>`POST /incident-timeline`<br>`POST /evidence-packs`<br>`POST /legal-holds`<br>`GET /escrow/objects` | 412 on concurrent edit<br>timeline notes append-only<br>attach alerts/clips<br>export to evidence pack<br>escrowed objects with SHA-256 (BL-01)<br>deterrence triggers on the timeline (BL-13) | BL-01, BL-06, BL-13 |
-| `/events` | **Event search**<br>`eventSearch` | `events:read` | v1 | `GET /events`<br>`POST /assistant/query` | plain-language query ("tray out yesterday after 8 pm") → filters<br>Tamil query<br>large result sets (cursor)<br>shadow events hidden | — |
-| `/events/[id]` | **Event detail**<br>`eventDetail` | `events:read` | placeholder | `GET /events/{id}`<br>`GET /storage/signed-url`<br>`POST /clips` | verification rejected / unverified<br>bbox overlay on snapshot<br>no snapshot key | — |
-| `/clips` | **Clip library**<br>`clipLibrary` | `clips:view` | placeholder | `GET /clips`<br>`GET /clips/{id}/url`<br>`POST /clips` | processing / failed / partial clips<br>expiring soon (retention)<br>sha256 shown for integrity | — |
-| `/clips/[id]` | **Clip**<br>`clipDetail` | `clips:view` | placeholder | `GET /clips/{id}`<br>`GET /clips/{id}/url`<br>`POST /evidence-packs` | signed URL expiry mid-playback → refresh<br>download needs evidence export permission | — |
-| `/playback` | **Recorded playback**<br>`recordedPlayback` | `clips:view` | placeholder | `GET /cameras`<br>`GET /cameras/{id}/recordings`<br>`POST /cameras/{id}/playback` | range > 2 h rejected<br>synchronised multi-camera scrub<br>retention boundary<br>DVR clock skew note (V07) | — |
-| `/evidence` | **Evidence packs**<br>`evidencePacks` | `evidence:read` | placeholder | `GET /evidence-packs`<br>`GET /evidence-packs/{id}/verify` | sealed vs draft<br>verification failed state | — |
-| `/evidence/new` | **Evidence-pack builder**<br>`evidenceBuilder` | `evidence:export` | placeholder | `GET /events`<br>`GET /clips`<br>`POST /clips`<br>`POST /evidence-packs`<br>`GET /vehicles-seen/{id}/photos` | clip still processing when sealing<br>typed confirm before sealing (immutable)<br>reason required<br>Tamil + English AI summary draft, editable (BL-08) | BL-08, BL-23 |
-| `/evidence/[id]` | **Evidence pack**<br>`evidencePack` | `evidence:read` | placeholder | `GET /evidence-packs/{id}`<br>`GET /evidence-packs/{id}/verify`<br>`GET /evidence-packs/{id}/download`<br>`POST /evidence-packs/{id}/certificate` | tamper check result (P08)<br>chain of custody list<br>download audited<br>export logged and auto legal hold (BL-08) | BL-08 |
-| `/vehicles` | **Vehicle log**<br>`vehicleLog` | `vehicles:read` | placeholder | `GET /vehicles-seen`<br>`POST /integrations/reconcile`<br>`GET /analytics/queues`<br>`GET /weighbridge-tickets` | logistics tenants only (vertical)<br>on-site vs exited<br>detention exceeded highlight<br>low plate confidence<br>gate queue length / wait (BL-26) | BL-26, BL-31 |
-| `/vehicles/[id]` | **Vehicle visit**<br>`vehicleVisit` | `vehicles:read` | placeholder | `GET /vehicles-seen/{id}`<br>`GET /erp-records`<br>`GET /vehicles-seen/{id}/photos` | entry without exit<br>matched ERP trip / e-way bill<br>gate photo set, seal OCR vs ERP mismatch (BL-23) | BL-23 |
-| `/attendance` | **Attendance**<br>`attendance` | `attendance:read` | placeholder | `GET /attendance`<br>`POST /attendance`<br>`PATCH /attendance/{id}`<br>`GET /staff` | consent withdrawn → manual only (P10)<br>corrections audited<br>month view in IST | — |
-| `/footfall` | **Footfall & conversion**<br>`footfall` | `reports:read` | placeholder | `GET /analytics/footfall`<br>`GET /sites`<br>`GET /analytics/alerts/heatmap` | no ERP bills → conversion hidden<br>closed hours<br>compare periods<br>backend 501 until aggregates land<br>heatmap overlay on snapshot / floor plan, compare two ranges, PNG/CSV export (BL-19) | BL-19 |
-| `/assistant` | **AI assistant**<br>`assistant` | `assistant:use` | v1 | `POST /assistant/query`<br>`GET /assistant/conversations`<br>`GET /assistant/conversations/{id}/messages` | voice note ≤ 2 min / 5 MB (A10)<br>refused answer<br>citations link to events<br>Tamil / Tanglish (A09)<br>arm / disarm / holiday commands in Tamil, English, Tanglish (BL-04) | BL-04 |
-| `/assistant/history` | **Assistant history**<br>`assistantHistory` | `assistant:use` | placeholder | `GET /assistant/conversations`<br>`GET /assistant/conversations/{id}/messages` | tenant scope needs assistant audit permission (audited)<br>redacted messages<br>WhatsApp channel conversations | — |
-| `/timeline` | **Event timeline**<br>`eventTimeline` | `events:read` | placeholder | `GET /events`<br>`GET /alerts`<br>`GET /cameras` | dense periods virtualised<br>jump to time<br>cross-camera lanes | — |
-| `/reports` | **Reports**<br>`reports` | `reports:read` | v1 | `GET /reports/summary`<br>`GET /reports`<br>`POST /reports/generate`<br>`GET /analytics/response-times`<br>`GET /analytics/cameras/uptime`<br>`GET /certificates` | range ≤ 93 days<br>generated report still running<br>download via signed URL<br>recording coverage and patrol compliance in the weekly report | BL-02, BL-22, BL-32 |
-| `/reports/[kind]` | **Report**<br>`reportDetail` | `reports:read` | placeholder | `GET /reports/jewellery`<br>`GET /reports/logistics`<br>`GET /reports/claims`<br>`GET /reports/{id}` | kind not available for the vertical → not found<br>print layout<br>CSV export | — |
-| `/escrow` | **Evidence escrow**<br>`evidenceEscrow` | `clips:view` | placeholder | `GET /escrow`<br>`GET /escrow/objects`<br>`GET /sites` | "Recorder offline during armed hours – possible removal" banner<br>per-site monthly bandwidth cost<br>hash copy and object-lock expiry<br>escrow disabled sites | BL-01 |
-| `/alerts/threads/[id]` | **Incident thread**<br>`alertThread` | `alerts:read` | placeholder | `GET /alert-threads/{id}`<br>`GET /alerts`<br>`POST /alert-threads/{id}/ack` | one acknowledgement closes all child alerts<br>late child alerts arrive in realtime<br>WhatsApp reply count | BL-06 |
-| `/checklists` | **Opening & closing checklists**<br>`checklistRuns` | `events:read` | placeholder | `GET /checklist-runs`<br>`GET /sites` | shutter partly open<br>item result unknown (no keyframe)<br>IST day boundary<br>per-site filter | BL-07 |
-| `/patrol` | **Night patrol compliance**<br>`patrolCompliance` | `events:read` | placeholder | `GET /patrol/rounds`<br>`GET /sites` | missed checkpoint windows<br>guard post empty while armed<br>possible-sleeping alerts link to clips | BL-22 |
-| `/search/appearance` | **Appearance search**<br>`appearanceSearch` | `events:read` | placeholder | `POST /search/appearance`<br>`GET /cameras`<br>`POST /incidents`<br>`PATCH /incidents/{id}` | no face recognition notice<br>start from a clip / event track or attributes<br>results < 5 s with skeleton<br>add matches to a case file | BL-15 |
-| `/synopsis` | **Overnight synopsis**<br>`overnightSynopsis` | `clips:view` | placeholder | `GET /synopsis-reels`<br>`GET /clips/{id}/url` | "Nothing detected" nights<br>reel still building<br>tap-through to full clip | BL-14 |
-| `/billing-exceptions` | **Billing exceptions**<br>`billingExceptions` | `reports:read` | placeholder | `GET /billing-exceptions`<br>`PATCH /billing-exceptions/{id}` | jewellery tenants only<br>bulk mark reviewed (optimistic + undo)<br>review needs incidents write<br>no ERP data yet → connector setup CTA | BL-16 |
-| `/billing-exceptions/[id]` | **Billing exception review**<br>`billingException` | `reports:read` | placeholder | `GET /billing-exceptions/{id}`<br>`PATCH /billing-exceptions/{id}`<br>`POST /cameras/{id}/playback` | clip window ±2 min with DVR clock-offset correction<br>counter camera missing<br>412 conflict | BL-16 |
-| `/shipments` | **Load / unload proof**<br>`shipments` | `vehicles:read` | placeholder | `GET /shipments`<br>`POST /shipments/{id}/share` | logistics tenants only<br>unmatched dock sessions (no LR)<br>auto-send per client | BL-24 |
-| `/shipments/[id]` | **Shipment proof**<br>`shipmentDetail` | `vehicles:read` | placeholder | `GET /shipments/{id}`<br>`POST /shipments/{id}/share`<br>`GET /clips/{id}/url` | share needs evidence export<br>proof not ready (409)<br>client opens list | BL-24 |
-| `/packing` | **Packing-station video**<br>`packingClips` | `clips:view` | placeholder | `GET /packing-clips`<br>`GET /clips/{id}/url`<br>`POST /clips` | search by order ID < 5 s<br>clip pending / expired<br>marketplace-friendly export | BL-25 |
-| `/weighbridge` | **Weighbridge reconciliation**<br>`weighbridge` | `vehicles:read` | placeholder | `GET /weighbridge-tickets`<br>`GET /vehicles-seen/{id}` | plate mismatch<br>weighed twice without exit<br>no vehicle seen | BL-31 |
-| `/headcount` | **Headcount by zone & shift**<br>`headcount` | `reports:read` | placeholder | `GET /analytics/occupancy` | contractor claimed vs counted<br>shift CSV export<br>no identities kept | BL-29 |
-| `/service-times` | **Time to greet**<br>`timeToGreet` | `reports:read` | placeholder | `GET /analytics/service-times` | customer vs staff zones not set up<br>abandonment metric<br>per-counter threshold | BL-17 |
-| `/branches` | **Branch league table**<br>`branchLeague` | `reports:read` | placeholder | `GET /analytics/branches` | single-site tenants see an explainer<br>sortable columns + sparkline<br>weekly WhatsApp ranking toggle | BL-33 |
-| `/reports/certificates` | **Insurer & ROI certificates**<br>`insurerCertificates` | `reports:read` | placeholder | `GET /certificates`<br>`POST /certificates` | generating state<br>verification QR<br>month with no data | BL-32 |
-| `/live/shares` | **Live share links**<br>`liveShares` | `cameras:live` | placeholder | `GET /live-shares`<br>`POST /live-shares`<br>`DELETE /live-shares/{id}`<br>`GET /cameras` | expiry 5–120 min<br>link shown once<br>revoke with confirm<br>viewer IP and views | BL-35 |
-| `/evidence/[id]/certificate` | **Court & insurer certificate**<br>`evidenceCertificate` | `evidence:export` | placeholder | `GET /evidence-packs/{id}`<br>`POST /evidence-packs/{id}/certificate` | legal review banner before release<br>pack not sealed (409)<br>insurer template field order<br>signer name / designation<br>auto legal hold | BL-08 |
-| `/watchlist` | **Face watch-list**<br>`faceWatchlist` | `incidents:read` | placeholder | `GET /watchlist`<br>`POST /watchlist`<br>`GET /watchlist/matches` | off by default: DPIA + signed undertaking (409)<br>entries need an incident reference, auto-expiry<br>every match is human-reviewed and audited | BL-38 |
-| `/crime-network` | **Association crime alerts**<br>`crimeNetwork` | `alerts:read` | placeholder | `GET /crime-alerts`<br>`POST /crime-alerts` | opt-in<br>faces blurred in stills<br>pending moderation<br>30-day expiry | BL-43 |
-| `/access-events` | **Access & alarm events**<br>`accessEvents` | `events:read` | placeholder | `GET /access-events`<br>`GET /clips/{id}/url` | door forced / held<br>tailgating and buddy punching rules<br>no connector yet → setup CTA | BL-41 |
+| `/incidents` | **Incident case files**<br>`incidentCases` | `incidents:read` | v2 | `GET /incidents`<br>`GET /incident-timeline` | filter by status / site / priority<br>cases with legal hold<br>empty state explains promoting alerts to cases | — |
+| `/incidents/new` | **New incident case**<br>`incidentNew` | `incidents:write` | v2 | `POST /incidents`<br>`GET /alerts` | prefill from ?alert_id=<br>idempotent create on double submit | — |
+| `/incidents/[id]` | **Incident case**<br>`incidentCase` | `incidents:read` | v2 | `GET /incidents/{id}`<br>`PATCH /incidents/{id}`<br>`GET /incident-timeline`<br>`POST /incident-timeline`<br>`POST /evidence-packs`<br>`POST /legal-holds`<br>`GET /escrow/objects` | 412 on concurrent edit<br>timeline notes append-only<br>attach alerts/clips<br>export to evidence pack<br>escrowed objects with SHA-256 (BL-01)<br>deterrence triggers on the timeline (BL-13) | BL-01, BL-06, BL-13 |
+| `/events` | **Event search**<br>`eventSearch` | `events:read` | v2 | `GET /events`<br>`POST /assistant/query` | plain-language query ("tray out yesterday after 8 pm") → filters<br>Tamil query<br>large result sets (cursor)<br>shadow events hidden | — |
+| `/events/[id]` | **Event detail**<br>`eventDetail` | `events:read` | v2 | `GET /events/{id}`<br>`GET /storage/signed-url`<br>`POST /clips` | verification rejected / unverified<br>bbox overlay on snapshot<br>no snapshot key | — |
+| `/clips` | **Clip library**<br>`clipLibrary` | `clips:view` | v2 | `GET /clips`<br>`GET /clips/{id}/url`<br>`POST /clips` | processing / failed / partial clips<br>expiring soon (retention)<br>sha256 shown for integrity | — |
+| `/clips/[id]` | **Clip**<br>`clipDetail` | `clips:view` | v2 | `GET /clips/{id}`<br>`GET /clips/{id}/url`<br>`POST /evidence-packs` | signed URL expiry mid-playback → refresh<br>download needs evidence export permission | — |
+| `/playback` | **Recorded playback**<br>`recordedPlayback` | `clips:view` | v2 | `GET /cameras`<br>`GET /cameras/{id}/recordings`<br>`POST /cameras/{id}/playback` | range > 2 h rejected<br>synchronised multi-camera scrub<br>retention boundary<br>DVR clock skew note (V07) | — |
+| `/evidence` | **Evidence packs**<br>`evidencePacks` | `evidence:read` | v2 | `GET /evidence-packs`<br>`GET /evidence-packs/{id}/verify` | sealed vs draft<br>verification failed state | — |
+| `/evidence/new` | **Evidence-pack builder**<br>`evidenceBuilder` | `evidence:export` | v2 | `GET /events`<br>`GET /clips`<br>`POST /clips`<br>`POST /evidence-packs`<br>`GET /vehicles-seen/{id}/photos` | clip still processing when sealing<br>typed confirm before sealing (immutable)<br>reason required<br>Tamil + English AI summary draft, editable (BL-08) | BL-08, BL-23 |
+| `/evidence/[id]` | **Evidence pack**<br>`evidencePack` | `evidence:read` | v2 | `GET /evidence-packs/{id}`<br>`GET /evidence-packs/{id}/verify`<br>`GET /evidence-packs/{id}/download`<br>`POST /evidence-packs/{id}/certificate` | tamper check result (P08)<br>chain of custody list<br>download audited<br>export logged and auto legal hold (BL-08) | BL-08 |
+| `/vehicles` | **Vehicle log**<br>`vehicleLog` | `vehicles:read` | v2 | `GET /vehicles-seen`<br>`POST /integrations/reconcile`<br>`GET /analytics/queues`<br>`GET /weighbridge-tickets` | logistics tenants only (vertical)<br>on-site vs exited<br>detention exceeded highlight<br>low plate confidence<br>gate queue length / wait (BL-26) | BL-26, BL-31 |
+| `/vehicles/[id]` | **Vehicle visit**<br>`vehicleVisit` | `vehicles:read` | v2 | `GET /vehicles-seen/{id}`<br>`GET /erp-records`<br>`GET /vehicles-seen/{id}/photos` | entry without exit<br>matched ERP trip / e-way bill<br>gate photo set, seal OCR vs ERP mismatch (BL-23) | BL-23 |
+| `/attendance` | **Attendance**<br>`attendance` | `attendance:read` | v2 | `GET /attendance`<br>`POST /attendance`<br>`PATCH /attendance/{id}`<br>`GET /staff` | consent withdrawn → manual only (P10)<br>corrections audited<br>month view in IST | — |
+| `/footfall` | **Footfall & conversion**<br>`footfall` | `reports:read` | v2 | `GET /analytics/footfall`<br>`GET /sites`<br>`GET /analytics/alerts/heatmap` | no ERP bills → conversion hidden<br>closed hours<br>compare periods<br>backend 501 until aggregates land<br>heatmap overlay on snapshot / floor plan, compare two ranges, PNG/CSV export (BL-19) | BL-19 |
+| `/assistant` | **AI assistant**<br>`assistant` | `assistant:use` | v2 | `POST /assistant/query`<br>`GET /assistant/conversations`<br>`GET /assistant/conversations/{id}/messages` | voice note ≤ 2 min / 5 MB (A10)<br>refused answer<br>citations link to events<br>Tamil / Tanglish (A09)<br>arm / disarm / holiday commands in Tamil, English, Tanglish (BL-04) | BL-04 |
+| `/assistant/history` | **Assistant history**<br>`assistantHistory` | `assistant:use` | v2 | `GET /assistant/conversations`<br>`GET /assistant/conversations/{id}/messages` | tenant scope needs assistant audit permission (audited)<br>redacted messages<br>WhatsApp channel conversations | — |
+| `/timeline` | **Event timeline**<br>`eventTimeline` | `events:read` | v2 | `GET /events`<br>`GET /alerts`<br>`GET /cameras` | dense periods virtualised<br>jump to time<br>cross-camera lanes | — |
+| `/reports` | **Reports**<br>`reports` | `reports:read` | v2 | `GET /reports/summary`<br>`GET /reports`<br>`POST /reports/generate`<br>`GET /analytics/response-times`<br>`GET /analytics/cameras/uptime`<br>`GET /certificates` | range ≤ 93 days<br>generated report still running<br>download via signed URL<br>recording coverage and patrol compliance in the weekly report | BL-02, BL-22, BL-32 |
+| `/reports/[kind]` | **Report**<br>`reportDetail` | `reports:read` | v2 | `GET /reports/jewellery`<br>`GET /reports/logistics`<br>`GET /reports/claims`<br>`GET /reports/{id}` | kind not available for the vertical → not found<br>print layout<br>CSV export | — |
+| `/escrow` | **Evidence escrow**<br>`evidenceEscrow` | `clips:view` | v2 | `GET /escrow`<br>`GET /escrow/objects`<br>`GET /sites` | "Recorder offline during armed hours – possible removal" banner<br>per-site monthly bandwidth cost<br>hash copy and object-lock expiry<br>escrow disabled sites | BL-01 |
+| `/alerts/threads/[id]` | **Incident thread**<br>`alertThread` | `alerts:read` | v2 | `GET /alert-threads/{id}`<br>`GET /alerts`<br>`POST /alert-threads/{id}/ack` | one acknowledgement closes all child alerts<br>late child alerts arrive in realtime<br>WhatsApp reply count | BL-06 |
+| `/checklists` | **Opening & closing checklists**<br>`checklistRuns` | `events:read` | v2 | `GET /checklist-runs`<br>`GET /sites` | shutter partly open<br>item result unknown (no keyframe)<br>IST day boundary<br>per-site filter | BL-07 |
+| `/patrol` | **Night patrol compliance**<br>`patrolCompliance` | `events:read` | v2 | `GET /patrol/rounds`<br>`GET /sites` | missed checkpoint windows<br>guard post empty while armed<br>possible-sleeping alerts link to clips | BL-22 |
+| `/search/appearance` | **Appearance search**<br>`appearanceSearch` | `events:read` | v2 | `POST /search/appearance`<br>`GET /cameras`<br>`POST /incidents`<br>`PATCH /incidents/{id}` | no face recognition notice<br>start from a clip / event track or attributes<br>results < 5 s with skeleton<br>add matches to a case file | BL-15 |
+| `/synopsis` | **Overnight synopsis**<br>`overnightSynopsis` | `clips:view` | v2 | `GET /synopsis-reels`<br>`GET /clips/{id}/url` | "Nothing detected" nights<br>reel still building<br>tap-through to full clip | BL-14 |
+| `/billing-exceptions` | **Billing exceptions**<br>`billingExceptions` | `reports:read` | v2 | `GET /billing-exceptions`<br>`PATCH /billing-exceptions/{id}` | jewellery tenants only<br>bulk mark reviewed (optimistic + undo)<br>review needs incidents write<br>no ERP data yet → connector setup CTA | BL-16 |
+| `/billing-exceptions/[id]` | **Billing exception review**<br>`billingException` | `reports:read` | v2 | `GET /billing-exceptions/{id}`<br>`PATCH /billing-exceptions/{id}`<br>`POST /cameras/{id}/playback` | clip window ±2 min with DVR clock-offset correction<br>counter camera missing<br>412 conflict | BL-16 |
+| `/shipments` | **Load / unload proof**<br>`shipments` | `vehicles:read` | v2 | `GET /shipments`<br>`POST /shipments/{id}/share` | logistics tenants only<br>unmatched dock sessions (no LR)<br>auto-send per client | BL-24 |
+| `/shipments/[id]` | **Shipment proof**<br>`shipmentDetail` | `vehicles:read` | v2 | `GET /shipments/{id}`<br>`POST /shipments/{id}/share`<br>`GET /clips/{id}/url` | share needs evidence export<br>proof not ready (409)<br>client opens list | BL-24 |
+| `/packing` | **Packing-station video**<br>`packingClips` | `clips:view` | v2 | `GET /packing-clips`<br>`GET /clips/{id}/url`<br>`POST /clips` | search by order ID < 5 s<br>clip pending / expired<br>marketplace-friendly export | BL-25 |
+| `/weighbridge` | **Weighbridge reconciliation**<br>`weighbridge` | `vehicles:read` | v2 | `GET /weighbridge-tickets`<br>`GET /vehicles-seen/{id}` | plate mismatch<br>weighed twice without exit<br>no vehicle seen | BL-31 |
+| `/headcount` | **Headcount by zone & shift**<br>`headcount` | `reports:read` | v2 | `GET /analytics/occupancy` | contractor claimed vs counted<br>shift CSV export<br>no identities kept | BL-29 |
+| `/service-times` | **Time to greet**<br>`timeToGreet` | `reports:read` | v2 | `GET /analytics/service-times` | customer vs staff zones not set up<br>abandonment metric<br>per-counter threshold | BL-17 |
+| `/branches` | **Branch league table**<br>`branchLeague` | `reports:read` | v2 | `GET /analytics/branches` | single-site tenants see an explainer<br>sortable columns + sparkline<br>weekly WhatsApp ranking toggle | BL-33 |
+| `/reports/certificates` | **Insurer & ROI certificates**<br>`insurerCertificates` | `reports:read` | v2 | `GET /certificates`<br>`POST /certificates` | generating state<br>verification QR<br>month with no data | BL-32 |
+| `/live/shares` | **Live share links**<br>`liveShares` | `cameras:live` | v2 | `GET /live-shares`<br>`POST /live-shares`<br>`DELETE /live-shares/{id}`<br>`GET /cameras` | expiry 5–120 min<br>link shown once<br>revoke with confirm<br>viewer IP and views | BL-35 |
+| `/evidence/[id]/certificate` | **Court & insurer certificate**<br>`evidenceCertificate` | `evidence:export` | v2 | `GET /evidence-packs/{id}`<br>`POST /evidence-packs/{id}/certificate` | legal review banner before release<br>pack not sealed (409)<br>insurer template field order<br>signer name / designation<br>auto legal hold | BL-08 |
+| `/watchlist` | **Face watch-list**<br>`faceWatchlist` | `incidents:read` | v2 | `GET /watchlist`<br>`POST /watchlist`<br>`GET /watchlist/matches` | off by default: DPIA + signed undertaking (409)<br>entries need an incident reference, auto-expiry<br>every match is human-reviewed and audited | BL-38 |
+| `/crime-network` | **Association crime alerts**<br>`crimeNetwork` | `alerts:read` | v2 | `GET /crime-alerts`<br>`POST /crime-alerts` | opt-in<br>faces blurred in stills<br>pending moderation<br>30-day expiry | BL-43 |
+| `/access-events` | **Access & alarm events**<br>`accessEvents` | `events:read` | v2 | `GET /access-events`<br>`GET /clips/{id}/url` | door forced / held<br>tailgating and buddy punching rules<br>no connector yet → setup CTA | BL-41 |
 
 ### configure (50)
 
@@ -216,56 +216,56 @@ Customer configuration: sites, recorders, cameras, zones, rules, schedules, esca
 
 | Route | Screen | Perm | Status | Operations | Edge cases | BL |
 |---|---|---|---|---|---|---|
-| `/sites` | **Sites**<br>`sites` | `sites:read` | v1 | `GET /sites`<br>`GET /sites/{id}/health` | onboarding / shadow-mode badges<br>site offline (V01/V12) | — |
-| `/sites/new` | **Add site**<br>`siteNew` | `sites:write` | placeholder | `POST /sites` | duplicate code (422)<br>business hours crossing midnight<br>plan site limit (402/409) | — |
-| `/sites/[id]` | **Site**<br>`siteDetail` | `sites:read` | v1 | `GET /sites/{id}`<br>`GET /sites/{id}/health`<br>`GET /cameras`<br>`GET /recorders`<br>`GET /site-connectors`<br>`GET /maintenance-windows`<br>`GET /sites/{id}/bandwidth`<br>`GET /escrow` | connector offline<br>maintenance window active banner (N06)<br>daily recording coverage % per channel (BL-02) | BL-02, BL-21 |
-| `/sites/[id]/edit` | **Edit site**<br>`siteEdit` | `sites:write` | placeholder | `GET /sites/{id}`<br>`PATCH /sites/{id}`<br>`DELETE /sites/{id}` | 412 conflict<br>decommission with typed confirm<br>timezone change warning | — |
-| `/sites/[id]/floor-plan` | **Floor plan & camera map**<br>`siteFloorPlan` | `sites:read` | placeholder | `GET /sites/{id}`<br>`PATCH /sites/{id}`<br>`GET /cameras` | no floor plan uploaded<br>drag cameras (write only with sites:write)<br>keyboard placement | — |
-| `/recorders` | **Recorders (DVR/NVR)**<br>`recorders` | `cameras:read` | placeholder | `GET /recorders`<br>`GET /camera-health` | auth_failed — stop retrying (V02)<br>clock offset (V07)<br>max connections (V03) | BL-02 |
-| `/recorders/new` | **Add recorder**<br>`recorderNew` | `cameras:write` | placeholder | `POST /recorders/discover`<br>`POST /recorders/test`<br>`POST /recorders` | credentials never re-displayed<br>SSRF-refused hosts (422)<br>discovery ≤ /24<br>channel import partial | — |
-| `/recorders/[id]` | **Recorder**<br>`recorderDetail` | `cameras:read` | placeholder | `GET /recorders/{id}`<br>`PATCH /recorders/{id}`<br>`DELETE /recorders/{id}`<br>`POST /recorders/test`<br>`GET /cameras`<br>`GET /recorders/{id}/health` | rotate credentials (write-only)<br>delete with cameras attached → typed confirm | BL-02 |
-| `/cameras` | **Cameras**<br>`cameras` | `cameras:read` | v1 | `GET /cameras`<br>`GET /camera-health`<br>`PATCH /cameras/{id}` | bulk enable/disable analysis<br>status filter chips<br>16+ cameras grid virtualisation | — |
-| `/cameras/new` | **Add camera / DVR wizard**<br>`cameraNew` | `cameras:write` | v1 | `POST /recorders/test`<br>`POST /recorders/discover`<br>`POST /recorders`<br>`POST /cameras` | wizard resume<br>test errors with help per code | — |
-| `/cameras/[id]` | **Camera**<br>`cameraDetail` | `cameras:read` | v1 | `GET /cameras/{id}`<br>`PATCH /cameras/{id}`<br>`GET /cameras/{id}/snapshot`<br>`POST /cameras/{id}/reconnect`<br>`GET /snoozes`<br>`GET /analytics/cameras/quality` | reconnect rate limit (429, 30 s)<br>tampered reference frame<br>412 conflict<br>active snoozes with who set them (BL-04)<br>audio events toggle needs signage update (BL-39) | BL-04, BL-20, BL-39 |
-| `/cameras/[id]/diagnostics` | **Connection diagnostics**<br>`cameraDiagnostics` | `cameras:read` | placeholder | `GET /cameras/{id}`<br>`GET /camera-health`<br>`POST /recorders/test`<br>`POST /cameras/{id}/reconnect`<br>`GET /analytics/cameras/uptime` | step-by-step checks (TCP, RTSP, auth, stream)<br>bandwidth degraded (V09)<br>frozen stream (V04)<br>H.265 / codec change (V08) | — |
-| `/cameras/[id]/zones` | **Zone editor**<br>`zoneEditor` | `zones:read` | v1 | `GET /zones`<br>`POST /zones`<br>`PATCH /zones/{id}`<br>`DELETE /zones/{id}`<br>`GET /cameras/{id}/snapshot`<br>`GET /config-versions`<br>`POST /config-versions/{id}/rollback` | self-intersecting polygon<br>lines / tripwires with direction<br>templates + copy to cameras<br>undo/redo<br>rollback (P13)<br>read-only without zones:write | — |
-| `/cameras/[id]/rules` | **Rule packs for camera**<br>`cameraRules` | `rules:read` | placeholder | `GET /rule-definitions`<br>`GET /rule-configs`<br>`POST /rule-configs`<br>`PATCH /rule-configs/{id}`<br>`GET /analytics/cameras/quality`<br>`GET /sites/{id}/placement-scores` | rule needs zone kinds the camera lacks<br>site default vs camera override<br>shadow mode<br>"Counter pack accuracy will be poor" on low-quality cameras (BL-20) | BL-20, BL-36 |
-| `/rules` | **Rule packs**<br>`rulePacks` | `rules:read` | v1 | `GET /rule-definitions`<br>`GET /rule-configs`<br>`PATCH /rule-configs/{id}` | pack per vertical<br>enable/disable optimistic + undo<br>412 conflict<br>new packs: loitering, two-person, smoking, fall/fight, dock door, object left/removed, weapons (research) | BL-12, BL-17, BL-18, BL-22, BL-26, BL-27, BL-28, BL-29, BL-30, BL-44, BL-45 |
-| `/rules/[id]` | **Rule threshold editor**<br>`ruleThresholds` | `rules:read` | placeholder | `GET /rule-configs/{id}`<br>`PATCH /rule-configs/{id}`<br>`GET /rule-definitions/{id}`<br>`GET /config-versions` | schema-driven fields with units<br>out-of-range values<br>version history + rollback | — |
-| `/rules/[id]/test` | **Test rule on a clip**<br>`ruleTest` | `rules:write` | placeholder | `POST /rules/test`<br>`GET /rules/test/{job_id}`<br>`GET /clips`<br>`GET /cameras/{id}/recordings` | job polling with progress<br>job failed<br>no detections<br>compare two threshold sets<br>backend 501 until implemented | BL-11 |
-| `/schedules` | **Schedules**<br>`schedules` | `schedules:read` | placeholder | `GET /schedules`<br>`POST /schedules`<br>`DELETE /schedules/{id}` | overlapping schedules<br>holidays<br>IST display | — |
-| `/schedules/[id]` | **Schedule**<br>`scheduleDetail` | `schedules:read` | placeholder | `GET /schedules/{id}`<br>`PATCH /schedules/{id}` | week grid keyboard editing<br>412 conflict | — |
-| `/escalation-chains` | **Escalation chains**<br>`escalationChains` | `notifications:read` | placeholder | `GET /escalation-policies`<br>`DELETE /escalation-policies/{id}` | policy in use by rules → cannot delete<br>default policy | — |
-| `/escalation-chains/new` | **New escalation chain**<br>`escalationChainNew` | `notifications:write` | placeholder | `POST /escalation-policies`<br>`GET /members` | level timers validation<br>WatchMAN support desk as final level (N03) | — |
-| `/escalation-chains/[id]` | **Escalation-chain builder**<br>`escalationChainBuilder` | `notifications:read` | placeholder | `GET /escalation-policies/{id}`<br>`PATCH /escalation-policies/{id}`<br>`GET /members` | drag to reorder levels (keyboard alternative)<br>recipient opted out (N05)<br>412 conflict | — |
-| `/notifications` | **Notification settings**<br>`notificationSettings` | `notifications:read` | v1 | `GET /notification-settings`<br>`PUT /notification-settings`<br>`GET /notification-policies` | tenant scope needs notifications write<br>critical always delivered<br>video-in-WhatsApp, quick-reply snooze and thread window settings | BL-03, BL-04, BL-06 |
-| `/notifications/quiet-hours` | **Quiet hours**<br>`quietHours` | `notifications:read` | placeholder | `GET /notification-policies`<br>`POST /notification-policies`<br>`PATCH /notification-policies/{id}`<br>`DELETE /notification-policies/{id}` | crossing midnight<br>per-site overrides<br>digest of suppressed low/medium (N04) | — |
-| `/notifications/recipients` | **WhatsApp recipients & opt-ins**<br>`whatsappRecipients` | `notifications:read` | placeholder | `GET /members`<br>`GET /notification-settings`<br>`GET /alert-deliveries` | STOP opt-out honoured (N05)<br>outside 24 h session window → template (N02)<br>masked phones; reveal needs PII permission | — |
-| `/integrations` | **ERP connectors**<br>`integrations` | `integrations:read` | v1 | `GET /integrations`<br>`GET /integration-runs` | last run failed badge<br>disabled connectors | — |
-| `/integrations/new` | **Add connector**<br>`integrationNew` | `integrations:write` | placeholder | `POST /integrations`<br>`POST /integrations/{id}/test` | credentials write-only<br>test before save<br>weighbridge, access-control, biometric and alarm-panel connectors | BL-16, BL-31, BL-41 |
-| `/integrations/[id]` | **Connector & field mapping**<br>`integrationDetail` | `integrations:read` | placeholder | `GET /integrations/{id}`<br>`PATCH /integrations/{id}`<br>`DELETE /integrations/{id}`<br>`POST /integrations/{id}/upload`<br>`POST /integrations/{id}/test` | mapping preview with sample rows<br>CSV upload errors per row<br>412 conflict | — |
-| `/integrations/[id]/runs` | **Connector run history**<br>`integrationRuns` | `integrations:read` | placeholder | `GET /integration-runs`<br>`GET /integration-runs/{id}`<br>`POST /integration-runs/{id}/retry` | retry only failed/partial with retained source<br>rejected rows drill-down | — |
-| `/api-keys` | **API keys**<br>`apiKeys` | `integrations:read` | placeholder | `GET /api-keys`<br>`POST /api-keys/{id}/revoke` | revoke with typed confirm<br>expiring soon<br>last used IP | — |
-| `/api-keys/new` | **Create API key**<br>`apiKeyNew` | `api_keys:manage` | placeholder | `POST /api-keys`<br>`GET /permissions` | secret shown once (copy, confirm saved)<br>scopes ⊆ own permissions, no platform-only<br>TTL ≤ 366 days<br>CIDR allow-list validation | — |
-| `/webhooks` | **Webhooks**<br>`webhooks` | `integrations:read` | placeholder | `GET /integrations`<br>`POST /integrations` | https only<br>signing secret rotation | — |
-| `/webhooks/[id]` | **Webhook**<br>`webhookDetail` | `integrations:read` | placeholder | `GET /integrations/{id}`<br>`PATCH /integrations/{id}`<br>`POST /integrations/{id}/test`<br>`DELETE /integrations/{id}` | test delivery failure detail<br>event type selection | — |
-| `/emergency` | **Emergency controls**<br>`tenantEmergency` | `emergency:read` | v1 | `GET /emergency`<br>`POST /emergency`<br>`DELETE /emergency/{id}` | typed confirm per action<br>auto-expiry countdown<br>panic call chain status<br>global emergency banner | BL-10 |
-| `/recorders/[id]/health` | **Recorder health**<br>`recorderHealth` | `cameras:read` | placeholder | `GET /recorders/{id}/health`<br>`POST /recorders/test` | HDD error / full<br>recording stopped per channel<br>clock drift > 120 s with fix steps<br>unsupported brand family (ONVIF only) | BL-02 |
-| `/sites/[id]/escrow` | **Evidence escrow settings**<br>`siteEscrow` | `sites:read` | placeholder | `GET /sites/{id}/escrow-config`<br>`PUT /sites/{id}/escrow-config`<br>`GET /cameras` | monthly cost estimate updates live<br>counts toward retention tier<br>limit to chosen cameras | BL-01 |
-| `/sites/[id]/checklists` | **Shutter & checklists**<br>`siteChecklists` | `sites:read` | placeholder | `GET /sites/{id}/checklists`<br>`PUT /sites/{id}/checklists`<br>`GET /cameras` | auto-arm confirm on WhatsApp<br>grace minutes after closing<br>custom checklist items (Tamil labels) | BL-07 |
-| `/sites/[id]/patrol` | **Patrol checkpoints**<br>`sitePatrol` | `sites:read` | placeholder | `GET /sites/{id}/patrol-config`<br>`PUT /sites/{id}/patrol-config`<br>`GET /zones` | checkpoints must be zones<br>interval 15–240 min<br>guard zone for post-empty / sleeping | BL-22 |
-| `/sites/[id]/bandwidth` | **Bandwidth & budget mode**<br>`siteBandwidth` | `sites:read` | placeholder | `GET /sites/{id}/bandwidth`<br>`PUT /sites/{id}/bandwidth-mode` | 80% of cap warning<br>automatic step-down notice<br>speed-test recommendation<br>write needs sites:write | BL-21 |
-| `/sites/[id]/placement` | **Camera placement scores**<br>`sitePlacement` | `sites:read` | placeholder | `GET /sites/{id}/placement-scores` | fail blocks pack enable without override<br>reasons in Tamil | BL-36 |
-| `/cameras/[id]/privacy` | **Privacy masks**<br>`privacyMasks` | `zones:read` | placeholder | `GET /cameras/{id}/privacy-masks`<br>`PUT /cameras/{id}/privacy-masks`<br>`GET /cameras/{id}/snapshot` | masks apply before inference, storage and live view<br>face blur on exports<br>polygon editor shared with the zone editor<br>versioned | BL-09 |
-| `/image-quality` | **Image-quality health**<br>`imageQuality` | `cameras:read` | placeholder | `GET /analytics/cameras/quality` | before / after snapshots<br>ticket opened for the dealer<br>offline cameras unknown | BL-20 |
-| `/suppressions` | **Snoozes & suppressions**<br>`suppressions` | `rules:read` | placeholder | `GET /suppressions`<br>`DELETE /suppressions/{id}`<br>`GET /snoozes`<br>`DELETE /snoozes/{id}` | expiry countdown<br>undo<br>fire / smoke can never be suppressed<br>viewer cannot snooze critical rules | BL-04, BL-05 |
-| `/rules/new` | **New rule from a prompt**<br>`rulePrompt` | `rules:write` | placeholder | `POST /rules/compile`<br>`POST /rules/test`<br>`GET /rules/test/{job_id}`<br>`POST /rule-configs` | Tamil / English prompt<br>test on the last 24 h before enabling<br>daily cost cap<br>starts in 48 h shadow mode | BL-11 |
-| `/deterrence` | **Sirens & talk-down**<br>`deterrence` | `cameras:read` | placeholder | `GET /deterrence/outputs`<br>`GET /deterrence/messages`<br>`POST /deterrence/outputs/{id}/trigger` | auto-trigger only after verification<br>per-site cooldown<br>custom recording upload<br>test trigger needs emergency trigger | BL-13 |
-| `/emergency/setup` | **Robbery mode setup**<br>`robberyMode` | `emergency:read` | placeholder | `GET /emergency/config`<br>`PUT /emergency/config`<br>`GET /recorders` | silent mode: no feedback at the shop<br>police station contact<br>typed confirm on save<br>write needs emergency trigger | BL-10 |
-| `/emergency/drills` | **Panic drills**<br>`emergencyDrills` | `emergency:read` | placeholder | `GET /emergency/drills`<br>`POST /emergency/drills` | contacts are not alarmed<br>monthly due date<br>failed step detail | BL-10 |
-| `/integrations/exception-rules` | **Billing exception rules**<br>`exceptionRules` | `integrations:read` | placeholder | `GET /billing-exception-rules`<br>`PUT /billing-exception-rules` | threshold units per kind<br>daily WhatsApp digest<br>CSV first, API later | BL-16 |
-| `/packing-stations` | **Packing stations**<br>`packingStations` | `cameras:read` | placeholder | `GET /packing-stations`<br>`PUT /packing-stations`<br>`GET /cameras` | scanner agent offline<br>pre / post seconds<br>one camera per station | BL-25 |
-| `/edge-boxes` | **Edge boxes**<br>`edgeBoxes` | `sites:read` | placeholder | `GET /edge-boxes` | offline queue size<br>SMS fallback over 4G<br>firmware version | BL-40 |
+| `/sites` | **Sites**<br>`sites` | `sites:read` | v2 | `GET /sites`<br>`GET /sites/{id}/health` | onboarding / shadow-mode badges<br>site offline (V01/V12) | — |
+| `/sites/new` | **Add site**<br>`siteNew` | `sites:write` | v2 | `POST /sites` | duplicate code (422)<br>business hours crossing midnight<br>plan site limit (402/409) | — |
+| `/sites/[id]` | **Site**<br>`siteDetail` | `sites:read` | v2 | `GET /sites/{id}`<br>`GET /sites/{id}/health`<br>`GET /cameras`<br>`GET /recorders`<br>`GET /site-connectors`<br>`GET /maintenance-windows`<br>`GET /sites/{id}/bandwidth`<br>`GET /escrow` | connector offline<br>maintenance window active banner (N06)<br>daily recording coverage % per channel (BL-02) | BL-02, BL-21 |
+| `/sites/[id]/edit` | **Edit site**<br>`siteEdit` | `sites:write` | v2 | `GET /sites/{id}`<br>`PATCH /sites/{id}`<br>`DELETE /sites/{id}` | 412 conflict<br>decommission with typed confirm<br>timezone change warning | — |
+| `/sites/[id]/floor-plan` | **Floor plan & camera map**<br>`siteFloorPlan` | `sites:read` | v2 | `GET /sites/{id}`<br>`PATCH /sites/{id}`<br>`GET /cameras` | no floor plan uploaded<br>drag cameras (write only with sites:write)<br>keyboard placement | — |
+| `/recorders` | **Recorders (DVR/NVR)**<br>`recorders` | `cameras:read` | v2 | `GET /recorders`<br>`GET /camera-health` | auth_failed — stop retrying (V02)<br>clock offset (V07)<br>max connections (V03) | BL-02 |
+| `/recorders/new` | **Add recorder**<br>`recorderNew` | `cameras:write` | v2 | `POST /recorders/discover`<br>`POST /recorders/test`<br>`POST /recorders` | credentials never re-displayed<br>SSRF-refused hosts (422)<br>discovery ≤ /24<br>channel import partial | — |
+| `/recorders/[id]` | **Recorder**<br>`recorderDetail` | `cameras:read` | v2 | `GET /recorders/{id}`<br>`PATCH /recorders/{id}`<br>`DELETE /recorders/{id}`<br>`POST /recorders/test`<br>`GET /cameras`<br>`GET /recorders/{id}/health` | rotate credentials (write-only)<br>delete with cameras attached → typed confirm | BL-02 |
+| `/cameras` | **Cameras**<br>`cameras` | `cameras:read` | v2 | `GET /cameras`<br>`GET /camera-health`<br>`PATCH /cameras/{id}` | bulk enable/disable analysis<br>status filter chips<br>16+ cameras grid virtualisation | — |
+| `/cameras/new` | **Add camera / DVR wizard**<br>`cameraNew` | `cameras:write` | v2 | `POST /recorders/test`<br>`POST /recorders/discover`<br>`POST /recorders`<br>`POST /cameras` | wizard resume<br>test errors with help per code | — |
+| `/cameras/[id]` | **Camera**<br>`cameraDetail` | `cameras:read` | v2 | `GET /cameras/{id}`<br>`PATCH /cameras/{id}`<br>`GET /cameras/{id}/snapshot`<br>`POST /cameras/{id}/reconnect`<br>`GET /snoozes`<br>`GET /analytics/cameras/quality` | reconnect rate limit (429, 30 s)<br>tampered reference frame<br>412 conflict<br>active snoozes with who set them (BL-04)<br>audio events toggle needs signage update (BL-39) | BL-04, BL-20, BL-39 |
+| `/cameras/[id]/diagnostics` | **Connection diagnostics**<br>`cameraDiagnostics` | `cameras:read` | v2 | `GET /cameras/{id}`<br>`GET /camera-health`<br>`POST /recorders/test`<br>`POST /cameras/{id}/reconnect`<br>`GET /analytics/cameras/uptime` | step-by-step checks (TCP, RTSP, auth, stream)<br>bandwidth degraded (V09)<br>frozen stream (V04)<br>H.265 / codec change (V08) | — |
+| `/cameras/[id]/zones` | **Zone editor**<br>`zoneEditor` | `zones:read` | v2 | `GET /zones`<br>`POST /zones`<br>`PATCH /zones/{id}`<br>`DELETE /zones/{id}`<br>`GET /cameras/{id}/snapshot`<br>`GET /config-versions`<br>`POST /config-versions/{id}/rollback` | self-intersecting polygon<br>lines / tripwires with direction<br>templates + copy to cameras<br>undo/redo<br>rollback (P13)<br>read-only without zones:write | — |
+| `/cameras/[id]/rules` | **Rule packs for camera**<br>`cameraRules` | `rules:read` | v2 | `GET /rule-definitions`<br>`GET /rule-configs`<br>`POST /rule-configs`<br>`PATCH /rule-configs/{id}`<br>`GET /analytics/cameras/quality`<br>`GET /sites/{id}/placement-scores` | rule needs zone kinds the camera lacks<br>site default vs camera override<br>shadow mode<br>"Counter pack accuracy will be poor" on low-quality cameras (BL-20) | BL-20, BL-36 |
+| `/rules` | **Rule packs**<br>`rulePacks` | `rules:read` | v2 | `GET /rule-definitions`<br>`GET /rule-configs`<br>`PATCH /rule-configs/{id}` | pack per vertical<br>enable/disable optimistic + undo<br>412 conflict<br>new packs: loitering, two-person, smoking, fall/fight, dock door, object left/removed, weapons (research) | BL-12, BL-17, BL-18, BL-22, BL-26, BL-27, BL-28, BL-29, BL-30, BL-44, BL-45 |
+| `/rules/[id]` | **Rule threshold editor**<br>`ruleThresholds` | `rules:read` | v2 | `GET /rule-configs/{id}`<br>`PATCH /rule-configs/{id}`<br>`GET /rule-definitions/{id}`<br>`GET /config-versions` | schema-driven fields with units<br>out-of-range values<br>version history + rollback | — |
+| `/rules/[id]/test` | **Test rule on a clip**<br>`ruleTest` | `rules:write` | v2 | `POST /rules/test`<br>`GET /rules/test/{job_id}`<br>`GET /clips`<br>`GET /cameras/{id}/recordings` | job polling with progress<br>job failed<br>no detections<br>compare two threshold sets<br>backend 501 until implemented | BL-11 |
+| `/schedules` | **Schedules**<br>`schedules` | `schedules:read` | v2 | `GET /schedules`<br>`POST /schedules`<br>`DELETE /schedules/{id}` | overlapping schedules<br>holidays<br>IST display | — |
+| `/schedules/[id]` | **Schedule**<br>`scheduleDetail` | `schedules:read` | v2 | `GET /schedules/{id}`<br>`PATCH /schedules/{id}` | week grid keyboard editing<br>412 conflict | — |
+| `/escalation-chains` | **Escalation chains**<br>`escalationChains` | `notifications:read` | v2 | `GET /escalation-policies`<br>`DELETE /escalation-policies/{id}` | policy in use by rules → cannot delete<br>default policy | — |
+| `/escalation-chains/new` | **New escalation chain**<br>`escalationChainNew` | `notifications:write` | v2 | `POST /escalation-policies`<br>`GET /members` | level timers validation<br>WatchMAN support desk as final level (N03) | — |
+| `/escalation-chains/[id]` | **Escalation-chain builder**<br>`escalationChainBuilder` | `notifications:read` | v2 | `GET /escalation-policies/{id}`<br>`PATCH /escalation-policies/{id}`<br>`GET /members` | drag to reorder levels (keyboard alternative)<br>recipient opted out (N05)<br>412 conflict | — |
+| `/notifications` | **Notification settings**<br>`notificationSettings` | `notifications:read` | v2 | `GET /notification-settings`<br>`PUT /notification-settings`<br>`GET /notification-policies` | tenant scope needs notifications write<br>critical always delivered<br>video-in-WhatsApp, quick-reply snooze and thread window settings | BL-03, BL-04, BL-06 |
+| `/notifications/quiet-hours` | **Quiet hours**<br>`quietHours` | `notifications:read` | v2 | `GET /notification-policies`<br>`POST /notification-policies`<br>`PATCH /notification-policies/{id}`<br>`DELETE /notification-policies/{id}` | crossing midnight<br>per-site overrides<br>digest of suppressed low/medium (N04) | — |
+| `/notifications/recipients` | **WhatsApp recipients & opt-ins**<br>`whatsappRecipients` | `notifications:read` | v2 | `GET /members`<br>`GET /notification-settings`<br>`GET /alert-deliveries` | STOP opt-out honoured (N05)<br>outside 24 h session window → template (N02)<br>masked phones; reveal needs PII permission | — |
+| `/integrations` | **ERP connectors**<br>`integrations` | `integrations:read` | v2 | `GET /integrations`<br>`GET /integration-runs` | last run failed badge<br>disabled connectors | — |
+| `/integrations/new` | **Add connector**<br>`integrationNew` | `integrations:write` | v2 | `POST /integrations`<br>`POST /integrations/{id}/test` | credentials write-only<br>test before save<br>weighbridge, access-control, biometric and alarm-panel connectors | BL-16, BL-31, BL-41 |
+| `/integrations/[id]` | **Connector & field mapping**<br>`integrationDetail` | `integrations:read` | v2 | `GET /integrations/{id}`<br>`PATCH /integrations/{id}`<br>`DELETE /integrations/{id}`<br>`POST /integrations/{id}/upload`<br>`POST /integrations/{id}/test` | mapping preview with sample rows<br>CSV upload errors per row<br>412 conflict | — |
+| `/integrations/[id]/runs` | **Connector run history**<br>`integrationRuns` | `integrations:read` | v2 | `GET /integration-runs`<br>`GET /integration-runs/{id}`<br>`POST /integration-runs/{id}/retry` | retry only failed/partial with retained source<br>rejected rows drill-down | — |
+| `/api-keys` | **API keys**<br>`apiKeys` | `integrations:read` | v2 | `GET /api-keys`<br>`POST /api-keys/{id}/revoke` | revoke with typed confirm<br>expiring soon<br>last used IP | — |
+| `/api-keys/new` | **Create API key**<br>`apiKeyNew` | `api_keys:manage` | v2 | `POST /api-keys`<br>`GET /permissions` | secret shown once (copy, confirm saved)<br>scopes ⊆ own permissions, no platform-only<br>TTL ≤ 366 days<br>CIDR allow-list validation | — |
+| `/webhooks` | **Webhooks**<br>`webhooks` | `integrations:read` | v2 | `GET /integrations`<br>`POST /integrations` | https only<br>signing secret rotation | — |
+| `/webhooks/[id]` | **Webhook**<br>`webhookDetail` | `integrations:read` | v2 | `GET /integrations/{id}`<br>`PATCH /integrations/{id}`<br>`POST /integrations/{id}/test`<br>`DELETE /integrations/{id}` | test delivery failure detail<br>event type selection | — |
+| `/emergency` | **Emergency controls**<br>`tenantEmergency` | `emergency:read` | v2 | `GET /emergency`<br>`POST /emergency`<br>`DELETE /emergency/{id}` | typed confirm per action<br>auto-expiry countdown<br>panic call chain status<br>global emergency banner | BL-10 |
+| `/recorders/[id]/health` | **Recorder health**<br>`recorderHealth` | `cameras:read` | v2 | `GET /recorders/{id}/health`<br>`POST /recorders/test` | HDD error / full<br>recording stopped per channel<br>clock drift > 120 s with fix steps<br>unsupported brand family (ONVIF only) | BL-02 |
+| `/sites/[id]/escrow` | **Evidence escrow settings**<br>`siteEscrow` | `sites:read` | v2 | `GET /sites/{id}/escrow-config`<br>`PUT /sites/{id}/escrow-config`<br>`GET /cameras` | monthly cost estimate updates live<br>counts toward retention tier<br>limit to chosen cameras | BL-01 |
+| `/sites/[id]/checklists` | **Shutter & checklists**<br>`siteChecklists` | `sites:read` | v2 | `GET /sites/{id}/checklists`<br>`PUT /sites/{id}/checklists`<br>`GET /cameras` | auto-arm confirm on WhatsApp<br>grace minutes after closing<br>custom checklist items (Tamil labels) | BL-07 |
+| `/sites/[id]/patrol` | **Patrol checkpoints**<br>`sitePatrol` | `sites:read` | v2 | `GET /sites/{id}/patrol-config`<br>`PUT /sites/{id}/patrol-config`<br>`GET /zones` | checkpoints must be zones<br>interval 15–240 min<br>guard zone for post-empty / sleeping | BL-22 |
+| `/sites/[id]/bandwidth` | **Bandwidth & budget mode**<br>`siteBandwidth` | `sites:read` | v2 | `GET /sites/{id}/bandwidth`<br>`PUT /sites/{id}/bandwidth-mode` | 80% of cap warning<br>automatic step-down notice<br>speed-test recommendation<br>write needs sites:write | BL-21 |
+| `/sites/[id]/placement` | **Camera placement scores**<br>`sitePlacement` | `sites:read` | v2 | `GET /sites/{id}/placement-scores` | fail blocks pack enable without override<br>reasons in Tamil | BL-36 |
+| `/cameras/[id]/privacy` | **Privacy masks**<br>`privacyMasks` | `zones:read` | v2 | `GET /cameras/{id}/privacy-masks`<br>`PUT /cameras/{id}/privacy-masks`<br>`GET /cameras/{id}/snapshot` | masks apply before inference, storage and live view<br>face blur on exports<br>polygon editor shared with the zone editor<br>versioned | BL-09 |
+| `/image-quality` | **Image-quality health**<br>`imageQuality` | `cameras:read` | v2 | `GET /analytics/cameras/quality` | before / after snapshots<br>ticket opened for the dealer<br>offline cameras unknown | BL-20 |
+| `/suppressions` | **Snoozes & suppressions**<br>`suppressions` | `rules:read` | v2 | `GET /suppressions`<br>`DELETE /suppressions/{id}`<br>`GET /snoozes`<br>`DELETE /snoozes/{id}` | expiry countdown<br>undo<br>fire / smoke can never be suppressed<br>viewer cannot snooze critical rules | BL-04, BL-05 |
+| `/rules/new` | **New rule from a prompt**<br>`rulePrompt` | `rules:write` | v2 | `POST /rules/compile`<br>`POST /rules/test`<br>`GET /rules/test/{job_id}`<br>`POST /rule-configs` | Tamil / English prompt<br>test on the last 24 h before enabling<br>daily cost cap<br>starts in 48 h shadow mode | BL-11 |
+| `/deterrence` | **Sirens & talk-down**<br>`deterrence` | `cameras:read` | v2 | `GET /deterrence/outputs`<br>`GET /deterrence/messages`<br>`POST /deterrence/outputs/{id}/trigger` | auto-trigger only after verification<br>per-site cooldown<br>custom recording upload<br>test trigger needs emergency trigger | BL-13 |
+| `/emergency/setup` | **Robbery mode setup**<br>`robberyMode` | `emergency:read` | v2 | `GET /emergency/config`<br>`PUT /emergency/config`<br>`GET /recorders` | silent mode: no feedback at the shop<br>police station contact<br>typed confirm on save<br>write needs emergency trigger | BL-10 |
+| `/emergency/drills` | **Panic drills**<br>`emergencyDrills` | `emergency:read` | v2 | `GET /emergency/drills`<br>`POST /emergency/drills` | contacts are not alarmed<br>monthly due date<br>failed step detail | BL-10 |
+| `/integrations/exception-rules` | **Billing exception rules**<br>`exceptionRules` | `integrations:read` | v2 | `GET /billing-exception-rules`<br>`PUT /billing-exception-rules` | threshold units per kind<br>daily WhatsApp digest<br>CSV first, API later | BL-16 |
+| `/packing-stations` | **Packing stations**<br>`packingStations` | `cameras:read` | v2 | `GET /packing-stations`<br>`PUT /packing-stations`<br>`GET /cameras` | scanner agent offline<br>pre / post seconds<br>one camera per station | BL-25 |
+| `/edge-boxes` | **Edge boxes**<br>`edgeBoxes` | `sites:read` | v2 | `GET /edge-boxes` | offline queue size<br>SMS fallback over 4G<br>firmware version | BL-40 |
 
 ### org (30)
 
@@ -310,46 +310,46 @@ Super-admin console (WatchMAN staff).
 
 | Route | Screen | Perm | Status | Operations | Edge cases | BL |
 |---|---|---|---|---|---|---|
-| `/admin` | **Platform overview**<br>`adminOverview` | `admin:overview` | v1 | `GET /admin/overview`<br>`GET /admin/system/capacity` | each panel degrades independently<br>MFA (aal2) required | — |
-| `/admin/tenants` | **Customers**<br>`customers` | `admin:tenants` | v1 | `GET /tenants`<br>`PATCH /tenants/{id}/status` | grace / read-only / suspended filters<br>shadow-mode tenants | — |
-| `/admin/tenants/new` | **Create customer**<br>`customerNew` | `admin:tenants` | placeholder | `POST /tenants`<br>`GET /plans`<br>`GET /dealers` | slug uniqueness<br>owner invite | — |
-| `/admin/tenants/[id]` | **Customer 360**<br>`customer360` | `admin:tenants` | placeholder | `GET /tenants/{id}`<br>`GET /sites`<br>`GET /cameras`<br>`GET /alerts`<br>`GET /subscriptions`<br>`GET /invoices`<br>`GET /support-tickets`<br>`GET /ai-usage`<br>`PATCH /tenants/{id}/status`<br>`POST /admin/impersonations` | status change with reason + typed confirm<br>start view-as (read-only)<br>tabs: health, billing, AI cost, tickets, audit | — |
-| `/admin/onboarding` | **Onboarding pipeline**<br>`onboardingPipeline` | `admin:tenants` | placeholder | `GET /tenants`<br>`GET /site-surveys`<br>`GET /sites` | kanban with keyboard moves<br>stalled > 7 days<br>shadow-mode end date | — |
-| `/admin/dealers` | **Dealers**<br>`dealersAdmin` | `admin:dealers` | v1 | `GET /dealers` | inactive dealers | — |
-| `/admin/dealers/new` | **Add dealer**<br>`dealerNew` | `admin:dealers` | placeholder | `POST /dealers` | GSTIN validation<br>commission bps range | — |
-| `/admin/dealers/[id]` | **Dealer**<br>`dealerDetailAdmin` | `admin:dealers` | placeholder | `PATCH /dealers/{id}`<br>`GET /dealers/{id}/commissions`<br>`POST /dealers/{id}/tenants`<br>`GET /tenants` | link / unlink tenants<br>412 conflict | — |
-| `/admin/commissions` | **Dealer commissions**<br>`commissionsAdmin` | `admin:billing` | placeholder | `GET /dealers`<br>`GET /dealers/{id}/commissions` | approve / pay batch (commission manage, platform-only) | — |
-| `/admin/plans` | **Plans**<br>`plansAdmin` | `admin:plans` | v1 | `GET /plans`<br>`PATCH /plans/{id}` | price change affects next cycle only | — |
-| `/admin/plans/new` | **New plan**<br>`planNew` | `admin:plans` | placeholder | `POST /plans` | SAC / GST rate<br>retention 30/90/365 | — |
-| `/admin/plans/[id]` | **Plan**<br>`planDetail` | `admin:plans` | placeholder | `GET /plans/{id}`<br>`PATCH /plans/{id}` | 412 conflict<br>deactivate plan in use | — |
-| `/admin/invoices` | **Invoicing**<br>`invoicing` | `admin:billing` | v1 | `GET /invoices`<br>`POST /invoices`<br>`POST /invoices/{id}/issue`<br>`POST /admin/sweeps/billing` | draft vs issued<br>IRN / e-invoice | — |
-| `/admin/invoices/[id]` | **Invoice (admin)**<br>`invoiceAdmin` | `admin:billing` | placeholder | `GET /invoices/{id}`<br>`GET /invoice-lines`<br>`POST /invoices/{id}/payments`<br>`GET /invoices/{id}/pdf` | no overpayment<br>duplicate method+reference (409) | — |
-| `/admin/dunning` | **Dunning**<br>`dunning` | `admin:billing` | placeholder | `GET /invoices`<br>`GET /tenants`<br>`PATCH /tenants/{id}/status`<br>`POST /admin/sweeps/billing` | grace countdown (P11: 7 days → read-only → paused)<br>never delete data<br>notice history | — |
-| `/admin/ai` | **AI providers**<br>`aiProviders` | `admin:ai` | v1 | `GET /ai-provider-configs`<br>`PATCH /ai-provider-configs/{id}`<br>`POST /admin/ai-providers/{provider}/test` | fallback chain order (A01)<br>circuit open<br>test failure detail | — |
-| `/admin/ai/cost` | **AI cost**<br>`aiCost` | `admin:ai` | placeholder | `GET /ai-usage` | per-tenant budget 80% warning (A02)<br>provider / task breakdown | — |
-| `/admin/models` | **Model registry**<br>`modelRegistry` | `admin:ai` | placeholder | `GET /admin/models` | stage badges<br>eval metric deltas<br>backend 501 until implemented | — |
-| `/admin/models/[id]` | **Model rollout & canary**<br>`modelCanary` | `admin:ai` | placeholder | `GET /admin/models`<br>`POST /admin/models/{id}/rollout` | one-click rollback with reason (A08)<br>tenant cohort picker<br>canary percent 1–99 | — |
-| `/admin/flags` | **Feature flags**<br>`featureFlags` | `admin:flags` | v1 | `GET /feature-flags`<br>`PATCH /feature-flags/{id}` | kill switches typed confirm<br>tenant overrides | — |
-| `/admin/flags/[id]` | **Feature flag**<br>`featureFlagDetail` | `admin:flags` | placeholder | `GET /feature-flags/{id}`<br>`PATCH /feature-flags/{id}`<br>`DELETE /feature-flags/{id}` | rollout percent slider<br>412 conflict | — |
-| `/admin/rule-catalog` | **Rule catalog**<br>`ruleCatalog` | `admin:flags` | placeholder | `GET /rule-definitions`<br>`PATCH /rule-definitions/{id}` | internal rules<br>schema edits validated | — |
-| `/admin/emergency` | **Global emergencies**<br>`globalEmergency` | `admin:emergency` | v1 | `GET /emergency`<br>`POST /emergency`<br>`DELETE /emergency/{id}` | global scope typed confirm<br>auto-expiry | — |
-| `/admin/incidents` | **Platform incidents**<br>`platformIncidents` | `admin:incidents` | v1 | `GET /incidents` | CERT-In reportable flag<br>affected tenants | — |
-| `/admin/incidents/new` | **Declare incident**<br>`platformIncidentNew` | `admin:incidents` | placeholder | `POST /incidents`<br>`GET /tenants` | status page publication | — |
-| `/admin/incidents/[id]` | **Incident & post-mortem**<br>`platformIncident` | `admin:incidents` | placeholder | `GET /incidents/{id}`<br>`PATCH /incidents/{id}`<br>`GET /incident-timeline`<br>`POST /incident-timeline` | post-mortem template<br>CERT-In 6-hour deadline timer<br>412 conflict | — |
-| `/admin/dlq` | **DLQ replay**<br>`dlqReplay` | `admin:health` | placeholder | `GET /admin/dlq`<br>`POST /admin/dlq/replay` | dry run first<br>typed confirm for replay<br>redacted previews | — |
-| `/admin/capacity` | **Capacity**<br>`capacity` | `admin:health` | placeholder | `GET /admin/system/capacity` | Prometheus unavailable per panel<br>GPU > 90% warning | — |
-| `/admin/stream-fleet` | **Stream fleet**<br>`streamFleet` | `admin:health` | placeholder | `GET /admin/stream-fleet`<br>`GET /camera-health` | shard down<br>spool growing (P04)<br>backend 501 until implemented | — |
-| `/admin/whatsapp` | **WhatsApp template health**<br>`whatsappHealth` | `admin:health` | placeholder | `GET /admin/whatsapp/templates` | quality YELLOW/RED (number ban risk)<br>paused / rejected templates with reason | — |
-| `/admin/audit` | **Platform audit**<br>`platformAudit` | `admin:audit` | v1 | `GET /audit-logs` | cross-tenant filter<br>impersonation sessions | — |
-| `/admin/retention` | **Retention policies**<br>`retentionPolicies` | `admin:retention` | placeholder | `GET /retention-policies`<br>`POST /retention-policies`<br>`PATCH /retention-policies/{id}`<br>`DELETE /retention-policies/{id}` | lowering retention typed confirm<br>legal holds exempt | — |
-| `/admin/view-as` | **View as customer**<br>`viewAs` | `admin:impersonate` | v1 | `POST /admin/impersonations`<br>`DELETE /admin/impersonations/{id}`<br>`GET /tenants`<br>`GET /members` | reason required, audited<br>read-only banner everywhere<br>expiry | — |
-| `/admin/maintenance` | **Maintenance windows**<br>`maintenanceAdmin` | `admin:maintenance` | v1 | `GET /maintenance-windows`<br>`PATCH /maintenance-windows/{id}` | overlapping windows<br>critical allowed toggle (N06) | — |
-| `/admin/maintenance/new` | **Schedule maintenance**<br>`maintenanceNew` | `admin:maintenance` | placeholder | `POST /maintenance-windows`<br>`GET /tenants`<br>`GET /sites` | start in the past<br>customer notice | — |
-| `/admin/support` | **Support desk**<br>`supportDesk` | `admin:support` | v1 | `GET /support-tickets`<br>`PATCH /support-tickets/{id}` | SLA breach<br>assignment | — |
-| `/admin/support/[id]` | **Support ticket (desk)**<br>`supportDeskTicket` | `admin:support` | placeholder | `GET /support-tickets/{id}`<br>`PATCH /support-tickets/{id}`<br>`GET /support-ticket-comments`<br>`POST /support-ticket-comments`<br>`POST /admin/impersonations` | internal notes<br>view-as from ticket | — |
-| `/admin/health` | **System health**<br>`systemHealth` | `admin:health` | v1 | `GET /admin/health` | stale service reports<br>NATS disconnected | — |
-| `/admin/operator-console` | **Operator console**<br>`operatorConsole` | `admin:support` | placeholder | `GET /admin/operator/queue`<br>`POST /admin/operator/queue/{id}/disposition`<br>`POST /cameras/{id}/live-sessions`<br>`POST /deterrence/outputs/{id}/trigger` | SLA countdown per item<br>per-site SOP card<br>call recording consent<br>dispositions audited | BL-42 |
-| `/admin/crime-network` | **Crime-alert moderation**<br>`crimeModeration` | `admin:emergency` | placeholder | `GET /admin/crime-alerts`<br>`PATCH /admin/crime-alerts/{id}` | faces must be blurred before publish<br>30-day auto-expiry<br>reject with note | BL-43 |
+| `/admin` | **Platform overview**<br>`adminOverview` | `admin:overview` | v2 | `GET /admin/overview`<br>`GET /admin/system/capacity` | each panel degrades independently<br>MFA (aal2) required | — |
+| `/admin/tenants` | **Customers**<br>`customers` | `admin:tenants` | v2 | `GET /tenants`<br>`PATCH /tenants/{id}/status` | grace / read-only / suspended filters<br>shadow-mode tenants | — |
+| `/admin/tenants/new` | **Create customer**<br>`customerNew` | `admin:tenants` | v2 | `POST /tenants`<br>`GET /plans`<br>`GET /dealers` | slug uniqueness<br>owner invite | — |
+| `/admin/tenants/[id]` | **Customer 360**<br>`customer360` | `admin:tenants` | v2 | `GET /tenants/{id}`<br>`GET /sites`<br>`GET /cameras`<br>`GET /alerts`<br>`GET /subscriptions`<br>`GET /invoices`<br>`GET /support-tickets`<br>`GET /ai-usage`<br>`PATCH /tenants/{id}/status`<br>`POST /admin/impersonations` | status change with reason + typed confirm<br>start view-as (read-only)<br>tabs: health, billing, AI cost, tickets, audit | — |
+| `/admin/onboarding` | **Onboarding pipeline**<br>`onboardingPipeline` | `admin:tenants` | v2 | `GET /tenants`<br>`GET /site-surveys`<br>`GET /sites` | kanban with keyboard moves<br>stalled > 7 days<br>shadow-mode end date | — |
+| `/admin/dealers` | **Dealers**<br>`dealersAdmin` | `admin:dealers` | v2 | `GET /dealers` | inactive dealers | — |
+| `/admin/dealers/new` | **Add dealer**<br>`dealerNew` | `admin:dealers` | v2 | `POST /dealers` | GSTIN validation<br>commission bps range | — |
+| `/admin/dealers/[id]` | **Dealer**<br>`dealerDetailAdmin` | `admin:dealers` | v2 | `PATCH /dealers/{id}`<br>`GET /dealers/{id}/commissions`<br>`POST /dealers/{id}/tenants`<br>`GET /tenants` | link / unlink tenants<br>412 conflict | — |
+| `/admin/commissions` | **Dealer commissions**<br>`commissionsAdmin` | `admin:billing` | v2 | `GET /dealers`<br>`GET /dealers/{id}/commissions` | approve / pay batch (commission manage, platform-only) | — |
+| `/admin/plans` | **Plans**<br>`plansAdmin` | `admin:plans` | v2 | `GET /plans`<br>`PATCH /plans/{id}` | price change affects next cycle only | — |
+| `/admin/plans/new` | **New plan**<br>`planNew` | `admin:plans` | v2 | `POST /plans` | SAC / GST rate<br>retention 30/90/365 | — |
+| `/admin/plans/[id]` | **Plan**<br>`planDetail` | `admin:plans` | v2 | `GET /plans/{id}`<br>`PATCH /plans/{id}` | 412 conflict<br>deactivate plan in use | — |
+| `/admin/invoices` | **Invoicing**<br>`invoicing` | `admin:billing` | v2 | `GET /invoices`<br>`POST /invoices`<br>`POST /invoices/{id}/issue`<br>`POST /admin/sweeps/billing` | draft vs issued<br>IRN / e-invoice | — |
+| `/admin/invoices/[id]` | **Invoice (admin)**<br>`invoiceAdmin` | `admin:billing` | v2 | `GET /invoices/{id}`<br>`GET /invoice-lines`<br>`POST /invoices/{id}/payments`<br>`GET /invoices/{id}/pdf` | no overpayment<br>duplicate method+reference (409) | — |
+| `/admin/dunning` | **Dunning**<br>`dunning` | `admin:billing` | v2 | `GET /invoices`<br>`GET /tenants`<br>`PATCH /tenants/{id}/status`<br>`POST /admin/sweeps/billing` | grace countdown (P11: 7 days → read-only → paused)<br>never delete data<br>notice history | — |
+| `/admin/ai` | **AI providers**<br>`aiProviders` | `admin:ai` | v2 | `GET /ai-provider-configs`<br>`PATCH /ai-provider-configs/{id}`<br>`POST /admin/ai-providers/{provider}/test` | fallback chain order (A01)<br>circuit open<br>test failure detail | — |
+| `/admin/ai/cost` | **AI cost**<br>`aiCost` | `admin:ai` | v2 | `GET /ai-usage` | per-tenant budget 80% warning (A02)<br>provider / task breakdown | — |
+| `/admin/models` | **Model registry**<br>`modelRegistry` | `admin:ai` | v2 | `GET /admin/models` | stage badges<br>eval metric deltas<br>backend 501 until implemented | — |
+| `/admin/models/[id]` | **Model rollout & canary**<br>`modelCanary` | `admin:ai` | v2 | `GET /admin/models`<br>`POST /admin/models/{id}/rollout` | one-click rollback with reason (A08)<br>tenant cohort picker<br>canary percent 1–99 | — |
+| `/admin/flags` | **Feature flags**<br>`featureFlags` | `admin:flags` | v2 | `GET /feature-flags`<br>`PATCH /feature-flags/{id}` | kill switches typed confirm<br>tenant overrides | — |
+| `/admin/flags/[id]` | **Feature flag**<br>`featureFlagDetail` | `admin:flags` | v2 | `GET /feature-flags/{id}`<br>`PATCH /feature-flags/{id}`<br>`DELETE /feature-flags/{id}` | rollout percent slider<br>412 conflict | — |
+| `/admin/rule-catalog` | **Rule catalog**<br>`ruleCatalog` | `admin:flags` | v2 | `GET /rule-definitions`<br>`PATCH /rule-definitions/{id}` | internal rules<br>schema edits validated | — |
+| `/admin/emergency` | **Global emergencies**<br>`globalEmergency` | `admin:emergency` | v2 | `GET /emergency`<br>`POST /emergency`<br>`DELETE /emergency/{id}` | global scope typed confirm<br>auto-expiry | — |
+| `/admin/incidents` | **Platform incidents**<br>`platformIncidents` | `admin:incidents` | v2 | `GET /incidents` | CERT-In reportable flag<br>affected tenants | — |
+| `/admin/incidents/new` | **Declare incident**<br>`platformIncidentNew` | `admin:incidents` | v2 | `POST /incidents`<br>`GET /tenants` | status page publication | — |
+| `/admin/incidents/[id]` | **Incident & post-mortem**<br>`platformIncident` | `admin:incidents` | v2 | `GET /incidents/{id}`<br>`PATCH /incidents/{id}`<br>`GET /incident-timeline`<br>`POST /incident-timeline` | post-mortem template<br>CERT-In 6-hour deadline timer<br>412 conflict | — |
+| `/admin/dlq` | **DLQ replay**<br>`dlqReplay` | `admin:health` | v2 | `GET /admin/dlq`<br>`POST /admin/dlq/replay` | dry run first<br>typed confirm for replay<br>redacted previews | — |
+| `/admin/capacity` | **Capacity**<br>`capacity` | `admin:health` | v2 | `GET /admin/system/capacity` | Prometheus unavailable per panel<br>GPU > 90% warning | — |
+| `/admin/stream-fleet` | **Stream fleet**<br>`streamFleet` | `admin:health` | v2 | `GET /admin/stream-fleet`<br>`GET /camera-health` | shard down<br>spool growing (P04)<br>backend 501 until implemented | — |
+| `/admin/whatsapp` | **WhatsApp template health**<br>`whatsappHealth` | `admin:health` | v2 | `GET /admin/whatsapp/templates` | quality YELLOW/RED (number ban risk)<br>paused / rejected templates with reason | — |
+| `/admin/audit` | **Platform audit**<br>`platformAudit` | `admin:audit` | v2 | `GET /audit-logs` | cross-tenant filter<br>impersonation sessions | — |
+| `/admin/retention` | **Retention policies**<br>`retentionPolicies` | `admin:retention` | v2 | `GET /retention-policies`<br>`POST /retention-policies`<br>`PATCH /retention-policies/{id}`<br>`DELETE /retention-policies/{id}` | lowering retention typed confirm<br>legal holds exempt | — |
+| `/admin/view-as` | **View as customer**<br>`viewAs` | `admin:impersonate` | v2 | `POST /admin/impersonations`<br>`DELETE /admin/impersonations/{id}`<br>`GET /tenants`<br>`GET /members` | reason required, audited<br>read-only banner everywhere<br>expiry | — |
+| `/admin/maintenance` | **Maintenance windows**<br>`maintenanceAdmin` | `admin:maintenance` | v2 | `GET /maintenance-windows`<br>`PATCH /maintenance-windows/{id}` | overlapping windows<br>critical allowed toggle (N06) | — |
+| `/admin/maintenance/new` | **Schedule maintenance**<br>`maintenanceNew` | `admin:maintenance` | v2 | `POST /maintenance-windows`<br>`GET /tenants`<br>`GET /sites` | start in the past<br>customer notice | — |
+| `/admin/support` | **Support desk**<br>`supportDesk` | `admin:support` | v2 | `GET /support-tickets`<br>`PATCH /support-tickets/{id}` | SLA breach<br>assignment | — |
+| `/admin/support/[id]` | **Support ticket (desk)**<br>`supportDeskTicket` | `admin:support` | v2 | `GET /support-tickets/{id}`<br>`PATCH /support-tickets/{id}`<br>`GET /support-ticket-comments`<br>`POST /support-ticket-comments`<br>`POST /admin/impersonations` | internal notes<br>view-as from ticket | — |
+| `/admin/health` | **System health**<br>`systemHealth` | `admin:health` | v2 | `GET /admin/health` | stale service reports<br>NATS disconnected | — |
+| `/admin/operator-console` | **Operator console**<br>`operatorConsole` | `admin:support` | v2 | `GET /admin/operator/queue`<br>`POST /admin/operator/queue/{id}/disposition`<br>`POST /cameras/{id}/live-sessions`<br>`POST /deterrence/outputs/{id}/trigger` | SLA countdown per item<br>per-site SOP card<br>call recording consent<br>dispositions audited | BL-42 |
+| `/admin/crime-network` | **Crime-alert moderation**<br>`crimeModeration` | `admin:emergency` | v2 | `GET /admin/crime-alerts`<br>`PATCH /admin/crime-alerts/{id}` | faces must be blurred before publish<br>30-day auto-expiry<br>reject with note | BL-43 |
 
 ### dealer-tech (22)
 
@@ -357,28 +357,28 @@ Dealer portal and technician app.
 
 | Route | Screen | Perm | Status | Operations | Edge cases | BL |
 |---|---|---|---|---|---|---|
-| `/dealer` | **Dealer overview**<br>`dealerOverview` | `dealer:customers` | v1 | `GET /dealers`<br>`GET /tenants`<br>`GET /dealer-leads`<br>`GET /dealers/{id}/commissions` | v1 page shows the customer list: move it to /dealer/customers<br>no events/clips/PII for dealers | — |
-| `/dealer/customers` | **Customers**<br>`dealerCustomers` | `dealer:customers` | placeholder | `GET /tenants`<br>`GET /sites` | grace / read-only customers<br>site health only (no video) | — |
-| `/dealer/customers/[id]` | **Customer**<br>`dealerCustomer` | `dealer:customers` | placeholder | `GET /tenants/{id}`<br>`GET /sites`<br>`GET /site-surveys`<br>`POST /invitations`<br>`GET /recorders/{id}/health`<br>`GET /analytics/cameras/quality` | manage customer users (member manage at dealer scope)<br>unlinked customer → 404 | BL-02, BL-20 |
-| `/dealer/leads` | **Leads**<br>`dealerLeads` | `dealer:leads` | v1 | `GET /dealer-leads`<br>`PATCH /dealer-leads/{id}` | follow-up overdue<br>pipeline board | — |
-| `/dealer/leads/new` | **New lead**<br>`dealerLeadNew` | `dealer:leads` | placeholder | `POST /dealer-leads` | phone or email required<br>duplicate business | — |
-| `/dealer/leads/[id]` | **Lead**<br>`dealerLead` | `dealer:leads` | placeholder | `GET /dealer-leads/{id}`<br>`PATCH /dealer-leads/{id}`<br>`DELETE /dealer-leads/{id}` | convert to customer → onboard<br>lost reason required<br>412 conflict | — |
-| `/dealer/onboard` | **Onboard customer**<br>`dealerOnboard` | `dealer:onboard` | v1 | `POST /tenants`<br>`POST /invitations`<br>`POST /site-surveys` | wizard resume<br>slug taken | — |
-| `/dealer/commissions` | **Commissions**<br>`dealerCommissions` | `dealer:commissions` | v1 | `GET /dealers/{id}/commissions` | pending vs approved vs paid | — |
-| `/dealer/payouts` | **Payouts**<br>`dealerPayouts` | `dealer:commissions` | placeholder | `GET /dealers/{id}/commissions` | TDS deduction shown<br>bank details missing | — |
-| `/dealer/devices` | **Devices & stock**<br>`dealerDevices` | `dealer:customers` | placeholder | `GET /inventory`<br>`GET /site-connectors` | RMA items<br>assigned to technician<br>backend 501 until implemented | — |
-| `/dealer/support` | **Dealer support**<br>`dealerSupport` | `support:read` | placeholder | `GET /support-tickets`<br>`POST /support-tickets` | tickets on behalf of customers | — |
-| `/dealer/training` | **Training**<br>`dealerTraining` | `dealer:leads` | placeholder | `static:training-modules` | video unavailable offline<br>progress per user (local) | — |
-| `/dealer/profile` | **Dealer profile**<br>`dealerProfile` | `dealer:leads` | placeholder | `GET /dealers`<br>`PATCH /dealers/{id}` | edit needs dealer write<br>GSTIN / bank details | — |
-| `/tech` | **Jobs**<br>`techJobs` | `tech:surveys` | v1 | `GET /technician/jobs` | today / upcoming / done<br>offline cached list<br>auto-opened health / image-quality tickets | BL-02, BL-20 |
-| `/tech/jobs/[id]` | **Job**<br>`techJob` | `tech:surveys` | placeholder | `GET /technician/jobs/{id}`<br>`GET /technician/jobs/{id}/connector`<br>`GET /technician/speed-test`<br>`POST /technician/speed-test` | connector enrolment code single-use (30 min)<br>navigate to site<br>job reassigned | — |
-| `/tech/surveys/[id]` | **Site survey**<br>`siteSurvey` | `tech:surveys` | v1 | `GET /site-surveys/{id}`<br>`PATCH /site-surveys/{id}`<br>`POST /site-surveys/photos` | photo ≤ 5 MB JPEG/PNG/WebP<br>upload queued offline<br>412 conflict | — |
-| `/tech/jobs/[id]/checklist` | **Install checklist**<br>`installChecklist` | `tech:checklist` | placeholder | `GET /site-surveys/{id}`<br>`PATCH /site-surveys/{id}` | required items block completion<br>notes per item<br>offline edits merge | — |
-| `/tech/jobs/[id]/commissioning` | **Camera commissioning**<br>`cameraCommissioning` | `tech:checklist` | placeholder | `POST /recorders/test`<br>`POST /recorders/discover`<br>`GET /cameras`<br>`GET /cameras/{id}/snapshot`<br>`POST /cameras/{id}/reconnect`<br>`PATCH /cameras/{id}`<br>`POST /placement-scores`<br>`GET /technician/speed-test` | aiming with live snapshot<br>auth_failed lockout risk (V02)<br>bandwidth test | BL-21, BL-36 |
-| `/tech/offline` | **Offline queue**<br>`offlineQueue` | `tech:surveys` | placeholder | `client:offline-queue` | retry failed uploads<br>conflict on sync (412) → choose version<br>storage quota | — |
-| `/tech/parts` | **Parts**<br>`techParts` | `tech:surveys` | placeholder | `GET /inventory` | assigned to me<br>mark installed | — |
-| `/tech/profile` | **Technician profile**<br>`techProfile` | `tech:surveys` | placeholder | `GET /me`<br>`PATCH /me` | language<br>availability | — |
-| `/tech/jobs/[id]/placement` | **Camera placement scorer**<br>`placementScorer` | `tech:checklist` | placeholder | `POST /placement-scores`<br>`GET /cameras/{id}/snapshot`<br>`GET /cameras` | pass / warn / fail with reasons<br>override needs a reason<br>works on 360 px with live snapshot | BL-36 |
+| `/dealer` | **Dealer overview**<br>`dealerOverview` | `dealer:customers` | v2 | `GET /dealers`<br>`GET /tenants`<br>`GET /dealer-leads`<br>`GET /dealers/{id}/commissions` | v1 page shows the customer list: move it to /dealer/customers<br>no events/clips/PII for dealers | — |
+| `/dealer/customers` | **Customers**<br>`dealerCustomers` | `dealer:customers` | v2 | `GET /tenants`<br>`GET /sites` | grace / read-only customers<br>site health only (no video) | — |
+| `/dealer/customers/[id]` | **Customer**<br>`dealerCustomer` | `dealer:customers` | v2 | `GET /tenants/{id}`<br>`GET /sites`<br>`GET /site-surveys`<br>`POST /invitations`<br>`GET /recorders/{id}/health`<br>`GET /analytics/cameras/quality` | manage customer users (member manage at dealer scope)<br>unlinked customer → 404 | BL-02, BL-20 |
+| `/dealer/leads` | **Leads**<br>`dealerLeads` | `dealer:leads` | v2 | `GET /dealer-leads`<br>`PATCH /dealer-leads/{id}` | follow-up overdue<br>pipeline board | — |
+| `/dealer/leads/new` | **New lead**<br>`dealerLeadNew` | `dealer:leads` | v2 | `POST /dealer-leads` | phone or email required<br>duplicate business | — |
+| `/dealer/leads/[id]` | **Lead**<br>`dealerLead` | `dealer:leads` | v2 | `GET /dealer-leads/{id}`<br>`PATCH /dealer-leads/{id}`<br>`DELETE /dealer-leads/{id}` | convert to customer → onboard<br>lost reason required<br>412 conflict | — |
+| `/dealer/onboard` | **Onboard customer**<br>`dealerOnboard` | `dealer:onboard` | v2 | `POST /tenants`<br>`POST /invitations`<br>`POST /site-surveys` | wizard resume<br>slug taken | — |
+| `/dealer/commissions` | **Commissions**<br>`dealerCommissions` | `dealer:commissions` | v2 | `GET /dealers/{id}/commissions` | pending vs approved vs paid | — |
+| `/dealer/payouts` | **Payouts**<br>`dealerPayouts` | `dealer:commissions` | v2 | `GET /dealers/{id}/commissions` | TDS deduction shown<br>bank details missing | — |
+| `/dealer/devices` | **Devices & stock**<br>`dealerDevices` | `dealer:customers` | v2 | `GET /inventory`<br>`GET /site-connectors` | RMA items<br>assigned to technician<br>backend 501 until implemented | — |
+| `/dealer/support` | **Dealer support**<br>`dealerSupport` | `support:read` | v2 | `GET /support-tickets`<br>`POST /support-tickets` | tickets on behalf of customers | — |
+| `/dealer/training` | **Training**<br>`dealerTraining` | `dealer:leads` | v2 | `static:training-modules` | video unavailable offline<br>progress per user (local) | — |
+| `/dealer/profile` | **Dealer profile**<br>`dealerProfile` | `dealer:leads` | v2 | `GET /dealers`<br>`PATCH /dealers/{id}` | edit needs dealer write<br>GSTIN / bank details | — |
+| `/tech` | **Jobs**<br>`techJobs` | `tech:surveys` | v2 | `GET /technician/jobs` | today / upcoming / done<br>offline cached list<br>auto-opened health / image-quality tickets | BL-02, BL-20 |
+| `/tech/jobs/[id]` | **Job**<br>`techJob` | `tech:surveys` | v2 | `GET /technician/jobs/{id}`<br>`GET /technician/jobs/{id}/connector`<br>`GET /technician/speed-test`<br>`POST /technician/speed-test` | connector enrolment code single-use (30 min)<br>navigate to site<br>job reassigned | — |
+| `/tech/surveys/[id]` | **Site survey**<br>`siteSurvey` | `tech:surveys` | v2 | `GET /site-surveys/{id}`<br>`PATCH /site-surveys/{id}`<br>`POST /site-surveys/photos` | photo ≤ 5 MB JPEG/PNG/WebP<br>upload queued offline<br>412 conflict | — |
+| `/tech/jobs/[id]/checklist` | **Install checklist**<br>`installChecklist` | `tech:checklist` | v2 | `GET /site-surveys/{id}`<br>`PATCH /site-surveys/{id}` | required items block completion<br>notes per item<br>offline edits merge | — |
+| `/tech/jobs/[id]/commissioning` | **Camera commissioning**<br>`cameraCommissioning` | `tech:checklist` | v2 | `POST /recorders/test`<br>`POST /recorders/discover`<br>`GET /cameras`<br>`GET /cameras/{id}/snapshot`<br>`POST /cameras/{id}/reconnect`<br>`PATCH /cameras/{id}`<br>`POST /placement-scores`<br>`GET /technician/speed-test` | aiming with live snapshot<br>auth_failed lockout risk (V02)<br>bandwidth test | BL-21, BL-36 |
+| `/tech/offline` | **Offline queue**<br>`offlineQueue` | `tech:surveys` | v2 | `client:offline-queue` | retry failed uploads<br>conflict on sync (412) → choose version<br>storage quota | — |
+| `/tech/parts` | **Parts**<br>`techParts` | `tech:surveys` | v2 | `GET /inventory` | assigned to me<br>mark installed | — |
+| `/tech/profile` | **Technician profile**<br>`techProfile` | `tech:surveys` | v2 | `GET /me`<br>`PATCH /me` | language<br>availability | — |
+| `/tech/jobs/[id]/placement` | **Camera placement scorer**<br>`placementScorer` | `tech:checklist` | v2 | `POST /placement-scores`<br>`GET /cameras/{id}/snapshot`<br>`GET /cameras` | pass / warn / fail with reasons<br>override needs a reason<br>works on 360 px with live snapshot | BL-36 |
 
 ## 5. Competitor backlog coverage
 
@@ -440,121 +440,18 @@ Contract-first operations: specified in `contracts/openapi.yaml` (generated from
 (`routes_ui2.go`, `routes_backlog.go`): the gateway checks auth, permission and tenant/camera scope, then answers
 problem+json **501**. Screens can be built fully against the mocks now; the backend builder replaces each stub.
 
-### UI v2 operations (25)
+### UI v2 operations (0)
 
 | Operation | Summary |
 |---|---|
-| `GET /admin/dlq` | Dead-letter queue subjects, counts and redacted samples |
-| `GET /admin/models` | Vision model registry: versions, stages, canary cohorts and eval metrics |
-| `POST /admin/models/{id}/rollout` | Move a model version to shadow / canary (percent or tenant cohort) / GA, or roll back (audited) |
-| `GET /admin/stream-fleet` | stream-gateway shards: cameras, health, spool |
-| `GET /admin/whatsapp/templates` | WhatsApp Business phone quality and template approval / delivery health |
-| `GET /analytics/alerts/heatmap` | Alert counts by weekday × hour (IST) |
-| `GET /analytics/alerts/timeseries` | Alert counts per time bucket grouped by severity, rule, site or camera, with false-alarm and acknowledgement stats |
-| `GET /analytics/cameras/uptime` | Per-camera uptime %, outages and daily uptime from camera_health |
-| `GET /analytics/footfall` | Visitor entries/exits per bucket and site, joined with ERP bills for conversion |
-| `GET /analytics/response-times` | Acknowledge / resolve latency percentiles and escalation rate per bucket and group |
-| `POST /cameras/{id}/live-sessions` | Start a browser live view: short-lived signed WebRTC/HLS/MJPEG URL proxied by the gateway, expiry and a snapshot fallback (audited) |
-| `DELETE /cameras/{id}/live-sessions/{session_id}` | End a live view session early (frees the DVR channel) |
-| `POST /cameras/{id}/playback` | Signed playback URL (HLS or MP4) for a recorded time range (≤ 2 h; audited) |
-| `GET /cameras/{id}/recordings` | Recorded segments, gaps and event markers of a camera for a time range (≤ 7 days) |
-| `POST /integrations/{id}/test` | Send a signed test delivery to a webhook / probe an ERP connector |
-| `GET /inventory` | Dealer stock and technician parts: connectors, NVRs, cameras and their assignment |
-| `POST /invoices/{id}/payment-link` | Razorpay payment link for an issued invoice (allowed while read-only for non-payment) |
-| `PATCH /me` | Update the caller's profile (name, language, timezone, WhatsApp opt-out) |
-| `GET /me/sessions` | The caller's signed-in sessions and devices |
-| `DELETE /me/sessions/{id}` | Sign out one of the caller's other sessions |
-| `POST /rules/test` | Dry-run a rule configuration on a stored clip or a camera time range (async job; nothing is alerted) |
-| `GET /rules/test/{job_id}` | Rule test job: detections, would-fire timeline and verdicts |
-| `POST /staff/{id}/face-templates` | Enrol face photos of a consented staff member (multipart photos[] ≤ 5; needs an active face_attendance consent; encrypted by vision-worker) |
-| `GET /status` | Customer-facing platform status: components, incidents and planned maintenance |
-| `POST /subscriptions/{id}/plan-change` | Preview (dry_run) or request a plan change with GST proration; downgrades below usage need WatchMAN approval |
 
-### Competitor-backlog operations (78: 74 authenticated + 4 public)
+### Competitor-backlog operations (0: 0 authenticated + 0 public)
 
 Public operations are mounted at the root (no `/api/v1`, no session) and are **not** served by MSW in mock mode (the mock
 gateway only handles `/api/v1`): the public pages that use them render their own placeholder data until the backend lands.
 
 | BL | Operation | Summary |
 |---|---|---|
-| BL-01 | `GET /escrow` | Evidence escrow status per site: armed keyframe buffer, escrowed cameras, bandwidth cost |
-| BL-01 | `GET /escrow/objects` | Write-once escrowed clips and keyframes with SHA-256 and object-lock expiry |
-| BL-01 | `GET /sites/{id}/escrow-config` | Escrow settings of a site (buffer hours, keyframe interval, cameras) with the monthly cost estimate |
-| BL-01 | `PUT /sites/{id}/escrow-config` | Update escrow settings of a site (audited) |
-| BL-02 | `GET /recorders/{id}/health` | DVR/NVR health: HDD status, recording per channel, 24 h coverage and gaps, clock drift, open issues with fix steps |
-| BL-04 | `GET /snoozes` | Active camera/rule snoozes (set from WhatsApp, web or mobile) and who set them |
-| BL-04 | `DELETE /snoozes/{id}` | Cancel a snooze early |
-| BL-05 | `GET /suppressions` | Learned 'not a threat here' suppressions (region + class + optional appearance embedding) |
-| BL-05 | `POST /suppressions` | Create a suppression from alert feedback or the shadow-mode tuner; fire/smoke classes are refused |
-| BL-05 | `DELETE /suppressions/{id}` | Undo a suppression |
-| BL-06 | `GET /alert-threads` | Related alerts grouped into incident threads (same site, window, track/zone/rule family) |
-| BL-06 | `GET /alert-threads/{id}` | One incident thread |
-| BL-06 | `POST /alert-threads/{id}/ack` | Acknowledge a thread: closes the escalation for every child alert |
-| BL-07 | `GET /checklist-runs` | Opening / closing checklist runs with shutter state and per-item VLM results |
-| BL-07 | `GET /sites/{id}/checklists` | Shutter cameras, auto-arm and closing checklist items of a site |
-| BL-07 | `PUT /sites/{id}/checklists` | Update shutter / checklist settings of a site |
-| BL-08 | `POST /evidence-packs/{id}/certificate` | Generate the BSA s.63 court certificate or an insurer claim variant for a sealed pack; places a legal hold (audited) |
-| BL-08 | `GET /public/verify/{sha256}` (public) | Public evidence verification: is this SHA-256 (computed in the browser) a sealed WatchMAN evidence file or certificate? |
-| BL-09 | `GET /cameras/{id}/privacy-masks` | Privacy mask polygons applied before inference, storage and live view |
-| BL-09 | `PUT /cameras/{id}/privacy-masks` | Replace privacy masks of a camera (versioned, audited) |
-| BL-09 | `GET /privacy/register` | Per-camera purpose, lawful basis, retention and masking register (exportable for audits) |
-| BL-09 | `POST /privacy/signage` | Tamil + English DPDP CCTV notice (A4/A3 PDF) with purpose, retention, grievance contact and an intake QR code |
-| BL-09 | `POST /public/privacy-requests` (public) | Privacy request intake from the CCTV signage QR code (rate limited; creates a data request with SLA) |
-| BL-10 | `GET /emergency/config` | Panic inputs, silent mode, police contact and live-link length |
-| BL-10 | `PUT /emergency/config` | Update robbery-mode settings (typed confirm in UI; audited) |
-| BL-10 | `GET /emergency/drills` | Monthly panic-chain drills and their results |
-| BL-10 | `POST /emergency/drills` | Schedule or start a drill (contacts are not alarmed) |
-| BL-11 | `POST /rules/compile` | Compile a Tamil/English plain-language prompt into a structured rule draft (nothing is enabled) |
-| BL-13 | `GET /deterrence/messages` | Recorded Tamil + English warning messages (built-in and custom) |
-| BL-13 | `GET /deterrence/outputs` | Sirens, IP speakers, SIP horns and DVR alarm outputs per site |
-| BL-13 | `POST /deterrence/outputs/{id}/trigger` | Manually trigger a siren / talk-down message (cooldown enforced; logged on the incident timeline) |
-| BL-14 | `GET /synopsis-reels` | Overnight synopsis reels built from armed-hours escrow |
-| BL-15 | `POST /search/appearance` | Find similar people/vehicles across a site's cameras by appearance embedding or attributes (no face ID) |
-| BL-16 | `GET /billing-exception-rules` | Billing exception rules and the WhatsApp digest switch |
-| BL-16 | `PUT /billing-exception-rules` | Replace billing exception rules |
-| BL-16 | `GET /billing-exceptions` | ERP billing exceptions with the counter-camera clip window |
-| BL-16 | `GET /billing-exceptions/{id}` | One billing exception |
-| BL-16 | `PATCH /billing-exceptions/{id}` | Mark a billing exception reviewed / flagged / dismissed (If-Match) |
-| BL-17 | `GET /analytics/service-times` | Time-to-greet and abandonment per counter |
-| BL-20 | `GET /analytics/cameras/quality` | Nightly image-quality score per camera (sharpness, exposure, IR, noise, near-lens blobs) |
-| BL-21 | `GET /sites/{id}/bandwidth` | Live uplink usage, monthly projection, cap and budget mode of a site |
-| BL-21 | `PUT /sites/{id}/bandwidth-mode` | Set the budget mode (Normal / Saver / Event-only), monthly cap and auto step-down |
-| BL-22 | `GET /patrol/rounds` | Nightly patrol compliance per site: checkpoint visits, guard post empty minutes, sleeping alerts |
-| BL-22 | `GET /sites/{id}/patrol-config` | Patrol checkpoints and intervals of a site |
-| BL-22 | `PUT /sites/{id}/patrol-config` | Update patrol checkpoints and intervals |
-| BL-23 | `GET /vehicles-seen/{id}/photos` | Gate photo set of a vehicle visit (best frames from every gate camera, seal OCR vs ERP) |
-| BL-24 | `GET /shipments` | Dock sessions matched to LRs with their load/unload proof status |
-| BL-24 | `GET /shipments/{id}` | One shipment with its proof and share history |
-| BL-24 | `POST /shipments/{id}/share` | Share the proof as an expiring link with a client contact (opens are logged) |
-| BL-24 | `GET /public/proof/{token}` (public) | Client view of a shipment's load/unload proof (expiring link; opens logged) |
-| BL-25 | `GET /packing-clips` | Packing-station clips bookmarked by order scan; search by order ID |
-| BL-25 | `GET /packing-stations` | Packing station → camera mapping |
-| BL-25 | `PUT /packing-stations` | Replace the packing station mapping |
-| BL-26 | `GET /analytics/queues` | Vehicle/billing queue length and wait per zone |
-| BL-29 | `GET /analytics/occupancy` | Headcount per zone and shift (vs contractor claims) |
-| BL-31 | `GET /weighbridge-tickets` | Weighbridge tickets reconciled against plate reads |
-| BL-32 | `GET /certificates` | Monthly insurer / ROI certificates with verification QR |
-| BL-32 | `POST /certificates` | Generate a monthly insurer / ROI certificate (async) |
-| BL-33 | `GET /analytics/branches` | Branch league table with trend per site |
-| BL-35 | `GET /live-shares` | Time-boxed live share links with views and last viewer IP |
-| BL-35 | `POST /live-shares` | Create a revocable live link for chosen cameras (5–120 min; audited) |
-| BL-35 | `DELETE /live-shares/{id}` | Revoke a live share link |
-| BL-35 | `POST /public/live-shares/{token}/session` (public) | Open a time-boxed live share link (no download; viewer IP logged) |
-| BL-36 | `POST /placement-scores` | Score a camera's placement for a pack from a live frame (installer tool) |
-| BL-36 | `GET /sites/{id}/placement-scores` | Camera placement scores per rule pack (pass / warn / fail with reasons) |
-| BL-38 | `GET /watchlist` | Opt-in face watch-list entries (off by default; DPIA required) |
-| BL-38 | `POST /watchlist` | Add a watch-list entry linked to an incident (409 unless enabled for the tenant) |
-| BL-38 | `GET /watchlist/matches` | Watch-list matches awaiting human review |
-| BL-40 | `GET /edge-boxes` | Edge boxes: status, queued events/escrow, SMS fallback |
-| BL-41 | `GET /access-events` | Access-control, biometric and alarm-panel events linked to clips |
-| BL-42 | `GET /admin/operator/queue` | Monitoring-centre prioritised alert queue with SOP cards |
-| BL-42 | `POST /admin/operator/queue/{id}/disposition` | Record an operator disposition (audited) |
-| BL-43 | `GET /admin/crime-alerts` | Crime-alert moderation queue |
-| BL-43 | `PATCH /admin/crime-alerts/{id}` | Publish / reject / expire a crime alert (audited) |
-| BL-43 | `GET /crime-alerts` | Association crime-alert feed (text, plates, redacted stills) |
-| BL-43 | `POST /crime-alerts` | Share a crime alert with the association (moderated; 30-day expiry) |
-| BL-46 | `GET /sso/config` | Tenant SSO (OIDC/SAML) settings |
-| BL-46 | `PUT /sso/config` | Update tenant SSO (client secret is write-only; audited) |
 
 ## 7. Backend backlog
 
@@ -566,7 +463,7 @@ implement; the acceptance criteria are the definition of done across all compone
 
 - **Priority / size:** P0 / M · vertical: both
 - **Backend components:** `stream-gateway`, `gateway`, `notifier`
-- **Contract:** `GET /escrow`, `GET /escrow/objects`, `GET /sites/{id}/escrow-config`, `PUT /sites/{id}/escrow-config`
+- **Contract:** uses existing operations (see the screens)
 - **Screens:** `/incidents/[id]`, `/escrow`, `/sites/[id]/escrow`
 - **Acceptance criteria:**
   - On any critical alert (intrusion, safe opening outside hours, tamper, fire), a clip from 30 s before to 60 s after is pulled and stored in WatchMAN storage within 90 s, without needing the DVR again
@@ -580,7 +477,7 @@ implement; the acceptance criteria are the definition of done across all compone
 
 - **Priority / size:** P0 / M · vertical: both
 - **Backend components:** `stream-gateway`, `vision-worker rule pack`, `gateway`, `notifier`
-- **Contract:** `GET /recorders/{id}/health`
+- **Contract:** uses existing operations (see the screens)
 - **Screens:** `/reports`, `/sites/[id]`, `/recorders`, `/recorders/[id]`, `/recorders/[id]/health`, `/dealer/customers/[id]`, `/tech`
 - **Acceptance criteria:**
   - Polls Hikvision ISAPI, Dahua CGI, XM/ONVIF where available: HDD status, free space, recording on/off per channel; falls back to 'stream alive' only
@@ -605,7 +502,7 @@ implement; the acceptance criteria are the definition of done across all compone
 
 - **Priority / size:** P0 / S · vertical: both
 - **Backend components:** `notifier`, `ai-brain`, `gateway`
-- **Contract:** `GET /snoozes`, `DELETE /snoozes/{id}`
+- **Contract:** uses existing operations (see the screens)
 - **Screens:** `/assistant`, `/cameras/[id]`, `/notifications`, `/suppressions`
 - **Acceptance criteria:**
   - Every alert has quick-reply buttons: Snooze this camera 30 min / 2 h; Snooze this rule today
@@ -618,7 +515,7 @@ implement; the acceptance criteria are the definition of done across all compone
 
 - **Priority / size:** P0 / M · vertical: both
 - **Backend components:** `vision-worker rule pack`, `gateway`, `ai-brain`
-- **Contract:** `GET /suppressions`, `POST /suppressions`, `DELETE /suppressions/{id}`
+- **Contract:** uses existing operations (see the screens)
 - **Screens:** `/alerts`, `/alerts/[id]`, `/suppressions`
 - **Acceptance criteria:**
   - A ❌ on an alert proposes a suppression (region + class + optional appearance embedding) shown on the snapshot; the owner or technician accepts it in one tap
@@ -631,7 +528,7 @@ implement; the acceptance criteria are the definition of done across all compone
 
 - **Priority / size:** P0 / M · vertical: both
 - **Backend components:** `notifier`, `gateway`
-- **Contract:** `GET /alert-threads`, `GET /alert-threads/{id}`, `POST /alert-threads/{id}/ack`
+- **Contract:** uses existing operations (see the screens)
 - **Screens:** `/alerts`, `/incidents/[id]`, `/alerts/threads/[id]`, `/notifications`
 - **Acceptance criteria:**
   - Alerts at the same site within a configurable window (default 3 min) that share a track, zone or rule family join one incident
@@ -643,7 +540,7 @@ implement; the acceptance criteria are the definition of done across all compone
 
 - **Priority / size:** P0 / M · vertical: jewellery
 - **Backend components:** `vision-worker rule pack`, `ai-brain`, `notifier`
-- **Contract:** `GET /checklist-runs`, `GET /sites/{id}/checklists`, `PUT /sites/{id}/checklists`
+- **Contract:** uses existing operations (see the screens)
 - **Screens:** `/checklists`, `/sites/[id]/checklists`
 - **Acceptance criteria:**
   - A shutter/door state classifier per entrance camera (open/closed/partly open) reaches ≥ 95% accuracy on a pilot set of ≥ 10 shops, day and night
@@ -656,7 +553,7 @@ implement; the acceptance criteria are the definition of done across all compone
 
 - **Priority / size:** P0 / M · vertical: both · **legally sensitive**
 - **Backend components:** `gateway`, `ai-brain`, `stream-gateway`
-- **Contract:** `POST /evidence-packs/{id}/certificate`, `GET /public/verify/{sha256}`
+- **Contract:** uses existing operations (see the screens)
 - **Screens:** `/verify`, `/evidence/new`, `/evidence/[id]`, `/evidence/[id]/certificate`
 - **Acceptance criteria:**
   - The pack has: Tamil + English incident summary (AI draft, editable), timeline, clips, stills, SHA-256 per file, chain-of-custody log (who exported, when), device/DVR details and clock offset
@@ -670,7 +567,7 @@ implement; the acceptance criteria are the definition of done across all compone
 
 - **Priority / size:** P0 / M · vertical: both · **legally sensitive**
 - **Backend components:** `vision-worker rule pack`, `stream-gateway`, `gateway`, `notifier`
-- **Contract:** `GET /cameras/{id}/privacy-masks`, `PUT /cameras/{id}/privacy-masks`, `GET /privacy/register`, `POST /privacy/signage`, `POST /public/privacy-requests`
+- **Contract:** uses existing operations (see the screens)
 - **Screens:** `/privacy-request/[code]`, `/cameras/[id]/privacy`, `/privacy`, `/privacy/signage`, `/privacy/register`
 - **Acceptance criteria:**
   - Polygon privacy masks per camera are applied before inference, clip storage and live view (a neighbour's window, washroom door, changing area)
@@ -684,7 +581,7 @@ implement; the acceptance criteria are the definition of done across all compone
 
 - **Priority / size:** P1 / M · vertical: both · **needs new hardware**
 - **Backend components:** `stream-gateway`, `gateway`, `notifier`
-- **Contract:** `GET /emergency/config`, `PUT /emergency/config`, `GET /emergency/drills`, `POST /emergency/drills`
+- **Contract:** uses existing operations (see the screens)
 - **Screens:** `/emergency`, `/emergency/setup`, `/emergency/drills`
 - **Acceptance criteria:**
   - A hardware button wired to the DVR/NVR alarm input (or a supported wireless panic button) raises the existing panic action within 5 s
@@ -697,7 +594,7 @@ implement; the acceptance criteria are the definition of done across all compone
 
 - **Priority / size:** P1 / L · vertical: both
 - **Backend components:** `ai-brain`, `vision-worker rule pack`, `gateway`
-- **Contract:** `POST /rules/compile`
+- **Contract:** uses existing operations (see the screens)
 - **Screens:** `/rules/[id]/test`, `/rules/new`
 - **Acceptance criteria:**
   - The prompt (Tamil/English) compiles to a structured rule: trigger detector/zone/duration + VLM question + schedule
@@ -720,7 +617,7 @@ implement; the acceptance criteria are the definition of done across all compone
 
 - **Priority / size:** P1 / M · vertical: both · **needs new hardware**
 - **Backend components:** `stream-gateway`, `notifier`, `gateway`
-- **Contract:** `GET /deterrence/messages`, `GET /deterrence/outputs`, `POST /deterrence/outputs/{id}/trigger`
+- **Contract:** uses existing operations (see the screens)
 - **Screens:** `/live/[cameraId]`, `/alerts/[id]`, `/incidents/[id]`, `/deterrence`
 - **Acceptance criteria:**
   - Triggers DVR/NVR alarm outputs (ISAPI/CGI) or an IP speaker / SIP horn; works with the customer's existing active-deterrence cameras when present
@@ -733,7 +630,7 @@ implement; the acceptance criteria are the definition of done across all compone
 
 - **Priority / size:** P1 / M · vertical: both
 - **Backend components:** `stream-gateway`, `ai-brain`, `notifier`
-- **Contract:** `GET /synopsis-reels`
+- **Contract:** uses existing operations (see the screens)
 - **Screens:** `/synopsis`
 - **Acceptance criteria:**
   - Built from escrowed keyframes and clips (BL-01) of armed hours; objects are overlaid with timestamps
@@ -744,7 +641,7 @@ implement; the acceptance criteria are the definition of done across all compone
 
 - **Priority / size:** P1 / L · vertical: both · **legally sensitive**
 - **Backend components:** `vision-worker rule pack`, `ai-brain`
-- **Contract:** `POST /search/appearance`
+- **Contract:** uses existing operations (see the screens)
 - **Screens:** `/search/appearance`
 - **Acceptance criteria:**
   - Body/vehicle appearance embeddings stored per track (no face templates)
@@ -757,7 +654,7 @@ implement; the acceptance criteria are the definition of done across all compone
 
 - **Priority / size:** P1 / M · vertical: jewellery
 - **Backend components:** `gateway`, `ai-brain`, `notifier`
-- **Contract:** `GET /billing-exception-rules`, `PUT /billing-exception-rules`, `GET /billing-exceptions`, `GET /billing-exceptions/{id}`, `PATCH /billing-exceptions/{id}`
+- **Contract:** uses existing operations (see the screens)
 - **Screens:** `/billing-exceptions`, `/billing-exceptions/[id]`, `/integrations/new`, `/integrations/exception-rules`
 - **Acceptance criteria:**
   - Configurable exception rules on imported ERP rows (type, amount, discount %, staff, counter)
@@ -769,7 +666,7 @@ implement; the acceptance criteria are the definition of done across all compone
 
 - **Priority / size:** P1 / S · vertical: jewellery
 - **Backend components:** `vision-worker rule pack`
-- **Contract:** `GET /analytics/service-times`
+- **Contract:** uses existing operations (see the screens)
 - **Screens:** `/service-times`, `/rules`
 - **Acceptance criteria:**
   - Customer-vs-staff classification by zone (staff zone behind the counter, or optional staff uniform colour)
@@ -800,7 +697,7 @@ implement; the acceptance criteria are the definition of done across all compone
 
 - **Priority / size:** P1 / S · vertical: both
 - **Backend components:** `vision-worker rule pack`, `notifier`
-- **Contract:** `GET /analytics/cameras/quality`
+- **Contract:** uses existing operations (see the screens)
 - **Screens:** `/cameras/[id]`, `/cameras/[id]/rules`, `/image-quality`, `/dealer/customers/[id]`, `/tech`
 - **Acceptance criteria:**
   - Nightly quality score per camera (sharpness, exposure, IR-on check, noise, persistent near-lens blobs)
@@ -811,7 +708,7 @@ implement; the acceptance criteria are the definition of done across all compone
 
 - **Priority / size:** P1 / M · vertical: both
 - **Backend components:** `stream-gateway`, `gateway`, `notifier`
-- **Contract:** `GET /sites/{id}/bandwidth`, `PUT /sites/{id}/bandwidth-mode`
+- **Contract:** uses existing operations (see the screens)
 - **Screens:** `/sites/[id]`, `/sites/[id]/bandwidth`, `/tech/jobs/[id]/commissioning`
 - **Acceptance criteria:**
   - Per-site live uplink usage and a monthly projection
@@ -823,7 +720,7 @@ implement; the acceptance criteria are the definition of done across all compone
 
 - **Priority / size:** P1 / M · vertical: both · **legally sensitive**
 - **Backend components:** `vision-worker rule pack`, `notifier`
-- **Contract:** `GET /patrol/rounds`, `GET /sites/{id}/patrol-config`, `PUT /sites/{id}/patrol-config`
+- **Contract:** uses existing operations (see the screens)
 - **Screens:** `/reports`, `/patrol`, `/rules`, `/sites/[id]/patrol`
 - **Acceptance criteria:**
   - Define checkpoints (zones) and a round interval; alert if no person visits a checkpoint within the interval
@@ -836,7 +733,7 @@ implement; the acceptance criteria are the definition of done across all compone
 
 - **Priority / size:** P1 / M · vertical: logistics
 - **Backend components:** `vision-worker rule pack`, `stream-gateway`
-- **Contract:** `GET /vehicles-seen/{id}/photos`
+- **Contract:** uses existing operations (see the screens)
 - **Screens:** `/evidence/new`, `/vehicles/[id]`
 - **Acceptance criteria:**
   - On each plate_seen event, the best frames from all gate cameras are stored as a set on the vehicle log row
@@ -847,7 +744,7 @@ implement; the acceptance criteria are the definition of done across all compone
 
 - **Priority / size:** P1 / M · vertical: logistics
 - **Backend components:** `gateway`, `stream-gateway`, `notifier`
-- **Contract:** `GET /shipments`, `GET /shipments/{id}`, `POST /shipments/{id}/share`, `GET /public/proof/{token}`
+- **Contract:** uses existing operations (see the screens)
 - **Screens:** `/proof/[token]`, `/shipments`, `/shipments/[id]`
 - **Acceptance criteria:**
   - When a dock session closes and is matched to an LR (ERP or manual), a 60–120 s summary clip plus stills and carton count is built
@@ -858,7 +755,7 @@ implement; the acceptance criteria are the definition of done across all compone
 
 - **Priority / size:** P1 / M · vertical: logistics · **needs new hardware**
 - **Backend components:** `gateway`, `stream-gateway`
-- **Contract:** `GET /packing-clips`, `GET /packing-stations`, `PUT /packing-stations`
+- **Contract:** uses existing operations (see the screens)
 - **Screens:** `/packing`, `/packing-stations`
 - **Acceptance criteria:**
   - Scan input via USB keyboard-wedge agent, ERP webhook or CSV; order ID + station + timestamp creates a clip bookmark
@@ -870,7 +767,7 @@ implement; the acceptance criteria are the definition of done across all compone
 
 - **Priority / size:** P1 / S · vertical: logistics
 - **Backend components:** `vision-worker rule pack`
-- **Contract:** `GET /analytics/queues`
+- **Contract:** uses existing operations (see the screens)
 - **Screens:** `/vehicles`, `/rules`
 - **Acceptance criteria:**
   - Counts vehicles in the queue zone; alert when count ≥ N for > M min
@@ -900,7 +797,7 @@ implement; the acceptance criteria are the definition of done across all compone
 
 - **Priority / size:** P1 / S · vertical: logistics
 - **Backend components:** `vision-worker rule pack`
-- **Contract:** `GET /analytics/occupancy`
+- **Contract:** uses existing operations (see the screens)
 - **Screens:** `/headcount`, `/rules`
 - **Acceptance criteria:**
   - Peak and average occupancy per zone per 15 min; shift report CSV
@@ -919,7 +816,7 @@ implement; the acceptance criteria are the definition of done across all compone
 
 - **Priority / size:** P1 / M · vertical: logistics
 - **Backend components:** `gateway`, `vision-worker rule pack`
-- **Contract:** `GET /weighbridge-tickets`
+- **Contract:** uses existing operations (see the screens)
 - **Screens:** `/vehicles`, `/weighbridge`, `/integrations/new`
 - **Acceptance criteria:**
   - Import weighbridge tickets (CSV/API); match by time ±5 min and plate
@@ -929,7 +826,7 @@ implement; the acceptance criteria are the definition of done across all compone
 
 - **Priority / size:** P1 / S · vertical: both
 - **Backend components:** `ai-brain`, `gateway`
-- **Contract:** `GET /certificates`, `POST /certificates`
+- **Contract:** uses existing operations (see the screens)
 - **Screens:** `/verify`, `/dashboard`, `/reports`, `/reports/certificates`
 - **Acceptance criteria:**
   - Monthly PDF: uptime per camera, armed-hours coverage %, alerts by type, real incidents, response time, false-alert rate
@@ -940,7 +837,7 @@ implement; the acceptance criteria are the definition of done across all compone
 
 - **Priority / size:** P1 / S · vertical: both
 - **Backend components:** `gateway`
-- **Contract:** `GET /analytics/branches`
+- **Contract:** uses existing operations (see the screens)
 - **Screens:** `/dashboard`, `/branches`
 - **Acceptance criteria:**
   - Sortable table plus trend sparkline per branch; WhatsApp weekly ranking to the owner
@@ -949,7 +846,7 @@ implement; the acceptance criteria are the definition of done across all compone
 
 - **Priority / size:** P1 / S · vertical: both
 - **Backend components:** `gateway`, `stream-gateway`
-- **Contract:** `GET /live-shares`, `POST /live-shares`, `DELETE /live-shares/{id}`, `POST /public/live-shares/{token}/session`
+- **Contract:** uses existing operations (see the screens)
 - **Screens:** `/share/[token]`, `/live/[cameraId]`, `/live/shares`
 - **Acceptance criteria:**
   - Link scoped to chosen cameras, with expiry (5–120 min), revocable, and audit-logged with viewer IP
@@ -959,7 +856,7 @@ implement; the acceptance criteria are the definition of done across all compone
 
 - **Priority / size:** P1 / M · vertical: both
 - **Backend components:** `ai-brain`, `vision-worker rule pack`
-- **Contract:** `POST /placement-scores`, `GET /sites/{id}/placement-scores`
+- **Contract:** uses existing operations (see the screens)
 - **Screens:** `/cameras/[id]/rules`, `/sites/[id]/placement`, `/tech/jobs/[id]/commissioning`, `/tech/jobs/[id]/placement`
 - **Acceptance criteria:**
   - For each camera + pack: pass/warn/fail with reasons (face size at door, plate pixel width, counter fully visible, glare)
@@ -970,7 +867,7 @@ implement; the acceptance criteria are the definition of done across all compone
 
 - **Priority / size:** P2 / L · vertical: both · **legally sensitive**
 - **Backend components:** `vision-worker rule pack`, `gateway`
-- **Contract:** `GET /watchlist`, `POST /watchlist`, `GET /watchlist/matches`
+- **Contract:** uses existing operations (see the screens)
 - **Screens:** `/watchlist`
 - **Acceptance criteria:**
   - Off by default; enabled per tenant only after a legal DPIA and a signed undertaking
@@ -993,7 +890,7 @@ implement; the acceptance criteria are the definition of done across all compone
 
 - **Priority / size:** P2 / XL · vertical: both · **needs new hardware**
 - **Backend components:** `stream-gateway`, `vision-worker rule pack`
-- **Contract:** `GET /edge-boxes`
+- **Contract:** uses existing operations (see the screens)
 - **Screens:** `/edge-boxes`
 - **Acceptance criteria:**
   - Small GPU/NPU box runs the security pack locally, queues events and escrow, syncs when online
@@ -1003,7 +900,7 @@ implement; the acceptance criteria are the definition of done across all compone
 
 - **Priority / size:** P2 / M · vertical: both
 - **Backend components:** `gateway`, `vision-worker rule pack`
-- **Contract:** `GET /access-events`
+- **Contract:** uses existing operations (see the screens)
 - **Screens:** `/access-events`, `/integrations/new`
 - **Acceptance criteria:**
   - Ingest via vendor SDK/CSV/webhook; every door/punch event links to a clip
@@ -1013,7 +910,7 @@ implement; the acceptance criteria are the definition of done across all compone
 
 - **Priority / size:** P2 / L · vertical: both · **legally sensitive**
 - **Backend components:** `notifier`, `gateway`, `stream-gateway`
-- **Contract:** `GET /admin/operator/queue`, `POST /admin/operator/queue/{id}/disposition`
+- **Contract:** uses existing operations (see the screens)
 - **Screens:** `/admin/operator-console`
 - **Acceptance criteria:**
   - Prioritised queue, one-click live, talk-down (BL-13), customer call with recording consent, disposition codes, SLA timers
@@ -1024,7 +921,7 @@ implement; the acceptance criteria are the definition of done across all compone
 
 - **Priority / size:** P2 / M · vertical: jewellery · **legally sensitive**
 - **Backend components:** `gateway`, `notifier`
-- **Contract:** `GET /admin/crime-alerts`, `PATCH /admin/crime-alerts/{id}`, `GET /crime-alerts`, `POST /crime-alerts`
+- **Contract:** uses existing operations (see the screens)
 - **Screens:** `/crime-network`, `/admin/crime-network`
 - **Acceptance criteria:**
   - Members opt in; shared items are text plus plate plus redacted stills (faces blurred by BL-09)
@@ -1052,7 +949,7 @@ implement; the acceptance criteria are the definition of done across all compone
 
 - **Priority / size:** P2 / S · vertical: both
 - **Backend components:** `gateway`
-- **Contract:** `GET /sso/config`, `PUT /sso/config`
+- **Contract:** uses existing operations (see the screens)
 - **Screens:** `/users`, `/sso`
 - **Acceptance criteria:**
   - OIDC/SAML per tenant; enforced-SSO option; SCIM optional

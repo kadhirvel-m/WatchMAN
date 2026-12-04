@@ -8,7 +8,8 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { renderWithProviders, testMe } from '@/test/render';
 import { getTestDb, actAs } from '@/test/msw';
 import { SITE_PEELAMEDU, SITE_TNAGAR, TENANT_LAKSHMI } from '@/mocks/fixtures';
-import { CFG, cfgId, configureStore } from '@/mocks/areas/configure.fixtures';
+import { CFG, configureStore } from '@/mocks/areas/configure.fixtures';
+import { mockId } from '@/mocks/areas/store';
 import { SitesList } from '@/features/configure-sites/sites-list';
 import { SiteEditView, SiteNewView } from '@/features/configure-sites/site-form';
 import { SiteDetail } from '@/features/configure-sites/site-detail';
@@ -29,8 +30,7 @@ import { ApiKeyNew, ApiKeys, WebhookDetail, Webhooks } from '@/features/configur
 import { PanicDrills, RobberyModeSetup, TenantEmergency } from '@/features/configure-emergency/emergency';
 
 const KAVERI_OWNER = '00000000-0000-4000-8009-000000000008';
-const core = (g: number, n: number) => `00000000-0000-4000-8${String(g).padStart(3, '0')}-${String(n).padStart(12, '0')}`;
-const id = (g: number, n: number) => cfgId(g, n, core);
+const id = (g: number, n: number) => mockId(g, n);
 
 function ids() {
   const db = getTestDb();

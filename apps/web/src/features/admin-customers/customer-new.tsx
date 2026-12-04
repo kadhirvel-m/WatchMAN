@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -59,7 +59,7 @@ export function CustomerNew() {
     resolver: zodResolver(customerSchema),
     defaultValues: { name: '', slug: '', vertical: 'jewellery', legal_name: '', gstin: '', billing_email: '', default_locale: 'ta', dealer_id: '', shadow_days: 14, owner_name: '', owner_email: '', owner_phone: '', plan_id: '', quantity: 8 },
   });
-  const name = form.watch('name');
+  const name = useWatch({ control: form.control, name: 'name' });
   const vertical = form.watch('vertical');
   const planId = form.watch('plan_id');
   const qty = Number(form.watch('quantity')) || 0;

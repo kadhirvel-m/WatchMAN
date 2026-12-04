@@ -60,11 +60,7 @@ function connectors(ctx: SeedCtx): SiteConnector[] {
   ];
 }
 
-/** ctx.id pads the group to 3 digits after a leading 8, which yields a 5-digit segment for 83xx groups; keep those valid UUIDs. */
-export const cfgId = (group: number, n: number, core: SeedCtx['id']) => (group >= 1000 ? `00000000-0000-4000-${group}-${String(n).padStart(12, '0')}` : core(group, n));
-
-export const seed: AreaSeed = (db, rawCtx) => {
-  const ctx: SeedCtx = { ...rawCtx, id: (g, n) => cfgId(g, n, rawCtx.id) };
+export const seed: AreaSeed = (db, ctx) => {
   const { now, id, tenants, sites } = ctx;
   const created = ago(now, 60 * 24 * 40);
   const store = configureStore(db);

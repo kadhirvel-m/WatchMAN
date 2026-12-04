@@ -4,6 +4,17 @@
  */
 import type { MockDb } from '../fixtures';
 
+/**
+ * Deterministic mock UUID for (group, n). Core groups (< 1000) keep the historical `8ggg` clock-seq segment; area
+ * groups (8000–9999, see docs/ui-rebuild/SCREENS.md §3) are written as-is, which is already 4 hex digits with the RFC
+ * 4122 variant (8/9), so every id is a valid UUID v4 shape.
+ */
+export function mockId(group: number, n: number): string {
+  if (!Number.isInteger(group) || group < 0 || (group >= 1000 && (group < 8000 || group > 9999))) throw new Error(`mock id group ${group} is outside 0–999 / 8000–9999`);
+  const seg = group < 1000 ? `8${String(group).padStart(3, '0')}` : String(group);
+  return `00000000-0000-4000-${seg}-${String(n).padStart(12, '0')}`;
+}
+
 /** Stable ids and anchors handed to every area seed (same values as src/mocks/fixtures.ts). */
 export interface SeedCtx {
   /** Epoch ms the DB was created at; derive timestamps from it so data moves with "now". */

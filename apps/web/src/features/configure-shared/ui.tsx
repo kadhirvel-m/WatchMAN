@@ -8,7 +8,7 @@ import { useSyncExternalStore, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useFormatter, useNow, useTranslations } from 'next-intl';
 import { parseAsString, useQueryState } from 'nuqs';
-import { ArrowLeft, CircleCheck, CircleX, Info, RefreshCw, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, RefreshCw, TriangleAlert } from 'lucide-react';
 import { ApiError } from '@/lib/api/client';
 import type { Permission } from '@/lib/rbac/permissions';
 import { cn } from '@/lib/utils';
@@ -170,25 +170,8 @@ export function SaveBar({ dirty, saving, onSave, onReset, disabled, saveLabel }:
   );
 }
 
-const NOTICE = {
-  success: { icon: CircleCheck, cls: 'border-success/30 bg-success-bg text-success', role: 'status' },
-  danger: { icon: CircleX, cls: 'border-destructive/30 bg-destructive-muted text-destructive', role: 'alert' },
-  warning: { icon: TriangleAlert, cls: 'border-warning/30 bg-warning-bg text-warning', role: 'status' },
-  info: { icon: Info, cls: 'border-info/30 bg-info-bg text-info', role: 'status' },
-} as const;
-
-/** Inline outcome / advisory box (icon + text, never colour alone). */
-export function Notice({ tone, children, action, className, testId }: { tone: keyof typeof NOTICE; children: ReactNode; action?: ReactNode; className?: string; testId?: string }) {
-  const n = NOTICE[tone];
-  const Icon = n.icon;
-  return (
-    <div role={n.role} className={cn('flex flex-wrap items-start gap-2.5 rounded-lg border px-3.5 py-2.5 text-[13px]', n.cls, className)} data-testid={testId} data-tone={tone}>
-      <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
-      <div className="min-w-0 flex-1 text-foreground">{children}</div>
-      {action}
-    </div>
-  );
-}
+/** Inline outcome / advisory box: promoted to the design system. */
+export { Notice } from '@/components/ds/banner';
 
 /** 409/412 notice: keeps the user's input and offers to reload the latest version. */
 export function ConflictNotice({ onReload, className }: { onReload: () => void; className?: string }) {

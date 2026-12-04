@@ -257,7 +257,7 @@ function OrgProfileSheet({ tenant, open, onOpenChange }: { tenant: Tenant; open:
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent title={t('editTitle')} description={t('editHint')}>
-        <form noValidate onSubmit={form.handleSubmit((v) => save.mutate(v))} className="grid gap-4">
+        <form noValidate onSubmit={form.handleSubmit((v) => save.mutate(v))} className="grid gap-4 p-4">
           {conflict ? <ConflictNotice onReload={() => { setConflict(false); void qc.invalidateQueries({ queryKey: ['tenants', tenant.id] }); }} /> : null}
           <Field label={t('name')} error={fe(e.name)}>{(p) => <Input {...p} {...form.register('name')} />}</Field>
           <Field label={t('legal')} error={fe(e.legal_name)}>{(p) => <Input {...p} {...form.register('legal_name')} />}</Field>

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useFormatter, useNow, useTranslations } from 'next-intl';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
@@ -218,7 +218,7 @@ export function MaintenanceNew() {
     defaultValues: { tenant_id: '', site_id: '', starts_at: toLocalInput(start), ends_at: toLocalInput(new Date(start.getTime() + 2 * 3_600_000)), reason: '', allow_critical: true },
   });
   const e = form.formState.errors;
-  const tenantId = form.watch('tenant_id');
+  const tenantId = useWatch({ control: form.control, name: 'tenant_id' });
   const [s, en] = [form.watch('starts_at'), form.watch('ends_at')];
   const hours = s && en ? (Date.parse(en) - Date.parse(s)) / 3_600_000 : 0;
   const tenantSites = (sites.data ?? []).filter((x) => x.tenant_id === tenantId);

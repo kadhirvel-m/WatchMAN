@@ -165,7 +165,7 @@ export const NAV: NavGroup[] = [
       { href: '/dealer/commissions', key: 'commissions', icon: 'coins', perm: 'dealer:commissions' },
       { href: '/dealer/payouts', key: 'payouts', icon: 'banknote', perm: 'dealer:commissions' },
       { href: '/dealer/devices', key: 'devices', icon: 'boxes', perm: 'dealer:customers' },
-      { href: '/dealer/support', key: 'dealerSupport', icon: 'life', perm: 'support:read' },
+      { href: '/dealer/support', key: 'dealerSupport', icon: 'life', perm: { allOf: ['support:read', 'dealer:leads'] } },
       { href: '/dealer/training', key: 'training', icon: 'graduation', perm: 'dealer:leads' },
       { href: '/dealer/profile', key: 'dealerProfile', icon: 'user', perm: 'dealer:leads' },
     ],

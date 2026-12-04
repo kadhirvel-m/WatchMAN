@@ -15,7 +15,7 @@ import { Badge } from '@/components/ds/badge';
 import { Card } from '@/components/ds/card';
 import { DataGrid, gridColumnHelper, type GridColumnInfo } from '@/components/ds/data-grid';
 import { PageHeader } from '@/components/ds/page';
-import { SheetContent, Sheet } from '@/components/ds/sheet';
+import { SheetContent, Sheet, SheetBody } from '@/components/ds/sheet';
 import { SkeletonRows } from '@/components/ds/states';
 import { SegmentedControl } from '@/components/ds/tabs';
 import { useFmt } from '@/features/monitor-shared/format';
@@ -88,7 +88,7 @@ export function AssistantHistory() {
       <Sheet open={Boolean(open)} onOpenChange={(o) => !o && setOpen(null)}>
         {open ? (
           <SheetContent title={t('thread')} description={open.own ? undefined : t('readOnly')}>
-            <Thread id={open.id} />
+            <SheetBody><Thread id={open.id} /></SheetBody>
           </SheetContent>
         ) : null}
       </Sheet>

@@ -13,6 +13,7 @@ import { asArray, asNumber, asRecord, asString } from '@/lib/api/json';
 import type { MockDb } from '../fixtures';
 import { audit, findScoped, invalid, isUuid, mockRoute, notFound, nowIso, paginate, problem, type Ctx, type RouteDef } from '../kit';
 import { areaStore } from './store';
+import { isDealer, jobSites, linkedTenants } from './dealer-tech';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -65,6 +66,7 @@ export function backlogStore(db: MockDb) {
     operator: {} as Record<string, Partial<OperatorItem>>,
     sso: {} as Record<string, Res<'/sso/config', 'get'>>,
     shipmentShares: {} as Record<string, Res<'/shipments/{id}', 'get'>['shares']>,
+    armState: {} as Record<string, Res<'/sites/{id}/arm-state', 'get'>>,
   }));
 }
 
@@ -73,6 +75,14 @@ export function backlogStore(db: MockDb) {
 // ---------------------------------------------------------------------------
 /** Active tenant: the caller's, or ?tenant_id= / the first tenant for platform staff. */
 const tenantOf = (db: MockDb, ctx: Ctx, query?: URLSearchParams) => (ctx.platform && !ctx.readOnly ? query?.get('tenant_id') || ctx.tenantId || db.tenants[0]?.id || '' : ctx.tenantId ?? '');
+/** IST night hours (21:00–09:30) count as armed when a site follows its schedule. */
+const scheduleArmed = () => {
+  const ist = new Date(Date.now() + 330 * 60_000);
+  const m = ist.getUTCHours() * 60 + ist.getUTCMinutes();
+  return m >= 21 * 60 || m < 9 * 60 + 30;
+};
+const armStateOf = (db: MockDb, site: T.Site): Res<'/sites/{id}/arm-state', 'get'> =>
+  backlogStore(db).armState[site.id ?? ''] ?? { site_id: site.id ?? '', tenant_id: site.tenant_id ?? '', state: 'schedule', armed: scheduleArmed(), armed_at: null, armed_by: null, armed_until: null, mode: null, reason: null, source: 'schedule', version: 1 };
 const sitesOf = (db: MockDb, ctx: Ctx, query: URLSearchParams) => {
   const t = tenantOf(db, ctx, query);
   const sid = query.get('site_id');
@@ -201,6 +211,20 @@ const qualityStatus = (score: number) => (score >= 75 ? 'good' : score >= 55 ? '
 // ---------------------------------------------------------------------------
 // routes
 // ---------------------------------------------------------------------------
+/** BL-20 nightly image-quality report for the cameras of `sites`. */
+function qualityReport(db: MockDb, tenantId: string, sites: T.Site[]): Res<'/analytics/cameras/quality', 'get'> {
+  const now = Date.now();
+  return {
+    tenant_id: tenantId, from: iso(now - DAY), to: iso(now), timezone: 'Asia/Kolkata', checked_at: iso(Math.floor(now / DAY) * DAY - 330 * 60_000 + 2 * HOUR),
+    cameras: camerasOf(db, sites.map((s) => s.id ?? '')).map((c) => {
+      if (c.status === 'offline') return { camera_id: c.id ?? '', site_id: c.site_id ?? '', name: c.name ?? '', score: null, previous_score: null, sharpness: null, exposure: null, ir_ok: null, noise: null, blobs: 0, status: 'unknown' as const, issues: ['offline'], ticket_id: null, snapshot_url: null };
+      const score = Math.round(rnd(`${c.id}q`, 38, 96));
+      const issues = [score < 55 ? 'blur' : null, score < 65 && c.channel === 3 ? 'ir_off' : null, score < 50 ? 'near_lens_blob' : null].filter((x): x is string => !!x);
+      return { camera_id: c.id ?? '', site_id: c.site_id ?? '', name: c.name ?? '', score, previous_score: Math.min(100, score + Math.round(rnd(`${c.id}p`, -3, 18))), sharpness: round(score / 100, 2), exposure: round(rnd(`${c.id}e`, 0.4, 0.9), 2), ir_ok: !issues.includes('ir_off'), noise: round(rnd(`${c.id}n`, 0.05, 0.3), 2), blobs: issues.includes('near_lens_blob') ? 2 : 0, status: qualityStatus(score), issues, ticket_id: score < 55 ? bid(14, (c.channel ?? 0) + 1) : null, snapshot_url: svg(c.name ?? 'Camera') };
+    }),
+  };
+}
+
 export const handlers: RouteDef[] = [
   // ---- BL-01 escrow -----------------------------------------------------------------------
   mockRoute('get', '/escrow', 'clip:read', ({ ctx, db, query, reply }) => {
@@ -262,8 +286,11 @@ export const handlers: RouteDef[] = [
   }),
 
   // ---- BL-02 recorder health ---------------------------------------------------------------
-  mockRoute('get', '/recorders/{id}/health', 'camera:read', ({ ctx, db, params, reply }) => {
-    const rec = findScoped(db.recorders, ctx, params.id!);
+  // camera:read at the target scope: tenant users, plus (reference RBAC) dealers for linked customers and technicians
+  // for the sites of their open jobs.
+  mockRoute('get', '/recorders/{id}/health', ['camera:read', 'dealer:manage_tenants', 'survey:read'], ({ ctx, db, params, reply }) => {
+    const rec = ctx.perms.has('camera:read') ? findScoped(db.recorders, ctx, params.id!)
+      : db.recorders.find((r) => r.id === params.id && (isDealer(ctx) ? linkedTenants(db, ctx).includes(r.tenant_id ?? '') : jobSites(db, ctx).has(r.site_id ?? '')));
     if (!rec) return notFound();
     const cams = db.cameras.filter((c) => c.recorder_id === rec.id);
     const drift = Math.round(Number(rec.clock_offset_ms ?? 0) / 1000);
@@ -404,6 +431,41 @@ export const handlers: RouteDef[] = [
     };
     backlogStore(db).checklists[site.id ?? ''] = cfg;
     return reply(cfg);
+  }),
+
+  // ---- BL-07 site arm state (version doubles as the ETag; If-Match → 412) ---------------------------------
+  mockRoute('get', '/sites/{id}/arm-state', 'site:read', ({ ctx, db, params, reply }) => {
+    const site = siteFor(db, ctx, params.id!);
+    if (!site) return notFound();
+    const st = armStateOf(db, site);
+    const res = reply(st);
+    res.headers.set('ETag', `"${st.version}"`);
+    return res;
+  }),
+  mockRoute('put', '/sites/{id}/arm-state', 'schedule:write', async ({ ctx, db, params, request, body, reply }) => {
+    const site = siteFor(db, ctx, params.id!);
+    if (!site) return notFound();
+    const cur = armStateOf(db, site);
+    const ifMatch = request.headers.get('if-match');
+    if (ifMatch && ifMatch.replace(/^W\//, '').replace(/"/g, '') !== String(cur.version)) return problem(412, 'precondition_failed', 'The arm state changed since you loaded it', 'arm_state.version_mismatch');
+    const b = await body();
+    const action = asString(b.action);
+    if (!['arm', 'disarm', 'extend', 'schedule'].includes(action)) return invalid('action must be arm, disarm, extend or schedule');
+    const until = asString(b.until);
+    if (until && !(Date.parse(until) > Date.now())) return invalid('until must be in the future');
+    if (action === 'extend' && cur.state !== 'armed') return problem(409, 'conflict', 'Only an armed site can be extended', 'arm_state.not_armed');
+    if (action === 'extend' && !until) return invalid('until is required to extend');
+    const now = nowIso();
+    const next: Res<'/sites/{id}/arm-state', 'get'> = action === 'schedule'
+      ? { ...cur, state: 'schedule', armed: scheduleArmed(), armed_at: null, armed_by: null, armed_until: null, mode: null, reason: asString(b.reason) || null, source: asString(b.source) || 'web', version: cur.version + 1 }
+      : action === 'extend'
+        ? { ...cur, armed_until: until, reason: asString(b.reason) || cur.reason, source: asString(b.source) || 'web', version: cur.version + 1 }
+        : { ...cur, state: action === 'arm' ? 'armed' : 'disarmed', armed: action === 'arm', armed_at: now, armed_by: ctx.user.id, armed_until: until || null, mode: action === 'arm' ? (asString(b.mode) || 'manual') : null, reason: asString(b.reason) || null, source: asString(b.source) || 'web', version: cur.version + 1 };
+    backlogStore(db).armState[site.id ?? ''] = next;
+    audit(db, ctx, `site.${action === 'schedule' ? 'arm_schedule' : action}`, 'sites', site.id ?? null, { until: next.armed_until, mode: next.mode });
+    const res = reply(next);
+    res.headers.set('ETag', `"${next.version}"`);
+    return res;
   }),
 
   // ---- BL-08 / BL-32 certificates -----------------------------------------------------------------
@@ -603,18 +665,16 @@ export const handlers: RouteDef[] = [
   }),
 
   // ---- BL-20 image quality, BL-21 bandwidth -------------------------------------------------------------------------
-  mockRoute('get', '/analytics/cameras/quality', 'camera:read', ({ ctx, db, query, reply }) => {
-    const sites = sitesOf(db, ctx, query);
-    const now = Date.now();
-    return reply({
-      tenant_id: tenantOf(db, ctx, query), from: iso(now - DAY), to: iso(now), timezone: 'Asia/Kolkata', checked_at: iso(Math.floor(now / DAY) * DAY - 330 * 60_000 + 2 * HOUR),
-      cameras: camerasOf(db, sites.map((s) => s.id ?? '')).map((c) => {
-        if (c.status === 'offline') return { camera_id: c.id ?? '', site_id: c.site_id ?? '', name: c.name ?? '', score: null, previous_score: null, sharpness: null, exposure: null, ir_ok: null, noise: null, blobs: 0, status: 'unknown' as const, issues: ['offline'], ticket_id: null, snapshot_url: null };
-        const score = Math.round(rnd(`${c.id}q`, 38, 96));
-        const issues = [score < 55 ? 'blur' : null, score < 65 && c.channel === 3 ? 'ir_off' : null, score < 50 ? 'near_lens_blob' : null].filter((x): x is string => !!x);
-        return { camera_id: c.id ?? '', site_id: c.site_id ?? '', name: c.name ?? '', score, previous_score: Math.min(100, score + Math.round(rnd(`${c.id}p`, -3, 18))), sharpness: round(score / 100, 2), exposure: round(rnd(`${c.id}e`, 0.4, 0.9), 2), ir_ok: !issues.includes('ir_off'), noise: round(rnd(`${c.id}n`, 0.05, 0.3), 2), blobs: issues.includes('near_lens_blob') ? 2 : 0, status: qualityStatus(score), issues, ticket_id: score < 55 ? bid(14, (c.channel ?? 0) + 1) : null, snapshot_url: svg(c.name ?? 'Camera') };
-      }),
-    });
+  // Dealers (reference RBAC: camera:read over linked customers) pass ?tenant_id= of a linked customer.
+  mockRoute('get', '/analytics/cameras/quality', ['camera:read', 'dealer:manage_tenants'], ({ ctx, db, query, reply }) => {
+    if (!ctx.perms.has('camera:read')) {
+      const t = query.get('tenant_id');
+      if (!t || !linkedTenants(db, ctx).includes(t)) return problem(403, 'forbidden', 'tenant_id must be one of your customers');
+      const sid = query.get('site_id');
+      const sites = db.sites.filter((s) => s.tenant_id === t && (!sid || s.id === sid));
+      return reply(qualityReport(db, t, sites));
+    }
+    return reply(qualityReport(db, tenantOf(db, ctx, query), sitesOf(db, ctx, query)));
   }),
   mockRoute('get', '/sites/{id}/bandwidth', 'site:read', ({ ctx, db, params, reply }) => {
     const site = siteFor(db, ctx, params.id!);
@@ -694,7 +754,11 @@ export const handlers: RouteDef[] = [
     const store = backlogStore(db);
     store.shipmentShares[s.id] = [...s.shares, { link_id: link, contact_name: name, created_at: nowIso(), expires_at: expires, opened_at: null, opens: 0 }];
     audit(db, ctx, 'shipment.share', 'shipments', s.id, { contact: name });
-    return reply({ shipment_id: s.id, link_id: link, url: `https://watchman.in/proof/${link}`, channel: asString(b.phone) ? 'whatsapp' : asString(b.email) ? 'email' : 'link', expires_at: expires, whatsapp: asString(b.phone) ? { status: 'sent', message_id: `wamid.${link.slice(0, 12)}`, error: null } : null }, 201);
+    // channel: link (copy the URL) or whatsapp (send to `phone`); older clients that omit it get whatsapp when a phone is given.
+    const channel = b.channel === 'whatsapp' || b.channel === 'link' ? b.channel : asString(b.phone) ? 'whatsapp' : asString(b.email) ? 'email' : 'link';
+    if (channel === 'whatsapp' && !asString(b.phone)) return invalid('phone is required to share on WhatsApp');
+    const whatsapp = channel === 'whatsapp' ? (asString(b.phone).endsWith('0000') ? { status: 'failed' as const, message_id: null, error: 'recipient_not_on_whatsapp' } : { status: 'sent' as const, message_id: `wamid.${link.slice(0, 12)}`, error: null }) : null;
+    return reply({ shipment_id: s.id, link_id: link, url: `https://watchman.in/proof/${link}`, channel, expires_at: expires, whatsapp }, 201);
   }),
   mockRoute('get', '/packing-clips', 'clip:read', ({ ctx, db, query, reply }) => {
     const t = tenantOf(db, ctx, query);

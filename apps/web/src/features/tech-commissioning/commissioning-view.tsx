@@ -285,7 +285,7 @@ function Snapshot({ cam, jobId }: { cam: Camera; jobId: string }) {
   );
 }
 
-/** BL-02 recorder health. The route needs camera:read, which technicians do not have; degrade to a hand-off note. */
+/** BL-02 recorder health (camera:read; technicians are job-scoped). If the gateway refuses it, degrade to a hand-off note. */
 function RecorderCheck({ siteId }: { siteId: string }) {
   const t = useTranslations('commissioning');
   const locale = useLocale();

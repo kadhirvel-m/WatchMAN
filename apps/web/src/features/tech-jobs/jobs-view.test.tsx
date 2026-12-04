@@ -52,7 +52,7 @@ describe('JobDetail', () => {
     actAs(TECH);
     renderWithProviders(<JobDetail id={DT_JOBS.tnagarRecorder} />, { me: testMe(TECH) });
     expect(await screen.findByText('Recorder health problem')).toBeInTheDocument();
-    expect(screen.getByText(/DVR channel 4 stopped recording \(ticket #1050\)/)).toBeInTheDocument();
+    expect(screen.getByText(/DVR channel 4 stopped recording \(ticket #1055\)/)).toBeInTheDocument();
     await user.click(screen.getByTestId('enrollment-code'));
     expect((await screen.findByTestId('enrollment-value')).textContent).toMatch(/\S{4,}/);
     expect(screen.getByText(/Expires in \d+:\d\d/)).toBeInTheDocument();

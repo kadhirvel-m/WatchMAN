@@ -166,6 +166,13 @@ export function ChartLegend({ series, className }: { series: readonly (ChartSeri
 export type ChartDatum = Record<string, string | number | null>;
 
 /** Stacked bars over time (alerts by severity). `series` order = bottom → top. */
+/**
+ * Plot margins. The top margin leaves room for half of the top y-axis label (it is centred on its grid line), and the
+ * y-axis gets its own width instead of a negative left margin, so the first label is never clipped.
+ */
+const CHART_MARGIN = { top: 10, right: 8, bottom: 0, left: 0 };
+const Y_AXIS_WIDTH = 36;
+
 export function StackedBarChart({
   data,
   series,
@@ -178,6 +185,8 @@ export function StackedBarChart({
   emptyText,
   totalLabel,
   tickEvery,
+  yWidth = Y_AXIS_WIDTH,
+  yTickFormatter,
 }: {
   data: ChartDatum[];
   series: readonly ChartSeries[];
@@ -191,6 +200,10 @@ export function StackedBarChart({
   totalLabel?: string;
   /** Show every n-th x tick (dense hourly series). */
   tickEvery?: number;
+  /** Width reserved for the y-axis labels (px); widen it for long formatted values (₹, %, durations). */
+  yWidth?: number;
+  /** Formats y-axis tick labels (e.g. compact ₹). */
+  yTickFormatter?: (v: number) => string;
 }) {
   const reduced = useReducedMotion();
   const empty = !loading && data.every((d) => series.every((s) => !Number(d[s.key])));
@@ -208,10 +221,10 @@ export function StackedBarChart({
       }}
     >
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 6, right: 4, bottom: 0, left: -18 }} barCategoryGap="22%">
+        <BarChart data={data} margin={CHART_MARGIN} barCategoryGap="22%">
           <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
           <XAxis dataKey={xKey} tickLine={false} axisLine={false} tick={axisTick} tickMargin={8} interval={tickEvery ? tickEvery - 1 : 'preserveStartEnd'} minTickGap={12} />
-          <YAxis tickLine={false} axisLine={false} tick={axisTick} allowDecimals={false} width={44} />
+          <YAxis tickLine={false} axisLine={false} tick={axisTick} allowDecimals={false} width={yWidth} tickFormatter={yTickFormatter} />
           <Tooltip
             cursor={{ fill: 'var(--foreground)', fillOpacity: 0.05, radius: 4 }}
             content={(p) => <ChartTooltip {...p} series={[...series].reverse()} totalLabel={totalLabel} titleKey={titleKey} />}
@@ -239,6 +252,7 @@ export function AreaTrendChart({
   emptyText,
   format,
   tickEvery,
+  yWidth = Y_AXIS_WIDTH,
 }: {
   data: ChartDatum[];
   /** First series is filled; the rest render as dashed lines. */
@@ -250,6 +264,8 @@ export function AreaTrendChart({
   emptyText?: string;
   format?: (v: number) => string;
   tickEvery?: number;
+  /** Width reserved for the y-axis labels (px). */
+  yWidth?: number;
 }) {
   const uid = useId().replace(/:/g, '');
   const reduced = useReducedMotion();
@@ -270,7 +286,7 @@ export function AreaTrendChart({
       }}
     >
       <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={data} margin={{ top: 6, right: 4, bottom: 0, left: -18 }}>
+        <AreaChart data={data} margin={CHART_MARGIN}>
           <defs>
             <linearGradient id={`g${uid}`} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor={series[0]?.color} stopOpacity={0.32} />
@@ -279,7 +295,7 @@ export function AreaTrendChart({
           </defs>
           <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
           <XAxis dataKey={xKey} tickLine={false} axisLine={false} tick={axisTick} tickMargin={8} interval={tickEvery ? tickEvery - 1 : 'preserveStartEnd'} minTickGap={16} />
-          <YAxis tickLine={false} axisLine={false} tick={axisTick} allowDecimals={false} width={44} tickFormatter={format} />
+          <YAxis tickLine={false} axisLine={false} tick={axisTick} allowDecimals={false} width={yWidth} tickFormatter={format} />
           <Tooltip cursor={{ stroke: 'var(--border-strong)', strokeDasharray: '3 3' }} content={(p) => <ChartTooltip {...p} series={series} format={format} />} isAnimationActive={false} />
           {series.map((s, i) => (
             <Area

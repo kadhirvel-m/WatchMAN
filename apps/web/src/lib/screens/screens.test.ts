@@ -12,6 +12,7 @@ import { ALL_PERMISSIONS } from '@/lib/rbac/permissions';
 import { isPublicPath } from '@/proxy';
 import { hasOperation } from '@/test/contract';
 import { SCREENS, screenFolder } from '.';
+import { APP_ROUTE_KEYS } from './route-keys';
 
 const ROOT = process.cwd();
 const APP = join(ROOT, 'src', 'app');
@@ -78,6 +79,11 @@ describe('screen registry', () => {
   it('permissions are catalogued UI permissions', () => {
     const reqs = SCREENS.flatMap((s) => (s.perm === null ? [] : typeof s.perm === 'string' ? [s.perm] : 'anyOf' in s.perm ? s.perm.anyOf : s.perm.allOf));
     expect(reqs.filter((p) => !(ALL_PERMISSIONS as readonly string[]).includes(p))).toEqual([]);
+  });
+
+  it('the generated route-key map (breadcrumbs) matches the registry (run npm run screens:md)', () => {
+    const expected = SCREENS.filter((s) => s.shell === 'app').map((s) => [s.route, s.key]).sort((a, b) => a[0]!.localeCompare(b[0]!));
+    expect(APP_ROUTE_KEYS.map(([r, k]) => [r, k])).toEqual(expected);
   });
 
   it('nav and account targets are registered screens with the same permission', () => {

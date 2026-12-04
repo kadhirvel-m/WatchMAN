@@ -11,7 +11,7 @@ import type * as T from '@/lib/api/types';
 import type { ResponseOf } from '@/lib/api/types';
 import { toJson } from '@/lib/api/json';
 import type { MockDb } from '../fixtures';
-import { areaStore, type AreaSeed } from './store';
+import { areaStore, type AreaSeed, mockId } from './store';
 
 export type Attendance = ResponseOf<'/attendance/{id}', 'patch'>;
 export type ErpRecord = NonNullable<ResponseOf<'/erp-records', 'get'>['items']>[number];
@@ -19,7 +19,7 @@ export type Report = ResponseOf<'/reports/{id}', 'get'>;
 export type LegalHold = ResponseOf<'/legal-holds', 'post'>;
 
 /** Deterministic UUID in the monitor id block: 4th group = 8200–8299 (valid RFC 4122 variant). */
-export const monitorId = (group: number, n: number) => `00000000-0000-4000-${String(group)}-${String(n).padStart(12, '0')}`;
+export const monitorId = (group: number, n: number) => mockId(group, n);
 
 export const MON = { incident: 8200, pack: 8201, clip: 8202, attendance: 8203, report: 8204, erp: 8205, hold: 8206 } as const;
 

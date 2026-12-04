@@ -1,6 +1,6 @@
 'use client';
 import { useState, type ReactNode } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -40,7 +40,7 @@ export function TenantStatusDialog({ tenant, trigger }: { tenant: Tenant; trigge
   const current = choiceOf(tenant.status);
   type V = z.infer<typeof tenantStatusSchema>;
   const form = useForm<V>({ resolver: zodResolver(tenantStatusSchema), defaultValues: { status: current === 'active' ? 'suspended' : 'active', reason: '', confirm: '' } });
-  const status = form.watch('status');
+  const status = useWatch({ control: form.control, name: 'status' });
   const needsPhrase = status === 'closed';
   const phrase = tenant.name ?? '';
   const m = useMutation({

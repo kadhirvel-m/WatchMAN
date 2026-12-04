@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFormatter, useTranslations } from 'next-intl';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
@@ -145,6 +145,7 @@ export function ModelCanary({ id }: { id: string }) {
   type In = z.input<typeof canarySchema>;
   type Out = z.output<typeof canarySchema>;
   const form = useForm<In, unknown, Out>({ resolver: zodResolver(canarySchema), values: { percent: m?.stage === 'canary' ? m.canary_percent : 10 } });
+  const percent = useWatch({ control: form.control, name: 'percent' });
   const rollout = useMutation({
     mutationFn: (b: { stage: 'shadow' | 'canary' | 'ga' | 'rollback'; reason: string; canary_percent?: number; tenant_ids?: string[] }) => post('/admin/models/{id}/rollout', { params: { id }, body: b }),
     onSuccess: (r) => {
@@ -158,7 +159,6 @@ export function ModelCanary({ id }: { id: string }) {
   if (q.error) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   if (!m) return <EmptyState title={t('notFound')} action={<Link href="/admin/models" className={buttonVariants({ variant: 'secondary', size: 'sm' })}>{t('back')}</Link>} />;
   const live = m.stage === 'canary' || m.stage === 'ga';
-  const percent = form.watch('percent');
   const pe = form.formState.errors.percent;
   return (
     <div data-testid="model-canary">

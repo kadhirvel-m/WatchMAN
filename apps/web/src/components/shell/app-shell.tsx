@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { MotionConfig } from 'motion/react';
 import { BellRing, Languages, LogOut, Menu, Search, SwatchBook } from 'lucide-react';
 import { NAV, visibleAccountNav, visibleNav } from '@/lib/nav';
+import { APP_ROUTE_KEYS } from '@/lib/screens/route-keys';
 import { isMockMode } from '@/lib/env';
 import { api } from '@/lib/api/client';
 import { useLiveUpdates, type LiveAlert, type LiveStatus } from '@/lib/realtime';
@@ -65,20 +66,45 @@ function useOnline(): boolean {
   );
 }
 
+/** Registry route patterns (e.g. `/dealer/customers/[id]`) as matchers, most specific (fewest dynamic segments) first. */
+const ROUTE_MATCHERS = APP_ROUTE_KEYS.map(([route, key]) => ({
+  key,
+  dynamic: (route.match(/\[/g) ?? []).length,
+  // Registry routes only contain [a-z0-9-/] and [param] segments, so no escaping is needed.
+  re: new RegExp(`^${route.replace(/\[[^/]+?\]/g, '[^/]+')}$`),
+})).sort((a, b) => a.dynamic - b.dynamic);
+const screenKeyFor = (path: string) => ROUTE_MATCHERS.find((m) => m.re.test(path))?.key;
+
+/**
+ * Breadcrumbs: nav group › nav item › each deeper registered screen on the way to the current path (e.g.
+ * Technician › Jobs › Job › Checklist). Detail pages may name themselves with `useCrumb(label)`; otherwise the
+ * screen title from the registry is used, never a bare "…".
+ */
 function useCrumbs(): Crumb[] {
   const tn = useTranslations('nav');
+  const ts = useTranslations('screens');
   const pathname = usePathname();
   const { crumb } = useShell();
   return useMemo(() => {
+    let best: { group: (typeof NAV)[number]; item: (typeof NAV)[number]['items'][number] } | null = null;
     for (const g of NAV) {
-      const item = [...g.items].sort((a, b) => b.href.length - a.href.length).find((i) => isActivePath(pathname, i.href));
-      if (!item) continue;
-      const out: Crumb[] = [{ label: tn(`groups.${g.key}`) }, { label: tn(`items.${item.key}`), href: item.href }];
-      if (pathname !== item.href) out.push({ label: crumb ?? '…' });
-      return out;
+      for (const i of g.items) {
+        if ((pathname === i.href || pathname.startsWith(`${i.href}/`)) && (!best || i.href.length > best.item.href.length)) best = { group: g, item: i };
+      }
     }
-    return [];
-  }, [pathname, crumb, tn]);
+    if (!best) return [];
+    const out: Crumb[] = [{ label: tn(`groups.${best.group.key}`) }, { label: tn(`items.${best.item.key}`), href: best.item.href }];
+    const rest = pathname.slice(best.item.href.length).split('/').filter(Boolean);
+    let path = best.item.href;
+    rest.forEach((seg, i) => {
+      path = `${path}/${seg}`;
+      const last = i === rest.length - 1;
+      const key = screenKeyFor(path);
+      if (last) out.push({ label: crumb ?? (key ? ts(key) : seg) });
+      else if (key) out.push({ label: ts(key), href: path });
+    });
+    return out;
+  }, [pathname, crumb, tn, ts]);
 }
 
 function TopBar({ onOpenMenu, live }: { onOpenMenu: () => void; live: LiveStatus }) {

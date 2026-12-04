@@ -27,8 +27,9 @@ describe('MSW handlers ⊆ openapi.yaml', () => {
   });
 
   it('every contract-first (stub) operation has a mock, and area routes are tagged with their owner', () => {
+    // The backend has implemented the former contract-first operations, so the stub list may be empty; any operation
+    // still marked x-implementation: stub must have a mock.
     const stubs = stubOperations();
-    expect(stubs.length).toBeGreaterThanOrEqual(25);
     const mocked = new Set(MOCK_ROUTES.map((r) => `${r.method} ${r.path}`));
     expect(stubs.filter((o) => !mocked.has(`${o.method} ${o.path}`)).map((o) => `${o.method.toUpperCase()} ${o.path}`)).toEqual([]);
     expect(MOCK_ROUTES.every((r) => r.area)).toBe(true);
@@ -56,6 +57,8 @@ const listed: Record<string, string> = {};
 function sampleParams(path: string): Record<string, string> | null {
   const db = getTestDb();
   const first = <X extends { id?: string | number | null }>(xs: X[]) => String(xs[0]?.id ?? '');
+  type Row = { id?: string | null };
+  const ext = <S,>(area: string) => (db.ext[area] ?? {}) as S;
   const table: Record<string, () => string> = {
     '/sites/{id}': () => first(db.sites), '/sites/{id}/health': () => first(db.sites), '/cameras/{id}': () => first(db.cameras),
     '/cameras/{id}/snapshot': () => first(db.cameras), '/zones/{id}': () => first(db.zones), '/config-versions/{id}': () => first(db.configVersions),
@@ -77,6 +80,13 @@ function sampleParams(path: string): Record<string, string> | null {
     // org area (UI v2)
     '/staff/{id}': () => first(db.staff), '/invoices/{id}': () => first(db.invoices), '/data-requests/{id}': () => first(db.dataRequests),
     '/legal-holds/{id}': () => first((db.ext.org as { legalHolds: { id?: string | null }[] }).legalHolds), '/support-tickets/{id}': () => first(db.tickets), '/audit-logs/{id}': () => first(db.audit),
+    // configure area (UI v2)
+    '/recorders/{id}': () => first(db.recorders), '/schedules/{id}': () => first(ext<{ schedules: Row[] }>('configure').schedules),
+    '/escalation-policies/{id}': () => first(db.escalationPolicies), '/integrations/{id}': () => first(db.integrations), '/integration-runs/{id}': () => first(db.integrationRuns),
+    '/sites/{id}/arm-state': () => first(db.sites),
+    // monitor area (UI v2)
+    '/clips/{id}': () => first(db.clips), '/evidence-packs/{id}': () => first(db.evidencePacks), '/incidents/{id}': () => first(db.incidents.filter((i) => i.tenant_id)),
+    '/vehicles-seen/{id}': () => first(db.vehicles), '/reports/{id}': () => first(ext<{ reports: Row[] }>('monitor').reports),
   };
   if (path === '/rules/test/{job_id}') return { job_id: ruleTestJob };
   if (!path.includes('{')) return {};

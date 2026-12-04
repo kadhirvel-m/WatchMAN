@@ -50,8 +50,8 @@ export function Stat({
       </div>
       {loading ? (
         <>
-          <Skeleton className="h-8 w-24" />
-          <Skeleton className="h-4 w-32" />
+          <Skeleton className="h-8 w-24 max-w-full" />
+          <Skeleton className="h-4 w-32 max-w-full" />
         </>
       ) : (
         <>

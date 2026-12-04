@@ -11,13 +11,13 @@
 import type * as T from '@/lib/api/types';
 import { toJson } from '@/lib/api/json';
 import type { MockDb, MockUser } from '../fixtures';
-import { areaStore, type AreaSeed, type SeedCtx } from './store';
+import { areaStore, type AreaSeed, type SeedCtx, mockId } from './store';
 
 /**
  * Deterministic UUID for the org id block. `ctx.id(group, n)` pads the group to 3 digits (8401 would give a
  * 5-digit segment, not a UUID), so the 4-digit block number is used as the 4th UUID segment directly.
  */
-export const oid = (group: number, n: number) => `00000000-0000-4000-${group}-${String(n).padStart(12, '0')}`;
+export const oid = (group: number, n: number) => mockId(group, n);
 
 export interface OrgStore {
   invoiceLines: T.Schemas['InvoiceLines'][];
@@ -251,8 +251,8 @@ export const seed: AreaSeed = (db, c) => {
     sla_due_at: slaIn === null ? null : ahead(now, slaIn), opened_by: tenant === L ? c.id(9, 4) : c.id(9, 8), assignee_id: null, ...extra,
   });
   db.tickets.push(
-    tk(1, L, 1046, 'GST invoice shows old billing address', 'billing', 'p3', 'pending_customer', 'web', 3 * DAY, 2 * DAY, { description: 'Our new registered office is at Usman Road. Please reissue November invoice.', assignee_id: c.id(9, 2) }),
-    tk(2, L, 1047, 'Face attendance not marking Revathi after enrolment', 'camera', 'p2', 'open', 'whatsapp', 5 * HOUR, -30, { description: 'Enrolled 2 photos yesterday, attendance still manual today.' }),
+    tk(1, L, 1036, 'GST invoice shows old billing address', 'billing', 'p3', 'pending_customer', 'web', 3 * DAY, 2 * DAY, { description: 'Our new registered office is at Usman Road. Please reissue November invoice.', assignee_id: c.id(9, 2) }),
+    tk(2, L, 1037, 'Face attendance not marking Revathi after enrolment', 'camera', 'p2', 'open', 'whatsapp', 5 * HOUR, -30, { description: 'Enrolled 2 photos yesterday, attendance still manual today.' }),
     tk(3, L, 1033, 'Add WhatsApp group for Mylapore branch', 'alerts', 'p4', 'resolved', 'phone', 12 * DAY, null, { resolved_at: ago(now, 10 * DAY), assignee_id: c.id(9, 2) }),
     tk(4, L, 1021, 'Feature request: weekly gold tray report', 'feature', 'p4', 'closed', 'web', 40 * DAY, null, { resolved_at: ago(now, 30 * DAY) }),
     tk(5, K, 1044, 'Dock 2 camera offline after power cut', 'camera', 'p1', 'open', 'phone', 90, 150, { description: 'Since 6 am. UPS was replaced yesterday.', assignee_id: c.id(9, 2) }),
@@ -288,7 +288,7 @@ export const seed: AreaSeed = (db, c) => {
     au(3, L, 80, mgr, 'alert.false_alarm', 'alerts', db.alerts[2]?.id ?? null, { note: 'Customer trying rings, staff present' }),
     au(4, L, 3 * HOUR, owner, 'role.update', 'roles', c.id(13, 1), { added: ['emergency:trigger'], removed: [] }),
     au(5, L, 5 * HOUR, owner, 'invoice.pdf', 'invoices', c.id(14, 1), { sha256: sha('pdf') }),
-    au(6, L, 7 * HOUR, support, 'support.impersonation.start', 'profiles', owner, { read_only: true, reason: 'Ticket WM-1047' }, '10.0.0.5'),
+    au(6, L, 7 * HOUR, support, 'support.impersonation.start', 'profiles', owner, { read_only: true, reason: 'Ticket WM-1037' }, '10.0.0.5'),
     au(7, L, 7 * HOUR - 4, owner, 'cameras.view', 'cameras', lakCam, { impersonated_by: support }, '10.0.0.5'),
     au(8, L, 9 * HOUR, owner, 'retention.update', 'tenants', L, { from: 90, to: 30, confirm_data_loss: true }),
     au(9, L, 26 * HOUR, mgr, 'evidence.export', 'evidence_packs', null, { clips: 3, sha256: sha('ev') }),
