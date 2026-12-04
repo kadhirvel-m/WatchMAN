@@ -94,7 +94,7 @@ export function useAlertAction({ undoMs = 5000, onConflict }: { undoMs?: number;
       } finally {
         void qc.invalidateQueries({ queryKey: ['alerts'] });
         void qc.invalidateQueries({ queryKey: ['dashboard'] });
-        void qc.invalidateQueries({ queryKey: ['alert-history'] });
+        void qc.invalidateQueries({ queryKey: ['analytics'] });
       }
     },
     [qc, tw],

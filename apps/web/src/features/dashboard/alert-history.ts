@@ -1,11 +1,9 @@
 'use client';
-import { useQuery } from '@tanstack/react-query';
-import { api } from '@/lib/api/client';
 import type { Severity } from '@/lib/api/types';
 import type { ChartDatum } from '@/components/ds/charts';
-import { SEVERITY_ORDER, asSeverity } from '@/components/wm/severity';
+import { SEVERITY_ORDER } from '@/components/wm/severity';
 
-/** Compact alert row used for client-side aggregation (the contract has no time-series endpoint yet). */
+/** Compact alert row; the dashboard now reads server aggregates (analytics.ts) — these pure helpers remain for tests and small local sets. */
 export interface AlertPoint {
   id: string;
   at: number;
@@ -15,36 +13,6 @@ export interface AlertPoint {
   cameraId: string | null;
   ruleId: string;
   ackSeconds: number | null;
-}
-
-const PAGE = 200;
-const MAX_PAGES = 12;
-
-/** Every alert raised in the last `days` days (cursor-paged GET /alerts), newest first. */
-export function useAlertHistory(days = 30, enabled = true) {
-  return useQuery({
-    queryKey: ['alert-history', days],
-    enabled,
-    staleTime: 60_000,
-    refetchInterval: 120_000,
-    queryFn: async (): Promise<AlertPoint[]> => {
-      const from = new Date(Date.now() - days * 86_400_000).toISOString();
-      const out: AlertPoint[] = [];
-      let cursor: string | undefined;
-      for (let i = 0; i < MAX_PAGES; i++) {
-        const page = await api.alerts({ from, limit: PAGE, ...(cursor ? { cursor } : {}) });
-        for (const a of page.items) {
-          const at = Date.parse(a.created_at ?? '');
-          if (!a.id || Number.isNaN(at)) continue;
-          const ack = a.acknowledged_at ? Math.round((Date.parse(a.acknowledged_at) - at) / 1000) : null;
-          out.push({ id: a.id, at, severity: asSeverity(a.severity), status: a.status ?? 'open', siteId: a.site_id ?? null, cameraId: a.camera_id ?? null, ruleId: a.rule_id ?? '', ackSeconds: ack !== null && ack >= 0 ? ack : null });
-        }
-        cursor = page.next_cursor;
-        if (!cursor) break;
-      }
-      return out;
-    },
-  });
 }
 
 export type RangeKey = '24h' | '7d' | '30d';

@@ -1,11 +1,8 @@
-import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
+import { screenMetadata } from '@/components/common/screen-placeholder';
 import { requirePermission } from '@/lib/auth/session';
 import { EventsView } from '@/features/events/events-view';
 
-export async function generateMetadata(): Promise<Metadata> {
-  return { title: (await getTranslations('nav.items'))('events') };
-}
+export const generateMetadata = () => screenMetadata('eventSearch');
 
 export default async function Page() {
   await requirePermission('events:read');

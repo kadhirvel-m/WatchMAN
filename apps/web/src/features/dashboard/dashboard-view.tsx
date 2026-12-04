@@ -27,7 +27,8 @@ import { useShell } from '@/components/shell/shell-context';
 import type { Severity } from '@/lib/api/types';
 import { cn } from '@/lib/utils';
 import { useAlertAction } from '@/features/alerts/use-alert-action';
-import { RANGES, bucketize, periodStats, toChartData, useAlertHistory, type RangeKey } from './alert-history';
+import { RANGES, periodStats, toChartData, type RangeKey } from './alert-history';
+import { useDashboardAnalytics } from './analytics';
 import { ActivityFeed, FleetPanel, SeverityMix } from './dashboard-panels';
 import { VerticalPanel } from './vertical-panel';
 
@@ -48,14 +49,13 @@ export function DashboardView() {
 
   const canAlerts = can('alerts:read');
   const dash = useQuery({ queryKey: ['dashboard'], queryFn: api.dashboard, refetchInterval: 30_000 });
-  const history = useAlertHistory(30, canAlerts);
   const openQ = useQuery({ queryKey: ['alerts', { status: 'open', scope: 'triage' }], queryFn: () => api.alerts({ status: 'open', limit: 100 }), enabled: canAlerts, refetchInterval: 30_000 });
   const sites = useSites();
   const cams = useCameras();
   const action = useAlertAction();
 
   const inScope = <X extends { site_id?: string | null }>(rows: readonly X[] | undefined) => (rows ?? []).filter((r) => !siteId || r.site_id === siteId);
-  const points = (history.data ?? []).filter((p) => !siteId || p.siteId === siteId);
+  const history = useDashboardAnalytics(range, siteId, now, canAlerts);
   const cameras = inScope(cams.data);
   const camById = new Map((cams.data ?? []).map((c) => [c.id ?? '', c]));
   const openAlerts = inScope(openQ.data?.items)
@@ -64,11 +64,7 @@ export function DashboardView() {
 
   const cfg = RANGES[range];
   const end = alignEnd(now, cfg.bucketMs);
-  const buckets = bucketize(points, range, end);
-  const cur = periodStats(buckets);
-  const prev = (range === '30d' ? null : periodStats(bucketize(points, range, end, cfg.ms)));
-  const hourly = bucketize(points, '24h', alignEnd(now, 3_600_000));
-  const daily = bucketize(points, '30d', alignEnd(now, 86_400_000)).slice(-14);
+  const { buckets, cur, prev, hourly, daily } = history;
 
   const chartData = toChartData(
         buckets,
@@ -219,8 +215,8 @@ export function DashboardView() {
           <CardContent className="flex-1 pt-2">
             {!canAlerts ? (
               <PermissionDenied compact />
-            ) : history.error && !history.data ? (
-              <ErrorState error={history.error} onRetry={() => void history.refetch()} compact />
+            ) : history.error && !history.hasData ? (
+              <ErrorState error={history.error} onRetry={() => history.refetch()} compact />
             ) : (
               <StackedBarChart
                 data={chartData}
@@ -291,12 +287,12 @@ export function DashboardView() {
         <Card className="xl:col-span-5">
           <CardHeader title={td('heatmap')} description={td('heatmapHint')} />
           <CardContent className="pt-2">
-            {canAlerts ? <SeverityHeatmap points={points.map((p) => ({ at: new Date(p.at).toISOString(), severity: p.severity }))} now={now} loading={history.isPending} label={td('heatmapLabel')} /> : <PermissionDenied compact />}
+            {canAlerts ? <SeverityHeatmap points={history.heat} now={now} loading={history.isPending} label={td('heatmapLabel')} /> : <PermissionDenied compact />}
           </CardContent>
         </Card>
         <Card className="xl:col-span-3">
           <CardHeader title={td('mix')} description={td(`lastRange.${range}`)} />
-          <CardContent className="pt-2">{canAlerts ? <SeverityMix stats={cur} loading={history.isPending} points={points} from={end - cfg.ms} /> : <PermissionDenied compact />}</CardContent>
+          <CardContent className="pt-2">{canAlerts ? <SeverityMix stats={cur} loading={history.isPending} top={history.topRules(end - cfg.ms)} /> : <PermissionDenied compact />}</CardContent>
         </Card>
 
         <Card className="xl:col-span-6">
@@ -357,7 +353,7 @@ export function DashboardView() {
         </Card>
 
         <div className="xl:col-span-8">
-          <VerticalPanel vertical={vertical} siteId={siteId} now={now} vehiclesOnSite={dash.data?.vehicles_on_site} points={points} />
+          <VerticalPanel vertical={vertical} siteId={siteId} now={now} vehiclesOnSite={dash.data?.vehicles_on_site} ruleCount={history.ruleCount} />
         </div>
         <Card className="xl:col-span-4">
           <CardHeader title={td('activity.title')} />

@@ -1,12 +1,2027 @@
 {
-  "alertInbox": {},
-  "incidentCases": {},
-  "eventSearch": {},
-  "clipLibrary": {},
-  "evidencePacks": {},
-  "vehicleLog": {},
-  "attendance": {},
-  "footfall": {},
-  "timeline": {},
-  "monitorReports": {}
+  "alertInbox": {
+    "layout": "Inbox layout",
+    "views": {
+      "split": "List",
+      "table": "Table",
+      "threads": "Threads"
+    },
+    "presets": {
+      "critical": "Critical only",
+      "unverified": "Unverified by AI",
+      "falseAlarms": "False alarms (feedback)"
+    },
+    "shortcuts": "Keyboard shortcuts",
+    "filters": "Alert filters",
+    "search": "Search alerts",
+    "status": "Status",
+    "allRules": "All rules",
+    "verify": {
+      "any": "Any AI check",
+      "verified": "AI verified",
+      "unverified": "Not verified"
+    },
+    "count": "{count, plural, =0 {No alerts} one {# alert} other {# alerts}}",
+    "storm": "{count, plural, one {# similar alert folded in} other {# similar alerts folded in}}",
+    "stormLabel": "Folded alerts",
+    "similar": "+{count} similar",
+    "bulkBar": "Bulk actions",
+    "selected": "{count} selected",
+    "bulkAcked": "{count, plural, one {# alert marked OK, seen} other {# alerts marked OK, seen}}",
+    "bulkFalse": "{count, plural, one {# alert marked false alarm} other {# alerts marked false alarm}}",
+    "inboxZero": "All caught up",
+    "inboxZeroHint": "No open alerts right now. New ones appear here automatically.",
+    "selectAlert": "Select {title}",
+    "unverifiedShort": "Unverified",
+    "new": "New",
+    "preview": "Selected alert",
+    "noSnapshot": "No snapshot for this alert",
+    "resolveNeedsManage": "Resolving an alert needs the alert-management permission (owner or admin).",
+    "openFull": "Open full alert",
+    "openCase": "Open a case",
+    "suppress": "Not a threat here",
+    "colTitle": "Alert",
+    "keys": {
+      "j": "Next alert",
+      "k": "Previous alert",
+      "a": "OK, seen",
+      "f": "False alarm",
+      "r": "Real issue",
+      "x": "Select for bulk action",
+      "enter": "Open the full alert",
+      "slash": "Search"
+    },
+    "suppression": {
+      "title": "Stop alerting for this here?",
+      "description": "WatchMAN will ignore “{rule}” for the object type you choose in the marked area of this camera. Based on: {title}",
+      "safety": "Fire and smoke alerts can never be switched off.",
+      "area": "Where in the picture?",
+      "cell": "Area row {row}, column {col}",
+      "areaAll": "Whole picture (tap areas to narrow it down)",
+      "areaSome": "{count, plural, one {# area selected} other {# areas selected}}",
+      "class": "Ignore",
+      "classes": {
+        "person": "People",
+        "vehicle": "Vehicles",
+        "animal": "Animals",
+        "shadow": "Shadows",
+        "reflection": "Reflections / glare"
+      },
+      "duration": "For",
+      "days": "{days} days",
+      "embedding": "Also learn from this exact picture",
+      "embeddingHint": "Similar-looking scenes are skipped even outside the marked area. Stored as numbers, not as the image.",
+      "notNow": "Not now",
+      "create": "Stop these alerts",
+      "created": "Done — similar alerts here are ignored for {days} days. You can undo this under Suppressions."
+    },
+    "threads": {
+      "intro": "Related alerts are grouped into one thread so your phone rings once. {saved, plural, =0 {} one {# WhatsApp message saved.} other {# WhatsApp messages saved.}}",
+      "filter": "Thread status",
+      "open": "Open",
+      "all": "All",
+      "empty": "No alert threads",
+      "emptyHint": "When several alerts at one site belong together, they are grouped here.",
+      "status": {
+        "open": "Open",
+        "acknowledged": "Seen",
+        "resolved": "Resolved"
+      },
+      "alerts": "{count, plural, one {# alert} other {# alerts}}",
+      "messages": "{sent} of {total} sent to WhatsApp",
+      "ackAll": "OK, seen (all)",
+      "acked": "{count, plural, one {# alert marked OK, seen} other {# alerts marked OK, seen}}",
+      "loading": "Loading the alerts in this thread…"
+    },
+    "thread": {
+      "back": "Back to threads",
+      "notFound": "This thread no longer exists",
+      "notFoundHint": "It may have been merged or belong to another account.",
+      "summary": "Summary",
+      "first": "First alert",
+      "last": "Latest alert",
+      "family": "Rule family",
+      "whatsapp": "WhatsApp messages",
+      "saved": "{count, plural, =0 {No messages saved} one {# message saved} other {# messages saved}}",
+      "childAlerts": "Alerts in this thread",
+      "ackedBy": "Marked seen {time}",
+      "openCase": "Open a case from this thread",
+      "span": "Spans {duration}"
+    }
+  },
+  "incidentCases": {
+    "title": "Case files",
+    "description": "One place per investigation: the alerts, notes, clips and evidence packs that belong together.",
+    "newCase": "New case",
+    "back": "Back to case files",
+    "summary": "Case summary",
+    "empty": "No case files yet",
+    "emptyHint": "Open a case from any alert with “Make a case”, or start one here when something needs follow-up over several days.",
+    "stats": {
+      "open": "Open cases",
+      "p1": "Urgent (P1) open",
+      "investigating": "Under investigation",
+      "hold": "On legal hold"
+    },
+    "views": {
+      "active": "Active cases",
+      "p1": "Urgent only"
+    },
+    "cols": {
+      "title": "Case",
+      "alerts": "Alerts",
+      "owner": "Owner"
+    },
+    "status": {
+      "open": "Open",
+      "investigating": "Investigating",
+      "identified": "Cause found",
+      "monitoring": "Watching",
+      "resolved": "Resolved",
+      "closed": "Closed"
+    },
+    "priority": {
+      "p1": "P1 · Urgent",
+      "p2": "P2 · High",
+      "p3": "P3 · Normal",
+      "p4": "P4 · Low"
+    },
+    "new": {
+      "title": "Open a case file",
+      "description": "Give the case a clear title so your team and the police can find it later.",
+      "fromAlert": "{rule} — {camera}",
+      "created": "Case file opened",
+      "errors": {
+        "short": "Use at least 4 characters",
+        "long": "That is too long"
+      },
+      "fields": {
+        "title": "Title",
+        "description": "What happened?",
+        "hold": "Place a legal hold now"
+      },
+      "titleHint": "Leave empty to use “{title}”",
+      "titlePlaceholder": "e.g. Chain swap suspected at Counter 2",
+      "descriptionHint": "Who, what, where and when — stick to facts. You can add notes later.",
+      "holdHint": "Footage linked to this case will not be deleted by retention until the hold is released.",
+      "attach": "Attach alerts",
+      "attachHint": "Open alerts from the last few days. You can attach more later.",
+      "noAlerts": "No open alerts to attach",
+      "submit": "Open case"
+    },
+    "detail": {
+      "saved": "Case updated",
+      "opened": "Opened",
+      "owner": "Owner: {name}",
+      "export": "Export evidence pack",
+      "releaseHold": "Release legal hold",
+      "placeHold": "Place legal hold",
+      "manage": "Manage case",
+      "ownerHint": "Only owners and admins can see the member list.",
+      "unassigned": "Not assigned",
+      "summary": "Summary",
+      "noDescription": "No description yet.",
+      "caseRef": "Case reference",
+      "copyRef": "Copy case reference",
+      "resolved": "Resolved",
+      "holdTitle": "Place a legal hold on this case?",
+      "holdDescription": "Footage and packs linked to this case are kept beyond normal retention until the hold is released. This is recorded in the audit log.",
+      "releaseTitle": "Release the legal hold?",
+      "releaseDescription": "Linked footage goes back to normal retention and may be deleted on schedule. Only release when the police or your lawyer confirm.",
+      "holdWord": "HOLD",
+      "releaseWord": "RELEASE"
+    },
+    "tabs": {
+      "timeline": "Timeline",
+      "alerts": "Alerts",
+      "evidence": "Evidence"
+    },
+    "timeline": {
+      "add": "Add to the timeline",
+      "placeholder": "What did you check, who did you call, what did you find?",
+      "kind": "Entry type",
+      "kinds": {
+        "note": "Note",
+        "action": "Action taken",
+        "notification": "Informed someone",
+        "status_change": "Status change",
+        "evidence": "Evidence"
+      },
+      "internal": "Internal only",
+      "appendOnly": "Entries cannot be edited or deleted",
+      "post": "Add entry",
+      "empty": "Nothing on the timeline yet",
+      "label": "Case timeline, newest first",
+      "internalBadge": "Internal",
+      "sending": "Saving…"
+    },
+    "alerts": {
+      "title": "Linked alerts",
+      "hint": "Alerts that are part of this case.",
+      "attach": "Attach alerts",
+      "empty": "No alerts linked",
+      "emptyHint": "Attach the alerts that belong to this case so their clips stay together.",
+      "attachTitle": "Attach alerts to this case",
+      "attachHint": "Recent alerts from this site.",
+      "save": "{count, plural, =0 {Remove all} one {Link # alert} other {Link # alerts}}"
+    },
+    "evidence": {
+      "packs": "Evidence packs",
+      "noPacks": "No evidence pack yet. Export one when you are ready to hand over to the police or insurer.",
+      "draft": "Draft",
+      "clips": "Clips around this case",
+      "noClips": "No clips saved around this time.",
+      "escrow": "Escrowed copies",
+      "escrowHint": "Copies kept off-site with object lock, so footage survives even if the recorder is taken.",
+      "noEscrow": "No escrowed copies for this case.",
+      "objKind": {
+        "clip": "Clip",
+        "keyframe": "Still"
+      },
+      "lockedUntil": "Locked until {date}"
+    },
+    "exportPack": {
+      "defaultTitle": "Evidence — {title}",
+      "timelineEntry": "Evidence pack “{title}” created.",
+      "created": "Evidence pack created as a draft",
+      "title": "Export an evidence pack",
+      "description": "Creates a draft pack you can review and seal. Sealing makes it tamper-evident and cannot be undone.",
+      "name": "Pack title",
+      "reason": "Why are you exporting?",
+      "reasonHint": "Shown in the chain of custody, e.g. “Requested by T. Nagar police, FIR pending”.",
+      "reasonShort": "Please give a short reason",
+      "clips": "Clips to include",
+      "noClips": "No ready clips at this site yet — you can add clips in the pack builder.",
+      "hold": "Keep everything on legal hold",
+      "submit": "Create draft pack"
+    }
+  },
+  "eventSearch": {
+    "title": "Event search",
+    "description": "Ask in your own words — English, Tamil or Tanglish. We turn it into filters you can see and change.",
+    "ask": "Describe what you are looking for",
+    "placeholder": "e.g. tray out yesterday after 8 pm",
+    "search": "Search",
+    "advanced": "Filters",
+    "try": "Try:",
+    "examples": {
+      "ex1": "tray out yesterday after 8 pm",
+      "ex2": "நேற்று இரவு கதவு",
+      "ex3": "critical last 6 hours"
+    },
+    "understood": "Searching for:",
+    "removeChip": "Remove {label}",
+    "askAssistant": "Ask the assistant",
+    "assistantSays": "Assistant",
+    "chips": {
+      "range": "{from} → {to}",
+      "now": "now",
+      "text": "“{text}”"
+    },
+    "topics": {
+      "tray": "Trays",
+      "door": "Doors",
+      "shutter": "Shutter",
+      "loiter": "Loitering",
+      "vehicle": "Vehicles",
+      "person": "People",
+      "fire": "Fire / smoke",
+      "tamper": "Camera tamper",
+      "dock": "Dock activity"
+    },
+    "verification": {
+      "verified": "AI verified",
+      "unverified": "Not verified",
+      "rejected": "AI rejected",
+      "skipped": "No check",
+      "pending": "Checking"
+    },
+    "cols": {
+      "severity": "Severity",
+      "what": "What happened",
+      "where": "Where",
+      "verification": "AI check",
+      "confidence": "Confidence"
+    },
+    "gateVisits": "Gate visits for this plate",
+    "noVisits": "No gate visits for this plate in the period.",
+    "entered": "Entered",
+    "exited": "Exited",
+    "onSite": "Still on site",
+    "results": "Matching events",
+    "empty": "No events match",
+    "emptyHint": "Try a wider time range or remove a filter chip.",
+    "older": "Load older events",
+    "plate": "Number plate",
+    "errors": {
+      "range": "“To” must be after “From”",
+      "plate": "Letters and numbers only"
+    },
+    "apply": "Apply filters",
+    "detail": {
+      "back": "Back to event search",
+      "playback": "Play from recorder",
+      "saveClip": "Save clip",
+      "findElsewhere": "Find on other cameras",
+      "snapshotOf": "Snapshot: {title}",
+      "noSnapshot": "No snapshot was stored for this event.",
+      "box": "{label} {pct}%",
+      "object": "Object",
+      "snapshotAt": "Snapshot at",
+      "verification": "AI check",
+      "verText": {
+        "verified": "A second AI look confirmed what the detector saw.",
+        "unverified": "Not confirmed yet — treat it as a lead, not a fact.",
+        "rejected": "The second look did not agree with the detector. Likely a false trigger.",
+        "skipped": "This rule does not ask for a second AI look.",
+        "pending": "The second look is still running.",
+        "none": "No AI check for this event."
+      },
+      "reason": "Reason: {reason}",
+      "score": "Agreement score {pct}%",
+      "facts": "Details",
+      "rule": "Rule",
+      "started": "Started",
+      "ended": "Ended",
+      "ongoing": "Still going",
+      "attr": {
+        "plate": "Plate",
+        "duration_s": "Duration (s)",
+        "direction": "Direction",
+        "plate_confidence": "Plate confidence"
+      },
+      "trace": "Trace ID",
+      "copyTrace": "Copy trace ID"
+    }
+  },
+  "clipLibrary": {
+    "title": "Clip library",
+    "description": "Every clip you or your rules saved. Ready clips keep their SHA-256 so you can prove they were not edited.",
+    "request": "Save a clip",
+    "summary": "Clip summary",
+    "stats": {
+      "ready": "Ready to watch",
+      "processing": "Being prepared",
+      "expiring": "Expiring in 3 days",
+      "expiringHint": "Add to an evidence pack or place a hold to keep them",
+      "hold": "On legal hold"
+    },
+    "status": {
+      "ready": "Ready",
+      "processing": "Preparing",
+      "queued": "Queued",
+      "partial": "Partial",
+      "failed": "Failed"
+    },
+    "reason": {
+      "manual": "Saved by hand",
+      "event": "Saved by a rule"
+    },
+    "cols": {
+      "expires": "Kept until",
+      "reason": "Saved by"
+    },
+    "empty": "No clips yet",
+    "emptyHint": "Save a clip from the live view, recorded playback or any alert. Rules can also save clips automatically.",
+    "toPack": "{count, plural, one {Add # clip to a pack} other {Add # clips to a pack}}",
+    "pickTitle": "Which camera?",
+    "pickHint": "Choose the camera, then the time window.",
+    "pickCamera": "Choose a camera",
+    "searchCamera": "Search cameras…",
+    "noCamera": "No camera matches",
+    "next": "Next",
+    "detail": {
+      "back": "Back to clips",
+      "title": "Clip from {camera}",
+      "recorder": "Open in recorder",
+      "toPack": "Add to evidence pack",
+      "playerLabel": "Clip from {camera}",
+      "failed": "This clip could not be prepared ({error}). The recorder may have been offline — try saving it again.",
+      "processing": "This clip is still being prepared. It usually takes under a minute; this page updates on its own.",
+      "notInBuffer": "The recorder no longer has the original file, so sample footage is shown. The hash below still proves the saved copy.",
+      "partial": "Part of this window was missing on the recorder; the clip has a gap.",
+      "signed": "Secure link refreshes automatically (next at {time}).",
+      "integrity": "Integrity",
+      "integrityHint": "If even one frame changes, the SHA-256 changes.",
+      "quality": "Quality",
+      "facts": "Details",
+      "requestedBy": "Requested by",
+      "readyAt": "Ready at",
+      "keptHold": "Kept while on legal hold",
+      "event": "Event",
+      "openEvent": "Open the event"
+    }
+  },
+  "evidencePacks": {
+    "title": "Evidence packs",
+    "description": "Sealed bundles of clips and events for the police, a court or your insurer. Sealed packs are hashed and signed, so any change is detectable.",
+    "new": "Build a pack",
+    "back": "Back to evidence packs",
+    "summary": "Evidence summary",
+    "stats": {
+      "sealed": "Sealed packs",
+      "draft": "Drafts",
+      "hold": "On legal hold",
+      "items": "Items in packs"
+    },
+    "status": {
+      "sealed": "Sealed",
+      "draft": "Draft"
+    },
+    "verify": "Check",
+    "verifyOk": "Pack is intact — nothing has changed since sealing",
+    "verifyBad": "Integrity check failed — do not hand this pack over",
+    "intact": "Intact",
+    "tampered": "Changed!",
+    "cols": {
+      "title": "Pack",
+      "case": "Case ref",
+      "items": "Items",
+      "by": "Created by",
+      "sealed": "Sealed",
+      "integrity": "Integrity"
+    },
+    "empty": "No evidence packs yet",
+    "emptyHint": "Build a pack from clips and events when the police or your insurer ask for footage.",
+    "builder": {
+      "title": "Build an evidence pack",
+      "description": "Pick what goes in, describe it, then seal. Sealed packs cannot be changed.",
+      "backCase": "Back to the case",
+      "progress": "Steps",
+      "steps": {
+        "items": "Choose items",
+        "details": "Describe",
+        "review": "Review & seal"
+      },
+      "selected": "{count, plural, =0 {Nothing selected} one {# item selected} other {# items selected}}",
+      "tabs": {
+        "clips": "Clips",
+        "events": "Events",
+        "visits": "Gate visits"
+      },
+      "noClips": "No clips at this site. Save one from playback first.",
+      "noEvents": "No events in the last 7 days.",
+      "noVisits": "No gate visits in the last 7 days.",
+      "onSite": "on site",
+      "clipStatus": {
+        "partial": "Partial",
+        "processing": "Preparing"
+      },
+      "next": "Continue",
+      "back": "Back",
+      "defaultTitle": "Evidence — {title}",
+      "severalSites": "several sites",
+      "summaryTemplate": {
+        "en": "Between {from} and {to} at {where}, {clips, plural, =0 {no clips} one {# clip} other {# clips}} and {events, plural, =0 {no events} one {# event} other {# events}} were recorded in connection with: {reason}. Vehicles: {plates}. All times are IST from the site recorder.",
+        "ta": "{from} முதல் {to} வரை {where}-ல், “{reason}” தொடர்பாக {clips, plural, =0 {கிளிப்புகள் இல்லை} one {# கிளிப்} other {# கிளிப்புகள்}}, {events, plural, =0 {நிகழ்வுகள் இல்லை} one {# நிகழ்வு} other {# நிகழ்வுகள்}} பதிவாகியுள்ளன. வாகனங்கள்: {plates}. அனைத்து நேரங்களும் கிளையின் பதிவியின்படி IST."
+      },
+      "sealed": "Pack sealed. Its hash and signature are recorded.",
+      "fields": {
+        "title": "Pack title",
+        "caseRef": "Case or FIR reference",
+        "reason": "Reason for export"
+      },
+      "errors": {
+        "title": "Use at least 4 characters",
+        "reason": "Please give a short reason (5+ characters)"
+      },
+      "titlePlaceholder": "e.g. Counter 2 chain swap — bill 4471",
+      "caseRefHint": "Police FIR number, insurer claim number or your own case number.",
+      "reasonHint": "Recorded in the chain of custody, e.g. “Requested by T. Nagar police station”.",
+      "summary": "Summary for the police / insurer",
+      "draft": "Draft summary",
+      "summaryHint": "Drafted from your selection — check and edit before sealing.",
+      "summaryEn": "English",
+      "summaryTa": "Tamil",
+      "hold": "Place everything on legal hold",
+      "contents": "Contents",
+      "contentsValue": "{clips, plural, one {# clip} other {# clips}}, {events, plural, one {# event} other {# events}}",
+      "notReady": "{count, plural, one {# clip is} other {# clips are}} still being prepared and will be left out. Wait a minute or continue without {count, plural, one {it} other {them}}.",
+      "partialNote": "{count, plural, one {# clip has} other {# clips have}} a recording gap. That is noted in the manifest.",
+      "sealExplain": "Sealing hashes every item (SHA-256), signs the manifest and starts the chain of custody. After sealing nothing can be added or removed — build a new pack instead.",
+      "seal": "Seal pack",
+      "confirmTitle": "Seal this evidence pack?",
+      "confirmDescription": "“{title}” will be hashed and signed. This cannot be undone.",
+      "sealWord": "SEAL"
+    },
+    "photos": {
+      "title": "Gate photo set",
+      "none": "No gate photos for this visit.",
+      "seal": {
+        "match": "Seal matches ERP",
+        "mismatch": "Seal does not match ERP",
+        "unknown": "Seal not read"
+      },
+      "sealValues": "Camera read {ocr} · ERP says {erp}",
+      "frameAlt": "{kind} photo from {camera}",
+      "kind": {
+        "front": "Front",
+        "rear": "Rear",
+        "side": "Side",
+        "top": "Top",
+        "seal": "Seal"
+      },
+      "damage": "Damage noted: {notes}"
+    },
+    "detail": {
+      "downloadBlocked": "That download link could not be opened safely.",
+      "downloaded": "PDF opened — the download is recorded in the chain of custody",
+      "download": "Download PDF",
+      "certificate": "Certificate",
+      "verifying": "Checking the seal…",
+      "verifyFailed": "Could not run the integrity check right now. Try again before handing the pack over.",
+      "intact": "Intact: the signature ({alg}, key {key}) and every clip hash match what was sealed.",
+      "tampered": "Integrity check failed{reason, select, other { ({reason})}}. {count, plural, =0 {} one {# clip no longer matches its hash.} other {# clips no longer match their hashes.}} Do not hand this pack over; contact support.",
+      "draftNote": "This pack is a draft and has not been sealed, so it carries no integrity guarantee yet.",
+      "contents": "Contents",
+      "clip": "Clip",
+      "hashMismatch": "Hash mismatch",
+      "events": "{count, plural, one {# event included} other {# events included}}",
+      "empty": "This pack is empty.",
+      "fir": "FIR draft",
+      "firHint": "A plain complaint draft to take to the police station. Read it, correct it, and sign it there.",
+      "firLanguage": "Draft language",
+      "seal": "Seal",
+      "manifest": "Manifest SHA-256",
+      "pdf": "PDF SHA-256",
+      "key": "Signing key",
+      "sealedAt": "Sealed at",
+      "createdBy": "Created by",
+      "custody": "Chain of custody",
+      "custodyHint": "Every hand the pack passed through.",
+      "noCustody": "No custody entries yet."
+    },
+    "custody": {
+      "created": "Created",
+      "sealed": "Sealed and signed",
+      "downloaded": "Downloaded",
+      "shared": "Shared",
+      "certificate": "Certificate issued"
+    },
+    "firDraft": {
+      "en": {
+        "to": "To the Station House Officer,",
+        "subject": "Subject: Complaint regarding “{title}” at {business}, {site} (our ref {ref}).",
+        "body": "I, {owner}, of {business}, wish to report the following incident. CCTV footage of the incident has been preserved and sealed.",
+        "evidence": "Evidence: {clips} video clip(s), sealed on {sealed}. Integrity fingerprint (SHA-256): {hash}. A copy will be handed over on request.",
+        "sign": "Yours faithfully, {owner} ({business})"
+      },
+      "ta": {
+        "to": "காவல் நிலைய ஆய்வாளர் அவர்களுக்கு,",
+        "subject": "பொருள்: {business}, {site}-ல் நடந்த “{title}” தொடர்பான புகார் (எங்கள் குறிப்பு {ref}).",
+        "body": "{business} நிறுவனத்தின் {owner} ஆகிய நான் பின்வரும் சம்பவத்தைப் புகார் செய்கிறேன். சம்பவத்தின் CCTV காட்சிகள் பாதுகாக்கப்பட்டு முத்திரையிடப்பட்டுள்ளன.",
+        "evidence": "சான்று: {clips} வீடியோ கிளிப்(கள்), {sealed} அன்று முத்திரையிடப்பட்டது. நம்பகத்தன்மைக் குறியீடு (SHA-256): {hash}. கோரிக்கையின் பேரில் நகல் ஒப்படைக்கப்படும்.",
+        "sign": "தங்கள் உண்மையுள்ள, {owner} ({business})"
+      }
+    },
+    "cert": {
+      "back": "Back to the pack",
+      "title": "Court & insurer certificate",
+      "description": "Certificate for “{title}”.",
+      "legalReview": "Have your lawyer or insurer check the wording before you submit it. WatchMAN prepares the certificate from the sealed record; you remain responsible for what you sign.",
+      "notSealed": "This pack is not sealed yet, so a certificate cannot be issued.",
+      "openPack": "Open the pack",
+      "variant": "Certificate type",
+      "court": "Court (BSA s.63)",
+      "insurer": "Insurer claim",
+      "courtHint": "Electronic record certificate under Section 63 of the Bharatiya Sakshya Adhiniyam.",
+      "insurerHint": "Fields in the order your insurer's claim form expects.",
+      "signer": "Signer's full name",
+      "designation": "Designation",
+      "designationHint": "e.g. Proprietor, Store Manager",
+      "language": "Language",
+      "template": "Insurer form",
+      "templateHint": "Pick your insurer so fields appear in their order.",
+      "templates": {
+        "new_india": "New India Assurance",
+        "united_india": "United India Insurance",
+        "hdfc_ergo": "HDFC ERGO",
+        "icici_lombard": "ICICI Lombard",
+        "generic": "Other insurer"
+      },
+      "errors": {
+        "name": "Enter the signer's full name"
+      },
+      "issue": "Issue certificate",
+      "issued": "Certificate issued and a legal hold placed on the pack",
+      "pack": "Sealed pack",
+      "manifest": "Manifest SHA-256",
+      "sealedAt": "Sealed at",
+      "caseRef": "Case ref",
+      "result": "Certificate",
+      "status": {
+        "draft": "Draft",
+        "ready": "Ready"
+      },
+      "autoHold": "Legal hold placed",
+      "generated": "Generated",
+      "blocked": "That link could not be opened safely.",
+      "verifyLink": "Public verification page"
+    }
+  },
+  "vehicleLog": {
+    "title": "Vehicle log",
+    "description": "Every truck the gate camera read: who is inside, for how long, and whether the ERP expected them.",
+    "summary": "Gate summary",
+    "stats": {
+      "onSite": "Inside now",
+      "today": "Entries today",
+      "detained": "Over detention limit",
+      "detainedHint": "Inside longer than {hours} h",
+      "wait": "Average gate wait",
+      "p90": "9 in 10 wait under {time}"
+    },
+    "queue": "Gate queue today",
+    "queueHint": "Trucks waiting at the gate and how long they waited, by hour.",
+    "queueCount": "Trucks waiting",
+    "queueWait": "Longest wait (min)",
+    "queueLabel": "Gate queue by hour today; average wait {wait}",
+    "queueEmpty": "No queue data yet today",
+    "reconcile": "Match with ERP",
+    "reconciled": "{matched} of {seen} vehicles matched an ERP trip · {unknown} unknown",
+    "unknown": "Not in the ERP: {plates}",
+    "lowConfHint": "The camera was not sure of this plate — check the photo",
+    "detained": "Over the detention limit",
+    "status": {
+      "on_site": "Inside",
+      "exited": "Left"
+    },
+    "erp": {
+      "expected": "Expected",
+      "unexpected": "Not expected",
+      "unknown": "Not checked"
+    },
+    "cols": {
+      "plate": "Plate",
+      "entry": "Entered",
+      "exit": "Left",
+      "dwell": "Time inside",
+      "erp": "ERP",
+      "kind": "Vehicle"
+    },
+    "empty": "No vehicles in the last 3 days",
+    "emptyHint": "Vehicles appear here as soon as the gate camera reads a plate.",
+    "visit": {
+      "back": "Back to the vehicle log",
+      "detained": "Detained {time}",
+      "toPack": "Add to evidence pack",
+      "entry": "Entry",
+      "exit": "Exit",
+      "notYet": "not yet",
+      "snapAlt": "{which} photo of {plate}",
+      "noSnap": "No photo",
+      "photos": "Gate photo set",
+      "photosHint": "Front, rear, side, top and the container seal, taken as the truck passed.",
+      "weighbridge": "Weighbridge",
+      "noTickets": "No weighbridge ticket for this visit.",
+      "net": "Net {kg} kg",
+      "match": {
+        "matched": "Matched",
+        "plate_mismatch": "Plate mismatch",
+        "no_vehicle": "No vehicle seen",
+        "double_weigh": "Weighed twice",
+        "unmatched": "Not matched"
+      },
+      "timeline": "Visit",
+      "entered": "Entered the gate",
+      "exited": "Left the gate",
+      "stillInside": "Still inside",
+      "read": "plate read {pct}",
+      "dwell": "Inside for {time}",
+      "erp": "ERP record",
+      "erpType": "Type",
+      "document": "Document",
+      "scheduled": "Scheduled",
+      "dock": "Dock",
+      "consignee": "Consignee",
+      "cartons": "Cartons",
+      "noErp": "No matching ERP trip or e-way bill."
+    },
+    "weighbridge": {
+      "title": "Weighbridge reconciliation",
+      "description": "Weighbridge tickets checked against the gate camera: same plate, one weighing per visit, and a real truck behind every ticket.",
+      "summary": "Weighbridge summary",
+      "match": {
+        "matched": "Matched",
+        "plate_mismatch": "Plate mismatch",
+        "no_vehicle": "No vehicle seen",
+        "double_weigh": "Weighed twice",
+        "unmatched": "Not matched yet"
+      },
+      "source": {
+        "csv": "CSV import",
+        "api": "Weighbridge API"
+      },
+      "cols": {
+        "ticket": "Ticket",
+        "plate": "Plate",
+        "gross": "Gross kg",
+        "tare": "Tare kg",
+        "net": "Net kg",
+        "match": "Check",
+        "source": "Source"
+      },
+      "empty": "No weighbridge tickets this week",
+      "emptyHint": "Connect the weighbridge or upload its CSV under Integrations."
+    },
+    "shipments": {
+      "title": "Load / unload proof",
+      "description": "Proof of every loading and unloading at the docks — stills and a short summary clip you can send the client.",
+      "summary": "Dock summary",
+      "back": "Back to load / unload proof",
+      "stats": {
+        "sessions": "Dock sessions (7 days)",
+        "unmatched": "Without an LR",
+        "unmatchedHint": "Dock activity with no matching lorry receipt",
+        "sent": "Proof sent",
+        "auto": "Auto-send on"
+      },
+      "direction": {
+        "load": "Loading",
+        "unload": "Unloading"
+      },
+      "proof": {
+        "pending": "Preparing",
+        "ready": "Ready",
+        "sent": "Sent",
+        "failed": "Failed"
+      },
+      "matched": {
+        "erp": "ERP",
+        "manual": "By hand",
+        "none": "Not matched"
+      },
+      "noLr": "No LR",
+      "opens": "{count, plural, =0 {Not opened} one {Opened once} other {Opened # times}}",
+      "cols": {
+        "dock": "Dock",
+        "direction": "Type",
+        "lr": "LR number",
+        "client": "Client",
+        "plate": "Vehicle",
+        "cases": "Cases",
+        "proof": "Proof",
+        "opens": "Client opened"
+      },
+      "empty": "No dock sessions this week",
+      "emptyHint": "Dock cameras create a session each time a truck is loaded or unloaded.",
+      "detailTitle": "{dock} · {direction}",
+      "share": "Send proof",
+      "summaryClip": "Summary clip",
+      "clipLabel": "Summary clip of {dock}",
+      "noClip": "The summary clip is still being prepared.",
+      "stills": "{count, plural, =0 {No stills} one {# still} other {# stills}} captured",
+      "sharesTitle": "Sent to",
+      "sharesHint": "Links expire on their own; opens are tracked.",
+      "noShares": "Not sent to anyone yet.",
+      "openedAt": "{count, plural, one {Opened} other {Opened # times}} · {time}",
+      "notOpened": "Not opened",
+      "facts": "Details",
+      "matchedBy": "Matched by",
+      "autoSend": "Auto-send to client",
+      "shareDialog": {
+        "title": "Send proof to the client",
+        "description": "They get a link with the stills and summary clip — no WatchMAN login needed.",
+        "name": "Contact name",
+        "phone": "WhatsApp number",
+        "phoneHint": "Leave empty to send by email or just copy the link.",
+        "phoneBad": "Enter a 10-digit Indian mobile number",
+        "email": "Email",
+        "emailBad": "That email does not look right",
+        "expiry": "Link valid for",
+        "hours": {
+          "24": "1 day",
+          "72": "3 days",
+          "168": "7 days"
+        },
+        "submit": "Send",
+        "sent": "Proof sent",
+        "notReady": "The proof is not ready yet — try again in a minute",
+        "created": "Link created and sent by {channel}.",
+        "channel": {
+          "whatsapp": "WhatsApp",
+          "email": "email",
+          "link": "link only"
+        },
+        "link": "Proof link",
+        "expires": "Valid until {time}"
+      }
+    }
+  },
+  "attendance": {
+    "title": "Attendance",
+    "description": "Who came in and when, day by day. Face check-in only for staff who agreed to it; everyone else is marked by hand or PIN.",
+    "summary": "Attendance today",
+    "stats": {
+      "present": "Present today",
+      "late": "Late (after {time})",
+      "hours": "Average day",
+      "hoursUnit": "hrs",
+      "manual": "Marked by hand",
+      "manualHint": "Manual and PIN entries this month"
+    },
+    "prev": "Previous month",
+    "next": "Next month",
+    "legend": {
+      "face": "Face check-in",
+      "manual": "Manual / PIN",
+      "late": "Late",
+      "absent": "Not marked"
+    },
+    "noStaff": "No active staff at this site. Add staff under People to track attendance.",
+    "gridCaption": "Attendance for {month}. Each cell shows the first check-in time.",
+    "staff": "Staff",
+    "daysPresent": "Days",
+    "faceOn": "Face check-in on",
+    "manualOnly": "Manual only",
+    "cellPresent": "{name}, {day}: in {in}, out {out}. Open to correct.",
+    "cellAbsent": "{name}, {day}: not marked. Open to mark present.",
+    "auditNote": "Every manual entry and correction is recorded in the audit log with who made it and why.",
+    "mark": {
+      "markTitle": "Mark present",
+      "correctTitle": "Correct attendance",
+      "who": "{name} · {day}",
+      "source": "Recorded by {source}",
+      "sources": {
+        "face": "face check-in",
+        "manual": "hand",
+        "pin": "PIN"
+      },
+      "in": "First in",
+      "out": "Last out",
+      "order": "Last out must be after first in",
+      "note": "Reason",
+      "noteHint": "For example: forgot to check in, came via the back door",
+      "save": "Mark present",
+      "saveCorrection": "Save correction",
+      "reasonNeeded": "A reason of at least 3 characters is needed for a correction.",
+      "marked": "Marked present",
+      "corrected": "Correction saved",
+      "conflict": "Someone else changed this day just now. Close and open it again to see the latest."
+    }
+  },
+  "footfall": {
+    "title": "Footfall & conversion",
+    "description": "How many people walked in, when the shop is busiest, and how many of them bought something.",
+    "summary": "Footfall summary",
+    "stats": {
+      "entries": "Walk-ins",
+      "conversion": "Conversion",
+      "bills": "{count, plural, one {# bill} other {# bills}}",
+      "peakHour": "Busiest hour",
+      "exits": "Walk-outs"
+    },
+    "delta": "{dir, select, up {Up} other {Down}} {pct} vs previous period",
+    "noBills": "Needs bills from your billing software",
+    "noBillsLong": "Conversion appears once your billing software sends bill counts.",
+    "connectErp": "Connect billing software",
+    "trend": "Walk-ins over time",
+    "trendHint": "People counted at the entrance cameras.",
+    "trendLabel": "Walk-ins over time, {total} in total",
+    "empty": "No one counted in this period — the shop may have been closed.",
+    "heat": "Busiest hours",
+    "heatHint": "Darker means more walk-ins. Shop hours 9 am to 9 pm.",
+    "heatCaption": "Walk-ins by weekday and hour",
+    "heatCell": "{count} walk-ins at {hour}:00",
+    "weekdays": {
+      "0": "Mon",
+      "1": "Tue",
+      "2": "Wed",
+      "3": "Thu",
+      "4": "Fri",
+      "5": "Sat",
+      "6": "Sun"
+    },
+    "sites": "By branch",
+    "peakInside": "Most inside at once",
+    "privacy": "Only counts are stored. No faces or identities are kept for footfall.",
+    "csv": {
+      "start": "Start",
+      "entries": "Walk-ins",
+      "exits": "Walk-outs",
+      "bills": "Bills",
+      "conversion": "Conversion"
+    }
+  },
+  "timeline": {
+    "title": "Event timeline",
+    "description": "One day, one lane per camera — every detection and alert at the moment it happened.",
+    "day": "Day",
+    "prevDay": "Previous day",
+    "nextDay": "Next day",
+    "zoom": "Zoom",
+    "zooms": {
+      "1": "1 hour",
+      "6": "6 hours",
+      "24": "Whole day"
+    },
+    "jump": "Jump to",
+    "go": "Go",
+    "count": "{count, plural, =0 {Nothing recorded} one {# item} other {# items}} this day",
+    "noCameras": "No cameras at this site",
+    "lanes": "Cameras",
+    "one": "{time}: {what} ({kind, select, alert {alert} other {detection}})",
+    "many": "{count} items around {time}, worst: {what}. Open to zoom in.",
+    "legendEvent": "Detection",
+    "legendAlert": "Alert",
+    "legendZoom": "Busy spots zoom in when clicked"
+  },
+  "monitorReports": {
+    "title": "Reports",
+    "description": "What happened, how fast alerts were answered and how well the cameras stayed up — ready to share.",
+    "generate": "Create PDF report",
+    "generateHint": "We put together the period's alerts, footfall and uptime in a PDF you can download or forward.",
+    "summary": "Summary",
+    "period": "Period",
+    "periods": {
+      "day": "Today",
+      "week": "This week",
+      "month": "This month"
+    },
+    "alertsTotal": "Alerts",
+    "criticalCount": "{count, plural, =0 {None critical} one {# critical} other {# critical}}",
+    "acknowledged": "Answered",
+    "falseAlarms": "False alarms",
+    "uptime": "Camera uptime",
+    "highlights": "Highlights",
+    "trends": "Last 30 days",
+    "trendsHint": "Typical time to answer an alert, per day.",
+    "ackMinutes": "Minutes to answer",
+    "ackLabel": "Typical minutes to answer an alert each day for the last 30 days",
+    "ackTypical": "Typical answer time",
+    "fleetUptime": "Uptime, last 30 days",
+    "worstCams": "Cameras down most often",
+    "outages": "{count, plural, one {# outage} other {# outages}}",
+    "detailed": "Detailed reports",
+    "cards": {
+      "jewellery": {
+        "title": "Jewellery shop report",
+        "hint": "Counter, tray and after-hours events, alerts and footfall."
+      },
+      "logistics": {
+        "title": "Warehouse & gate report",
+        "hint": "Gate visits, detention, unknown vehicles and dock events."
+      },
+      "claims": {
+        "title": "Insurance claim pack",
+        "hint": "Incidents and sealed evidence for a claim period."
+      },
+      "digest": {
+        "title": "Weekly digest",
+        "hint": "The week in plain words, as sent on WhatsApp."
+      },
+      "certificates": {
+        "title": "Insurer certificates",
+        "hint": "Signed monthly uptime and response certificates."
+      },
+      "branches": {
+        "title": "Branch league",
+        "hint": "How your branches compare."
+      },
+      "footfall": {
+        "title": "Footfall & conversion",
+        "hint": "Walk-ins, busiest hours and conversion."
+      }
+    },
+    "generated": "PDF reports",
+    "kinds": {
+      "daily_summary": "Daily summary",
+      "weekly": "Weekly report",
+      "monthly": "Monthly report"
+    },
+    "status": {
+      "ready": "Ready",
+      "running": "Being prepared",
+      "failed": "Failed"
+    },
+    "cols": {
+      "kind": "Report",
+      "period": "Covers",
+      "language": "Language",
+      "file": "File",
+      "rule": "What was detected",
+      "events": "Times",
+      "incident": "Incident",
+      "started": "Started",
+      "priority": "Priority",
+      "status": "Status"
+    },
+    "downloadBlocked": "Your browser blocked the download. Allow pop-ups and try again.",
+    "noGenerated": "No PDF reports yet",
+    "noGeneratedHint": "Create a weekly report to share with partners or your insurer.",
+    "endDate": "Last day covered",
+    "futureDate": "Choose a day that has finished",
+    "genStarted": "Report is being prepared",
+    "back": "Back to reports",
+    "notFound": "This report is not available",
+    "notFoundHint": "It does not apply to your type of business.",
+    "print": "Print",
+    "alertsRaised": "Alerts raised",
+    "falseAlarmRate": "False alarm rate",
+    "confirmedIncidents": "Confirmed incidents",
+    "footfall": "Walk-ins",
+    "gateVisits": "Gate visits",
+    "detention": "{count, plural, =0 {No detention over limit} one {# over the detention limit} other {# over the detention limit}}",
+    "eventsByRule": "Detections by type",
+    "noEvents": "Nothing detected in this period",
+    "alertsByStatus": "Alerts by outcome",
+    "alertStatus": {
+      "new": "Not answered",
+      "acknowledged": "Answered",
+      "resolved": "Resolved",
+      "false_alarm": "False alarm",
+      "escalated": "Escalated"
+    },
+    "gate": "Gate",
+    "uniquePlates": "Different vehicles",
+    "unknownVehicles": "Unknown vehicles",
+    "dwellP50": "Typical stay",
+    "dwellP90": "Longest 10% stay",
+    "incidents": "Incidents",
+    "packs": "Evidence packs",
+    "sealed": "Sealed packs",
+    "sealedOn": "Sealed {date}",
+    "noIncidents": "No incidents in this period",
+    "noPacks": "No evidence packs in this period",
+    "weekOf": "{from} – {to}",
+    "bySeverity": "Alerts by severity",
+    "topRules": "Most frequent detections"
+  },
+  "appearance": {
+    "title": "Appearance search",
+    "description": "Find the same person or vehicle across all cameras by what they look like.",
+    "notFace": "This matches clothes, bags, helmets and vehicle type and colour. It does not recognise faces or identify anyone.",
+    "fromEvent": "Starting from the person or vehicle in the event you opened.",
+    "fromClip": "Starting from the clip you opened.",
+    "kind": "Looking for",
+    "person": "Person",
+    "vehicle": "Vehicle",
+    "upper": "Top colour",
+    "lower": "Bottom colour",
+    "bag": "Carrying a bag",
+    "helmet": "Wearing a helmet",
+    "vtype": "Vehicle type",
+    "vcolor": "Vehicle colour",
+    "when": "When",
+    "windows": {
+      "24h": "Last 24 hours",
+      "3d": "Last 3 days",
+      "7d": "Last 7 days"
+    },
+    "colors": {
+      "any": "Any",
+      "black": "Black",
+      "white": "White",
+      "grey": "Grey",
+      "red": "Red",
+      "blue": "Blue",
+      "green": "Green",
+      "yellow": "Yellow",
+      "brown": "Brown"
+    },
+    "vehicles": {
+      "any": "Any",
+      "two_wheeler": "Two-wheeler",
+      "car": "Car",
+      "auto": "Auto-rickshaw",
+      "truck": "Truck",
+      "van": "Van"
+    },
+    "results": "Results",
+    "start": "Describe who or what you are looking for, then search.",
+    "startTitle": "Search across every camera",
+    "startHint": "Pick a few details — top colour and a bag is often enough.",
+    "found": "{count, plural, =0 {No matches} one {# match} other {# matches}} in {ms} s",
+    "none": "No one matched",
+    "noneHint": "Try fewer details or a longer time window.",
+    "crop": "Match on {camera} at {time}",
+    "pick": "Select the match on {camera} at {time}",
+    "openEvent": "Open event",
+    "addToCase": "{count, plural, =0 {Add to case file} one {Add # to case file} other {Add # to case file}}",
+    "addHint": "The matches are added to the case timeline as an internal note with links.",
+    "case": "Case file",
+    "pickCase": "Choose an open case",
+    "newCase": "Start a new case instead",
+    "add": "Add",
+    "added": "Added to the case file",
+    "noteHeader": "{count, plural, one {Appearance search: # match} other {Appearance search: # matches}}"
+  },
+  "billingExceptions": {
+    "title": "Billing exceptions",
+    "description": "Bills your billing software flagged — big discounts, voids, returns, hand-typed prices — matched to the counter camera at that moment.",
+    "summary": "Exceptions summary",
+    "stats": {
+      "new": "To review",
+      "flagged": "Flagged for follow-up",
+      "atRisk": "Amount under review",
+      "atRiskHint": "New and flagged bills",
+      "reviewed": "Reviewed"
+    },
+    "rule": {
+      "discount_over": "Large discount",
+      "void": "Bill voided",
+      "return": "Return",
+      "manual_price": "Price typed by hand",
+      "amount_over": "Large amount"
+    },
+    "ruleLong": {
+      "discount_over": "Discount above your limit for this counter.",
+      "void": "The bill was cancelled after it was rung up.",
+      "return": "Goods were returned against this bill.",
+      "manual_price": "The price was typed in by hand instead of scanned.",
+      "amount_over": "The bill is above your large-amount limit."
+    },
+    "status": {
+      "new": "New",
+      "reviewed": "Looks fine",
+      "flagged": "Flagged",
+      "dismissed": "Dismissed"
+    },
+    "markReviewed": "Mark as fine",
+    "dismiss": "Dismiss",
+    "markedReviewed": "{count, plural, one {# bill marked as fine} other {# bills marked as fine}}",
+    "dismissed": "{count, plural, one {# bill dismissed} other {# bills dismissed}}",
+    "noErp": "No billing data yet",
+    "noErpHint": "Connect your billing software so unusual bills show up here with the counter video.",
+    "connect": "Connect billing software",
+    "empty": "No bills match these filters",
+    "cols": {
+      "bill": "Bill",
+      "rule": "Why flagged",
+      "amount": "Amount",
+      "staff": "Billed by",
+      "counter": "Counter"
+    },
+    "detail": {
+      "back": "Back to billing exceptions",
+      "title": "Bill {bill}",
+      "video": "Counter video",
+      "videoHint": "Two minutes either side of the bill.",
+      "counterCam": "Counter camera",
+      "watch": "Watch this window",
+      "savedClip": "Saved clip",
+      "offset": "The recorder clock is {s} seconds off — the window is already corrected.",
+      "noCamera": "No camera covers this counter, so there is no video to check.",
+      "bill": "Bill details",
+      "billTime": "Billed at",
+      "discount": "Discount",
+      "erp": "Billing record",
+      "decide": "Your review",
+      "lastReview": "Marked {status} on {when}",
+      "outcome": "What did the video show?",
+      "opt": {
+        "reviewed": "Looks fine",
+        "flagged": "Needs follow-up",
+        "dismissed": "Not relevant"
+      },
+      "optHint": {
+        "reviewed": "The customer and goods match the bill.",
+        "flagged": "Something does not add up. Talk to the staff member.",
+        "dismissed": "A false flag, for example a test bill."
+      },
+      "note": "Note",
+      "noteNeeded": "Say what you saw (at least 5 characters).",
+      "noteOptional": "Optional.",
+      "save": "Save review",
+      "saved": {
+        "reviewed": "Marked as fine",
+        "flagged": "Flagged for follow-up",
+        "dismissed": "Dismissed"
+      },
+      "audited": "Your name and the time are kept in the audit log."
+    }
+  },
+  "crimeNet": {
+    "title": "Association crime alerts",
+    "description": "Jewellers in your district warn each other about recces, suspicious vehicles and thefts.",
+    "share": "Share an alert",
+    "shareHint": "Members in your district see it after a moderator checks it.",
+    "rules": "You chose to join this network. Posts are checked by a moderator before they go out, faces in pictures are blurred, your shop name is hidden, and every alert disappears after 30 days.",
+    "district": "District",
+    "allDistricts": "All districts",
+    "districts": {
+      "Chennai": "Chennai",
+      "Coimbatore": "Coimbatore",
+      "Madurai": "Madurai",
+      "Tiruchirappalli": "Tiruchirappalli",
+      "Salem": "Salem"
+    },
+    "status": {
+      "pending": "Waiting for review",
+      "published": "Shared",
+      "rejected": "Not shared",
+      "expired": "Expired"
+    },
+    "stillAlt": "Picture {n}, faces blurred",
+    "expires": "Disappears on {date}",
+    "empty": "No alerts in your district",
+    "emptyHint": "When a member shares a warning, it shows up here.",
+    "f": {
+      "title": "Headline",
+      "titlePh": "e.g. Two men on a black Pulsar checking shutters",
+      "body": "What happened",
+      "bodyPh": "When, where, what they did, which way they went.",
+      "plates": "Vehicle numbers",
+      "platesHint": "Separate with commas."
+    },
+    "moderation": "A moderator reviews every alert. Do not name people or share faces.",
+    "send": "Send for review",
+    "sent": "Sent — it will be shared after review",
+    "errors": {
+      "title": "At least 5 characters",
+      "body": "At least 10 characters",
+      "plates": "Use the format TN 09 AB 1234"
+    }
+  },
+  "insights": {
+    "headcount": {
+      "title": "Headcount by zone & shift",
+      "description": "How many people were actually in each area, hour by hour and per shift, against what the contractor billed.",
+      "summary": "Headcount summary",
+      "shiftCsv": "Shift CSV",
+      "zone": "Zone",
+      "allZones": "All zones",
+      "stats": {
+        "peak": "Most at once",
+        "zones": "Zones counted",
+        "shifts": "Shifts",
+        "short": "Shifts short-staffed",
+        "shortHint": "Fewer people counted than claimed"
+      },
+      "trend": "People in the zone",
+      "trendHint": "Average and highest count per period.",
+      "trendLabel": "People in the zone over time, peak {peak}",
+      "shiftsTitle": "Shifts",
+      "empty": "No counts for this period.",
+      "fewer": "{count} fewer than claimed",
+      "ok": "Matches claim",
+      "cols": {
+        "date": "Date",
+        "shift": "Shift",
+        "zone": "Zone",
+        "avg": "Average",
+        "peak": "Peak",
+        "claimed": "Claimed",
+        "gap": "Counted vs claimed"
+      },
+      "privacy": "People are counted, not identified. No faces or names are stored for headcount."
+    },
+    "greet": {
+      "title": "Time to greet",
+      "description": "How long a customer waits at each counter before someone from your staff reaches them.",
+      "summary": "Time-to-greet summary",
+      "stats": {
+        "median": "Typical wait",
+        "visits": "Customers at counters",
+        "abandoned": "Walked away",
+        "over": "Counters over target",
+        "overHint": "Typical wait above the counter's target"
+      },
+      "abandonedCount": "{count, plural, one {# customer left before being greeted} other {# customers left before being greeted}}",
+      "chart": "Typical wait by counter",
+      "chartHint": "The orange part is time beyond the counter's target.",
+      "chartLabel": "Typical wait by counter, split into within target and over target",
+      "within": "Within target",
+      "over": "Over target",
+      "notSetUp": "Counters are not set up yet",
+      "notSetUpHint": "Draw a customer zone and a staff zone on each counter camera to measure time to greet.",
+      "drawZones": "Draw zones on cameras",
+      "cols": {
+        "counter": "Counter",
+        "visits": "Customers",
+        "median": "Typical wait",
+        "p90": "Slowest 10%",
+        "threshold": "Target",
+        "abandoned": "Walked away",
+        "alerts": "Alerts"
+      }
+    },
+    "branches": {
+      "title": "Branch league table",
+      "description": "Every branch ranked on camera uptime, armed coverage, how fast alerts are answered and false alarms.",
+      "summary": "League summary",
+      "stats": {
+        "top": "Top branch",
+        "bottom": "Needs attention",
+        "branches": "Branches",
+        "incidents": "Real incidents"
+      },
+      "scoreOf": "Score {score} of 100",
+      "trendLabel": "{name}: score over the last 8 weeks",
+      "single": "You have one branch",
+      "singleHint": "The league compares branches with each other. Add a second site to see how they rank.",
+      "empty": "No branch data for this period.",
+      "scoreNote": "Score = 40% uptime + 30% armed coverage + 20% answer speed + 10% fewer false alarms.",
+      "cols": {
+        "place": "Rank",
+        "branch": "Branch",
+        "score": "Score",
+        "trend": "8 weeks",
+        "uptime": "Uptime",
+        "armed": "Armed coverage",
+        "ack": "Typical answer time",
+        "fa": "False alarms",
+        "alerts": "Alerts",
+        "incidents": "Incidents"
+      }
+    },
+    "certs": {
+      "back": "Back to reports",
+      "title": "Insurer & ROI certificates",
+      "description": "A signed monthly summary of how well your shop was protected — share it with your insurer or bank.",
+      "generate": "Create certificate",
+      "generateHint": "We add up the month's uptime, coverage and response times and sign the result.",
+      "kind": "Type",
+      "kinds": {
+        "all": "All",
+        "monthly_insurer": "Insurer certificate",
+        "roi": "Return on investment"
+      },
+      "period": "Month",
+      "futureMonth": "Choose a month that has finished",
+      "status": {
+        "ready": "Signed",
+        "generating": "Being prepared",
+        "failed": "Failed"
+      },
+      "generatingHint": "Adding up the month. This usually takes under a minute.",
+      "noData": "No cameras were recording that month, so there is nothing to certify.",
+      "m": {
+        "uptime": "Uptime",
+        "armed": "Armed coverage",
+        "ack": "Answer time",
+        "alerts": "Alerts",
+        "incidents": "Real incidents",
+        "fa": "False alarms"
+      },
+      "pdf": "Download PDF",
+      "verify": "Verification page",
+      "generatedAt": "Signed {when}",
+      "started": "Certificate is being prepared",
+      "empty": "No certificates yet",
+      "emptyHint": "Create one for last month to share with your insurer."
+    }
+  },
+  "monAssistant": {
+    "allHistory": "All conversations",
+    "voiceNote": "Voice note",
+    "voiceSeconds": "{s} sec voice note",
+    "listening": "Listening to your voice note…",
+    "refused": "Cannot answer",
+    "sources": "Sources:",
+    "sourceLabel": "Open source event {n}",
+    "suggested": "Suggested questions",
+    "suggestions": {
+      "offline": "Which cameras are offline?",
+      "yesterday": "How many visitors yesterday?",
+      "night": "Anything unusual last night?",
+      "tamil": "இன்று எத்தனை எச்சரிக்கைகள்?",
+      "tanglish": "Counter 2 la tray evlo neram veliya irundhuchu?",
+      "arm": "Arm T. Nagar at 9 pm tonight"
+    },
+    "record": "Record a voice note",
+    "recordHint": "Up to 2 minutes, in Tamil or English",
+    "stop": "Stop recording ({s} seconds)",
+    "tooBig": "That voice note is over 5 MB. Try a shorter one.",
+    "tooShort": "That was too short. Hold on a little longer.",
+    "micDenied": "Microphone permission is off. Allow it in your browser to send voice notes.",
+    "history": {
+      "back": "Back to the assistant",
+      "title": "Assistant history",
+      "description": "Every conversation with the assistant — here, on WhatsApp and in the mobile app.",
+      "scope": "Show",
+      "scopeMine": "My conversations",
+      "scopeTenant": "Whole business",
+      "audited": "Viewing other people's conversations is recorded in the audit log.",
+      "channel": {
+        "web": "Web",
+        "whatsapp": "WhatsApp",
+        "mobile": "Mobile app",
+        "mcp": "Connected app"
+      },
+      "noSummary": "No summary",
+      "mine": "Mine",
+      "other": "Another user",
+      "cols": {
+        "channel": "Where",
+        "summary": "About",
+        "language": "Language",
+        "who": "Whose"
+      },
+      "empty": "No conversations yet",
+      "emptyHint": "Ask the assistant something to start one.",
+      "thread": "Conversation",
+      "readOnly": "Read-only — this view is audited.",
+      "user": "User said:",
+      "bot": "Assistant said:",
+      "redacted": "Message removed under the retention policy",
+      "continue": "Continue this conversation"
+    }
+  },
+  "monCamera": {
+    "back": "Back to the live wall",
+    "notFound": "Camera not found",
+    "notFoundHint": "It may have been removed or belong to another account.",
+    "state": {
+      "online": "Online",
+      "degraded": "Weak signal",
+      "offline": "Offline",
+      "tampered": "View blocked"
+    },
+    "mode": {
+      "webrtc": "Live · WebRTC",
+      "hls": "Live · HLS",
+      "mjpeg": "Live · MJPEG",
+      "snapshot": "Snapshot mode"
+    },
+    "viewers": "{count, plural, one {# viewer} other {# viewers}}",
+    "modeLabel": "Live or recorded",
+    "live": "Live",
+    "recorded": "Recorded",
+    "saveClip": "Save clip",
+    "share": "Share live",
+    "liveOf": "Live view of {camera}",
+    "recordedOf": "Recording from {camera}",
+    "demo": "Demo footage",
+    "noPicture": "No picture from this camera",
+    "pickMoment": "Pick a moment on the timeline below",
+    "liveHint": "Live video. It pauses when you switch tabs to save data.",
+    "snapshotHint": "Showing a fresh still every few seconds — continuous video is not available in this browser or on this connection.",
+    "paused": "Paused while this tab is hidden.",
+    "loadingRecording": "Asking the recorder for this moment…",
+    "playingFrom": "Playing the recording from {time}.",
+    "recordedHint": "Tap the timeline or an event to play back from the recorder.",
+    "noRecording": "The recorder has no footage for that moment.",
+    "fallback": {
+      "max_viewers": "The recorder's viewer limit for this channel is reached — showing snapshots instead.",
+      "bandwidth": "The site's internet is slow right now — showing snapshots to save data.",
+      "camera_offline": "The camera is offline — showing the last picture we have.",
+      "browser_unsupported": "This browser cannot play the live stream — showing snapshots."
+    },
+    "timeline": "Recording timeline",
+    "timelineHint": "Green is recorded; striped parts are gaps. Ticks are events.",
+    "day": "Day",
+    "timelineSlider": "Moment to play back",
+    "needsClips": "Watching recordings needs the clip permission.",
+    "about": "This camera",
+    "aboutHint": "Settings, zones and the rules running on this camera are on its settings page.",
+    "settings": "Camera settings",
+    "events": "Events from this camera",
+    "clip": {
+      "title": "Save a clip",
+      "description": "Clips up to {max} seconds are kept with a SHA-256 fingerprint so they hold up as evidence.",
+      "from": "From (IST)",
+      "to": "To (IST)",
+      "invalid": "Enter both times",
+      "order": "The end must be after the start",
+      "tooLong": "Clips can be at most {max} seconds — split longer footage into several clips",
+      "future": "The end cannot be in the future",
+      "length": "{seconds} seconds",
+      "submit": "Save clip",
+      "requested": "Clip saved. It is ready in the clip library.",
+      "failed": "The recorder could not be reached — the clip request failed. Try again when the site is online."
+    },
+    "shareDialog": {
+      "title": "Share a live link",
+      "description": "Anyone with the link can watch these cameras until it expires. No login needed.",
+      "expires": "Link works for",
+      "minutes": "{minutes} minutes",
+      "label": "Name (optional)",
+      "labelHint": "For example “T. Nagar police — case 14”",
+      "phone": "Send by WhatsApp (optional)",
+      "phoneHint": "Mobile number with country code",
+      "phoneInvalid": "Enter a valid mobile number",
+      "warning": "Only share with people you trust. You can revoke the link any time from Shared links.",
+      "create": "Create link",
+      "created": "Link created. It stops working after {minutes} minutes.",
+      "link": "Shared link"
+    },
+    "deterrence": {
+      "title": "Siren & talk-down",
+      "description": "Scare intruders off: sound the siren or play a recorded warning on the site speakers.",
+      "none": "No siren or speaker is connected at this site.",
+      "message": "Warning message",
+      "trigger": "Sound now",
+      "cooldown": "Wait {seconds} s",
+      "noPermission": "Only owners and managers can sound the siren.",
+      "confirmTitle": "Sound “{name}” now?",
+      "confirmDescription": "Everyone near the speaker will hear it. It is logged on the alert and in the audit trail.",
+      "kind": {
+        "dvr_alarm_out": "Recorder alarm output",
+        "ip_speaker": "IP speaker",
+        "sip_horn": "Horn speaker",
+        "strobe": "Strobe light"
+      },
+      "status": {
+        "ok": "Ready",
+        "offline": "Offline",
+        "unknown": "Status unknown"
+      },
+      "result": {
+        "sent": "Done — the warning is playing.",
+        "cooldown": "Still cooling down — try again in a moment.",
+        "failed": "The speaker did not respond."
+      }
+    }
+  },
+  "monLive": {
+    "sessions": "{count, plural, =0 {No live sessions} one {# live session} other {# live sessions}}",
+    "paused": "Paused while this tab is hidden",
+    "maxViewers": "{count, plural, one {# camera at its viewer limit} other {# cameras at their viewer limit}}",
+    "shares": "Shared links",
+    "sharesPage": {
+      "back": "Back to the live wall",
+      "title": "Shared live links",
+      "description": "Time-boxed links that let someone outside WatchMAN watch chosen cameras — the police, a neighbour, your insurer. Every link expires on its own.",
+      "new": "Share cameras",
+      "untitled": "Untitled link",
+      "state": {
+        "active": "Active",
+        "expired": "Expired",
+        "revoked": "Revoked"
+      },
+      "left": "{minutes, plural, one {# minute left} other {# minutes left}}",
+      "revoke": "Revoke",
+      "revokeTitle": "Revoke this live link?",
+      "revokeDescription": "“{label}” stops working immediately for anyone who has it.",
+      "revokeWord": "REVOKE",
+      "revoked": "Link revoked",
+      "empty": "No shared links yet",
+      "emptyHint": "Share cameras for a limited time — for example with the police during an incident.",
+      "cols": {
+        "label": "Link",
+        "cameras": "Cameras",
+        "expires": "Expires",
+        "views": "Views",
+        "by": "Shared by"
+      },
+      "pickTitle": "Which cameras?",
+      "pickHint": "Pick up to 16 cameras to include in the link.",
+      "pickNext": "{count, plural, =0 {Next} one {Next (# camera)} other {Next (# cameras)}}"
+    }
+  },
+  "monPlayback": {
+    "title": "Recorded playback",
+    "description": "Go back to any moment the recorder still holds. Gaps show when a camera was offline or footage was already overwritten.",
+    "camera": "Camera",
+    "pickCamera": "Choose a camera",
+    "searchCamera": "Search cameras…",
+    "noCamera": "No camera matches",
+    "day": "Day",
+    "prevDay": "Previous day",
+    "nextDay": "Next day",
+    "saveClip": "Save as clip",
+    "emptyTitle": "Choose a camera to start",
+    "emptyHint": "Then tap the timeline or an event to play back from the recorder.",
+    "playerLabel": "Recording from {camera}",
+    "demo": "Demo footage",
+    "loading": "Asking the recorder for this moment…",
+    "pick": "Tap a moment on the timeline below",
+    "playing": "Playing 10 minutes from {time} · {pct}% recorded{gaps, plural, =0 {} one { · # gap} other { · # gaps}}",
+    "hint": "Playback streams straight from the site's recorder; it can take a few seconds to start on a slow connection.",
+    "timelineTitle": "{day}",
+    "slider": "Moment to play back",
+    "beforeRetention": "Footage older than {days} days has been overwritten by the recorder.",
+    "events": "Events on this day",
+    "noFootage": "The recorder has no footage for that moment.",
+    "tooLong": "That window is too long to play back at once.",
+    "failed": "Could not reach the recorder. Check the site's internet and try again.",
+    "gap": {
+      "offline": "Camera offline",
+      "no_recording": "Recording paused",
+      "retention": "Overwritten (retention)",
+      "unknown": "Gap"
+    },
+    "legend": {
+      "recorded": "Recorded ({pct}%)",
+      "gap": "{count, plural, =0 {No gaps} one {# gap} other {# gaps}}",
+      "events": "{count, plural, =0 {No events} one {# event} other {# events}}",
+      "retention": "Kept for {days} days"
+    }
+  },
+  "monShared": {
+    "notReadyTitle": "Not switched on yet",
+    "notReadyHint": "This feature is rolling out to your account. Everything else keeps working — try again later.",
+    "copied": "Copied",
+    "copyFailed": "Could not copy — select the text and copy it manually",
+    "copyHash": "Copy SHA-256",
+    "conflict": "Someone else changed this while you were editing.",
+    "reloadReapply": "Reload and re-apply",
+    "conflictToast": "This changed elsewhere — reloaded the latest version",
+    "undo": "Undo",
+    "undone": "Undone",
+    "tenantReadOnly": "Your account is read-only until the pending payment is cleared. You can still view everything.",
+    "gate": {
+      "viewAs": "View-as sessions are read-only",
+      "offline": "You are offline — reconnect to make changes",
+      "tenantReadOnly": "Read-only until the payment is cleared",
+      "forbidden": "Your role cannot do this"
+    },
+    "verticalOnly": {
+      "jewellery": "This screen is for jewellery stores",
+      "logistics": "This screen is for warehouses and logistics sites"
+    },
+    "verticalOnlyHint": {
+      "jewellery": "Your account is set up as a logistics business, so counter and billing tools are hidden. Ask your dealer if this is wrong.",
+      "logistics": "Your account is set up as a jewellery store, so gate, dock and shipment tools are hidden. Ask your dealer if this is wrong."
+    },
+    "someone": "A team member",
+    "system": "WatchMAN",
+    "yes": "Yes",
+    "no": "No",
+    "allSites": "All sites",
+    "allCameras": "All cameras",
+    "any": "Any",
+    "site": "Site",
+    "camera": "Camera",
+    "from": "From",
+    "to": "To",
+    "clear": "Clear",
+    "clearFilters": "Clear filters",
+    "save": "Save",
+    "cancel": "Cancel",
+    "close": "Close",
+    "open": "Open",
+    "view": "View",
+    "download": "Download",
+    "share": "Share",
+    "copyLink": "Copy link",
+    "refresh": "Refresh",
+    "lastUpdated": "Updated {time}",
+    "stale": "Showing data from {time}. Reconnecting…",
+    "loadMore": "Load more",
+    "showing": "Showing {shown} of {total}",
+    "savedViews": "Saved views",
+    "saveView": "Save current view",
+    "viewName": "View name",
+    "viewSaved": "View saved",
+    "deleteView": "Delete view {name}",
+    "noSavedViews": "No saved views yet",
+    "defaultView": "Default view",
+    "legalHold": "Legal hold",
+    "sealed": "Sealed",
+    "sha": "SHA-256",
+    "notes": "Notes",
+    "status": "Status",
+    "priority": "Priority",
+    "created": "Created",
+    "updated": "Updated",
+    "duration": "Duration",
+    "size": "Size",
+    "when": "When",
+    "noValue": "—",
+    "minutesShort": "{n} min",
+    "export": "Export CSV",
+    "print": "Print",
+    "permissionHint": "Ask an owner or admin for access.",
+    "beta": "Beta",
+    "demoData": "Sample data",
+    "learnMore": "Learn more",
+    "retry": "Retry",
+    "audit": {
+      "alert_ack": "Marked “OK, seen”",
+      "alert_false_alarm": "Marked as a false alarm",
+      "alert_real_incident": "Marked as a real incident",
+      "alert_escalate": "Escalated to the next level",
+      "alert_resolve": "Resolved the alert",
+      "alert_snapshot_viewed": "Viewed the snapshot",
+      "alert_thread_ack": "Acknowledged the whole thread",
+      "clip_url": "Watched the video clip",
+      "clip_playback": "Played back the recording",
+      "clip_request": "Requested a video clip",
+      "evidence_pack_create": "Created a sealed evidence pack",
+      "evidence_downloaded": "Downloaded the evidence PDF",
+      "evidence_certificate": "Generated a Section 63 certificate",
+      "incident_create": "Opened a case",
+      "incident_update": "Updated the case",
+      "incident_note": "Added to the case timeline",
+      "legal_hold_create": "Placed a legal hold",
+      "deterrence_trigger": "Triggered the siren / talk-down",
+      "suppression_create": "Switched off similar alerts here",
+      "camera_live_view": "Watched the camera live",
+      "live_share_create": "Shared a live link",
+      "live_share_revoke": "Revoked a live link",
+      "storage_signed_url": "Opened a stored file",
+      "attendance_create": "Marked attendance",
+      "attendance_update": "Corrected attendance",
+      "report_generate": "Generated a report",
+      "integration_reconcile": "Reconciled vehicles with the ERP",
+      "billing_exception_review": "Reviewed a billing exception",
+      "watchlist_create": "Added to the watch-list",
+      "shipment_share": "Shared shipment proof"
+    },
+    "recorder": {
+      "play": "Play from the recorder",
+      "live": "Watch live",
+      "none": "The recorder has no footage for this moment",
+      "gap": {
+        "offline": "The camera was offline at this time",
+        "no_recording": "Recording was paused at this time",
+        "retention": "This footage has already been overwritten (retention)",
+        "unknown": "The recorder has a gap at this time"
+      },
+      "playing": "Recorded playback from the recorder"
+    },
+    "range": "Period",
+    "ranges": {
+      "today": "Today",
+      "7d": "7 days",
+      "30d": "30 days",
+      "90d": "90 days"
+    },
+    "csv": "Download CSV",
+    "vsPrev": "vs previous period",
+    "notConnected": "Not connected yet",
+    "setUp": "Set it up",
+    "search": "Search"
+  },
+  "ops": {
+    "escrow": {
+      "title": "Evidence escrow",
+      "description": "While the shop is armed, key frames and alarm clips are copied off-site into locked storage — so the footage survives even if the recorder is smashed or taken.",
+      "summary": "Escrow summary",
+      "stats": {
+        "objects": "Copied in 24 hours",
+        "objectsHint": "Key frames and clips",
+        "cameras": "Cameras protected",
+        "data": "Data this month",
+        "cost": "Cost this month",
+        "costHint": "Upload bandwidth and locked storage"
+      },
+      "offlineTitle": "Recorder offline at {site} while armed — possible removal",
+      "offlineBody": "The last key frame reached escrow at {when}. Call the site or send someone now. Everything copied so far is safe.",
+      "sites": "Sites",
+      "status": {
+        "ok": "Healthy",
+        "degraded": "Some cameras missing",
+        "recorder_offline": "Recorder offline",
+        "disabled": "Off"
+      },
+      "recorderOnline": "Recorder online",
+      "recorderOffline": "Recorder offline",
+      "armed": "Armed",
+      "disarmed": "Disarmed",
+      "disabledHint": "Escrow is off for this site. Turn it on in the site settings to keep an off-site copy.",
+      "coverage": "{n} of {total} cameras copied off-site",
+      "buffer": "Kept",
+      "hours": "{n} hr",
+      "thisMonth": "This month",
+      "cost": "Cost",
+      "lastKeyframe": "Last key frame {when}",
+      "objects": "Copied footage (last 7 days)",
+      "kind": {
+        "clip": "Clip",
+        "keyframe": "Key frame"
+      },
+      "trigger": {
+        "critical_alert": "Critical alert",
+        "armed_buffer": "Armed hours",
+        "recorder_offline": "Recorder went offline"
+      },
+      "case": "Case file",
+      "alert": "Alert",
+      "empty": "Nothing copied in the last 7 days",
+      "emptyHint": "Footage is copied only while armed or when a critical alert fires.",
+      "cols": {
+        "kind": "Type",
+        "trigger": "Why copied",
+        "lock": "Locked until",
+        "link": "Linked to"
+      }
+    },
+    "checklists": {
+      "title": "Opening & closing checklists",
+      "description": "Every morning and night the cameras check the list for you — shutter, safe, trays and lights — with a picture for each item.",
+      "summary": "Checklist summary",
+      "kind": "Checklist",
+      "kinds": {
+        "all": "All",
+        "opening": "Opening",
+        "closing": "Closing"
+      },
+      "stats": {
+        "runs": "Checks done",
+        "runsHint": "Last 7 days",
+        "passRate": "All clear",
+        "failed": "Something missed",
+        "partlyOpen": "Shutter left partly open",
+        "partlyOpenHint": "At closing time"
+      },
+      "status": {
+        "passed": "All clear",
+        "failed": "Missed items",
+        "partial": "Partly done",
+        "pending": "Waiting"
+      },
+      "shutter": {
+        "open": "Shutter open",
+        "closed": "Shutter down",
+        "partly_open": "Shutter partly open",
+        "unknown": "Shutter not visible"
+      },
+      "by": "by {name}",
+      "showItems": "{count, plural, one {Show # item} other {Show # items}}{failed, plural, =0 {} other { (# missed)}}",
+      "hideItems": "Hide items",
+      "keyframe": "Camera picture for {item}",
+      "noKeyframe": "No picture available — the camera was offline or dark.",
+      "result": {
+        "pass": "Done",
+        "fail": "Missed",
+        "unknown": "Could not check"
+      },
+      "empty": "No checklists in the last 7 days",
+      "emptyHint": "Set up opening and closing checklists in the site settings."
+    },
+    "patrol": {
+      "title": "Night patrol",
+      "description": "Did the night watchman walk every round? Checkpoint visits, missed windows, time the guard post sat empty and possible sleeping.",
+      "summary": "Patrol summary",
+      "stats": {
+        "compliance": "Rounds completed",
+        "complianceHint": "Average over the last 14 nights",
+        "missed": "Missed checkpoint windows",
+        "empty": "Guard post empty",
+        "sleeping": "Possible sleeping"
+      },
+      "trend": "Rounds completed per night",
+      "trendLabel": "Percentage of patrol rounds completed each night",
+      "armed": "Armed {from} to {to}",
+      "noData": "No data",
+      "visits": "{visited} of {expected}",
+      "visitsLabel": "{name}: {visited} of {expected} visits",
+      "missed": "Missed: {windows}",
+      "postEmpty": "Post empty {duration}",
+      "sleeping": "{count, plural, one {# possible sleeping alert} other {# possible sleeping alerts}}",
+      "openAlert": "Alert {n}",
+      "empty": "No armed nights in the last 14 days",
+      "emptyHint": "Patrol is checked only on nights the shop is armed. Set checkpoints in the site settings."
+    },
+    "synopsis": {
+      "title": "Overnight synopsis",
+      "description": "Each armed night shrunk into one short reel of everything that moved, with a written summary.",
+      "nights": "Nights",
+      "quiet": "Quiet night",
+      "building": "Preparing",
+      "failed": "Failed",
+      "objects": "{count, plural, one {# thing moved} other {# things moved}}",
+      "reelLabel": "Overnight reel for {night}",
+      "nothing": "Nothing moved while the shop was armed. All quiet.",
+      "buildingHint": "The reel for this night is still being put together.",
+      "failedHint": "This reel could not be made. The full recordings are still in playback.",
+      "nightOf": "Night of {night}",
+      "armedWindow": "Armed {from} to {to}",
+      "moments": "What moved",
+      "class": {
+        "person": "Person",
+        "vehicle": "Vehicle",
+        "animal": "Animal",
+        "other": "Movement"
+      },
+      "fullClip": "Full clip",
+      "recorder": "In recorder",
+      "empty": "No overnight reels yet",
+      "emptyHint": "Reels are made each morning for nights the shop was armed."
+    },
+    "packing": {
+      "title": "Packing-station video",
+      "description": "Every scanned order gets a clip of the packing table — answer a \"box arrived empty\" claim in seconds.",
+      "find": "Order ID",
+      "placeholder": "e.g. OD4021",
+      "findHint": "Scan or type the order ID from the marketplace claim.",
+      "summary": "Packing summary",
+      "stats": {
+        "orders": "Orders with video",
+        "forOrder": "For {order}",
+        "last30": "Last 30 days",
+        "ready": "Ready to watch",
+        "stations": "Packing stations",
+        "scanners": "Scanners online",
+        "scannersHint": "Barcode scanner agents"
+      },
+      "stations": "Packing stations",
+      "scanner": {
+        "online": "Scanner online",
+        "offline": "Scanner offline",
+        "unknown": "Scanner status unknown"
+      },
+      "window": "{pre}s before · {post}s after",
+      "source": {
+        "scanner": "Scanner",
+        "erp_webhook": "ERP",
+        "csv": "CSV upload"
+      },
+      "status": {
+        "ready": "Ready",
+        "pending": "Preparing",
+        "expired": "Expired"
+      },
+      "watch": "Watch",
+      "recorder": "In recorder",
+      "expiredHint": "Recording deleted",
+      "noOrder": "No video for {order}",
+      "noOrderHint": "Check the order ID. Orders packed more than 30 days ago may have expired.",
+      "empty": "No packed orders yet",
+      "emptyHint": "Connect a barcode scanner or your ERP so each scan saves a clip.",
+      "cols": {
+        "order": "Order",
+        "scanned": "Scanned",
+        "station": "Station",
+        "source": "From",
+        "clip": "Clip"
+      }
+    },
+    "access": {
+      "title": "Access & alarm events",
+      "description": "Door access, fingerprint punches and alarm-panel events next to the camera that saw them.",
+      "summary": "Access summary",
+      "kind": {
+        "door_open": "Door opened",
+        "door_forced": "Door forced",
+        "door_held": "Door held open",
+        "punch": "Punch",
+        "arm": "Armed",
+        "disarm": "Disarmed",
+        "alarm": "Alarm"
+      },
+      "source": {
+        "access_control": "Access control",
+        "biometric": "Biometric",
+        "alarm_panel": "Alarm panel"
+      },
+      "clip": "Clip",
+      "alert": "Alert",
+      "recorder": "Recorder",
+      "noConnector": "No access or alarm system connected",
+      "noConnectorHint": "Connect your door controller, biometric device or alarm panel to see its events beside your cameras.",
+      "connect": "Connect a system",
+      "empty": "No events in the last 7 days",
+      "rulesNote": "Rules can flag tailgating (two people on one card) and buddy punching (a punch with no matching person on camera).",
+      "cols": {
+        "kind": "Event",
+        "door": "Door",
+        "person": "Card / staff",
+        "source": "System",
+        "proof": "Proof"
+      }
+    }
+  },
+  "watchlist": {
+    "title": "Face watch-list",
+    "description": "People linked to a past theft at your shop. If a camera sees a likely match, a person checks it before anyone acts.",
+    "add": "Add to watch-list",
+    "addHint": "Only for someone linked to a recorded incident. The entry is deleted automatically when it expires.",
+    "safeguards": "Off by default. Turning it on needs a privacy impact assessment and a signed undertaking. Every entry needs a case file, expires on its own, and every match is reviewed by a person. All of it is recorded in the audit log.",
+    "off": "The watch-list is turned off",
+    "offHint": "Complete the privacy impact assessment and sign the undertaking to use it.",
+    "offCta": "Open privacy settings",
+    "summary": "Watch-list summary",
+    "stats": {
+      "active": "Active entries",
+      "pending": "Matches to review",
+      "pendingHint": "Check each one before acting",
+      "confirmed": "Confirmed matches",
+      "expired": "Expired or removed"
+    },
+    "tabs": {
+      "entries": "Entries",
+      "matches": "Matches"
+    },
+    "status": {
+      "active": "Active",
+      "expired": "Expired",
+      "removed": "Removed"
+    },
+    "review": {
+      "pending": "Needs review",
+      "confirmed": "Confirmed",
+      "rejected": "Not a match"
+    },
+    "openCase": "Open case",
+    "cols": {
+      "label": "Label",
+      "reason": "Reason",
+      "case": "Case file",
+      "photos": "Photos",
+      "matches": "Matches",
+      "expires": "Expires"
+    },
+    "empty": "No one on the watch-list",
+    "emptyHint": "Add someone only from a case file with clear footage.",
+    "noMatches": "No matches",
+    "noMatchesHint": "Possible matches appear here for a person to check.",
+    "matchAlt": "Possible match for {label}",
+    "unknownEntry": "Removed entry",
+    "score": "Similarity {pct}",
+    "labelPlaceholder": "e.g. Man in grey cap, chain snatch 12 Nov",
+    "pickCase": "Choose a case file",
+    "expiresIn": "Keep for (days)",
+    "expiresOn": "Deleted automatically on {date}",
+    "added": "Added to the watch-list",
+    "errors": {
+      "label": "Give a short label (3–80 characters)",
+      "case": "Choose the case file this person is linked to",
+      "reason": "Explain why (at least 10 characters)",
+      "days": "Between 1 and 90 days"
+    }
+  }
 }

@@ -1,246 +1,260 @@
 'use client';
+/**
+ * /reports — the reports hub: today's / this week's plain-language summary, answer-time and camera-uptime trends,
+ * the vertical's detailed reports (jewellery or logistics, insurance claims, digest), and generated PDF reports
+ * (daily / weekly / monthly) with signed downloads. Ranges are capped at 93 days by the gateway.
+ */
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { useFormatter, useLocale, useTranslations } from 'next-intl';
-import { Download } from 'lucide-react';
-import { api } from '@/lib/api/client';
-import type { VerticalReport } from '@/lib/api/types';
-import { PageHeader } from '@/components/common/page-header';
-import { QueryView, EmptyState } from '@/components/common/states';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Stat, BarSpark } from '@/components/common/stat';
-import { Field } from '@/components/ui/field';
-import { Input, Select } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Time } from '@/components/common/time';
-import { SeverityBadge } from '@/components/common/badges';
+import Link from 'next/link';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useLocale, useNow, useTranslations } from 'next-intl';
+import { BadgeCheck, Building2, ChevronRight, Download, FileBarChart, FileText, Footprints, Loader2, Plus, Scale, ShieldCheck, Timer, Video } from 'lucide-react';
+import { api, get, post } from '@/lib/api/client';
+import { useSites } from '@/lib/api/hooks';
 import { useMe } from '@/components/common/me-context';
-import { downloadCsv } from '@/lib/csv';
+import { openSignedUrl } from '@/components/common/document-button';
+import { Badge, SeverityBadge } from '@/components/ds/badge';
+import { Button } from '@/components/ds/button';
+import { Card } from '@/components/ds/card';
+import { AreaTrendChart } from '@/components/ds/charts';
+import { Dialog, DialogContent, DialogFooter, DialogHeader } from '@/components/ds/dialog';
+import { Field, Input } from '@/components/ds/input';
+import { PageHeader } from '@/components/ds/page';
+import { Select } from '@/components/ds/select';
+import { Stat } from '@/components/ds/stat';
+import { EmptyState, useErrorMessage } from '@/components/ds/states';
+import { SegmentedControl } from '@/components/ds/tabs';
+import { Table, TableScroll, TBody, Td, Th, THead, Tr } from '@/components/ds/table';
+import { toast } from '@/components/ds/toast';
+import { useGeneratedReports, type GeneratedReport } from '@/features/monitor-shared/api';
+import { DAY, istDay, istMidnight, useFmt } from '@/features/monitor-shared/format';
+import { ListSkeleton, MonError, Section, StatGrid, noteWriteError, useVertical } from '@/features/monitor-shared/ui';
 import { localized } from '@/lib/utils';
 
-const iso = (d: Date) => d.toISOString().slice(0, 10);
-/** Report range as RFC3339 (whole days, IST shown in UI; the gateway caps ranges at 93 days). */
-const range = (from: string, to: string) => ({ from: new Date(`${from}T00:00:00+05:30`).toISOString(), to: new Date(`${to}T23:59:59+05:30`).toISOString() });
-const tooLong = (from: string, to: string) => Date.parse(to) - Date.parse(from) > 92 * 86_400_000;
-
-function Summary() {
-  const t = useTranslations('reports');
-  const f = useFormatter();
-  const locale = useLocale();
-  const [period, setPeriod] = useState<'day' | 'week' | 'month'>('day');
-  const q = useQuery({ queryKey: ['summary', period], queryFn: () => api.dailySummary({ period }) });
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('summary')}</CardTitle>
-        <Select aria-label={t('period')} value={period} onChange={(e) => setPeriod(e.target.value as typeof period)} className="w-36">
-          {(['day', 'week', 'month'] as const).map((p) => <option key={p} value={p}>{t(`periods.${p}`)}</option>)}
-        </Select>
-      </CardHeader>
-      <CardContent>
-        <QueryView query={q} rows={3}>
-          {(s) => (
-            <div className="grid gap-4">
-              <p className="text-sm" data-testid="summary-text">{localized(s.text, locale)}</p>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <Stat label={t('alertsTotal')} value={s.stats.alerts_total} hint={t('criticalCount', { count: s.stats.critical })} />
-                <Stat label={t('acknowledged')} value={s.stats.acknowledged} />
-                <Stat label={t('falseAlarms')} value={s.stats.false_alarms} />
-                <Stat label={t('uptime')} value={s.stats.camera_uptime_pct === null || s.stats.camera_uptime_pct === undefined ? '—' : f.number(s.stats.camera_uptime_pct / 100, { style: 'percent', maximumFractionDigits: 1 })} />
-              </div>
-              {s.highlights.length ? (
-                <ul className="grid gap-1 text-sm">
-                  {s.highlights.map((h) => (
-                    <li key={h.alert_id} className="flex flex-wrap items-center gap-2">
-                      <SeverityBadge severity={h.severity} />
-                      <a href={`/alerts/${h.alert_id}`} className="hover:underline">{localized(h.title, locale)}</a>
-                      <Time value={h.at} mode="relative" className="text-xs text-muted-foreground" />
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </div>
-          )}
-        </QueryView>
-      </CardContent>
-    </Card>
-  );
-}
-
-function RuleTable({ r, file }: { r: VerticalReport; file: string }) {
-  const t = useTranslations('reports');
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('eventsByRule')}</CardTitle>
-        <Button size="sm" variant="outline" onClick={() => downloadCsv(file, [[t('rule'), t('events')], ...r.events.by_rule.map((x) => [x.rule_id, x.events])])}>
-          <Download aria-hidden /> {t('csv')}
-        </Button>
-      </CardHeader>
-      <CardContent>
-        {r.events.by_rule.length === 0 ? <EmptyState title={t('noEvents')} /> : (
-          <>
-            <BarSpark label={t('eventsByRule')} data={r.events.by_rule.map((x) => ({ label: x.rule_id, value: x.events }))} />
-            <Table label={t('eventsByRule')}>
-              <THead><TR><TH>{t('rule')}</TH><TH className="text-end">{t('events')}</TH></TR></THead>
-              <TBody>
-                {r.events.by_rule.map((x) => <TR key={x.rule_id}><TD className="font-mono text-xs">{x.rule_id}</TD><TD className="tabular text-end">{x.events}</TD></TR>)}
-              </TBody>
-            </Table>
-          </>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-function AlertStats({ r }: { r: VerticalReport }) {
-  const t = useTranslations('reports');
-  const f = useFormatter();
-  return (
-    <>
-      <Stat label={t('alertsRaised')} value={r.alerts.raised} />
-      <Stat label={t('falseAlarmRate')} value={r.alerts.false_alarm_rate === null || r.alerts.false_alarm_rate === undefined ? '—' : f.number(r.alerts.false_alarm_rate, { style: 'percent', maximumFractionDigits: 0 })} />
-      <Stat label={t('confirmedIncidents')} value={r.events.confirmed_incidents ?? 0} />
-    </>
-  );
-}
-
-function Jewellery({ from, to }: { from: string; to: string }) {
-  const t = useTranslations('reports');
-  const f = useFormatter();
-  const q = useQuery({ queryKey: ['reports', 'jewellery', from, to], queryFn: () => api.jewelleryReport(range(from, to)) });
-  return (
-    <QueryView query={q} rows={6}>
-      {(r) => (
-        <div className="grid gap-5">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Stat label={t('footfall')} value={r.footfall === undefined ? '—' : f.number(r.footfall)} />
-            <AlertStats r={r} />
-          </div>
-          <RuleTable r={r} file={`jewellery-${from}-${to}.csv`} />
-        </div>
-      )}
-    </QueryView>
-  );
-}
-
-function Logistics({ from, to }: { from: string; to: string }) {
-  const t = useTranslations('reports');
-  const q = useQuery({ queryKey: ['reports', 'logistics', from, to], queryFn: () => api.logisticsReport(range(from, to)) });
-  const visits = useQuery({ queryKey: ['vehicles-seen', 'report', from, to], queryFn: () => api.vehiclesSeen({ ...range(from, to), limit: 200 }), select: (p) => p.items });
-  const hours = (s: number | null | undefined) => (s === null || s === undefined ? '—' : (s / 3600).toFixed(1));
-  return (
-    <QueryView query={q} rows={6}>
-      {(r) => (
-        <div className="grid gap-5">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Stat label={t('visits')} value={r.gate?.visits ?? 0} hint={t('uniquePlates', { count: r.gate?.unique_plates ?? 0 })} />
-            <Stat label={t('unknownTrucks')} value={r.gate?.unknown_vehicles ?? 0} tone={(r.gate?.unknown_vehicles ?? 0) > 0 ? 'warn' : 'good'} />
-            <Stat label={t('detention')} value={r.gate?.detention_exceeded ?? 0} hint={t('limitHours', { h: hours(r.gate?.detention_limit_s) })} />
-            <Stat label={t('dwellP50')} value={hours(r.gate?.dwell_p50_s)} hint={t('dwellP90', { h: hours(r.gate?.dwell_p90_s) })} />
-          </div>
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('gateLog')}</CardTitle>
-              <Button size="sm" variant="outline" onClick={() => downloadCsv(`gate-log-${from}-${to}.csv`, [[t('plate'), t('entry'), t('exit'), t('expected')], ...(visits.data ?? []).map((g) => [g.plate, g.entry_at, g.exit_at, g.expected])])}>
-                <Download aria-hidden /> {t('csv')}
-              </Button>
-            </CardHeader>
-            <CardContent>
-              <Table label={t('gateLog')}>
-                <THead><TR><TH>{t('plate')}</TH><TH>{t('entry')}</TH><TH>{t('exit')}</TH><TH>{t('expected')}</TH></TR></THead>
-                <TBody>
-                  {(visits.data ?? []).map((g) => (
-                    <TR key={g.id}>
-                      <TD className="font-mono">{g.plate}</TD>
-                      <TD><Time value={g.entry_at ?? null} /></TD>
-                      <TD>{g.exit_at ? <Time value={g.exit_at} /> : <Badge tone="warning">{t('onSite')}</Badge>}</TD>
-                      <TD>{g.expected === false ? <Badge tone="danger">{t('unknownTruck')}</Badge> : t('yes')}</TD>
-                    </TR>
-                  ))}
-                </TBody>
-              </Table>
-            </CardContent>
-          </Card>
-          <div className="grid gap-3 sm:grid-cols-3"><AlertStats r={r} /></div>
-          <RuleTable r={r} file={`logistics-${from}-${to}.csv`} />
-        </div>
-      )}
-    </QueryView>
-  );
-}
-
-function Claims({ from, to }: { from: string; to: string }) {
-  const t = useTranslations('reports');
-  const q = useQuery({ queryKey: ['reports', 'claims', from, to], queryFn: () => api.claimsReport(range(from, to)) });
-  return (
-    <QueryView query={q} rows={4}>
-      {(r) => (
-        <div className="grid gap-5">
-          <Table label={t('evidencePacks')}>
-            <THead><TR><TH>{t('packTitle')}</TH><TH>{t('caseRef')}</TH><TH>{t('sealed')}</TH><TH>{t('manifest')}</TH></TR></THead>
-            <TBody>
-              {r.evidence_packs.length === 0 ? <TR><TD colSpan={4} className="text-muted-foreground">{t('noPacks')}</TD></TR> : r.evidence_packs.map((p) => (
-                <TR key={p.id}>
-                  <TD>{p.title}</TD>
-                  <TD>{p.case_ref ?? '—'}</TD>
-                  <TD>{p.sealed_at ? <Time value={p.sealed_at} /> : '—'}</TD>
-                  <TD className="font-mono text-xs break-all">{p.manifest_sha256?.slice(0, 16) ?? '—'}</TD>
-                </TR>
-              ))}
-            </TBody>
-          </Table>
-          <Table label={t('incidents')}>
-            <THead><TR><TH>{t('packTitle')}</TH><TH>{t('status')}</TH><TH>{t('started')}</TH></TR></THead>
-            <TBody>
-              {r.incidents.length === 0 ? <TR><TD colSpan={3} className="text-muted-foreground">{t('noIncidents')}</TD></TR> : r.incidents.map((i) => (
-                <TR key={i.id}><TD>{i.title}</TD><TD>{i.status}</TD><TD>{i.started_at ? <Time value={i.started_at} /> : '—'}</TD></TR>
-              ))}
-            </TBody>
-          </Table>
-        </div>
-      )}
-    </QueryView>
-  );
-}
+const PERIODS = ['day', 'week', 'month'] as const;
+const GEN_KINDS = ['daily_summary', 'weekly', 'monthly'] as const;
 
 export function ReportsView() {
-  const t = useTranslations('reports');
-  const tv = useTranslations('validation');
-  const { activeTenant } = useMe();
-  const [from, setFrom] = useState(() => iso(new Date(Date.now() - 6 * 86_400_000)));
-  const [to, setTo] = useState(() => iso(new Date()));
-  const vertical = activeTenant?.vertical === 'logistics' ? 'logistics' : 'jewellery';
-  const invalid = tooLong(from, to) || from > to;
+  const t = useTranslations('monitorReports');
+  const vertical = useVertical();
+  const [gen, setGen] = useState(false);
+  const cards = [
+    { href: `/reports/${vertical}`, icon: vertical === 'logistics' ? Scale : FileBarChart, key: vertical },
+    { href: '/reports/claims', icon: ShieldCheck, key: 'claims' },
+    { href: '/reports/digest', icon: FileText, key: 'digest' },
+    { href: '/reports/certificates', icon: BadgeCheck, key: 'certificates' },
+    { href: '/branches', icon: Building2, key: 'branches' },
+    { href: '/footfall', icon: Footprints, key: 'footfall' },
+  ] as const;
   return (
     <>
       <PageHeader
         title={t('title')}
-        description={t('subtitle')}
+        description={t('description')}
         actions={
-          <div className="flex flex-wrap items-end gap-2">
-            <Field label={t('from')}><Input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} /></Field>
-            <Field label={t('to')} error={invalid ? tv('reportRange') : undefined}><Input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} /></Field>
-          </div>
+          <Button onClick={() => setGen(true)} data-testid="report-generate">
+            <Plus aria-hidden />
+            {t('generate')}
+          </Button>
         }
       />
-      <div className="mb-5"><Summary /></div>
-      {invalid ? null : (
-        <Tabs defaultValue={vertical}>
-          <TabsList>
-            <TabsTrigger value="jewellery">{t('jewellery')}</TabsTrigger>
-            <TabsTrigger value="logistics">{t('logistics')}</TabsTrigger>
-            <TabsTrigger value="claims">{t('claims')}</TabsTrigger>
-          </TabsList>
-          <TabsContent value="jewellery"><Jewellery from={from} to={to} /></TabsContent>
-          <TabsContent value="logistics"><Logistics from={from} to={to} /></TabsContent>
-          <TabsContent value="claims"><Claims from={from} to={to} /></TabsContent>
-        </Tabs>
-      )}
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <Summary />
+        <Trends />
+      </div>
+      <h2 className="mb-2 mt-6 text-sm font-semibold">{t('detailed')}</h2>
+      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {cards.map((c) => (
+          <li key={c.key}>
+            <Link href={c.href} className="group flex h-full items-start gap-3 rounded-xl border border-border bg-surface p-4 outline-none hover:border-primary/60 focus-visible:ring-2 focus-visible:ring-ring">
+              <c.icon className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
+              <span className="grid min-w-0 flex-1 gap-0.5">
+                <span className="font-medium">{t(`cards.${c.key}.title`)}</span>
+                <span className="text-xs text-muted-foreground">{t(`cards.${c.key}.hint`)}</span>
+              </span>
+              <ChevronRight className="size-4 text-faint transition-transform group-hover:translate-x-0.5 rtl:rotate-180" aria-hidden />
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <h2 className="mb-2 mt-6 text-sm font-semibold">{t('generated')}</h2>
+      <Generated />
+      {gen ? <GenerateDialog onClose={() => setGen(false)} /> : null}
     </>
+  );
+}
+
+function Summary() {
+  const t = useTranslations('monitorReports');
+  const fmt = useFmt();
+  const locale = useLocale();
+  const [period, setPeriod] = useState<(typeof PERIODS)[number]>('day');
+  const q = useQuery({ queryKey: ['summary', period], queryFn: () => api.dailySummary({ period }) });
+  const s = q.data;
+  return (
+    <Section title={t('summary')} actions={<SegmentedControl size="sm" label={t('period')} value={period} onValueChange={setPeriod} options={PERIODS.map((p) => ({ value: p, label: t(`periods.${p}`) }))} />}>
+      {q.error && !s ? (
+        <MonError error={q.error} onRetry={() => void q.refetch()} compact />
+      ) : (
+        <div className="grid gap-4">
+          {s ? <p className="text-sm leading-relaxed" data-testid="summary-text">{localized(s.text, locale)}</p> : <ListSkeleton rows={2} header={false} />}
+          <StatGrid label={t('summary')} className="mb-0">
+            <Stat label={t('alertsTotal')} value={fmt.num(s?.stats.alerts_total ?? 0)} loading={q.isPending} hint={s ? t('criticalCount', { count: s.stats.critical }) : undefined} />
+            <Stat label={t('acknowledged')} value={fmt.num(s?.stats.acknowledged ?? 0)} loading={q.isPending} />
+            <Stat label={t('falseAlarms')} value={fmt.num(s?.stats.false_alarms ?? 0)} loading={q.isPending} />
+            <Stat label={t('uptime')} value={fmt.pct(s?.stats.camera_uptime_pct === null || s?.stats.camera_uptime_pct === undefined ? null : s.stats.camera_uptime_pct / 100, 1)} loading={q.isPending} />
+          </StatGrid>
+          {s?.highlights.length ? (
+            <ul className="grid divide-y divide-border rounded-lg border border-border text-sm" aria-label={t('highlights')}>
+              {s.highlights.map((h) => (
+                <li key={h.alert_id} className="flex items-start gap-3 px-3 py-2.5">
+                  <SeverityBadge severity={h.severity} size="sm" className="mt-0.5" />
+                  <span className="grid min-w-0 flex-1 gap-0.5 sm:flex sm:items-baseline sm:justify-between sm:gap-3">
+                    <Link href={`/alerts/${h.alert_id}`} className="min-w-0 font-medium hover:underline">{localized(h.title, locale)}</Link>
+                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{fmt.dateTime(h.at)}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      )}
+    </Section>
+  );
+}
+
+function Trends() {
+  const t = useTranslations('monitorReports');
+  const fmt = useFmt();
+  const now = useNow({ updateInterval: 600_000 }).getTime();
+  const to = new Date(istMidnight(now) + DAY).toISOString();
+  const from = new Date(istMidnight(now) - 29 * DAY).toISOString();
+  const rt = useQuery({ queryKey: ['analytics', 'response-times', from], queryFn: () => get('/analytics/response-times', { query: { from, to, bucket: 'day' } }), staleTime: 300_000 });
+  const up = useQuery({ queryKey: ['analytics', 'uptime', from], queryFn: () => get('/analytics/cameras/uptime', { query: { from, to } }), staleTime: 300_000 });
+  const data = (rt.data?.buckets ?? []).map((b) => ({ label: fmt.date(b.start, { day: 'numeric', month: 'short' }), ack: b.p50_ack_seconds ? Math.round(b.p50_ack_seconds / 6) / 10 : null }));
+  const worst = [...(up.data?.cameras ?? [])].sort((a, b) => (a.uptime_pct ?? 101) - (b.uptime_pct ?? 101)).slice(0, 3);
+  return (
+    <Section title={t('trends')} description={t('trendsHint')}>
+      {rt.error && !rt.data ? (
+        <MonError error={rt.error} onRetry={() => void rt.refetch()} compact />
+      ) : (
+        <AreaTrendChart data={data} series={[{ key: 'ack', label: t('ackMinutes'), color: 'var(--chart-1)' }]} label={t('ackLabel')} height={150} loading={rt.isPending} tickEvery={6} format={(v) => `${v}m`} />
+      )}
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        <Stat label={t('ackTypical')} value={fmt.duration(rt.data?.totals.p50_ack_seconds)} loading={rt.isPending} icon={<Timer />} />
+        <Stat label={t('fleetUptime')} value={fmt.pct(up.data?.fleet_uptime_pct === null || up.data?.fleet_uptime_pct === undefined ? null : up.data.fleet_uptime_pct / 100, 1)} loading={up.isPending} icon={<Video />} />
+      </div>
+      {worst.length ? (
+        <ul className="mt-3 grid text-xs" aria-label={t('worstCams')}>
+          <li className="text-muted-foreground">{t('worstCams')}</li>
+          {worst.map((c) => (
+            <li key={c.camera_id} className="flex items-center justify-between gap-2">
+              <Link href={`/cameras/${c.camera_id}`} className="inline-flex min-h-6 min-w-0 items-center truncate hover:underline">{c.name}</Link>
+              <span className="tabular-nums">{fmt.pct(c.uptime_pct === null ? null : c.uptime_pct / 100, 1)} · {t('outages', { count: c.outages })}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </Section>
+  );
+}
+
+function Generated() {
+  const t = useTranslations('monitorReports');
+  const tg = useTranslations('monShared');
+  const fmt = useFmt();
+  const errMsg = useErrorMessage();
+  const q = useGeneratedReports();
+  const rows = [...(q.data ?? [])].sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''));
+  const download = async (r: GeneratedReport) => {
+    try {
+      const u = await api.storageUrl('reports', r.storage_key ?? '');
+      if (!openSignedUrl(u.url, `${r.kind}-${(r.period_end ?? '').slice(0, 10)}.pdf`)) toast.error(t('downloadBlocked'));
+    } catch (e) {
+      toast.error(errMsg(e));
+    }
+  };
+  if (q.error && !q.data) return <Card><MonError error={q.error} onRetry={() => void q.refetch()} /></Card>;
+  if (q.isPending) return <Card><ListSkeleton rows={3} /></Card>;
+  if (!rows.length) return <Card><EmptyState icon={<FileText />} title={t('noGenerated')} description={t('noGeneratedHint')} /></Card>;
+  return (
+    <Card>
+      <TableScroll>
+        <Table>
+          <THead>
+            <Tr>
+              <Th>{t('cols.kind')}</Th>
+              <Th>{t('cols.period')}</Th>
+              <Th>{t('cols.language')}</Th>
+              <Th>{tg('status')}</Th>
+              <Th className="text-end">{t('cols.file')}</Th>
+            </Tr>
+          </THead>
+          <TBody>
+            {rows.map((r) => (
+              <Tr key={r.id}>
+                <Td className="font-medium">{t(`kinds.${(GEN_KINDS as readonly string[]).includes(r.kind ?? '') ? (r.kind as 'weekly') : 'weekly'}`)}</Td>
+                <Td className="tabular-nums">{fmt.date(r.period_start, { day: 'numeric', month: 'short' })} – {fmt.date(r.period_end)}</Td>
+                <Td>{r.locale === 'ta' ? 'தமிழ்' : 'English'}</Td>
+                <Td>
+                  {r.status === 'ready' ? <Badge size="sm" tone="success">{t('status.ready')}</Badge> : r.status === 'failed' ? <Badge size="sm" tone="danger">{t('status.failed')}</Badge> : <Badge size="sm" tone="info"><Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden />{t('status.running')}</Badge>}
+                </Td>
+                <Td className="text-end">
+                  <Button size="sm" variant="ghost" disabled={r.status !== 'ready' || !r.storage_key} onClick={() => void download(r)}>
+                    <Download aria-hidden />
+                    {tg('download')}
+                  </Button>
+                </Td>
+              </Tr>
+            ))}
+          </TBody>
+        </Table>
+      </TableScroll>
+    </Card>
+  );
+}
+
+function GenerateDialog({ onClose }: { onClose: () => void }) {
+  const t = useTranslations('monitorReports');
+  const tg = useTranslations('monShared');
+  const qc = useQueryClient();
+  const errMsg = useErrorMessage();
+  const sites = useSites();
+  const { activeTenant } = useMe();
+  const locale = useLocale();
+  const now = useNow().getTime();
+  const yesterday = istDay(now - DAY);
+  const [kind, setKind] = useState<(typeof GEN_KINDS)[number]>('weekly');
+  const [date, setDate] = useState(yesterday);
+  const [site, setSite] = useState('all');
+  const [lang, setLang] = useState<'en' | 'ta'>(locale === 'ta' ? 'ta' : 'en');
+  const m = useMutation({
+    mutationFn: () => post('/reports/generate', { body: { kind, date, locale: lang, tenant_id: activeTenant?.id ?? '', ...(site !== 'all' ? { site_id: site } : {}) } }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['reports', 'generated'] });
+      toast.success(t('genStarted'));
+      onClose();
+    },
+    onError: (e) => {
+      noteWriteError(e);
+      toast.error(errMsg(e));
+    },
+  });
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent size="sm">
+        <DialogHeader title={t('generate')} description={t('generateHint')} />
+        <div className="grid gap-3">
+          <Select label={t('cols.kind')} value={kind} onValueChange={(v) => setKind(v as typeof kind)} options={GEN_KINDS.map((k) => ({ value: k, label: t(`kinds.${k}`) }))} />
+          <Field label={t('endDate')} error={date > yesterday ? t('futureDate') : undefined}>{(p) => <Input {...p} type="date" max={yesterday} value={date} onChange={(e) => setDate(e.target.value)} />}</Field>
+          <Select label={tg('site')} value={site} onValueChange={setSite} options={[{ value: 'all', label: tg('allSites') }, ...(sites.data ?? []).map((s) => ({ value: s.id ?? '', label: s.name ?? '' }))]} />
+          <Select label={t('cols.language')} value={lang} onValueChange={(v) => setLang(v as 'en' | 'ta')} options={[{ value: 'en', label: 'English' }, { value: 'ta', label: 'தமிழ்' }]} />
+        </div>
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose}>{tg('cancel')}</Button>
+          <Button loading={m.isPending} disabled={!date || date > yesterday} onClick={() => m.mutate()}>{t('generate')}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
