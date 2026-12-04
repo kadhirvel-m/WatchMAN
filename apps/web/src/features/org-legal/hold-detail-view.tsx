@@ -70,7 +70,7 @@ export function LegalHoldDetailView({ id }: { id: string }) {
   const canManage = can('legal_hold:manage') && active;
 
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 gap-5 [&>*]:min-w-0">
       <StandingBanner />
       <div>
         <BackLink href="/legal-holds">{t('back')}</BackLink>
@@ -103,7 +103,7 @@ export function LegalHoldDetailView({ id }: { id: string }) {
         </div>
       ) : null}
 
-      <div className="grid gap-5 lg:grid-cols-[1fr_22rem]">
+      <div className="grid gap-5 lg:grid-cols-[1fr_22rem] [&>*]:min-w-0">
         <div className="grid content-start gap-5">
           <Card>
             <CardHeader title={t('details')} />
@@ -163,7 +163,7 @@ export function LegalHoldDetailView({ id }: { id: string }) {
               {editing ? (
                 <form noValidate className="grid gap-3" onSubmit={form.handleSubmit((v) => update.mutate({ case_ref: v.case_ref.trim() }))}>
                   <Field label={t('caseRef')} error={fe(form.formState.errors.case_ref)}>{(p) => <Input {...p} {...form.register('case_ref')} />}</Field>
-                  <div className="flex justify-end gap-2">
+                  <div className="flex flex-wrap justify-end gap-2">
                     <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>{t('cancel')}</Button>
                     <Button type="submit" size="sm" loading={update.isPending}>{t('save')}</Button>
                   </div>

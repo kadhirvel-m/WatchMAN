@@ -27,7 +27,7 @@ export function AuditEntryView({ id }: { id: string }) {
   const href = resourceHref(a.resource_type, a.resource_id);
 
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 gap-5 [&>*]:min-w-0">
       <div>
         <BackLink href="/audit">{t('back')}</BackLink>
         <PageHeader
@@ -41,7 +41,7 @@ export function AuditEntryView({ id }: { id: string }) {
           }
         />
       </div>
-      <div className="grid gap-5 lg:grid-cols-[1fr_22rem]">
+      <div className="grid gap-5 lg:grid-cols-[1fr_22rem] [&>*]:min-w-0">
         <div className="grid content-start gap-5">
           <Card>
             <CardHeader title={t('what')} />
@@ -50,7 +50,7 @@ export function AuditEntryView({ id }: { id: string }) {
                 cols={2}
                 items={[
                   { label: t('when'), value: <Time value={a.occurred_at} /> },
-                  { label: t('actor'), value: a.actor_id ? actor?.full_name || actor?.phone_e164 || <IdChip value={a.actor_id} /> : tl('system') },
+                  { label: t('actor'), value: a.actor_id ? actor?.full_name || actor?.phone_e164 || (viaViewAs(a) || (a.action ?? '').startsWith('support.') ? tl('supportActor') : <IdChip value={a.actor_id} />) : tl('system') },
                   { label: t('actorType'), value: a.actor_type ?? '—' },
                   { label: t('resource'), value: resourceLabel(a.resource_type) },
                   { label: t('resourceId'), value: href ? <Link href={href} className="text-primary hover:underline">{t('open')}</Link> : <IdChip value={a.resource_id} /> },

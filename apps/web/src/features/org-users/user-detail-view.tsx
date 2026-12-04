@@ -89,7 +89,7 @@ export function UserDetailView({ id }: { id: string }) {
   }
 
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 gap-5 [&>*]:min-w-0">
       <StandingBanner />
       <div>
         <BackLink href="/users">{t('back')}</BackLink>
@@ -118,7 +118,7 @@ export function UserDetailView({ id }: { id: string }) {
         </p>
       ) : null}
 
-      <div className="grid gap-5 lg:grid-cols-[1fr_20rem]">
+      <div className="grid gap-5 lg:grid-cols-[1fr_20rem] [&>*]:min-w-0">
         <Tabs defaultValue="access">
           <TabsList aria-label={t('tabs')}>
             <TabsTrigger value="access" count={mine.length}>{t('tab.access')}</TabsTrigger>
@@ -323,7 +323,7 @@ function GrantSheet({ open, onOpenChange, userId, held, ready }: { open: boolean
             {(p) => <Input {...p} type="date" {...form.register('expires_on')} />}
           </Field>
           <p className="text-xs text-faint">{t('escalationNote')}</p>
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
               {t('cancel')}
             </Button>

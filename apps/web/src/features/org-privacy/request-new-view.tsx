@@ -75,7 +75,7 @@ export function PrivacyRequestNewView() {
     </Field>
   );
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 gap-5 [&>*]:min-w-0">
       <StandingBanner />
       <div>
         <BackLink href="/privacy">{t('back')}</BackLink>
@@ -125,7 +125,7 @@ export function PrivacyRequestNewView() {
           </CardContent>
         </Card>
         <p className="mt-3 text-xs text-faint">{t('deadline')}</p>
-        <div className="mt-4 flex justify-end gap-2">
+        <div className="mt-4 flex flex-wrap justify-end gap-2">
           <Button type="button" variant="ghost" onClick={() => router.push('/privacy')}>{t('cancel')}</Button>
           <GatedButton gate={gate} type="submit" loading={create.isPending} data-testid="log-request">
             <Send aria-hidden />

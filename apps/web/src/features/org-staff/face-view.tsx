@@ -90,7 +90,7 @@ export function FaceEnrolmentView({ id }: { id: string }) {
   const rejected = new Map((result?.rejected ?? []).map((r) => [r.index, r.reason]));
 
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 gap-5 [&>*]:min-w-0">
       <StandingBanner />
       <div>
         <BackLink href={`/staff/${id}`}>{s.full_name}</BackLink>
@@ -110,7 +110,7 @@ export function FaceEnrolmentView({ id }: { id: string }) {
           <ApiErrorState error={new ApiError({ status: 501, title: 'Not implemented' })} onRetry={() => setUnavailable(false)} />
         </Card>
       ) : (
-        <div className="grid gap-5 lg:grid-cols-[1fr_20rem]">
+        <div className="grid gap-5 lg:grid-cols-[1fr_20rem] [&>*]:min-w-0">
           <Card>
             <CardHeader title={t('photos')} description={t('photosHint', { max: MAX_PHOTOS })} actions={<Badge size="sm" tone="neutral">{photos.length}/{MAX_PHOTOS}</Badge>} />
             <CardContent className="grid gap-4">

@@ -68,7 +68,7 @@ export function PrivacyRequestDetailView({ id }: { id: string }) {
   const destructive = d.request_type === 'erasure';
 
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 gap-5 [&>*]:min-w-0">
       <StandingBanner />
       <div>
         <BackLink href="/privacy">{t('back')}</BackLink>
@@ -122,7 +122,7 @@ export function PrivacyRequestDetailView({ id }: { id: string }) {
         </CardContent>
       </Card>
 
-      <div className="grid gap-5 lg:grid-cols-[1fr_22rem]">
+      <div className="grid gap-5 lg:grid-cols-[1fr_22rem] [&>*]:min-w-0">
         <div className="grid content-start gap-5">
           <Card>
             <CardHeader title={t('request')} />

@@ -57,7 +57,7 @@ export function PrivacyRequestsView() {
   const dueSoon = open.filter((r) => r.due_at && new Date(r.due_at).getTime() >= nowMs && new Date(r.due_at).getTime() < nowMs + 7 * 86_400_000);
 
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 gap-5 [&>*]:min-w-0">
       <StandingBanner />
       <PageHeader
         title={t('title')}

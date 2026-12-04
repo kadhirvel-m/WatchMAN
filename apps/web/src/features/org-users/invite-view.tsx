@@ -104,7 +104,7 @@ export function InviteView() {
   const preview = selected ? PERMISSION_GROUPS.map((g) => ({ g, n: (selected.permissions ?? []).filter((p) => groupOf(p) === g).length })).filter((x) => x.n) : [];
 
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 gap-5 [&>*]:min-w-0">
       <StandingBanner />
       <div>
         <BackLink href="/users">{t('back')}</BackLink>
@@ -120,7 +120,7 @@ export function InviteView() {
           }
           invite.mutate(v);
         })}
-        className="grid gap-5 lg:grid-cols-[1fr_20rem]"
+        className="grid gap-5 lg:grid-cols-[1fr_20rem] [&>*]:min-w-0"
       >
         <Card>
           <CardContent className="py-5">

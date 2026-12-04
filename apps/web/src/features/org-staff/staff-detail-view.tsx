@@ -115,7 +115,7 @@ export function StaffDetailView({ id }: { id: string }) {
   };
 
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 gap-5 [&>*]:min-w-0">
       <StandingBanner />
       <div>
         <BackLink href="/staff">{t('back')}</BackLink>
@@ -167,7 +167,7 @@ export function StaffDetailView({ id }: { id: string }) {
           <TabsTrigger value="consent">{t('tab.consent')}</TabsTrigger>
         </TabsList>
         <TabsContent value="profile" className="mt-4">
-          <div className="grid gap-5 lg:grid-cols-[1fr_20rem]">
+          <div className="grid gap-5 lg:grid-cols-[1fr_20rem] [&>*]:min-w-0">
             <Card>
               <CardHeader title={t('edit')} description={can('staff:write') ? t('editHint') : t('readOnly')} />
               <CardContent>
@@ -175,7 +175,7 @@ export function StaffDetailView({ id }: { id: string }) {
                   <fieldset disabled={!gate.allowed} className="grid gap-4">
                     <StaffFields form={form} codeTaken={codeTaken} />
                     {gate.allowed ? (
-                      <div className="flex justify-end gap-2">
+                      <div className="flex flex-wrap justify-end gap-2">
                         <Button type="button" variant="ghost" disabled={!form.formState.isDirty} onClick={() => form.reset(staffDefaults(s))}>
                           {t('reset')}
                         </Button>

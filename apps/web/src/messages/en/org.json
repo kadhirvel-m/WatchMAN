@@ -1060,6 +1060,7 @@
     "filters": "Audit log filters",
     "search": "Search loaded entries…",
     "system": "WatchMAN system",
+    "supportActor": "WatchMAN support",
     "unknownActor": "User {id}",
     "viaViewAs": "Via support view-as",
     "empty": "No audit entries yet",

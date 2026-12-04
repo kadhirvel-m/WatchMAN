@@ -70,7 +70,7 @@ export function TicketNewView() {
   );
 
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 gap-5 [&>*]:min-w-0">
       <StandingBanner />
       <div>
         <BackLink href="/support">{t('back')}</BackLink>

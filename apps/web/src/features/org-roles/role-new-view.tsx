@@ -79,7 +79,7 @@ export function RoleNewView() {
   if (!roles.data) return roles.isPending ? <PageSkeleton cards={0} /> : <ApiErrorState error={roles.error} onRetry={() => void roles.refetch()} />;
 
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 gap-5 [&>*]:min-w-0">
       <StandingBanner />
       <div>
         <BackLink href="/roles">{t('back')}</BackLink>
@@ -144,7 +144,7 @@ export function RoleNewView() {
             </FormSection>
           </CardContent>
         </Card>
-        <div className="mt-4 flex justify-end gap-2">
+        <div className="mt-4 flex flex-wrap justify-end gap-2">
           <Button type="button" variant="ghost" onClick={() => router.push('/roles')}>
             {t('cancel')}
           </Button>

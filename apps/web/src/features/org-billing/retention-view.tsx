@@ -46,7 +46,7 @@ export function RetentionView() {
   const lowering = pending !== null && pending < r.retention_days;
 
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 gap-5 [&>*]:min-w-0">
       <StandingBanner context="billing" />
       <PageHeader title={t('title')} description={t('subtitle')} />
       <BillingNav />

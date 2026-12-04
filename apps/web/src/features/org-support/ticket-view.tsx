@@ -83,7 +83,7 @@ export function TicketView({ id }: { id: string }) {
   const site = sites.data?.find((s) => s.id === tk.site_id);
 
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 gap-5 [&>*]:min-w-0">
       <StandingBanner />
       <div>
         <BackLink href="/support">{t('back')}</BackLink>
@@ -111,7 +111,7 @@ export function TicketView({ id }: { id: string }) {
       {conflict ? <ConflictNotice onReload={() => { setConflict(false); void ticket.refetch(); }} /> : null}
       {tk.status === 'pending_customer' ? <p className="rounded-lg border border-warning/30 bg-warning-bg px-3 py-2 text-xs text-warning" role="status">{t('waiting')}</p> : null}
 
-      <div className="grid gap-5 lg:grid-cols-[1fr_20rem]">
+      <div className="grid gap-5 lg:grid-cols-[1fr_20rem] [&>*]:min-w-0">
         <Card>
           <CardHeader title={t('conversation')} />
           <CardContent className="grid gap-4">

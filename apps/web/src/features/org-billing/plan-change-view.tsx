@@ -70,11 +70,11 @@ export function PlanChangeView() {
   const p = preview.data;
 
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 gap-5 [&>*]:min-w-0">
       <StandingBanner context="billing" />
       <PageHeader title={t('title')} description={t('subtitle')} />
       <BillingNav />
-      <RadioGroup aria-label={t('choose')} value={planId ?? sub?.plan_id ?? ''} onValueChange={setPlanId} className="grid gap-3 md:grid-cols-3">
+      <RadioGroup aria-label={t('choose')} value={planId ?? sub?.plan_id ?? ''} onValueChange={setPlanId} className="grid gap-3 md:grid-cols-3 [&>*]:min-w-0">
         {options.map((pl) => {
           const isCurrent = pl.id === sub?.plan_id;
           const tooSmall = (pl.max_cameras ?? Infinity) < cams;
@@ -104,7 +104,7 @@ export function PlanChangeView() {
         })}
       </RadioGroup>
 
-      <div className="grid gap-5 lg:grid-cols-[1fr_22rem]">
+      <div className="grid gap-5 lg:grid-cols-[1fr_22rem] [&>*]:min-w-0">
         <Card>
           <CardHeader title={t('previewTitle')} description={t('previewHint')} />
           <CardContent className="grid gap-4">

@@ -68,7 +68,7 @@ export function InvoicesView() {
   const gstYtd = rows.filter((r) => r.status !== 'void').reduce((a, r) => a + (r.cgst_paise ?? 0) + (r.sgst_paise ?? 0) + (r.igst_paise ?? 0), 0);
 
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 gap-5 [&>*]:min-w-0">
       <StandingBanner context="billing" />
       <PageHeader title={t('title')} description={t('subtitle')} />
       <BillingNav />

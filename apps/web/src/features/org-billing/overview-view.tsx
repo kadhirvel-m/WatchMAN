@@ -61,7 +61,7 @@ export function BillingOverviewView() {
   const stepIndex = { active: 0, grace: 1, read_only: 2, paused: 3 }[standing.standing];
 
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 gap-5 [&>*]:min-w-0">
       <StandingBanner context="billing" />
       <PageHeader
         title={t('title')}
@@ -83,7 +83,7 @@ export function BillingOverviewView() {
         <Stat label={t('stats.outstanding')} value={money(outstanding, { compact: true })} icon={<CreditCard />} emphasis={outstanding > 0 ? 'warning' : 'good'} hint={outstanding > 0 ? t('stats.payNow') : t('stats.allPaid')} />
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[1fr_22rem]">
+      <div className="grid gap-5 lg:grid-cols-[1fr_22rem] [&>*]:min-w-0">
         <div className="grid content-start gap-5">
           <Card>
             <CardHeader title={t('usage.title')} description={t('usage.hint')} />
@@ -270,7 +270,7 @@ function OrgProfileSheet({ tenant, open, onOpenChange }: { tenant: Tenant; open:
             <Field label={t('pincode')} error={fe(e.pincode)}>{(p) => <Input {...p} inputMode="numeric" {...form.register('pincode')} />}</Field>
           </div>
           <p className="text-xs text-faint">{t('invoiceNote')}</p>
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>{t('cancel')}</Button>
             <Button type="submit" loading={save.isPending} data-testid="save-profile">{t('save')}</Button>
           </div>

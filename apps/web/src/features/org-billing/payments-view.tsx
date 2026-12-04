@@ -60,11 +60,11 @@ export function PaymentsView() {
   const sub = subs.data?.[0];
 
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 gap-5 [&>*]:min-w-0">
       <StandingBanner context="billing" />
       <PageHeader title={t('title')} description={t('subtitle')} />
       <BillingNav />
-      <div className="grid gap-5 lg:grid-cols-[1fr_20rem]">
+      <div className="grid gap-5 lg:grid-cols-[1fr_20rem] [&>*]:min-w-0">
         <Card className="overflow-hidden">
           {rows.length ? (
             <DataGrid

@@ -156,7 +156,7 @@ export function UsersView() {
   const scopeOptions = [...new Set(rows.map((r) => r.scopeName))].map((v) => ({ value: v, label: v }));
 
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 gap-5 [&>*]:min-w-0">
       <StandingBanner />
       <PageHeader
         title={t('title')}

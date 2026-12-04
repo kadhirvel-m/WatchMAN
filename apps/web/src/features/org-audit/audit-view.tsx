@@ -34,7 +34,11 @@ export function AuditLogView() {
   const members = useMembers(can('users:read'));
   const names = useMemo(() => new Map((members.data ?? []).map((m) => [m.user_id, m.full_name || m.email || m.phone_e164])), [members.data]);
   const actorName = useCallback(
-    (id: string | null | undefined, type: string | null | undefined) => (id ? names.get(id) || t('unknownActor', { id: id.slice(0, 8) }) : type === 'system' || !type ? t('system') : type),
+    (r: AuditEntry) => {
+      if (!r.actor_id) return r.actor_type === 'system' || !r.actor_type ? t('system') : r.actor_type;
+      // Platform staff are never tenant members; label them instead of showing a bare id.
+      return names.get(r.actor_id) || (viaViewAs(r) || (r.action ?? '').startsWith('support.') ? t('supportActor') : t('unknownActor', { id: r.actor_id.slice(0, 8) }));
+    },
     [names, t],
   );
 
@@ -57,7 +61,7 @@ export function AuditLogView() {
   const columns = useMemo(
     () => [
       helper.accessor((r) => r.occurred_at ?? '', { id: 'when', cell: (c) => <span className="whitespace-nowrap"><Time value={c.getValue()} /></span> }),
-      helper.accessor((r) => actorName(r.actor_id, r.actor_type), {
+      helper.accessor((r) => actorName(r), {
         id: 'actor',
         cell: (c) => (
           <span className="grid gap-0.5">
@@ -85,7 +89,7 @@ export function AuditLogView() {
   const filtered = JSON.stringify(f) !== JSON.stringify(EMPTY);
 
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 gap-5 [&>*]:min-w-0">
       <PageHeader title={t('title')} description={t('subtitle')} />
       <Card>
         <CardContent className="grid gap-3 py-4 sm:grid-cols-2 lg:grid-cols-[repeat(5,minmax(0,1fr))_auto] lg:items-end" role="search" aria-label={t('filters')}>

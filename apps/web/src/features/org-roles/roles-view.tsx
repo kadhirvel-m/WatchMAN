@@ -59,7 +59,7 @@ export function RolesView() {
   if (!roles.data) return roles.isPending ? <PageSkeleton cards={4} /> : <ApiErrorState error={roles.error} onRetry={() => void roles.refetch()} />;
 
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 gap-5 [&>*]:min-w-0">
       <StandingBanner />
       <PageHeader
         title={t('title')}
@@ -141,7 +141,7 @@ export function RolesView() {
           {catalog.error ? (
             <ApiErrorState error={catalog.error} onRetry={() => void catalog.refetch()} compact />
           ) : (
-            <div className="scrollbar-thin overflow-x-auto">
+            <div className="scrollbar-thin relative overflow-x-auto">
               <table className="w-full min-w-[40rem] text-[13px]">
                 <caption className="sr-only">{t('compareTitle')}</caption>
                 <thead>

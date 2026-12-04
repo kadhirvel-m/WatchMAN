@@ -66,7 +66,7 @@ export function ConsentView({ id }: { id: string }) {
   const history = [...consents.data].sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)));
 
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 gap-5 [&>*]:min-w-0">
       <StandingBanner />
       <div>
         <BackLink href={`/staff/${id}`}>{s.full_name}</BackLink>

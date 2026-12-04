@@ -84,7 +84,7 @@ export function SignageView() {
   });
 
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 gap-5 [&>*]:min-w-0">
       <StandingBanner />
       <PageHeader title={t('title')} description={t('subtitle')} />
       <PrivacyNav />

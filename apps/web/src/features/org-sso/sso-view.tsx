@@ -113,7 +113,7 @@ export function SsoView() {
   if (cfg.isPending) return <PageSkeleton cards={0} />;
   if (cfg.error) {
     return (
-      <div className="grid gap-5">
+      <div className="grid min-w-0 gap-5 [&>*]:min-w-0">
         <PageHeader title={t('title')} description={t('subtitle')} />
         <Card>
           {isNotImplemented(cfg.error) ? (
@@ -137,7 +137,7 @@ export function SsoView() {
   );
 
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 gap-5 [&>*]:min-w-0">
       <StandingBanner />
       <PageHeader
         title={t('title')}
@@ -150,7 +150,7 @@ export function SsoView() {
           </span>
         }
       />
-      <form noValidate onSubmit={form.handleSubmit(submit)} className="grid gap-5 lg:grid-cols-[1fr_22rem]">
+      <form noValidate onSubmit={form.handleSubmit(submit)} className="grid gap-5 lg:grid-cols-[1fr_22rem] [&>*]:min-w-0">
         <Card>
           <CardContent className="grid gap-6 py-5">
             <FormSection title={t('connection')} description={t('connectionHint')}>
@@ -207,17 +207,17 @@ export function SsoView() {
             )}
           </CardContent>
         </Card>
-        <aside className="grid content-start gap-5">
+        <aside className="grid min-w-0 content-start gap-5 [&>*]:min-w-0">
           <Card>
             <CardHeader title={t('setup')} icon={<KeyRound />} description={t('setupHint')} />
-            <CardContent className="grid gap-3">
+            <CardContent className="space-y-3">
               {[
                 { label: t('redirectUri'), value: callback },
                 { label: t('entityId'), value: `${origin}/auth/sso/${cfg.data?.tenant_id ?? ''}` },
               ].map((row) => (
-                <div key={row.label} className="grid gap-1">
-                  <span className="text-xs font-medium text-muted-foreground">{row.label}</span>
-                  <div className="flex items-center gap-1.5">
+                <div key={row.label} className="min-w-0 space-y-1">
+                  <span className="block text-xs font-medium text-muted-foreground">{row.label}</span>
+                  <div className="flex min-w-0 items-center gap-1.5">
                     <code className="min-w-0 flex-1 truncate rounded bg-surface-2 px-2 py-1 font-mono text-2xs" title={row.value}>{row.value}</code>
                     <Button type="button" size="xs" variant="ghost" aria-label={t('copyLabel', { label: row.label })} onClick={() => copy(row.value)}><Copy aria-hidden /></Button>
                   </div>

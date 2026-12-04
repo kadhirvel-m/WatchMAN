@@ -37,7 +37,7 @@ export function StaffNewView() {
     },
   });
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 gap-5 [&>*]:min-w-0">
       <StandingBanner />
       <div>
         <BackLink href="/staff">{t('back')}</BackLink>
@@ -60,7 +60,7 @@ export function StaffNewView() {
             </FormSection>
           </CardContent>
         </Card>
-        <div className="mt-4 flex justify-end gap-2">
+        <div className="mt-4 flex flex-wrap justify-end gap-2">
           <Button type="button" variant="ghost" onClick={() => router.push('/staff')}>
             {t('cancel')}
           </Button>
