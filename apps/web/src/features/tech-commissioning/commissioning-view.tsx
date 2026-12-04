@@ -79,7 +79,7 @@ export function CameraCommissioning({ id }: { id: string }) {
           <TabsTrigger value="handoff">{t('tabs.handoff')}</TabsTrigger>
         </TabsList>
         <TabsContent value="connect">
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-2">
             <ConnectRecorder siteId={siteId} disabled={cancelled} defaultVendor={meta.dvr?.vendor} defaultHost={meta.dvr?.host} />
             <SpeedTest cameras={cameras.length || meta.dvr?.channels || 4} initial={survey.data?.upload_mbps != null ? { up: survey.data.upload_mbps, jitter: survey.data.jitter_ms ?? undefined } : undefined} />
           </div>

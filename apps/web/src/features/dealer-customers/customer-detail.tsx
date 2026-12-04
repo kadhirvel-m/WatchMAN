@@ -94,7 +94,7 @@ export function CustomerDetail({ id }: { id: string }) {
                     { label: t('shadowUntil'), value: tn.shadow_mode_until ? <Time value={tn.shadow_mode_until} mode="date" /> : null },
                     { label: t('graceUntil'), value: tn.grace_until ? <Time value={tn.grace_until} mode="date" /> : null },
                     { label: t('language'), value: tn.default_locale === 'ta' ? 'தமிழ்' : 'English' },
-                    { label: t('region'), value: tn.data_region ?? 'ap-south-1' },
+                    { label: t('region'), value: !tn.data_region || tn.data_region === 'in' || tn.data_region.startsWith('ap-south') ? t('regionIn') : tn.data_region },
                   ]}
                 />
               </CardContent>

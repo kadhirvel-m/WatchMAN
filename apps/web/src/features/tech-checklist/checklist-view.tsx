@@ -251,6 +251,7 @@ function SignatureCard({ signature, locked, contact, onSave }: { signature: Sign
             onPointerLeave={() => { drawing.current = false; }}
           >
             <line x1="20" y1="96" x2="280" y2="96" className="stroke-border-strong" strokeDasharray="4 4" />
+            {!strokes.length ? <text x="150" y="86" textAnchor="middle" fontSize="9" className="fill-faint select-none">{t('signature.signHere')}</text> : null}
             <path d={path} fill="none" className="stroke-foreground" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         )}

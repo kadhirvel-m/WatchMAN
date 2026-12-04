@@ -178,7 +178,7 @@ function StageSelect({ lead, writable, className }: { lead: DealerLead; writable
       aria-label={td('leadStatusFor', { name: lead.business_name ?? '' })}
       value={status}
       disabled={!writable || update.isPending}
-      className={cn(selectCls, 'w-36', className)}
+      className={cn(selectCls, 'w-48', className)}
       onChange={(e) => update.mutate({ id: lead.id ?? '', body: { status: e.target.value as DealerLeadStatus }, prev: { status } })}
     >
       {DEALER_LEAD_STATUSES.filter((s) => s !== 'lost').map((s) => <option key={s} value={s}>{td(`leadStatuses.${s}`)}</option>)}
@@ -237,7 +237,7 @@ function LeadRow({ lead, now, writable }: { lead: DealerLead; now: number; writa
   const status = leadStatus(lead);
   const contact = [lead.contact_name, maskPhone(lead.phone_e164), lead.email].filter(Boolean).join(' · ');
   return (
-    <li data-testid="lead-row" className={cn('grid gap-3 rounded-lg border border-border bg-surface px-3 py-2.5 shadow-card sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_auto] sm:items-center', followUpState(lead, now) === 'overdue' && 'border-s-2 border-s-destructive')}>
+    <li data-testid="lead-row" className={cn('grid gap-3 rounded-lg border border-border bg-surface px-3 py-2.5 shadow-card sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_auto] sm:items-center lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,24rem)]', followUpState(lead, now) === 'overdue' && 'border-s-2 border-s-destructive')}>
       <div className="grid min-w-0 gap-0.5">
         <Link href={`/dealer/leads/${lead.id}`} className="truncate rounded-sm text-[13px] font-medium outline-none hover:text-primary focus-visible:outline-2 focus-visible:outline-ring">{lead.business_name}</Link>
         <span className="truncate text-xs text-muted-foreground">{contact || '—'}</span>

@@ -50,10 +50,12 @@ export function DealerCommissions() {
       const k = (r.period_month ?? '').slice(0, 7);
       const d = new Date(`${k}-01T00:00:00Z`);
       const e = m.get(k) ?? { m: f.dateTime(d, { month: 'short' }), title: f.dateTime(d, { month: 'long', year: 'numeric' }), paid: 0, approved: 0, accrued: 0 };
-      e[r.state] += (r.amount_paise ?? 0) / 100;
+      e[r.state] += r.amount_paise ?? 0;
       m.set(k, e);
     }
-    return [...m.values()];
+    // ₹ thousand, one decimal: the shared chart's y-axis fits about three digits.
+    const kRupees = (paise: number) => Math.round(paise / 10_000) / 10;
+    return [...m.values()].map((e) => ({ ...e, paid: kRupees(e.paid), approved: kRupees(e.approved), accrued: kRupees(e.accrued) }));
   })();
   const series = [
     { key: 'paid', label: td('commissionStatus.paid'), color: 'var(--chart-1)' },

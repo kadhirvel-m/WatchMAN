@@ -58,7 +58,8 @@ export function DealerOverview() {
   const months = Array.from({ length: 12 }, (_, i) => monthKey(now, 12 - i));
   const chart = months.map((m) => {
     const inM = rows.filter((c) => c.period_month?.startsWith(m));
-    const by = (s: string) => inM.filter((c) => commissionStatus(c) === s).reduce((a, c) => a + (c.amount_paise ?? 0), 0) / 100;
+    // ₹ thousand, one decimal: the shared chart's y-axis fits about three digits.
+    const by = (s: string) => Math.round(inM.filter((c) => commissionStatus(c) === s).reduce((a, c) => a + (c.amount_paise ?? 0), 0) / 10_000) / 10;
     const d = new Date(`${m}-01T00:00:00Z`);
     return { m: f.dateTime(d, { month: 'short' }), title: f.dateTime(d, { month: 'long', year: 'numeric' }), paid: by('paid'), approved: by('approved'), accrued: by('accrued') };
   });
@@ -103,7 +104,7 @@ export function DealerOverview() {
       <ClientOnly fallback={<OverviewSkeleton />}>
         <section aria-label={t('kpis')} className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-5">
           <Stat className="overflow-hidden col-span-2 xl:col-span-1" label={t('kpi.customers')} value={f.number(custs.length)} icon={<Store />} loading={customers.isPending} emphasis={attention.length ? 'warning' : undefined} hint={attention.length ? t('kpi.needAttention', { count: attention.length }) : t('kpi.allHealthy')} />
-          <Stat className="overflow-hidden" label={t('kpi.thisMonth')} value={money(cur)} icon={<Coins />} loading={commissions.isPending} delta={delta} spark={chart.map((c) => c.paid + c.approved + c.accrued)} sparkTone="gold" hint={t('kpi.monthHint')} />
+          <Stat className="overflow-hidden" label={t('kpi.thisMonth')} value={money(cur)} icon={<Coins />} loading={commissions.isPending} delta={delta} hint={t('kpi.monthHint')} />
           <Stat className="overflow-hidden" label={t('kpi.paidFy', { fy })} value={money(paidFy)} icon={<TrendingUp />} loading={commissions.isPending} hint={t('kpi.pending', { amount: money(pending) })} />
           <Stat className="overflow-hidden" label={t('kpi.openLeads')} value={f.number(open.length)} icon={<Target />} loading={leads.isPending} hint={t('kpi.pipelineValue', { amount: money(pipelineValuePaise(allLeads)) })} />
           <Stat className="overflow-hidden" label={t('kpi.winRate')} value={rate === null ? '—' : f.number(rate, { style: 'percent', maximumFractionDigits: 0 })} icon={<Trophy />} loading={leads.isPending} hint={t('kpi.winHint')} />

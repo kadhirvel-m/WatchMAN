@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { useFormatter, useNow, useTranslations } from 'next-intl';
-import { CalendarClock, CloudOff, HardDrive, List, Map as MapIcon, MapPin, Navigation, Phone, ScanEye, UploadCloud, Wrench } from 'lucide-react';
+import { CalendarClock, CloudCheck, HardDrive, List, Map as MapIcon, MapPin, Navigation, Phone, ScanEye, UploadCloud, Wrench } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { get } from '@/lib/api/client';
 import type { TechJob } from '@/lib/api/types';
@@ -54,7 +54,7 @@ export function TechJobs() {
         description={t('subtitle')}
         actions={
           <Link href="/tech/offline" className={buttonVariants({ variant: conflicts ? 'destructive-outline' : 'secondary', size: 'sm' })} data-testid="queue-pill">
-            {pending || conflicts ? <UploadCloud aria-hidden /> : <CloudOff aria-hidden />} {conflicts ? t('queueConflicts', { count: conflicts }) : pending ? t('queuePending', { count: pending }) : t('queueEmpty')}
+            {pending || conflicts ? <UploadCloud aria-hidden /> : <CloudCheck aria-hidden />} {conflicts ? t('queueConflicts', { count: conflicts }) : pending ? t('queuePending', { count: pending }) : t('queueEmpty')}
           </Link>
         }
       />
@@ -91,7 +91,7 @@ export function TechJobs() {
                       <Link href={`/tech/jobs/${j.job_id}`} className="truncate rounded-sm text-[15px] font-semibold outline-none hover:text-primary focus-visible:outline-2 focus-visible:outline-ring">{j.site_name}</Link>
                       <span className="truncate text-xs text-muted-foreground">{j.tenant_name} · {tt(`kinds.${j.kind}`)}</span>
                     </div>
-                    <span className="flex shrink-0 flex-col items-end gap-1">
+                    <span className="flex shrink-0 flex-row-reverse flex-wrap items-center justify-start gap-1.5">
                       <Badge tone={STATUS_TONE[j.status]}>{tt(`statuses.${j.status}`)}</Badge>
                       {meta && meta.priority !== 'normal' ? <Badge size="sm" tone={PRIORITY_TONE[meta.priority]}>{t(`priority.${meta.priority}`)}</Badge> : null}
                     </span>
