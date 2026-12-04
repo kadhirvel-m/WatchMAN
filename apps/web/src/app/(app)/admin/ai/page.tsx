@@ -1,13 +1,10 @@
-import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
+import { screenMetadata } from '@/components/common/screen-placeholder';
 import { requirePermission } from '@/lib/auth/session';
-import { AiAdmin } from '@/features/admin/ops';
+import { AiProvidersView } from '@/features/admin-ai/ai-providers-view';
 
-export async function generateMetadata(): Promise<Metadata> {
-  return { title: (await getTranslations('nav.items'))('aiProviders') };
-}
+export const generateMetadata = () => screenMetadata('aiProviders');
 
 export default async function Page() {
   await requirePermission('admin:ai');
-  return <AiAdmin />;
+  return <AiProvidersView />;
 }

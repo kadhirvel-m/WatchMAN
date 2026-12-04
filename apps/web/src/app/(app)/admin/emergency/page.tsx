@@ -1,13 +1,10 @@
-import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
+import { screenMetadata } from '@/components/common/screen-placeholder';
 import { requirePermission } from '@/lib/auth/session';
-import { EmergencyPanel } from '@/features/emergency/emergency-panel';
+import { EmergencyView } from '@/features/admin-emergency/emergency-view';
 
-export async function generateMetadata(): Promise<Metadata> {
-  return { title: (await getTranslations('nav.items'))('globalEmergency') };
-}
+export const generateMetadata = () => screenMetadata('globalEmergency');
 
 export default async function Page() {
   await requirePermission('admin:emergency');
-  return <EmergencyPanel scope="global" />;
+  return <EmergencyView />;
 }
