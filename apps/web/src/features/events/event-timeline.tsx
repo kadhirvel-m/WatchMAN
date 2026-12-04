@@ -4,7 +4,7 @@
  * at its exact time. Zoom from the whole day down to an hour, jump to a time, and click any mark to open it.
  * Dense periods are bucketed per pixel column so thousands of events stay cheap to draw.
  */
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import Link from 'next/link';
 import { parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs';
 import { useNow, useTranslations } from 'next-intl';
@@ -69,7 +69,8 @@ export function EventTimeline() {
     return m;
   }, [events.data, alerts.data, rule]);
   const lanes = (cams.data ?? []).filter((c) => marks.has(c.id ?? '') || !s.site || c.site_id === s.site);
-  const ticks = Array.from({ length: s.zoom === '24' ? 9 : s.zoom === '6' ? 7 : 5 }, (_, i, arr) => start + (span / (arr.length - 1)) * i);
+  const nTicks = s.zoom === '24' ? 9 : s.zoom === '6' ? 7 : 5;
+  const ticks = Array.from({ length: nTicks }, (_, i) => start + (span / (nTicks - 1)) * i);
   const total = (events.data?.length ?? 0) + (alerts.data?.length ?? 0);
   const nowPct = now >= start && now < end ? ((now - start) / span) * 100 : null;
   const shiftDay = (d: number) => void setS({ day: istDay(dayStart + d * DAY + HOUR), at: '' });

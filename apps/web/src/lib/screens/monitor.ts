@@ -113,7 +113,7 @@ export const MONITOR_SCREENS: ScreenDef[] = [
     edge: ['tenant scope needs assistant audit permission (audited)', 'redacted messages', 'WhatsApp channel conversations'],
   },
   {
-    route: '/timeline', key: 'eventTimeline', title: 'Event timeline', shell: 'app', perm: 'events:read', status: 'placeholder',
+    route: '/timeline', key: 'eventTimeline', title: 'Event timeline', shell: 'app', perm: 'events:read', status: 'v2',
     ops: ['GET /events', 'GET /alerts', 'GET /cameras'],
     edge: ['dense periods virtualised', 'jump to time', 'cross-camera lanes'],
   },
@@ -149,7 +149,7 @@ export const MONITOR_SCREENS: ScreenDef[] = [
     edge: ['missed checkpoint windows', 'guard post empty while armed', 'possible-sleeping alerts link to clips'],
   },
   {
-    route: '/search/appearance', key: 'appearanceSearch', title: 'Appearance search', shell: 'app', perm: 'events:read', status: 'placeholder', bl: ['BL-15'],
+    route: '/search/appearance', key: 'appearanceSearch', title: 'Appearance search', shell: 'app', perm: 'events:read', status: 'v2', bl: ['BL-15'],
     ops: ['POST /search/appearance', 'GET /cameras', 'POST /incidents', 'PATCH /incidents/{id}'],
     edge: ['no face recognition notice', 'start from a clip / event track or attributes', 'results < 5 s with skeleton', 'add matches to a case file'],
   },
