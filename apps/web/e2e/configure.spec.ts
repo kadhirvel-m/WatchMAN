@@ -35,6 +35,7 @@ test.describe('configure: main flows', () => {
 
   test('creating an API key reveals the secret once and lists the key', async ({ page }) => {
     await page.goto('/api-keys/new');
+    await page.waitForLoadState('networkidle');
     await page.getByTestId('key-name').fill('E2E insurer feed');
     await page.getByTestId('key-scopes').getByRole('checkbox', { name: 'alert:read' }).click();
     await page.getByTestId('key-create').click();
@@ -48,6 +49,7 @@ test.describe('configure: main flows', () => {
 
   test('webhook create requires https and shows a signing secret', async ({ page }) => {
     await page.goto('/webhooks');
+    await page.waitForLoadState('networkidle');
     await page.getByTestId('new-webhook').click();
     await page.getByTestId('webhook-name').fill('E2E CRM');
     await page.getByTestId('webhook-url').fill('http://crm.example.in/hook');
@@ -61,14 +63,14 @@ test.describe('configure: main flows', () => {
   test('escalation chain list and builder', async ({ page }) => {
     await page.goto('/escalation-chains');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await page.getByRole('link', { name: 'Night watch — safe room' }).first().click();
+    await page.getByRole('row', { name: /Night watch — safe room/ }).first().click();
     await expect(page).toHaveURL(/\/escalation-chains\/[0-9a-f-]+/);
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Night watch');
   });
 
   test('integration hub → connector detail → runs', async ({ page }) => {
     await page.goto('/integrations');
-    await page.getByRole('link', { name: 'eSSL biometric attendance' }).first().click();
+    await page.getByRole('row', { name: /eSSL biometric attendance/ }).first().click();
     await expect(page).toHaveURL(/\/integrations\/[0-9a-f-]+/);
     await page.getByRole('tab', { name: /mapping/i }).click();
     await expect(page.getByTestId('mapping-fields')).toBeVisible();

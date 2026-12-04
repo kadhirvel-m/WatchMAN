@@ -202,7 +202,7 @@ function PackingEditor({ data }: { data: PackingStations }) {
         <Stat label={t('kpi.avgClip')} value={rows.length ? tc('dur.s', { n: Math.round(rows.reduce((a, r) => a + r.pre_s + r.post_s, 0) / rows.length) }) : '—'} />
       </div>
       {rows.some((r) => r.scanner_agent_status === 'offline') ? <Notice tone="warning" className="mb-4">{t('offlineNote')}</Notice> : null}
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid gap-4 2xl:grid-cols-[minmax(0,1fr)_320px]">
         <Section title={t('stations')} description={t('stationsHint')} testId="packing-stations">
           {!rows.length ? <EmptyState compact title={t('empty')} description={t('emptyHint')} /> : (
             <ul className="grid gap-3">

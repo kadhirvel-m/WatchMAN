@@ -5,7 +5,7 @@
  * grid and full keyboard control; per-zone validation; If-Match saves with 409/412 handling; P13 version
  * history with diff and restore.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import {
@@ -319,7 +319,7 @@ function Editor({ cameraId, siteId, cameraName, initial, refetch }: { cameraId: 
                 action={canWrite ? <Button size="sm" variant="secondary" onClick={() => applyTemplate(cameraName.toLowerCase().includes('dock') ? 'dock' : 'counter')}><LayoutTemplate aria-hidden />{t('startFromTemplate')}</Button> : undefined}
               />
             ) : (
-              <ul className="grid gap-1.5" data-testid="zone-list">
+              <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5" data-testid="zone-list">
                 {shapes.map((z) => (
                   <ZoneRow key={z.id} z={z} selected={z.id === selected} canWrite={canWrite} issue={issueText(z.id)} onSelect={() => setSelected(z.id)} onChange={(p) => update(z.id, p)} onDelete={() => ed.remove(z.id)} />
                 ))}
@@ -361,10 +361,11 @@ function Editor({ cameraId, siteId, cameraName, initial, refetch }: { cameraId: 
 function ZoneRow({ z, selected, canWrite, issue, onSelect, onChange, onDelete }: { z: ZoneShape; selected: boolean; canWrite: boolean; issue: string; onSelect: () => void; onChange: (p: Partial<ZoneShape>) => void; onDelete: () => void }) {
   const t = useTranslations('zoneEditor');
   const tz = useTranslations('zones');
-  const id = z.id.slice(0, 8);
+  // Unique per row: fixture/zone UUIDs share their first segment, so a prefix would collide.
+  const id = useId().replace(/:/g, '');
   const kinds = z.shape === 'line' ? LINE_KINDS : ZONE_KINDS;
   return (
-    <li className={cn('grid gap-2 rounded-lg border p-2.5 transition-colors', selected ? 'border-primary/60 bg-accent' : 'border-border bg-surface-2/40', !z.enabled && 'opacity-70')} onFocus={onSelect} onClick={onSelect}>
+    <li className={cn('grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 rounded-lg border p-2.5 transition-colors', selected ? 'border-primary/60 bg-accent' : 'border-border bg-surface-2/40', !z.enabled && 'opacity-70')} onFocus={onSelect} onClick={onSelect}>
       <div className="flex items-center gap-2">
         <span aria-hidden className={cn('size-3 shrink-0', z.shape === 'line' ? 'h-0.5 w-4 rounded-full' : 'rounded-sm')} style={{ background: KIND_COLORS[z.kind] }} />
         <Label htmlFor={`zn-${id}`} className="sr-only">{tz('name')}</Label>

@@ -99,7 +99,7 @@ export const seed: AreaSeed = (db, rawCtx) => {
 
   db.integrations.push(
     { id: id(CFG.integration, 1), tenant_id: tenants.lakshmi, kind: 'webhook', name: 'Insurer incident feed', provider: 'https', status: 'active', has_credentials: true, last_success_at: ago(now, 60 * 26), last_error: 'HTTP 503 from endpoint (3 retries)',
-      config: toJson({ url: 'https://claims.newindia-assure.example/hooks/watchman', events: ['incident.created', 'evidence_pack.ready'] }), field_mapping: toJson({}), schedule_cron: null, site_id: null, created_by: id(9, 4), created_at: created, updated_at: ago(now, 60 * 2) },
+      config: toJson({ url: 'https://claims.newindia-assure.example/hooks/watchman', events: ['alert.raised', 'report.ready'] }), field_mapping: toJson({}), schedule_cron: null, site_id: null, created_by: id(9, 4), created_at: created, updated_at: ago(now, 60 * 2) },
     { id: id(CFG.integration, 2), tenant_id: tenants.lakshmi, kind: 'custom_api', name: 'eSSL biometric attendance', provider: 'essl', status: 'active', has_credentials: true, last_success_at: ago(now, 45), last_error: null,
       config: toJson({ base_url: 'https://essl.lakshmijewellers.in', device_ids: ['TNR-01', 'MYL-01'], category: 'biometric' }), field_mapping: toJson({ employee_code: 'staff.code', punch_time: 'attendance.at', device_id: 'attendance.device' }), schedule_cron: '*/15 * * * *', site_id: null, created_by: id(9, 4), created_at: created, updated_at: created },
     { id: id(CFG.integration, 3), tenant_id: tenants.kaveri, kind: 'tally', name: 'Tally Prime — trips & LR', provider: 'tally', status: 'active', has_credentials: true, last_success_at: ago(now, 60 * 3), last_error: null,
@@ -107,7 +107,7 @@ export const seed: AreaSeed = (db, rawCtx) => {
     { id: id(CFG.integration, 4), tenant_id: tenants.kaveri, kind: 'custom_api', name: 'Weighbridge (Essae)', provider: 'weighbridge', status: 'paused', has_credentials: true, last_success_at: ago(now, 60 * 24 * 2), last_error: 'Agent offline since yesterday 18:40',
       config: toJson({ category: 'weighbridge', serial_port: 'COM3' }), field_mapping: toJson({ ticket_no: 'ticket.number', gross_kg: 'ticket.gross', vehicle: 'ticket.plate' }), schedule_cron: null, site_id: sites.peelamedu, created_by: id(9, 8), created_at: created, updated_at: created },
     { id: id(CFG.integration, 5), tenant_id: tenants.kaveri, kind: 'webhook', name: 'Dispatch board webhook', provider: 'https', status: 'active', has_credentials: true, last_success_at: ago(now, 12), last_error: null,
-      config: toJson({ url: 'https://dispatch.kaveri-logistics.in/api/watchman', events: ['alert.raised', 'vehicle.seen', 'shipment.proof_ready'] }), field_mapping: toJson({}), schedule_cron: null, site_id: null, created_by: id(9, 8), created_at: created, updated_at: created },
+      config: toJson({ url: 'https://dispatch.kaveri-logistics.in/api/watchman', events: ['alert.raised', 'alert.acknowledged', 'camera.offline'] }), field_mapping: toJson({}), schedule_cron: null, site_id: null, created_by: id(9, 8), created_at: created, updated_at: created },
   );
 
   const run = (n: number, tenant: string, integration: string, status: string, trigger: string, minutes: number, read: number, rejected: number, errors: { row: number; error: string }[] = []): T.IntegrationRun => ({

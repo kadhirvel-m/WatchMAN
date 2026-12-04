@@ -250,7 +250,7 @@ export const robberySchema = z.object({
   silent_mode: z.boolean(),
   live_link_minutes: z.number({ error: 'liveRange' }).int('liveRange').min(5, 'liveRange').max(120, 'liveRange'),
   police_station: z.string().trim().max(120),
-  police_phone: z.string().trim().refine((v) => v === '' || INDIAN_MOBILE.test(v.replace(/\s/g, '')) || /^0\d{2,4}[\s-]?\d{6,8}$/.test(v), 'phone'),
+  police_phone: z.string().trim().refine((v) => v === '' || INDIAN_MOBILE.test(v.replace(/\s/g, '')) || /^0\d{2,4}[\s-]?\d{6,8}$/.test(v) || /^\+91[\s-]?[1-5]\d{1,3}[\s-]?\d{6,8}$/.test(v), 'phone'),
   panic_inputs: z.array(z.object({ id: z.string(), kind: z.enum(['dvr_alarm_in', 'wireless_button']), label: z.string().trim().min(2, 'label').max(60, 'label'), site_id: z.string().min(1, 'site'), recorder_id: z.string(), input: z.number().int().min(1).max(16).nullable() }))
     .superRefine((rows, ctx) => {
       rows.forEach((r, i) => {

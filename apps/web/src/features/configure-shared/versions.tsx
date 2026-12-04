@@ -126,14 +126,14 @@ export function VersionHistory({
       ) : !rows.length ? (
         <EmptyState compact icon={<History />} title={t('empty')} description={t('emptyHint')} />
       ) : (
-        <ul className="grid gap-1.5 text-[13px]">
+        <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5 text-[13px]">
           {rows.map((v, i) => {
             const snap = asRecord(v.snapshot);
             const isCurrent = v.operation !== 'DELETE' && rows.findIndex((x) => x.entity_id === v.entity_id) === i;
             const ver = asString(snap.version) || '1';
             const name = asString(snap.name);
             return (
-              <li key={v.id} data-testid={rowTestId} className={cn('flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-transparent px-2 py-1.5 hover:border-border hover:bg-surface-2')}>
+              <li key={v.id} data-testid={rowTestId} className={cn('flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-transparent px-2 py-1.5 hover:border-border hover:bg-surface-2')}>
                 <Badge tone="outline" size="sm" className="tabular font-mono">v{ver}</Badge>
                 <span className="min-w-0 flex-1 truncate">
                   <span className="font-medium">{name}</span>

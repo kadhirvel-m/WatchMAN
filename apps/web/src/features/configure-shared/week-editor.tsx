@@ -222,11 +222,11 @@ export function SpecialDaysEditor({ value, onChange, disabled }: { value: Specia
   const set = (i: number, patch: Partial<SpecialDay>) => onChange(value.map((s, k) => (k === i ? { ...s, ...patch } : s)));
   const dupes = new Set(value.map((v) => v.date).filter((d, i, a) => d && a.indexOf(d) !== i));
   return (
-    <div className="grid gap-2">
+    <div className="@container grid min-w-0 gap-2">
       {value.length === 0 ? <p className="rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">{t('empty')}</p> : null}
       <ul className="grid gap-1.5">
         {value.map((s, i) => (
-          <li key={i} className={cn('grid gap-2 rounded-lg border border-border p-2 sm:grid-cols-[9rem_auto_1fr_auto] sm:items-center', s.date && s.date < today && 'opacity-60')}>
+          <li key={i} className={cn('grid min-w-0 gap-2 rounded-lg border border-border p-2 @xl:grid-cols-[9rem_auto_1fr_auto] @xl:items-center', s.date && s.date < today && 'opacity-60')}>
             <div className="grid gap-0.5">
               <label htmlFor={`${uid}-d${i}`} className="sr-only">{t('date')}</label>
               <Input id={`${uid}-d${i}`} type="date" value={s.date} disabled={disabled} onChange={(e) => set(i, { date: e.target.value })} className="h-8" aria-invalid={dupes.has(s.date) ? true : undefined} />

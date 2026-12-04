@@ -138,9 +138,9 @@ export function KeyValues({ items, className }: { items: { label: string; value:
 
 export function PageSkeleton({ cards = 3 }: { cards?: number }) {
   return (
-    <LoadingRegion className="grid gap-4">
-      <Skeleton className="h-7 w-64" />
-      <Skeleton className="h-4 w-96 max-w-full" />
+    <LoadingRegion className="grid min-w-0 gap-4 [&>*]:min-w-0">
+      <Skeleton className="h-7 w-full max-w-64" />
+      <Skeleton className="h-4 w-full max-w-96" />
       <div className="mt-2 grid gap-4 lg:grid-cols-3">
         {Array.from({ length: cards }, (_, i) => (
           <Skeleton key={i} className="h-40" />
