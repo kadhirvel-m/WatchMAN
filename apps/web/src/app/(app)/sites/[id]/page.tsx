@@ -1,11 +1,8 @@
-import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
 import { requirePermission } from '@/lib/auth/session';
-import { SiteDetail } from '@/features/sites/site-detail';
+import { screenMetadata } from '@/components/common/screen-placeholder';
+import { SiteDetail } from '@/features/configure-sites/site-detail';
 
-export async function generateMetadata(): Promise<Metadata> {
-  return { title: (await getTranslations('nav.items'))('sites') };
-}
+export const generateMetadata = () => screenMetadata('siteDetail');
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   await requirePermission('sites:read');
