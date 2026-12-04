@@ -105,12 +105,14 @@ function Summary() {
             <Stat label={t('uptime')} value={fmt.pct(s?.stats.camera_uptime_pct === null || s?.stats.camera_uptime_pct === undefined ? null : s.stats.camera_uptime_pct / 100, 1)} loading={q.isPending} />
           </StatGrid>
           {s?.highlights.length ? (
-            <ul className="grid gap-1.5 text-sm" aria-label={t('highlights')}>
+            <ul className="grid divide-y divide-border rounded-lg border border-border text-sm" aria-label={t('highlights')}>
               {s.highlights.map((h) => (
-                <li key={h.alert_id} className="flex flex-wrap items-center gap-2">
-                  <SeverityBadge severity={h.severity} size="sm" />
-                  <Link href={`/alerts/${h.alert_id}`} className="hover:underline">{localized(h.title, locale)}</Link>
-                  <span className="text-xs text-muted-foreground tabular-nums">{fmt.dateTime(h.at)}</span>
+                <li key={h.alert_id} className="flex items-start gap-3 px-3 py-2.5">
+                  <SeverityBadge severity={h.severity} size="sm" className="mt-0.5" />
+                  <span className="grid min-w-0 flex-1 gap-0.5 sm:flex sm:items-baseline sm:justify-between sm:gap-3">
+                    <Link href={`/alerts/${h.alert_id}`} className="min-w-0 font-medium hover:underline">{localized(h.title, locale)}</Link>
+                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{fmt.dateTime(h.at)}</span>
+                  </span>
                 </li>
               ))}
             </ul>

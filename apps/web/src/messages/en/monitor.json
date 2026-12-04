@@ -949,7 +949,7 @@
     "ackMinutes": "Minutes to answer",
     "ackLabel": "Typical minutes to answer an alert each day for the last 30 days",
     "ackTypical": "Typical answer time",
-    "fleetUptime": "All cameras uptime",
+    "fleetUptime": "Uptime, last 30 days",
     "worstCams": "Cameras down most often",
     "outages": "{count, plural, one {# outage} other {# outages}}",
     "detailed": "Detailed reports",

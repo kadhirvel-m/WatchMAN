@@ -59,7 +59,11 @@ export function FootfallView() {
     return [...m.values()].sort((x, y) => x.start.localeCompare(y.start));
   }, [d, fmt, w.bucket, w.site]);
   const heat = useMemo(() => heatGrid(w.days > 1 ? (hourly.data?.buckets ?? []) : (d?.buckets ?? [])), [hourly.data, d, w.days]);
-  const heatMax = Math.max(1, ...heat.flatMap((m) => [...m.values()]));
+  const heatVals = heat.flatMap((m) => [...m.values()]).filter((v) => v > 0);
+  const heatMax = Math.max(1, ...heatVals);
+  const heatMin = heatVals.length ? Math.min(...heatVals) : 0;
+  /** 12–100% tint, stretched between the quietest and busiest hour so differences show. */
+  const heatTint = (v: number) => Math.round(12 + (heatMax === heatMin ? 1 : (v - heatMin) / (heatMax - heatMin)) * 88);
   const bySite = useMemo(() => {
     const m = new Map<string, { entries: number; bills: number; peak: number }>();
     for (const b of d?.buckets ?? []) {
@@ -131,7 +135,7 @@ export function FootfallView() {
                         {OPEN_HOURS.map((h) => {
                           const v = row.get(h) ?? 0;
                           return (
-                            <td key={h} title={t('heatCell', { count: v, hour: h })} className="h-6 min-w-6 rounded-sm text-center text-[9px] tabular-nums" style={{ background: v ? `color-mix(in oklab, var(--chart-1) ${Math.round(15 + (v / heatMax) * 85)}%, transparent)` : 'var(--surface-2)' }}>
+                            <td key={h} title={t('heatCell', { count: v, hour: h })} className="h-6 min-w-6 rounded-sm text-center text-[9px] tabular-nums" style={{ background: v ? `color-mix(in oklab, var(--chart-1) ${heatTint(v)}%, transparent)` : 'var(--surface-2)' }}>
                               <span className="sr-only">{t('heatCell', { count: v, hour: h })}</span>
                             </td>
                           );

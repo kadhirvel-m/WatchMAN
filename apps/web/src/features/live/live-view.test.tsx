@@ -5,6 +5,7 @@ import { http, HttpResponse } from 'msw';
 import { applyOrder, moveItem } from '@/components/wm/live-wall';
 import { renderWithProviders } from '@/test/render';
 import { server } from '@/test/msw';
+import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 import { LiveView } from './live-view';
 
 // The mock snapshot endpoint is contract-checked; keep the wall on its placeholder grid in unit tests.
@@ -39,7 +40,8 @@ describe('Live wall', () => {
   it('switches layout, pages and filters to cameras with issues', async () => {
     noSnapshots();
     const user = userEvent.setup();
-    renderWithProviders(<LiveView />);
+    // several URL-state updates in a row: keep them like a real router would
+    renderWithProviders(<NuqsTestingAdapter hasMemory><LiveView /></NuqsTestingAdapter>);
     await screen.findAllByTestId('wall-tile');
     await user.click(within(screen.getByRole('radiogroup', { name: 'Wall layout' })).getByRole('radio', { name: '4' }));
     await waitFor(() => expect(screen.getAllByTestId('wall-tile')).toHaveLength(4));
