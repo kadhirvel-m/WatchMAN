@@ -234,7 +234,7 @@ export function AssistantView() {
                         ))}
                       </div>
                     ) : null}
-                    <Time value={m.at} mode="time" className="text-[11px] opacity-70" />
+                    <Time value={m.at} mode="time" className="text-[11px]" />
                   </div>
                 </li>
               );

@@ -4,7 +4,7 @@
  * at its exact time. Zoom from the whole day down to an hour, jump to a time, and click any mark to open it.
  * Dense periods are bucketed per pixel column so thousands of events stay cheap to draw.
  */
-import { useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs';
 import { useNow, useTranslations } from 'next-intl';
@@ -25,6 +25,22 @@ import { cn } from '@/lib/utils';
 const ZOOMS = ['24', '6', '1'] as const;
 const sevColor: Record<string, string> = { critical: 'var(--chart-critical)', high: 'var(--chart-high)', medium: 'var(--warning)', low: 'var(--chart-1)', info: 'var(--chart-info)' };
 const BUCKETS = 240;
+/** Mark columns are at least this far apart so every mark keeps a 24px target (WCAG 2.5.8). */
+const MARK_PITCH = 26;
+
+/** Width of the lane area, tracked so mark columns never crowd below MARK_PITCH. */
+function useLaneColumns() {
+  const [cols, setCols] = useState(24);
+  const ref = useCallback((el: HTMLDivElement | null) => {
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const measure = () => setCols(Math.max(12, Math.floor(el.clientWidth / MARK_PITCH)));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [cols, ref] as const;
+}
 
 export interface Mark { id: string; at: number; kind: 'event' | 'alert'; severity: string; label: string; href: string }
 
@@ -45,6 +61,7 @@ export function EventTimeline() {
   const tg = useTranslations('monShared');
   const fmt = useFmt();
   const rule = useRuleNames();
+  const [laneCols, measureLane] = useLaneColumns();
   const now = useNow({ updateInterval: 60_000 }).getTime();
   const today = istDay(now);
   const [s, setS] = useQueryStates(
@@ -119,7 +136,7 @@ export function EventTimeline() {
             <div className="min-w-[44rem]">
               <div className="grid grid-cols-[11rem_1fr] border-b border-border text-2xs text-faint">
                 <span className="px-3 py-2">{tg('camera')}</span>
-                <div className="relative h-8">
+                <div ref={measureLane} className="relative h-8">
                   {ticks.map((tk, i) => (
                     <span key={tk} className={cn('absolute top-2 -translate-x-1/2 tabular-nums', i === 0 && 'translate-x-0', i === ticks.length - 1 && '-translate-x-full')} style={{ insetInlineStart: `${((tk - start) / span) * 100}%` }}>
                       {fmt.time(new Date(tk).toISOString())}
@@ -129,7 +146,7 @@ export function EventTimeline() {
               </div>
               <ul aria-label={t('lanes')}>
                 {lanes.map((c) => {
-                  const cols = bucketMarks(marks.get(c.id ?? '') ?? [], start, end);
+                  const cols = bucketMarks(marks.get(c.id ?? '') ?? [], start, end, Math.min(BUCKETS, laneCols));
                   return (
                     <li key={c.id} className="grid grid-cols-[11rem_1fr] border-b border-border last:border-b-0">
                       <span className="truncate px-3 py-2.5 text-sm">{c.name}</span>
@@ -145,9 +162,10 @@ export function EventTimeline() {
                               href={col.marks.length > 1 && s.zoom !== '1' ? `?day=${s.day}${s.site ? `&site=${s.site}` : ''}&zoom=1&at=${fmt.time(new Date(m.at).toISOString())}` : m.href}
                               aria-label={label}
                               title={label}
-                              className={cn('absolute top-1/2 grid -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring', m.kind === 'alert' ? 'size-4 border-2 bg-surface' : 'size-3')}
-                              style={{ insetInlineStart: `${col.pct}%`, ...(m.kind === 'alert' ? { borderColor: sevColor[m.severity] } : { background: sevColor[m.severity] }) }}
+                              className="absolute top-1/2 grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              style={{ insetInlineStart: `${col.pct}%` }}
                             >
+                              <span aria-hidden className={cn('rounded-full', m.kind === 'alert' ? 'size-4 border-2 bg-surface' : 'size-3', col.marks.length > 1 && 'ring-2 ring-current/30')} style={m.kind === 'alert' ? { borderColor: sevColor[m.severity] } : { background: sevColor[m.severity] }} />
                               {col.marks.length > 1 ? <span className="sr-only">{col.marks.length}</span> : null}
                             </Link>
                           );

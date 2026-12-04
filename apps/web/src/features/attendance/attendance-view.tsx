@@ -140,11 +140,11 @@ export function AttendanceView() {
                               aria-label={label}
                               title={label}
                               className={cn(
-                                'grid h-8 w-full min-w-8 place-items-center rounded text-[10px] font-medium tabular-nums outline-none focus-visible:outline-2 focus-visible:outline-ring',
-                                a ? (lateIn ? 'bg-warning/25 text-warning' : a.source === 'face' ? 'bg-success/20 text-success' : 'bg-info/20 text-info') : isSunday(d) ? 'bg-surface-2/50 text-faint' : isFuture(d) ? 'text-faint' : 'border border-dashed border-border text-faint hover:bg-surface-2',
+                                'grid h-8 w-full min-w-9 place-items-center rounded text-[10px] font-medium tabular-nums outline-none focus-visible:outline-2 focus-visible:outline-ring',
+                                a ? (lateIn ? 'bg-warning-bg text-warning ring-1 ring-inset ring-warning/40' : a.source === 'face' ? 'bg-success-bg text-success' : 'bg-info-bg text-info') : isSunday(d) ? 'bg-surface-2/50 text-faint' : isFuture(d) ? 'text-faint' : 'border border-dashed border-border text-faint hover:bg-surface-2',
                               )}
                             >
-                              {a ? istTime(a.first_in_at).replace(':', '') || '✓' : isSunday(d) ? '·' : ''}
+                              {a ? istTime(a.first_in_at) || '✓' : isSunday(d) ? '·' : ''}
                             </button>
                           </td>
                         );

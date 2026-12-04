@@ -23,7 +23,7 @@ import { PageHeader } from '@/components/ds/page';
 import { Select } from '@/components/ds/select';
 import { SkeletonRows, useErrorMessage } from '@/components/ds/states';
 import { toast } from '@/components/ds/toast';
-import { SeverityBadge } from '@/components/common/badges';
+import { SeverityBadge } from '@/components/ds/badge';
 import { useAlertList } from '@/features/monitor-shared/api';
 import { BackLink, WriteGateBanner, gateHint, noteWriteError, useRuleNames, useWriteGate } from '@/features/monitor-shared/ui';
 import { PRIORITIES } from './case-meta';

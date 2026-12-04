@@ -116,7 +116,7 @@ function Thread({ id }: { id: string }) {
                   {m.cited_event_ids.map((e, i) => <Link key={e} href={`/events/${e}`} className="text-primary hover:underline">[{i + 1}]</Link>)}
                 </div>
               ) : null}
-              <span className="text-[11px] text-faint tabular-nums">{fmt.dateTime(m.created_at)}</span>
+              <span className="text-[11px] text-muted-foreground tabular-nums">{fmt.dateTime(m.created_at)}</span>
             </div>
           </li>
         ))}

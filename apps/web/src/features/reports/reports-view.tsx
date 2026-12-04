@@ -143,11 +143,11 @@ function Trends() {
         <Stat label={t('fleetUptime')} value={fmt.pct(up.data?.fleet_uptime_pct === null || up.data?.fleet_uptime_pct === undefined ? null : up.data.fleet_uptime_pct / 100, 1)} loading={up.isPending} icon={<Video />} />
       </div>
       {worst.length ? (
-        <ul className="mt-3 grid gap-1 text-xs" aria-label={t('worstCams')}>
+        <ul className="mt-3 grid text-xs" aria-label={t('worstCams')}>
           <li className="text-muted-foreground">{t('worstCams')}</li>
           {worst.map((c) => (
-            <li key={c.camera_id} className="flex justify-between gap-2">
-              <Link href={`/cameras/${c.camera_id}`} className="truncate hover:underline">{c.name}</Link>
+            <li key={c.camera_id} className="flex items-center justify-between gap-2">
+              <Link href={`/cameras/${c.camera_id}`} className="inline-flex min-h-6 min-w-0 items-center truncate hover:underline">{c.name}</Link>
               <span className="tabular-nums">{fmt.pct(c.uptime_pct === null ? null : c.uptime_pct / 100, 1)} · {t('outages', { count: c.outages })}</span>
             </li>
           ))}

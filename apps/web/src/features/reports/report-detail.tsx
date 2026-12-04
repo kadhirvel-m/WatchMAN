@@ -37,6 +37,7 @@ export function ReportDetail({ kind }: { kind: string }) {
     return (
       <>
         <BackLink href="/reports" label={t('back')} />
+        <h1 className="sr-only">{t('notFound')}</h1>
         <Card><EmptyState icon={<FileQuestion />} title={t('notFound')} description={t('notFoundHint')} action={<Link href="/reports" className="text-sm font-medium text-primary hover:underline">{t('back')}</Link>} /></Card>
       </>
     );

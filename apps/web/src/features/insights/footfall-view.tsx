@@ -19,7 +19,6 @@ import { Table, TableScroll, TBody, Td, Th, THead, Tr } from '@/components/ds/ta
 import { useFmt } from '@/features/monitor-shared/format';
 import { RangeControls, rangeQuery, useRangeWindow } from '@/features/monitor-shared/range';
 import { MonError, Section, StatGrid } from '@/features/monitor-shared/ui';
-import { cn } from '@/lib/utils';
 
 const IST = 330 * 60_000;
 const OPEN_HOURS = Array.from({ length: 13 }, (_, i) => i + 9); // 09:00–21:00 IST
@@ -116,7 +115,7 @@ export function FootfallView() {
               />
             </Section>
             <Section title={t('heat')} description={t('heatHint')} data-testid="footfall-heat">
-              <div className="scrollbar-thin overflow-x-auto">
+              <div className="scrollbar-thin relative overflow-x-auto">
                 <table className="w-full border-separate border-spacing-0.5 text-2xs">
                   <caption className="sr-only">{t('heatCaption')}</caption>
                   <thead>
@@ -133,7 +132,6 @@ export function FootfallView() {
                           const v = row.get(h) ?? 0;
                           return (
                             <td key={h} title={t('heatCell', { count: v, hour: h })} className="h-6 min-w-6 rounded-sm text-center text-[9px] tabular-nums" style={{ background: v ? `color-mix(in oklab, var(--chart-1) ${Math.round(15 + (v / heatMax) * 85)}%, transparent)` : 'var(--surface-2)' }}>
-                              <span className={cn(v / heatMax > 0.6 ? 'text-primary-foreground' : 'text-transparent')}>{v || ''}</span>
                               <span className="sr-only">{t('heatCell', { count: v, hour: h })}</span>
                             </td>
                           );
