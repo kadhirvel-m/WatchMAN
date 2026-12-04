@@ -82,9 +82,9 @@ export function TechProfile() {
     <>
       <PageHeader title={t('title')} description={t('subtitle')} meta={certified ? <Badge tone="success" data-testid="tech-certified"><BadgeCheck className="size-3" aria-hidden /> {t('certified')}</Badge> : <Badge tone="warning">{t('notCertified')}</Badge>} />
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <Stat label={t('kpi.open')} value={jobs.data ? openNow : '—'} loading={jobs.isPending} />
-        <Stat label={t('kpi.doneMonth')} value={jobs.data ? doneMonth : '—'} loading={jobs.isPending} />
-        <Stat label={t('kpi.training')} value={`${install}/${installModule.lessons.length}`} className="col-span-2 lg:col-span-1" />
+        <Stat className="overflow-hidden" label={t('kpi.open')} value={jobs.data ? openNow : '—'} loading={jobs.isPending} />
+        <Stat className="overflow-hidden" label={t('kpi.doneMonth')} value={jobs.data ? doneMonth : '—'} loading={jobs.isPending} />
+        <Stat label={t('kpi.training')} value={`${install}/${installModule.lessons.length}`} className="overflow-hidden col-span-2 lg:col-span-1" />
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
         <Card>

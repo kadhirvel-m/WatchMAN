@@ -80,10 +80,10 @@ export function OfflineQueue() {
       />
       {!online ? <p role="status" className="mb-4 flex items-center gap-2 rounded-lg border border-border-strong bg-surface-3 px-3 py-2 text-[13px]"><CloudOff className="size-4" aria-hidden /> {t('offlineNote')}</p> : null}
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label={t('kpi.pending')} value={pending} />
-        <Stat label={t('kpi.failed')} value={failed} />
-        <Stat label={t('kpi.conflicts')} value={conflicts} />
-        <Stat label={t('kpi.lastSync')} value={lastSync ? <Time value={lastSync} mode="time" /> : '—'} />
+        <Stat className="overflow-hidden" label={t('kpi.pending')} value={pending} />
+        <Stat className="overflow-hidden" label={t('kpi.failed')} value={failed} />
+        <Stat className="overflow-hidden" label={t('kpi.conflicts')} value={conflicts} />
+        <Stat className="overflow-hidden" label={t('kpi.lastSync')} value={lastSync ? <Time value={lastSync} mode="time" /> : '—'} />
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <Card>

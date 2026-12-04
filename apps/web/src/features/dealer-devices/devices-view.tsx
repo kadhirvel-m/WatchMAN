@@ -68,10 +68,10 @@ export function DealerDevices() {
         <Card className="mb-4"><EmptyState icon={<Construction />} title={t('notBuilt')} description={t('notBuiltHint')} /></Card>
       ) : (
         <section aria-label={t('summary')} className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Stat label={t('statuses.in_stock')} value={f.number(count('in_stock'))} icon={<Boxes />} loading={inv.isPending} />
-          <Stat label={t('statuses.assigned')} value={f.number(count('assigned'))} icon={<Wrench />} loading={inv.isPending} hint={t('assignedHint')} />
-          <Stat label={t('statuses.installed')} value={f.number(count('installed'))} icon={<PackageCheck />} loading={inv.isPending} />
-          <Stat label={t('statuses.rma')} value={f.number(count('rma'))} icon={<RotateCcw />} loading={inv.isPending} emphasis={count('rma') ? 'warning' : undefined} hint={t('rmaHint')} />
+          <Stat className="overflow-hidden" label={t('statuses.in_stock')} value={f.number(count('in_stock'))} icon={<Boxes />} loading={inv.isPending} />
+          <Stat className="overflow-hidden" label={t('statuses.assigned')} value={f.number(count('assigned'))} icon={<Wrench />} loading={inv.isPending} hint={t('assignedHint')} />
+          <Stat className="overflow-hidden" label={t('statuses.installed')} value={f.number(count('installed'))} icon={<PackageCheck />} loading={inv.isPending} />
+          <Stat className="overflow-hidden" label={t('statuses.rma')} value={f.number(count('rma'))} icon={<RotateCcw />} loading={inv.isPending} emphasis={count('rma') ? 'warning' : undefined} hint={t('rmaHint')} />
         </section>
       )}
       <Tabs defaultValue="stock">

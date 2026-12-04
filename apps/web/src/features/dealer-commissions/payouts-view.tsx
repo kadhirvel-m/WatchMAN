@@ -43,10 +43,10 @@ export function DealerPayouts() {
         </p>
       ) : null}
       <section aria-label={t('summary')} className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label={t('next')} value={money(upcoming - tdsOf(upcoming))} icon={<Banknote />} loading={q.isPending} hint={t('nextHint', { gross: money(upcoming) })} />
-        <Stat label={t('fyNet', { fy: fy ?? '—' })} value={money(fyRows.reduce((s, p) => s + p.net, 0))} icon={<Landmark />} loading={q.isPending} />
-        <Stat label={t('fyTds', { fy: fy ?? '—' })} value={money(fyRows.reduce((s, p) => s + p.tds, 0))} icon={<Receipt />} loading={q.isPending} hint={t('tdsHint')} />
-        <Stat label={t('account')} value={hasBank ? `••••${asString(bank.account_last4)}` : '—'} icon={<Landmark />} loading={dealer.isPending} hint={hasBank ? `${asString(bank.bank_name)} · ${asString(bank.ifsc)}` : t('noAccount')} />
+        <Stat className="overflow-hidden" label={t('next')} value={money(upcoming - tdsOf(upcoming))} icon={<Banknote />} loading={q.isPending} hint={t('nextHint', { gross: money(upcoming) })} />
+        <Stat className="overflow-hidden" label={t('fyNet', { fy: fy ?? '—' })} value={money(fyRows.reduce((s, p) => s + p.net, 0))} icon={<Landmark />} loading={q.isPending} />
+        <Stat className="overflow-hidden" label={t('fyTds', { fy: fy ?? '—' })} value={money(fyRows.reduce((s, p) => s + p.tds, 0))} icon={<Receipt />} loading={q.isPending} hint={t('tdsHint')} />
+        <Stat className="overflow-hidden" label={t('account')} value={hasBank ? `••••${asString(bank.account_last4)}` : '—'} icon={<Landmark />} loading={dealer.isPending} hint={hasBank ? `${asString(bank.bank_name)} · ${asString(bank.ifsc)}` : t('noAccount')} />
       </section>
       <Card>
         <CardHeader title={t('history')} description={t('historyHint')} actions={payouts.length ? (

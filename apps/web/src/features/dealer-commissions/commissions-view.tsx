@@ -85,10 +85,10 @@ export function DealerCommissions() {
         actions={years.length > 1 ? <SegmentedControl label={t('fyLabel')} value={fy} onValueChange={setFy} options={[{ value: 'all', label: t('allYears') }, ...years.map((y) => ({ value: y, label: `FY ${y}` }))]} /> : undefined}
       />
       <section aria-label={t('totals')} className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label={t('kpi.total')} value={money(sum())} icon={<CircleDollarSign />} loading={q.isPending} hint={t('kpi.lines', { count: inFy.length })} />
-        <Stat label={td('commissionStatus.accrued')} value={money(sum('accrued'))} icon={<Clock4 />} loading={q.isPending} hint={t('kpi.accruedHint')} />
-        <Stat label={td('commissionStatus.approved')} value={money(sum('approved'))} icon={<BadgeCheck />} loading={q.isPending} hint={t('kpi.approvedHint')} />
-        <Stat label={td('commissionStatus.paid')} value={money(sum('paid'))} icon={<Landmark />} loading={q.isPending} hint={t('kpi.paidHint', { tds: money(tdsOf(sum('paid'))) })} />
+        <Stat className="overflow-hidden" label={t('kpi.total')} value={money(sum())} icon={<CircleDollarSign />} loading={q.isPending} hint={t('kpi.lines', { count: inFy.length })} />
+        <Stat className="overflow-hidden" label={td('commissionStatus.accrued')} value={money(sum('accrued'))} icon={<Clock4 />} loading={q.isPending} hint={t('kpi.accruedHint')} />
+        <Stat className="overflow-hidden" label={td('commissionStatus.approved')} value={money(sum('approved'))} icon={<BadgeCheck />} loading={q.isPending} hint={t('kpi.approvedHint')} />
+        <Stat className="overflow-hidden" label={td('commissionStatus.paid')} value={money(sum('paid'))} icon={<Landmark />} loading={q.isPending} hint={t('kpi.paidHint', { tds: money(tdsOf(sum('paid'))) })} />
       </section>
       <Card className="mb-4">
         <CardHeader title={t('byMonth')} description={t('byMonthHint')} actions={<ChartLegend series={series} className="hidden sm:flex" />} />

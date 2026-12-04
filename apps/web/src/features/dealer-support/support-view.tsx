@@ -61,9 +61,9 @@ export function DealerSupport() {
     <>
       <PageHeader title={t('title')} description={t('subtitle')} actions={can('support:create') ? <Button size="sm" onClick={() => setCreating(true)} data-testid="ticket-new"><Plus aria-hidden /> {t('new')}</Button> : undefined} />
       <section aria-label={t('summary')} className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <Stat label={t('kpi.open')} value={open.length} icon={<LifeBuoy />} loading={q.isPending} />
-        <Stat label={t('kpi.breached')} value={breached.length} icon={<Clock4 />} loading={q.isPending} emphasis={breached.length ? 'danger' : undefined} hint={t('kpi.breachedHint')} />
-        <Stat className="col-span-2 lg:col-span-1" label={t('kpi.waiting')} value={rows.filter((r) => r.status === 'pending_customer').length} icon={<MessageSquare />} loading={q.isPending} hint={t('kpi.waitingHint')} />
+        <Stat className="overflow-hidden" label={t('kpi.open')} value={open.length} icon={<LifeBuoy />} loading={q.isPending} />
+        <Stat className="overflow-hidden" label={t('kpi.breached')} value={breached.length} icon={<Clock4 />} loading={q.isPending} emphasis={breached.length ? 'danger' : undefined} hint={t('kpi.breachedHint')} />
+        <Stat className="overflow-hidden col-span-2 lg:col-span-1" label={t('kpi.waiting')} value={rows.filter((r) => r.status === 'pending_customer').length} icon={<MessageSquare />} loading={q.isPending} hint={t('kpi.waitingHint')} />
       </section>
       <DataGrid
         data={rows}

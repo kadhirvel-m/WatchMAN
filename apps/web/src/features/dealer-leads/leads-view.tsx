@@ -102,10 +102,10 @@ export function DealerLeads() {
       />
 
       <section aria-label={t('kpis')} className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label={td('openLeads')} value={f.number(all.filter(isOpenLead).length)} icon={<Target />} loading={q.isPending} hint={t('camerasInPipeline', { count: all.filter(isOpenLead).reduce((s, l) => s + (l.est_cameras ?? 0), 0) })} />
-        <Stat label={t('pipelineValue')} value={formatPaise(pipelineValuePaise(all), locale)} icon={<WalletCards />} loading={q.isPending} hint={t('pipelineValueHint')} />
-        <Stat label={t('overdue')} value={f.number(overdue)} icon={<CalendarClock />} loading={q.isPending} emphasis={overdue ? 'danger' : undefined} hint={overdue ? <button type="button" className="text-primary underline-offset-2 hover:underline" onClick={() => { setDue('overdue'); setStage('all'); }}>{t('showOverdue')}</button> : t('noneOverdue')} />
-        <Stat label={t('winRate')} value={rate === null ? '—' : f.number(rate, { style: 'percent' })} icon={<Trophy />} loading={q.isPending} hint={t('winRateHint', { won: all.filter((l) => leadStatus(l) === 'won').length, lost: all.filter((l) => leadStatus(l) === 'lost').length })} />
+        <Stat className="overflow-hidden" label={td('openLeads')} value={f.number(all.filter(isOpenLead).length)} icon={<Target />} loading={q.isPending} hint={t('camerasInPipeline', { count: all.filter(isOpenLead).reduce((s, l) => s + (l.est_cameras ?? 0), 0) })} />
+        <Stat className="overflow-hidden" label={t('pipelineValue')} value={formatPaise(pipelineValuePaise(all), locale)} icon={<WalletCards />} loading={q.isPending} hint={t('pipelineValueHint')} />
+        <Stat className="overflow-hidden" label={t('overdue')} value={f.number(overdue)} icon={<CalendarClock />} loading={q.isPending} emphasis={overdue ? 'danger' : undefined} hint={overdue ? <button type="button" className="text-primary underline-offset-2 hover:underline" onClick={() => { setDue('overdue'); setStage('all'); }}>{t('showOverdue')}</button> : t('noneOverdue')} />
+        <Stat className="overflow-hidden" label={t('winRate')} value={rate === null ? '—' : f.number(rate, { style: 'percent' })} icon={<Trophy />} loading={q.isPending} hint={t('winRateHint', { won: all.filter((l) => leadStatus(l) === 'won').length, lost: all.filter((l) => leadStatus(l) === 'lost').length })} />
       </section>
 
       <div className="mb-3 flex flex-wrap items-center gap-2" role="search" aria-label={t('filters')}>

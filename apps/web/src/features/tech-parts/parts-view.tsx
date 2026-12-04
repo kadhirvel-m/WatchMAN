@@ -79,9 +79,9 @@ export function TechParts() {
     <>
       <PageHeader title={t('title')} description={t('subtitle')} />
       <div className="mb-4 grid grid-cols-3 gap-3">
-        <Stat label={t('kpi.withMe')} value={inv.data ? assigned : '—'} loading={inv.isPending} />
-        <Stat label={t('kpi.recorded')} value={inv.data ? recorded : '—'} loading={inv.isPending} />
-        <Stat label={t('kpi.installed')} value={inv.data ? items.filter((p) => p.status === 'installed').length : '—'} loading={inv.isPending} />
+        <Stat className="overflow-hidden" label={t('kpi.withMe')} value={inv.data ? assigned : '—'} loading={inv.isPending} />
+        <Stat className="overflow-hidden" label={t('kpi.recorded')} value={inv.data ? recorded : '—'} loading={inv.isPending} />
+        <Stat className="overflow-hidden" label={t('kpi.installed')} value={inv.data ? items.filter((p) => p.status === 'installed').length : '—'} loading={inv.isPending} />
       </div>
       <DataGrid
         data={items}

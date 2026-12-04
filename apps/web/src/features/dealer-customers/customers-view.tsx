@@ -120,10 +120,10 @@ export function DealerCustomersList() {
         actions={can('dealer:onboard') ? <Link href="/dealer/onboard" className={buttonVariants({ size: 'sm' })}><Plus aria-hidden /> {tp('onboard')}</Link> : undefined}
       />
       <section aria-label={t('summary')} className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label={t('kpi.total')} value={f.number(all.length)} icon={<Store />} loading={q.isPending} />
-        <Stat label={t('kpi.active')} value={f.number(all.filter((r) => r.state === 'active').length)} icon={<Building2 />} loading={q.isPending} />
-        <Stat label={t('kpi.shadow')} value={f.number(all.filter((r) => r.state === 'shadow').length)} icon={<Eye />} loading={q.isPending} hint={t('kpi.shadowHint')} />
-        <Stat label={t('kpi.attention')} value={f.number(attention)} icon={<Clock4 />} loading={q.isPending} emphasis={attention ? 'warning' : undefined} hint={t('kpi.attentionHint')} />
+        <Stat className="overflow-hidden" label={t('kpi.total')} value={f.number(all.length)} icon={<Store />} loading={q.isPending} />
+        <Stat className="overflow-hidden" label={t('kpi.active')} value={f.number(all.filter((r) => r.state === 'active').length)} icon={<Building2 />} loading={q.isPending} />
+        <Stat className="overflow-hidden" label={t('kpi.shadow')} value={f.number(all.filter((r) => r.state === 'shadow').length)} icon={<Eye />} loading={q.isPending} hint={t('kpi.shadowHint')} />
+        <Stat className="overflow-hidden" label={t('kpi.attention')} value={f.number(attention)} icon={<Clock4 />} loading={q.isPending} emphasis={attention ? 'warning' : undefined} hint={t('kpi.attentionHint')} />
       </section>
       {sites.error && !sites.data ? <p role="status" className="mb-3 rounded-md border border-border bg-surface-2 px-3 py-2 text-xs text-muted-foreground">{t('sitesPartial')}</p> : null}
       <DataGrid
