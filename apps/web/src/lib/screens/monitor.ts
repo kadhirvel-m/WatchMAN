@@ -118,12 +118,12 @@ export const MONITOR_SCREENS: ScreenDef[] = [
     edge: ['dense periods virtualised', 'jump to time', 'cross-camera lanes'],
   },
   {
-    route: '/reports', key: 'reports', title: 'Reports', shell: 'app', perm: 'reports:read', status: 'v1', bl: ['BL-02', 'BL-22', 'BL-32'],
+    route: '/reports', key: 'reports', title: 'Reports', shell: 'app', perm: 'reports:read', status: 'v2', bl: ['BL-02', 'BL-22', 'BL-32'],
     ops: ['GET /reports/summary', 'GET /reports', 'POST /reports/generate', 'GET /analytics/response-times', 'GET /analytics/cameras/uptime', 'GET /certificates'],
     edge: ['range ≤ 93 days', 'generated report still running', 'download via signed URL', 'recording coverage and patrol compliance in the weekly report'],
   },
   {
-    route: '/reports/[kind]', key: 'reportDetail', title: 'Report', shell: 'app', perm: 'reports:read', status: 'placeholder',
+    route: '/reports/[kind]', key: 'reportDetail', title: 'Report', shell: 'app', perm: 'reports:read', status: 'v2',
     ops: ['GET /reports/jewellery', 'GET /reports/logistics', 'GET /reports/claims', 'GET /reports/{id}'],
     edge: ['kind not available for the vertical → not found', 'print layout', 'CSV export'],
   },

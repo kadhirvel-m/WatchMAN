@@ -926,7 +926,127 @@
     "legendAlert": "Alert",
     "legendZoom": "Busy spots zoom in when clicked"
   },
-  "monitorReports": {},
+  "monitorReports": {
+    "title": "Reports",
+    "description": "What happened, how fast alerts were answered and how well the cameras stayed up — ready to share.",
+    "generate": "Create PDF report",
+    "generateHint": "We put together the period's alerts, footfall and uptime in a PDF you can download or forward.",
+    "summary": "Summary",
+    "period": "Period",
+    "periods": {
+      "day": "Today",
+      "week": "This week",
+      "month": "This month"
+    },
+    "alertsTotal": "Alerts",
+    "criticalCount": "{count, plural, =0 {None critical} one {# critical} other {# critical}}",
+    "acknowledged": "Answered",
+    "falseAlarms": "False alarms",
+    "uptime": "Camera uptime",
+    "highlights": "Highlights",
+    "trends": "Last 30 days",
+    "trendsHint": "Typical time to answer an alert, per day.",
+    "ackMinutes": "Minutes to answer",
+    "ackLabel": "Typical minutes to answer an alert each day for the last 30 days",
+    "ackTypical": "Typical answer time",
+    "fleetUptime": "All cameras uptime",
+    "worstCams": "Cameras down most often",
+    "outages": "{count, plural, one {# outage} other {# outages}}",
+    "detailed": "Detailed reports",
+    "cards": {
+      "jewellery": {
+        "title": "Jewellery shop report",
+        "hint": "Counter, tray and after-hours events, alerts and footfall."
+      },
+      "logistics": {
+        "title": "Warehouse & gate report",
+        "hint": "Gate visits, detention, unknown vehicles and dock events."
+      },
+      "claims": {
+        "title": "Insurance claim pack",
+        "hint": "Incidents and sealed evidence for a claim period."
+      },
+      "digest": {
+        "title": "Weekly digest",
+        "hint": "The week in plain words, as sent on WhatsApp."
+      },
+      "certificates": {
+        "title": "Insurer certificates",
+        "hint": "Signed monthly uptime and response certificates."
+      },
+      "branches": {
+        "title": "Branch league",
+        "hint": "How your branches compare."
+      },
+      "footfall": {
+        "title": "Footfall & conversion",
+        "hint": "Walk-ins, busiest hours and conversion."
+      }
+    },
+    "generated": "PDF reports",
+    "kinds": {
+      "daily_summary": "Daily summary",
+      "weekly": "Weekly report",
+      "monthly": "Monthly report"
+    },
+    "status": {
+      "ready": "Ready",
+      "running": "Being prepared",
+      "failed": "Failed"
+    },
+    "cols": {
+      "kind": "Report",
+      "period": "Covers",
+      "language": "Language",
+      "file": "File",
+      "rule": "What was detected",
+      "events": "Times",
+      "incident": "Incident",
+      "started": "Started",
+      "priority": "Priority",
+      "status": "Status"
+    },
+    "downloadBlocked": "Your browser blocked the download. Allow pop-ups and try again.",
+    "noGenerated": "No PDF reports yet",
+    "noGeneratedHint": "Create a weekly report to share with partners or your insurer.",
+    "endDate": "Last day covered",
+    "futureDate": "Choose a day that has finished",
+    "genStarted": "Report is being prepared",
+    "back": "Back to reports",
+    "notFound": "This report is not available",
+    "notFoundHint": "It does not apply to your type of business.",
+    "print": "Print",
+    "alertsRaised": "Alerts raised",
+    "falseAlarmRate": "False alarm rate",
+    "confirmedIncidents": "Confirmed incidents",
+    "footfall": "Walk-ins",
+    "gateVisits": "Gate visits",
+    "detention": "{count, plural, =0 {No detention over limit} one {# over the detention limit} other {# over the detention limit}}",
+    "eventsByRule": "Detections by type",
+    "noEvents": "Nothing detected in this period",
+    "alertsByStatus": "Alerts by outcome",
+    "alertStatus": {
+      "new": "Not answered",
+      "acknowledged": "Answered",
+      "resolved": "Resolved",
+      "false_alarm": "False alarm",
+      "escalated": "Escalated"
+    },
+    "gate": "Gate",
+    "uniquePlates": "Different vehicles",
+    "unknownVehicles": "Unknown vehicles",
+    "dwellP50": "Typical stay",
+    "dwellP90": "Longest 10% stay",
+    "incidents": "Incidents",
+    "packs": "Evidence packs",
+    "sealed": "Sealed packs",
+    "sealedOn": "Sealed {date}",
+    "noIncidents": "No incidents in this period",
+    "noPacks": "No evidence packs in this period",
+    "weekOf": "{from} – {to}",
+    "bySeverity": "Alerts by severity",
+    "topRules": "Most frequent detections"
+  },
   "appearance": {
     "title": "Appearance search",
     "description": "Find the same person or vehicle across all cameras by what they look like.",
