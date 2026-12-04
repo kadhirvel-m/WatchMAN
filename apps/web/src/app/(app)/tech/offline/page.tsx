@@ -1,7 +1,10 @@
-import { ScreenPlaceholder, screenMetadata } from '@/components/common/screen-placeholder';
+import { screenMetadata } from '@/components/common/screen-placeholder';
+import { requirePermission } from '@/lib/auth/session';
+import { OfflineQueue } from '@/features/tech-offline/offline-view';
 
 export const generateMetadata = () => screenMetadata('offlineQueue');
 
-export default function Page() {
-  return <ScreenPlaceholder area="dealer-tech" screen="offlineQueue" />;
+export default async function Page() {
+  await requirePermission('tech:surveys');
+  return <OfflineQueue />;
 }

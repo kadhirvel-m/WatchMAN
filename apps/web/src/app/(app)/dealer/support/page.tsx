@@ -1,7 +1,10 @@
-import { ScreenPlaceholder, screenMetadata } from '@/components/common/screen-placeholder';
+import { screenMetadata } from '@/components/common/screen-placeholder';
+import { requirePermission } from '@/lib/auth/session';
+import { DealerSupport } from '@/features/dealer-support/support-view';
 
 export const generateMetadata = () => screenMetadata('dealerSupport');
 
-export default function Page() {
-  return <ScreenPlaceholder area="dealer-tech" screen="dealerSupport" />;
+export default async function Page() {
+  await requirePermission('support:read');
+  return <DealerSupport />;
 }
