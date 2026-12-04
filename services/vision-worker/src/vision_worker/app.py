@@ -29,6 +29,10 @@ from vision_worker.config_store import (
 )
 from vision_worker.emergency import EmergencyState
 from vision_worker.face_crypto import parse_keyring
+from vision_worker.face_enrol import DURABLE as FACE_ENROL_DURABLE
+from vision_worker.face_enrol import STREAM as FACE_ENROL_STREAM
+from vision_worker.face_enrol import SUBJECT as FACE_ENROL_SUBJECT
+from vision_worker.face_enrol import EnrolStore, FaceEnroller, SupabaseEnrolStore
 from vision_worker.health import HealthServer
 from vision_worker.intake.mjpeg import JpegFrame, MjpegSource
 from vision_worker.learned_suppression import (
@@ -38,7 +42,7 @@ from vision_worker.learned_suppression import (
     feedback_from_event,
 )
 from vision_worker.model_hub import FakeModels, ModelHub
-from vision_worker.models.faces import StaffGallery
+from vision_worker.models.faces import EnrolEngine, StaffGallery
 from vision_worker.models.registry import ModelRegistry
 from vision_worker.publisher import EventPublisher, SchemaValidator, SnapshotStore
 from vision_worker.rule_test import QUEUE_GROUP, REQUEST_SUBJECT, RuleTestRequest, RuleTestRunner
@@ -57,6 +61,8 @@ class FrameSource(Protocol):
 
 
 IntakeFactory = Callable[[CameraConfig, float], FrameSource]
+PLATFORM_TENANT = "00000000-0000-0000-0000-000000000000"
+
 FACE_RULES = (
     "jewellery.staff.face_attendance",
     "jewellery.staff.staff_absence",
@@ -77,8 +83,12 @@ class Service:
         snapshots: SnapshotStore | None = None,
         http_client: httpx.AsyncClient | None = None,
         intake_factory: IntakeFactory | None = None,
+        enrol_store: EnrolStore | None = None,
     ) -> None:
         self.s = settings
+        self._face_keys = parse_keyring(
+            settings.face_template_keys.get_secret_value() if settings.face_template_keys else None
+        )
         self.instance = f"{settings.service_name}-{settings.index}"
         self._http = http_client or httpx.AsyncClient(timeout=settings.http_timeout_s, follow_redirects=False)
         self._own_http = http_client is None
@@ -173,6 +183,22 @@ class Service:
             max_clip_bytes=settings.rule_test_max_clip_bytes,
             timeout_s=settings.rule_test_timeout_s,
         )
+        if enrol_store is None and settings.supabase_url and settings.supabase_service_role_key:
+            enrol_store = SupabaseEnrolStore(
+                settings.supabase_url, settings.supabase_service_role_key.get_secret_value(), self._http
+            )
+        self.face_enroller: FaceEnroller | None = None
+        if settings.face_enrol_enabled and enrol_store is not None and snapshots is not None:
+            self.face_enroller = FaceEnroller(
+                store=enrol_store,
+                photos=snapshots,
+                engine_for=self._enrol_engine,
+                keys=self._face_keys,
+                active_key_id=settings.face_template_active_key_id,
+                serves=lambda t: not settings.tenant_ids or t in settings.tenant_ids,
+                on_enrolled=lambda t: self._refresh_faces(force=t),
+                max_attempts=settings.face_enrol_max_attempts,
+            )
 
     # ------------------------------------------------------------------ factories
     def _make_source(self) -> ConfigSource:
@@ -186,10 +212,12 @@ class Service:
             s.supabase_service_role_key.get_secret_value(),
             self._http,
             s.tenant_ids,
-            face_keys=parse_keyring(
-                s.face_template_keys.get_secret_value() if s.face_template_keys else None
-            ),
+            face_keys=self._face_keys,
         )
+
+    def _enrol_engine(self, tenant_id: str) -> EnrolEngine | None:
+        eng = self.hub.face_engine(tenant_id)
+        return eng if isinstance(eng, EnrolEngine) else None
 
     def _make_hub(self) -> ModelHub:
         s = self.s
@@ -249,6 +277,13 @@ class Service:
             await self.bus.subscribe(REQUEST_SUBJECT, self._on_rule_test, queue=QUEUE_GROUP)
         if self.membership.dynamic:
             await self.bus.subscribe("wm.health.service.vision-worker", self._on_heartbeat)
+        if self.face_enroller is not None:
+            # v1.2.1: work-queue (one replica per job) through the durable pull consumer.
+            await self.bus.consume(
+                FACE_ENROL_SUBJECT, FACE_ENROL_DURABLE, FACE_ENROL_STREAM, self.face_enroller.handle
+            )
+        elif self.s.face_enrol_enabled:
+            log.warning("face_enrol_disabled_no_storage", reason="Supabase URL / service key not configured")
         self.scheduler.start()
         self.publisher.start_replayer()
         await self.load_all()
@@ -443,6 +478,13 @@ class Service:
         except ValueError:
             log.warning("config_changed_bad_payload")
             return
+        if not isinstance(payload, dict):
+            log.warning("config_changed_bad_payload")
+            return
+        if subject_tenant == "global" or payload.get("scope") == "platform":
+            # v1.2.1: platform-wide change (model rollout); nil tenant_id is never a tenant.
+            await self._on_platform_config(subject_tenant, payload)
+            return
         if str(payload.get("tenant_id", subject_tenant)) != subject_tenant:
             log.warning("config_changed_tenant_mismatch", subject_tenant=subject_tenant)
             return
@@ -467,6 +509,22 @@ class Service:
                 await self._refresh_faces(force=subject_tenant)
 
         self._reload_pending[subject_tenant] = asyncio.create_task(_later())
+
+    async def _on_platform_config(self, subject_tenant: str, payload: dict[str, Any]) -> None:
+        if subject_tenant != "global" or str(payload.get("tenant_id", PLATFORM_TENANT)) != PLATFORM_TENANT:
+            log.warning("platform_config_bad_scope", subject_tenant=subject_tenant)
+            return
+        log.info("platform_config_changed", kind=payload.get("kind"), entity_id=payload.get("entity_id"))
+        if "global" in self._reload_pending and not self._reload_pending["global"].done():
+            return
+
+        async def _later() -> None:
+            await asyncio.sleep(1.0)
+            for tid in list(self.tenants):
+                await self.reload_tenant(tid, rebalance=False)
+            await self.rebalance()
+
+        self._reload_pending["global"] = asyncio.create_task(_later())
 
     async def _on_emergency(self, subject: str, data: bytes, headers: dict[str, str]) -> None:
         suffix = subject.rsplit(".", 1)[-1]

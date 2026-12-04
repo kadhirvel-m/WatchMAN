@@ -95,3 +95,9 @@ RULE_TEST_JOBS = Counter("wm_vw_rule_test_jobs_total", "Rule test-on-clip jobs (
 RULE_TEST_SECONDS = Histogram(
     "wm_vw_rule_test_seconds", "Rule test-on-clip job duration", buckets=(1, 5, 15, 60, 300, 900, 3600)
 )
+
+FACE_ENROLMENTS = Counter(
+    "wm_vw_face_enrolments_total",
+    "wm.cmd.face.enrol jobs by outcome (enrolled|failed|replayed|malformed|photo_delete_failed)",
+    ["outcome"],
+)

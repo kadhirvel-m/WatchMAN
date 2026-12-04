@@ -79,6 +79,19 @@
         "summary"
       ],
       "buttons": []
+    },
+    "shipment_proof": {
+      "name": "wm_shipment_proof_v1",
+      "category": "UTILITY",
+      "header": "none",
+      "body_params": [
+        "contact",
+        "reference",
+        "site",
+        "link",
+        "expires"
+      ],
+      "buttons": []
     }
   },
   "rules": {

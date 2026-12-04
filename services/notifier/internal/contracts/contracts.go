@@ -126,6 +126,8 @@ type Recipient struct {
 	Channel         string `json:"channel"`
 	Locale          string `json:"locale"`
 	EscalationLevel int    `json:"escalation_level"`
+	// Support is true for the WatchMAN support desk (v1.2.1).
+	Support bool `json:"support,omitempty"`
 }
 
 // Level is one escalation level of the inline policy snapshot.
@@ -145,6 +147,8 @@ type Flags struct {
 	ForceEscalate  bool `json:"force_escalate"`
 	ShadowMode     bool `json:"shadow_mode"`
 	Resolved       bool `json:"resolved"`
+	// Drill marks an emergency drill (v1.2.1, BL-10).
+	Drill bool `json:"drill"`
 }
 
 // AlertRaise is wm.alert.raise.<tenant>.

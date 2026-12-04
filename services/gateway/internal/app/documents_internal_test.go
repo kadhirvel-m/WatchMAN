@@ -3,6 +3,7 @@ package app
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/watchman/gateway/internal/platform/pdf"
 	"github.com/watchman/gateway/internal/ports"
@@ -35,7 +36,7 @@ func TestFormatINRGrouping(t *testing.T) {
 	}
 }
 
-func TestInterStateInvoiceUsesIGSTAndTamilFallback(t *testing.T) {
+func TestInterStateInvoiceUsesIGSTAndTamil(t *testing.T) {
 	inv := ports.Row{"id": "i1", "number": "WM/2026-27/000007", "status": "issued", "issue_date": "2026-12-02", "supplier_state_code": "33", "place_of_supply": "29",
 		"customer_legal_name": "ஸ்பீட் Logistics", "customer_gstin": "29ABCDE1234F1Z5", "subtotal_paise": int64(100000), "taxable_paise": int64(100000),
 		"igst_paise": int64(18000), "total_paise": int64(118000), "gst_rate_bps": int64(1800)}
@@ -48,7 +49,7 @@ func TestInterStateInvoiceUsesIGSTAndTamilFallback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"IGST @ 18%", "180.00", "1,180.00", "Karnataka (29)", "Logistics", "Rupees One Thousand One Hundred Eighty Only"} {
+	for _, want := range []string{"IGST @ 18%", "180.00", "1,180.00", "Karnataka (29)", "Logistics", "Rupees One Thousand One Hundred Eighty Only", "ஸ்பீட்"} {
 		if !strings.Contains(in.Text, want) {
 			t.Errorf("missing %q", want)
 		}
@@ -99,5 +100,43 @@ func TestStoragePolicyMirrorsBucketRLS(t *testing.T) {
 		if c.ok && (got.Perm != c.perm || got.SiteID != c.site || got.TenantID != tn) {
 			t.Errorf("%s/%s: %+v", c.bucket, c.key, got)
 		}
+	}
+}
+
+// Gap 9: evidence packs and certificates draw Tamil with the embedded font
+// (shaped), and the text extracts as logical Unicode.
+func TestEvidenceDocumentsRenderTamil(t *testing.T) {
+	sealed := time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
+	pack := ports.Row{"id": "6f1b8c2e-1111-4a2b-9c3d-000000000001", "tenant_id": "6f1b8c2e-2222-4a2b-9c3d-000000000002", "title": "கடை திருட்டு — டிசம்பர் 2",
+		"case_ref": "FIR 123/2026", "sealed_at": sealed, "manifest_sha256": strings.Repeat("ab", 32),
+		"manifest": map[string]any{"reason": "காவல் துறை கோரிக்கை", "created_at": sealed.Format(time.RFC3339), "items": []any{}}}
+	b, err := RenderEvidencePDF(pack, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	in, err := pdf.Inspect(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"கடை திருட்டு", "காவல் துறை கோரிக்கை", "FIR 123/2026"} {
+		if !strings.Contains(in.Text, want) {
+			t.Errorf("evidence pack lacks %q", want)
+		}
+	}
+	c, err := RenderEvidenceCertificatePDF(pack, "court_bsa63", "முருகன் செல்வம்", "உரிமையாளர்", "சிசிடிவி பதிவுகள் மாற்றமின்றி உள்ளன.", sealed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ci, err := pdf.Inspect(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"முருகன் செல்வம்", "உரிமையாளர்", "சிசிடிவி பதிவுகள்"} {
+		if !strings.Contains(ci.Text, want) {
+			t.Errorf("certificate lacks %q:\n%s", want, ci.Text)
+		}
+	}
+	if !strings.Contains(string(c), "/NotoSansTamil") {
+		t.Error("certificate must embed the Tamil font")
 	}
 }

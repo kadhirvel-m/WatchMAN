@@ -2,7 +2,9 @@
 
 Privacy invariants (DPDP / product spec):
 - Faces are matched **only** against ``staff_face_templates`` of the camera's own tenant whose
-  consent is active. There is no customer gallery and no enrolment path in the worker.
+  consent is active. There is no customer gallery. Enrolment happens only from photos uploaded for a
+  consented staff member (``wm.cmd.face.enrol``, :mod:`vision_worker.face_enrol`), never from camera
+  footage.
 - Embeddings of non-matching faces are discarded immediately; embeddings are never logged,
   published or persisted. Only ``staff_id`` + similarity leave this module.
 - Consent withdrawal (P10) is applied on the next template refresh (config.changed or TTL <= 24h).
@@ -132,6 +134,65 @@ class OpenCVFaceEngine:
             out.append(np.asarray(feat, dtype=np.float32).ravel())
         return out
 
+    def enrol(self, img: ImageArray) -> EnrolFace:
+        """Enrolment photo (whole frame, one person facing the camera): exactly one sharp,
+        large, confident face, else a rejection reason. Large photos are downscaled to 1280 px."""
+        cv2 = self._cv2
+        h, w = img.shape[:2]
+        scale = min(1.0, 1280.0 / max(h, w))
+        if scale < 1.0:
+            img = cv2.resize(img, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_AREA)
+            h, w = img.shape[:2]
+        img = np.ascontiguousarray(img)
+        with self._lock:
+            self._det.setInputSize((w, h))
+            _, faces = self._det.detect(img)
+            if faces is None or len(faces) == 0:
+                return EnrolFace(None, 0.0, "no_face")
+            big = [f for f in faces if min(f[2], f[3]) >= ENROL_MIN_FACE_PX * 0.5]
+            if len(big) > 1:
+                return EnrolFace(None, 0.0, "multiple_faces")
+            best = faces[int(np.argmax(faces[:, -1]))]
+            score = float(best[-1])
+            face_px = float(min(best[2], best[3]))
+            if face_px < ENROL_MIN_FACE_PX:
+                return EnrolFace(None, 0.0, "face_too_small")
+            if score < ENROL_MIN_SCORE:
+                return EnrolFace(None, 0.0, "low_confidence")
+            aligned = self._rec.alignCrop(img, best)
+            gray = cv2.cvtColor(aligned, cv2.COLOR_BGR2GRAY)
+            sharp = float(cv2.Laplacian(gray, cv2.CV_64F).var())
+            if sharp < ENROL_MIN_SHARPNESS:
+                return EnrolFace(None, 0.0, "blurry")
+            feat = self._rec.feature(aligned)
+        return EnrolFace(np.asarray(feat, dtype=np.float32).ravel(), enrol_quality(score, face_px, sharp))
+
+
+@dataclass(frozen=True)
+class EnrolFace:
+    """Result of analysing one enrolment photo: an embedding + quality, or a rejection reason."""
+
+    embedding: np.ndarray | None
+    quality: float
+    reason: str | None = None  # no_face | multiple_faces | face_too_small | low_confidence | blurry
+
+
+@runtime_checkable
+class EnrolEngine(Protocol):
+    def enrol(self, img: ImageArray) -> EnrolFace: ...
+
+
+ENROL_MIN_FACE_PX = 80
+ENROL_MIN_SCORE = 0.9
+ENROL_MIN_SHARPNESS = 40.0  # variance of the Laplacian on the aligned 112x112 crop
+
+
+def enrol_quality(score: float, face_px: float, sharpness: float) -> float:
+    """0..1: detector confidence x size factor x sharpness factor (stored as ``quality_score``)."""
+    size_f = min(1.0, face_px / 160.0)
+    sharp_f = min(1.0, sharpness / 150.0)
+    return round(max(0.0, min(1.0, score * (0.5 + 0.5 * size_f) * (0.5 + 0.5 * sharp_f))), 3)
+
 
 class FakeFaceEngine:
     def __init__(self, fn: Callable[[BBox], np.ndarray | None]) -> None:
@@ -139,3 +200,8 @@ class FakeFaceEngine:
 
     def embed(self, img: ImageArray, person_boxes: Sequence[BBox]) -> list[np.ndarray | None]:
         return [self._fn(b) for b in person_boxes]
+
+    def enrol(self, img: ImageArray) -> EnrolFace:
+        h, w = img.shape[:2]
+        e = self._fn((0.0, 0.0, float(w), float(h)))
+        return EnrolFace(e, 0.95) if e is not None else EnrolFace(None, 0.0, "no_face")

@@ -221,6 +221,25 @@ class FileConfigSource:
         ]
 
 
+def _valid_suppressions(tenant_id: str, rows: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:
+    """``suppression_rules`` rows that validate; a bad row is skipped (logged), never the whole
+    tenant config (contracts §6: uuid ids, ``region`` jsonb [x1,y1,x2,y2] or {x1..y2}, exemplars
+    as float arrays or ``{embedding: [...]}`` objects)."""
+    if rows is None:
+        return None
+    out: list[dict[str, Any]] = []
+    for r in rows:
+        if not isinstance(r, dict):
+            continue
+        try:
+            e = SuppressionEntry.model_validate({**r, "tenant_id": str(r.get("tenant_id") or tenant_id)})
+        except (ValueError, TypeError, KeyError) as err:
+            log.warning("suppression_row_skipped", id=str(r.get("id")), error=str(err)[:300])
+            continue
+        out.append(e.model_dump())
+    return out
+
+
 class SupabaseConfigSource:
     """Reads configuration through PostgREST with the service role (cluster-internal).
 
@@ -232,7 +251,8 @@ class SupabaseConfigSource:
     cooldown_s,thresholds jsonb,profile_thresholds jsonb,verification,on_verifier_unavailable,version) ·
     feature_flags(tenant_id,key,enabled,value) · model pins via feature_flags key
     ``model_pin:<name>`` with ``value = {"version": "..."}`` (R6) ·
-    erp_records(tenant_id,site_id,kind,vehicle_number,expected_at) · RPC (service role only, R6)
+    erp_records(tenant_id,site_id,record_type,vehicle_number,scheduled_at,occurred_at,data) ·
+    RPC (service role only, R6)
     ``vision_staff_face_templates(p_tenant_id)`` -> [{staff_id, embedding (base64 AES-256-GCM
     ciphertext), consent_active, key_id, nonce, algo, encrypted, model, template_id}], decrypted with
     ``WM_FACE_TEMPLATE_KEYS`` (see :mod:`vision_worker.face_crypto`).
@@ -298,20 +318,34 @@ class SupabaseConfigSource:
         try:
             erp = await self._get(
                 "erp_records",
-                {**q, "kind": "eq.trip", "expected_at": f"gte.{since}", "select": "*"},
+                {
+                    **q,
+                    # v1.2.1 (contracts §6): the table is erp_records(record_type, scheduled_at,
+                    # occurred_at); trips/LRs/dock schedules expected in the last 24 h or later.
+                    "record_type": "in.(trip,lr,dock_schedule)",
+                    "or": f"(scheduled_at.gte.{since},occurred_at.gte.{since})",
+                    "select": "site_id,record_type,vehicle_number,document_number,scheduled_at,"
+                    "occurred_at,data",
+                    "limit": "5000",
+                },
             )
         except ConfigError:
             erp = []  # ERP integration optional; unknown-vehicle rule then stays silent
         plates: dict[str, list[str]] = {}
         seals: dict[str, dict[str, str]] = {}
         for r in erp:
-            if r.get("vehicle_number"):
+            if r.get("vehicle_number") and r.get("site_id"):
                 plates.setdefault(str(r["site_id"]), []).append(str(r["vehicle_number"]))
-                if r.get("seal_number"):
+                raw_data = r.get("data")
+                data: dict[str, Any] = raw_data if isinstance(raw_data, dict) else {}
+                seal = r.get("seal_number") or data.get("seal_number")
+                if seal:
                     pp = parse_plate(str(r["vehicle_number"]), max_corrections=0)
                     key = pp.text if pp else str(r["vehicle_number"]).upper().replace(" ", "")
-                    seals.setdefault(str(r["site_id"]), {})[key] = str(r["seal_number"])
-        suppressions = await self._optional("suppression_rules", {**q, "status": "eq.active", "select": "*"})
+                    seals.setdefault(str(r["site_id"]), {})[key] = str(seal)
+        suppressions = _valid_suppressions(
+            tenant_id, await self._optional("suppression_rules", {**q, "status": "eq.active", "select": "*"})
+        )
         docks: dict[str, dict[str, dict[str, str]]] = {}
         for d in (
             await self._optional(

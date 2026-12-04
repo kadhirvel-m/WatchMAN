@@ -251,6 +251,31 @@ pub async fn start(cfg: Config, deps: Deps) -> anyhow::Result<Running> {
         emergency.clone(),
         clips.clone(),
     ));
+    // v1.2.1: deterrence driver (WM_CMD durable stream-gateway-deterrence)
+    if let Some(client) = deps.nats.clone() {
+        let driver = Arc::new(crate::deterrence::DeterrenceDriver::new(
+            cfg.clone(),
+            recorders.clone(),
+            publisher.clone(),
+            metrics.clone(),
+        ));
+        tasks.spawn(crate::deterrence::run_consumer(
+            client,
+            cfg.clone(),
+            driver,
+            cancel.clone(),
+        ));
+    }
+    // v1.2.1: pull arm overrides and bandwidth budgets from the gateway on start
+    if let Some(base) = cfg.gateway_internal_url.clone() {
+        tasks.spawn(crate::stream_state::sync_on_start(
+            base,
+            cfg.internal_token.expose().to_owned(),
+            escrow.clone(),
+            bandwidth.clone(),
+            cancel.clone(),
+        ));
+    }
     tasks.spawn(live.clone().run_reaper(cancel.clone()));
     tasks.spawn(playback.clone().run_reaper(cancel.clone()));
     tasks.spawn(recorders.clone().run(cancel.clone()));

@@ -47,6 +47,7 @@ type Config struct {
 	IncidentUpdateGap  time.Duration // BL-06
 	AlertMoreActions   bool          // BL-04
 	TemplatesV2        bool          // BL-04 (needs wm_alert_v2 approved by Meta)
+	DrillPageSupport   bool          // v1.2.1: drills may page the WatchMAN support desk
 	ClipMaxBytes       int64         // BL-03
 	FFmpegPath         string        // BL-03 ("" = no transcoding)
 	ClipMaxSeconds     int           // BL-03
@@ -86,6 +87,7 @@ func Load(r *envcfg.Reader) (Config, error) {
 	c.IncidentUpdateGap = r.Duration("WM_INCIDENT_UPDATE_MIN_GAP", time.Minute)
 	c.AlertMoreActions = r.Bool("WM_ALERT_MORE_ACTIONS", true)
 	c.TemplatesV2 = r.Bool("WM_WHATSAPP_TEMPLATES_V2", false)
+	c.DrillPageSupport = r.Bool("WM_DRILL_PAGE_SUPPORT", false)
 	c.ClipMaxBytes = int64(r.Int("WM_CLIP_MAX_MB", 16)) << 20
 	c.FFmpegPath = r.String("WM_FFMPEG_PATH", "")
 	c.ClipMaxSeconds = r.Int("WM_CLIP_MAX_SECONDS", 60)

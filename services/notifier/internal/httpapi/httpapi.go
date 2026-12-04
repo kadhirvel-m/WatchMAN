@@ -1,6 +1,7 @@
 // Package httpapi serves the notifier's HTTP surface: /healthz, /readyz,
-// /metrics and the internal API (/internal/v1/ops-alerts, Bearer
-// WM_INTERNAL_API_TOKEN, contract v1.1 R5/R8), with per-route metrics.
+// /metrics and the internal API (Bearer WM_INTERNAL_API_TOKEN):
+// /internal/v1/ops-alerts (contract v1.1 R5/R8) and /internal/v1/shares/whatsapp
+// (v1.2.1 shipment proof template), with per-route metrics.
 package httpapi
 
 import (
@@ -14,8 +15,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/watchman/notifier/internal/engine"
 	"github.com/watchman/notifier/internal/opsalert"
 	"github.com/watchman/notifier/internal/platform/telemetry"
+	"github.com/watchman/notifier/internal/ports"
 )
 
 // Server holds the HTTP dependencies.
@@ -25,6 +28,13 @@ type Server struct {
 	Ready         func(ctx context.Context) error
 	Ops           *opsalert.Relay
 	Metrics       *telemetry.Metrics
+	// Shares sends shipment proofs (nil: 503).
+	Shares ShareSender
+}
+
+// ShareSender is the engine's shipment-proof sender.
+type ShareSender interface {
+	SendShipmentProof(ctx context.Context, raw []byte) (engine.ShareResult, error)
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
@@ -65,6 +75,7 @@ func (s *Server) Handler() http.Handler {
 	})
 	mux.Handle("GET /metrics", s.Metrics.Handler())
 	mux.Handle("POST /internal/v1/ops-alerts", s.internal(http.HandlerFunc(s.opsAlerts)))
+	mux.Handle("POST /internal/v1/shares/whatsapp", s.internal(http.HandlerFunc(s.shareWhatsApp)))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		sw := &statusWriter{ResponseWriter: w}
@@ -126,6 +137,33 @@ func (s *Server) opsAlerts(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 503, res)
 	case err != nil:
 		problem(w, 503, "unavailable", "state store unavailable")
+	default:
+		writeJSON(w, 200, res)
+	}
+}
+
+func (s *Server) shareWhatsApp(w http.ResponseWriter, r *http.Request) {
+	if s.Shares == nil {
+		problem(w, 503, "shares_disabled", "whatsapp shares not configured")
+		return
+	}
+	b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 64<<10))
+	if err != nil {
+		problem(w, 413, "body_too_large", "payload exceeds 64 KiB")
+		return
+	}
+	res, err := s.Shares.SendShipmentProof(r.Context(), b)
+	if pe, ok := ports.AsProviderError(err); ok {
+		problem(w, 502, "provider_error", "WhatsApp rejected the message: "+pe.Code)
+		return
+	}
+	switch {
+	case errors.Is(err, engine.ErrShareInvalid):
+		problem(w, 400, "invalid_payload", err.Error())
+	case errors.Is(err, engine.ErrShareUnavailable):
+		problem(w, 503, "whatsapp_unavailable", err.Error())
+	case err != nil:
+		problem(w, 502, "send_failed", "could not send the WhatsApp message")
 	default:
 		writeJSON(w, 200, res)
 	}

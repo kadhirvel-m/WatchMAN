@@ -59,6 +59,9 @@ func (e *Engine) mediaFor(ctx context.Context, j ports.Job) string {
 func (e *Engine) alertText(j ports.Job) (title, body string) {
 	a := j.Alert
 	title, body = a.Title.Get(j.Locale), a.Body.Get(j.Locale)
+	if a.Flags.Drill {
+		title = drillTitle(title, j.Locale)
+	}
 	if a.Flags.Resolved {
 		return title, body
 	}

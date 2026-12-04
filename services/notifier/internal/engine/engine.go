@@ -43,6 +43,9 @@ type Config struct {
 	TemplatesV2        bool          // BL-04 7-button wm_alert_v2 templates outside the 24 h window
 	MaxClipBytes       int64         // BL-03 WhatsApp video cap (16 MB)
 	DeterrenceCooldown time.Duration // BL-13 per-site cooldown for automatic deterrence
+	// DrillPageSupport lets drills (flags.drill) reach the WatchMAN support
+	// desk (WM_DRILL_PAGE_SUPPORT, default false).
+	DrillPageSupport bool
 }
 
 // Engine wires ports together.
@@ -154,7 +157,13 @@ func (e *Engine) HandleRaise(ctx context.Context, raw []byte) error {
 			}
 		}
 	}
+	if a.Flags.Drill {
+		prepareDrill(&a, e.Cfg.DrillPageSupport)
+	}
 	inc, joined, upgrade, err := e.groupIncident(ctx, &a)
+	if a.Flags.Drill {
+		inc, joined, upgrade, err = nil, false, false, nil // a drill never joins a real incident
+	}
 	if err != nil {
 		// grouping is a convenience: deliver the alert on its own
 		e.Log.WarnContext(ctx, "incident grouping unavailable; delivering alone", "alert_id", a.AlertID, "err", err)
@@ -165,8 +174,10 @@ func (e *Engine) HandleRaise(ctx context.Context, raw []byte) error {
 		incID = inc.ID
 	}
 	e.saveAlertMeta(ctx, &a, incID)
-	if err := e.planDeterrence(ctx, &a); err != nil {
-		return err
+	if !a.Flags.Drill { // a drill never sounds a real siren
+		if err := e.planDeterrence(ctx, &a); err != nil {
+			return err
+		}
 	}
 	if joined && !upgrade {
 		// BL-06: one threaded, rate-limited update instead of a new alert;
@@ -181,6 +192,9 @@ func (e *Engine) HandleRaise(ctx context.Context, raw []byte) error {
 	jobs := domain.PlanAlert(&a, e.now())
 	for i := range jobs {
 		jobs[i].IncidentID = incID
+		if a.Flags.Drill {
+			jobs[i].Fallback = withoutVoice(jobs[i].Fallback)
+		}
 	}
 	if inc != nil {
 		status := "opened"

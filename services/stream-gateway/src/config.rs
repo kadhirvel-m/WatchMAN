@@ -44,6 +44,12 @@ struct Raw {
     nats_creds_file: Option<PathBuf>,
     nats_token: Option<String>,
     nats_clip_consumer: String,
+    /// v1.2.1 deterrence durable (bootstrap-created, shared by all shards).
+    nats_deterrence_consumer: String,
+    deterrence_enabled: bool,
+    deterrence_min_gap_secs: u64,
+    /// Gateway base URL for GET /internal/v1/stream-state on start.
+    gateway_internal_url: Option<String>,
     nats_auto_create: bool,
     worker_index: Option<u32>,
     worker_count: Option<u32>,
@@ -147,6 +153,10 @@ impl Default for Raw {
             nats_creds_file: None,
             nats_token: None,
             nats_clip_consumer: "stream-gateway-clip-request".into(),
+            nats_deterrence_consumer: "stream-gateway-deterrence".into(),
+            deterrence_enabled: true,
+            deterrence_min_gap_secs: 10,
+            gateway_internal_url: None,
             nats_auto_create: false,
             worker_index: None,
             worker_count: None,
@@ -251,6 +261,11 @@ pub struct Config {
     pub nats_token: Option<Secret>,
     /// Durable prefix; the shard durable is `<prefix>-<worker_index>` (bootstrap-created).
     pub nats_clip_consumer: String,
+    /// Deterrence driver (contract v1.2.1, `wm.cmd.deterrence.>`).
+    pub deterrence: DeterrenceConfig,
+    /// Gateway internal base URL (`WM_GATEWAY_INTERNAL_URL`): arm states and
+    /// bandwidth budgets are pulled from `/internal/v1/stream-state` on start.
+    pub gateway_internal_url: Option<String>,
     /// Dev only (`WM_NATS_AUTO_CREATE=true`): create WM_CMD/WM_CTRL and the shard durable
     /// with the infra/nats definitions if missing. Never in production (R1).
     pub nats_auto_create: bool,
@@ -300,6 +315,15 @@ pub struct Config {
     pub recorder: RecorderConfig,
     pub escrow: EscrowConfig,
     pub bandwidth: BandwidthConfig,
+}
+
+/// Deterrence driver settings.
+#[derive(Debug, Clone)]
+pub struct DeterrenceConfig {
+    pub enabled: bool,
+    pub consumer: String,
+    /// Per-output in-memory cooldown (second guard after the gateway's).
+    pub min_gap: Duration,
 }
 
 /// Live video sessions (HLS fMP4 / MJPEG / snapshot), section 1 of the addition.
@@ -730,6 +754,15 @@ impl Config {
             nats_creds_file: raw.nats_creds_file,
             nats_token: non_empty(raw.nats_token).map(Secret::new),
             nats_clip_consumer: raw.nats_clip_consumer,
+            deterrence: DeterrenceConfig {
+                enabled: raw.deterrence_enabled,
+                consumer: raw.nats_deterrence_consumer,
+                min_gap: Duration::from_secs(raw.deterrence_min_gap_secs.min(3600)),
+            },
+            gateway_internal_url: raw
+                .gateway_internal_url
+                .map(|u| u.trim().trim_end_matches('/').to_owned())
+                .filter(|u| !u.is_empty()),
             nats_auto_create: raw.nats_auto_create,
             shard: crate::shard::Shard {
                 index: worker_index,

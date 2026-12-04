@@ -114,3 +114,61 @@ async def test_R1_falls_back_to_core_subscription_without_WM_CTRL(server: str) -
     assert await _wait(lambda: bool(got))
     await nc.close()
     await bus.close()
+
+
+async def test_v121_face_enrol_durable_work_queue_acks_naks_and_terms(server: str) -> None:
+    """``Bus.consume`` binds the provisioned durable on WM_CMD (work-queue): a nak is redelivered
+    with its delay, ack/term remove the message; two replicas never both get the same job."""
+    import nats
+    from nats.js.api import AckPolicy, ConsumerConfig, RetentionPolicy, StreamConfig
+
+    from vision_worker.bus import Disposition
+
+    admin = await nats.connect(server)
+    js = admin.jetstream()
+    await js.add_stream(
+        StreamConfig(name="WM_CMD", subjects=["wm.cmd.face.enrol.>"], retention=RetentionPolicy.WORK_QUEUE)
+    )
+    await js.add_consumer(
+        "WM_CMD",
+        ConsumerConfig(
+            durable_name="vision-worker-face-enrol",
+            filter_subject="wm.cmd.face.enrol.>",
+            ack_policy=AckPolicy.EXPLICIT,
+            ack_wait=30,
+            max_deliver=8,
+        ),
+    )
+    seen: list[tuple[int, bytes, int]] = []
+
+    def handler_for(replica: int):  # type: ignore[no-untyped-def]
+        async def h(subject: str, data: bytes, headers: dict[str, str], n: int) -> Disposition:
+            seen.append((replica, data, n))
+            if data == b"retry" and n == 1:
+                return Disposition.nak(0.2)
+            if data == b"bad":
+                return Disposition.term("bad")
+            return Disposition.ack()
+
+        return h
+
+    buses = [NatsBus([server], name=f"vw-{i}") for i in range(2)]
+    for i, b in enumerate(buses):
+        await b.connect()
+        await b.consume("wm.cmd.face.enrol.*", "vision-worker-face-enrol", "WM_CMD", handler_for(i))
+    try:
+        for body in (b"ok", b"retry", b"bad"):
+            await js.publish("wm.cmd.face.enrol.t1", body)
+        assert await _wait(lambda: len(seen) >= 4, 10.0)
+        bodies = sorted((d, n) for _r, d, n in seen)
+        assert bodies == [(b"bad", 1), (b"ok", 1), (b"retry", 1), (b"retry", 2)]
+        for _ in range(40):
+            info = await js.consumer_info("WM_CMD", "vision-worker-face-enrol")
+            if info.num_pending == 0 and info.num_ack_pending == 0:
+                break
+            await asyncio.sleep(0.1)
+        assert info.num_pending == 0 and info.num_ack_pending == 0
+    finally:
+        for b in buses:
+            await b.close()
+        await admin.close()

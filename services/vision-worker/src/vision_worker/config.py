@@ -139,6 +139,10 @@ class Settings(BaseSettings):
     face_template_ttl_s: float = Field(default=3600.0, ge=60, le=86400)
     # JSON map {key_id: base64(32-byte AES-256 key)} for app-encrypted staff face templates.
     face_template_keys: SecretStr | None = None
+    # key id new enrolment templates are encrypted with (default: the only key in the ring)
+    face_template_active_key_id: str | None = None
+    face_enrol_enabled: bool = True  # wm.cmd.face.enrol consumer (durable vision-worker-face-enrol)
+    face_enrol_max_attempts: int = Field(default=5, ge=1, le=8)
     default_timezone: str = "Asia/Kolkata"
     shutdown_grace_s: float = Field(default=20.0, gt=0)
     feature_flags: dict[str, bool] = Field(default_factory=dict)

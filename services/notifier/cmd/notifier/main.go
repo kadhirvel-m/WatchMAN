@@ -91,7 +91,7 @@ func run() error {
 
 	e := engine.Engine{Jobs: store, State: store, Dir: dir, Media: media, Pub: bus, Clock: clock.Real{}, Log: log, Metrics: metrics,
 		Cfg: engine.Config{Owner: ids.NewV4(), LeaseTTL: cfg.LeaseTTL, Workers: cfg.Workers,
-			IncidentWindow: cfg.IncidentWindow, UpdateMinGap: cfg.IncidentUpdateGap, MoreActions: cfg.AlertMoreActions, TemplatesV2: cfg.TemplatesV2,
+			IncidentWindow: cfg.IncidentWindow, UpdateMinGap: cfg.IncidentUpdateGap, MoreActions: cfg.AlertMoreActions, TemplatesV2: cfg.TemplatesV2, DrillPageSupport: cfg.DrillPageSupport,
 			MaxClipBytes: cfg.ClipMaxBytes, DeterrenceCooldown: cfg.DeterrenceCooldown}}
 	if cfg.FFmpegPath != "" {
 		e.Transcoder = &ffmpeg.Transcoder{Path: cfg.FFmpegPath, MaxSeconds: cfg.ClipMaxSeconds}
@@ -250,7 +250,7 @@ func run() error {
 			pollQuality(ctx, waClient, cfg.WhatsAppPhoneID, cfg.QualityPoll, metrics, log)
 		}()
 	}
-	api := &httpapi.Server{Version: cfg.Version, InternalToken: cfg.InternalAPIToken, Ops: relay, Metrics: metrics, Ready: func(context.Context) error { return bus.Ready() }}
+	api := &httpapi.Server{Version: cfg.Version, InternalToken: cfg.InternalAPIToken, Ops: relay, Metrics: metrics, Shares: eng, Ready: func(context.Context) error { return bus.Ready() }}
 	mux := api.Handler()
 	hs := &http.Server{Addr: cfg.HTTPAddr, Handler: mux, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 30 * time.Second}
 	errCh := make(chan error, 1)

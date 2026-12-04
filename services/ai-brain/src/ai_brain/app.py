@@ -303,6 +303,9 @@ def _rate_limiter(s: Settings, bus: Bus, metrics: Metrics) -> RateLimiter:
     return RateLimiter(s.user_rate_per_min, s.user_rate_per_day)
 
 
+PLATFORM_TENANT_ID = "00000000-0000-0000-0000-000000000000"
+
+
 async def start_consumers(svc: Services) -> None:
     bus = svc.bus
 
@@ -310,6 +313,19 @@ async def start_consumers(svc: Services) -> None:
         try:
             cc = ConfigChanged.model_validate(env.data)
         except Exception:
+            return
+        platform = (
+            env.subject.endswith(".global")
+            or env.data.get("scope") == "platform"
+            or cc.tenant_id == PLATFORM_TENANT_ID
+        )
+        if platform:
+            # v1.2.1: platform-wide change (model rollout / global AI provider config) on
+            # wm.cmd.config.changed.global with the nil tenant id: reload every tenant's policy,
+            # never treat the nil UUID as a tenant.
+            if cc.kind in ("ai_policy", "models", "subscription"):
+                svc.policies.invalidate(None)
+                log.info("ai_policy_reloaded_platform", kind=cc.kind)
             return
         if cc.kind in ("ai_policy", "subscription"):
             svc.policies.invalidate(cc.tenant_id)

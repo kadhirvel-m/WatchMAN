@@ -227,6 +227,16 @@ func glyphWidth(c byte, f Font) int {
 		return 600
 	}
 	if c < 32 || c > 126 {
+		switch c {
+		case 0x97, 0x85, 0x89: // em dash, ellipsis, per mille
+			return 1000
+		case 0x95: // bullet
+			return 350
+		case 0x91, 0x92, 0x82: // single quotes
+			return 222
+		case 0x93, 0x94, 0x84: // double quotes
+			return 333
+		}
 		return 556
 	}
 	if f == Bold {

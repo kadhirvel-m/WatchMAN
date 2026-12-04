@@ -194,6 +194,31 @@ impl RecorderHub {
         c
     }
 
+    /// A recorder from the full index (any shard).
+    pub fn recorder(&self, id: Uuid) -> Option<RecorderInfo> {
+        self.registry.recorder(id)
+    }
+
+    /// Every recorder of the full index.
+    pub fn recorders_all(&self) -> Vec<RecorderInfo> {
+        self.registry.recorders()
+    }
+
+    /// API client for a recorder, unless V02 stopped credentials for it
+    /// (deterrence and other on-demand callers).
+    pub fn api_client(&self, info: &RecorderInfo) -> Result<Arc<RecorderHttp>, RecError> {
+        self.allowed(info)?;
+        Ok(self.http(info))
+    }
+
+    /// Feed an on-demand call's outcome into the V02 auth bookkeeping.
+    pub fn note_result(&self, info: &RecorderInfo, r: &Result<(), RecError>) {
+        match r {
+            Ok(()) => self.note_ok(info),
+            Err(e) => self.note_error(info, e),
+        }
+    }
+
     /// Best known clock for a recorder: fresh measurement, else the DB value.
     pub fn clock(&self, info: &RecorderInfo) -> DvrClock {
         let measured = self
@@ -638,7 +663,7 @@ impl RecorderHub {
             {
                 issues.push(Issue {
                     code: "recording_gap",
-                    rule_id: "platform.health.recording_stopped",
+                    rule_id: "platform.health.recording_gap",
                     severity: "medium",
                     channel: Some(*ch),
                     camera_id: Some(*cam),

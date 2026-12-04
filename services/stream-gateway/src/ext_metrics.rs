@@ -21,6 +21,8 @@ pub struct ExtMetrics {
     pub recordings_queries: IntCounterVec,
     pub recorder_polls: IntCounterVec,
     pub recorder_api_requests: IntCounterVec,
+    /// v1.2.1 deterrence executions by result status.
+    pub deterrence: IntCounterVec,
     pub recorder_hdd_free_ratio: GaugeVec,
     pub recorder_clock_offset_seconds: GaugeVec,
     pub recorder_channels_recording: IntGaugeVec,
@@ -161,6 +163,12 @@ impl ExtMetrics {
                 "recorder_api_requests_total",
                 "HTTP requests to recorder APIs by API and status class",
                 &["api", "status"],
+            ),
+            deterrence: cv(
+                r,
+                "deterrence_total",
+                "Deterrence commands executed, by result status",
+                &["status"],
             ),
             recorder_hdd_free_ratio: fv(
                 r,

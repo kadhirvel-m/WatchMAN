@@ -98,6 +98,19 @@ class SuppressionEntry(BaseModel):
             v = (v["x1"], v["y1"], v["x2"], v["y2"])
         return clamp_bbox(tuple(float(x) for x in v))  # type: ignore[arg-type]
 
+    @field_validator("exemplars", mode="before")
+    @classmethod
+    def _exemplar_shapes(cls, v: Any) -> Any:
+        # DB jsonb may hold {embedding|vector: [...], snapshot_key, ...} objects (contracts §6)
+        if not isinstance(v, list):
+            return [] if v is None else v
+        out: list[Any] = []
+        for item in v:
+            x = item.get("embedding", item.get("vector")) if isinstance(item, dict) else item
+            if isinstance(x, list) and x:
+                out.append(x)
+        return out
+
     @field_validator("exemplars")
     @classmethod
     def _cap(cls, v: list[list[float]]) -> list[list[float]]:

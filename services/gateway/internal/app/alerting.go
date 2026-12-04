@@ -51,7 +51,7 @@ type Recipient struct {
 	Channel         string `json:"channel"`
 	Locale          string `json:"locale"`
 	EscalationLevel int    `json:"escalation_level"`
-	Support         bool   `json:"-"`
+	Support         bool   `json:"support,omitempty"`
 }
 
 // EscalationLevel is the inline policy snapshot sent to the notifier.

@@ -248,7 +248,7 @@ impl RecorderHttp {
         &self,
         method: &Method,
         path: &str,
-        body: Option<(&str, &str)>,
+        body: Option<(&str, bytes::Bytes)>,
         auth: Option<String>,
     ) -> Result<(u16, Option<String>, String, Option<String>), RecError> {
         let (base, host_header) = self.base().await?;
@@ -260,7 +260,7 @@ impl RecorderHttp {
             rb = rb.header("authorization", a);
         }
         if let Some((ct, b)) = body {
-            rb = rb.header("content-type", ct).body(b.to_owned());
+            rb = rb.header("content-type", ct).body(b);
         }
         let resp = rb
             .send()
@@ -323,6 +323,17 @@ impl RecorderHttp {
         path: &str,
         body: Option<(&str, &str)>,
     ) -> Result<Response, RecError> {
+        let body = body.map(|(ct, b)| (ct, bytes::Bytes::copy_from_slice(b.as_bytes())));
+        self.request_bytes(method, path, body).await
+    }
+
+    /// Like [`request`](Self::request) with a binary body (talk-down audio).
+    pub async fn request_bytes(
+        &self,
+        method: Method,
+        path: &str,
+        body: Option<(&str, bytes::Bytes)>,
+    ) -> Result<Response, RecError> {
         let _serial = self.lock.lock().await;
         tokio::time::sleep(self.pace).await;
         // `fresh`: the current challenge was obtained during this call, so a
@@ -335,7 +346,14 @@ impl RecorderHttp {
             let mode = self.state.lock().map(|s| s.0).unwrap_or(AuthMode::Unknown);
             let auth = self.auth_for(&method, path);
             let carried = auth.is_some();
-            let (status, www, text, date) = self.send_once(&method, path, body, auth).await?;
+            let (status, www, text, date) = self
+                .send_once(
+                    &method,
+                    path,
+                    body.as_ref().map(|(c, b)| (*c, b.clone())),
+                    auth,
+                )
+                .await?;
             if looks_locked(status, &text) {
                 return Err(RecError::Locked);
             }

@@ -9,6 +9,7 @@ import json
 import os
 import time
 import uuid
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
@@ -229,6 +230,19 @@ class SnapshotStore:
                 if len(buf) > max_bytes:
                     raise ValueError("object too large")
         return bytes(buf)
+
+    async def delete(self, keys: Sequence[str], bucket: str | None = None) -> None:
+        """Delete objects (face enrolment photos after processing). Missing objects are not an error."""
+        for k in keys:
+            if ".." in k or k.startswith("/"):
+                raise ValueError("invalid storage key")
+        r = await self._client.request(
+            "DELETE",
+            f"{self._base}/storage/v1/object/{bucket or self.bucket}",
+            json={"prefixes": list(keys)},
+            headers={"Authorization": f"Bearer {self._key}", "apikey": self._key},
+        )
+        r.raise_for_status()
 
     async def upload(self, key: str, jpeg: bytes) -> None:
         url = f"{self._base}/storage/v1/object/{self.bucket}/{key}"
