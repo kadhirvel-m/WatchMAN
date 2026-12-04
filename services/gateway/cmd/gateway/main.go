@@ -19,8 +19,10 @@ import (
 	"github.com/watchman/gateway/internal/adapters/memory"
 	"github.com/watchman/gateway/internal/adapters/natsbus"
 	"github.com/watchman/gateway/internal/adapters/netprobe"
+	"github.com/watchman/gateway/internal/adapters/notifierclient"
 	"github.com/watchman/gateway/internal/adapters/postgres"
 	"github.com/watchman/gateway/internal/adapters/prometheus"
+	"github.com/watchman/gateway/internal/adapters/razorpay"
 	"github.com/watchman/gateway/internal/adapters/streamgw"
 	"github.com/watchman/gateway/internal/adapters/supabase"
 	"github.com/watchman/gateway/internal/adapters/whatsapp"
@@ -137,6 +139,12 @@ func run() error {
 	}
 	if cfg.WhatsAppToken != "" {
 		a.Media = &whatsapp.MediaClient{Base: cfg.WhatsAppAPIBase, Token: cfg.WhatsAppToken, MaxBytes: cfg.MediaMaxBytes}
+	}
+	if rz := razorpay.New(cfg.RazorpayKeyID, cfg.RazorpayKeySecret, cfg.RazorpayAPIBase); rz != nil {
+		a.Payments = rz // unset: POST /invoices/{id}/payment-link answers 503
+	}
+	if nc := notifierclient.New(cfg.NotifierURL, cfg.InternalAPIToken); nc != nil {
+		a.Shares = nc // unset: WhatsApp shipment shares report wa_status unavailable
 	}
 	if cfg.StreamGatewayURL != "" {
 		sg := streamgw.New(cfg.StreamGatewayURL, cfg.StreamGatewayN, cfg.InternalAPIToken)

@@ -97,8 +97,12 @@ func (a *App) ShareShipmentProof(ctx context.Context, r Req) (map[string]any, er
 	id := ids.NewV4()
 	exp := a.Now().Add(time.Duration(r.Int("expires_hours", 72)) * time.Hour).UTC()
 	tok := a.signToken("proof", tenantID, id, exp)
+	channel := orDefault(r.Str("channel"), "link")
+	if channel == "whatsapp" && r.Str("phone") == "" {
+		return nil, problem.Validation("phone", "a WhatsApp share needs the contact's phone")
+	}
 	row := ports.Row{"id": id, "tenant_id": tenantID, "site_id": s.Str("site_id"), "shipment_id": s.Str("id"), "contact_name": r.Str("contact_name"),
-		"phone_e164": nilIfEmpty(r.Str("phone")), "email": nilIfEmpty(strings.ToLower(r.Str("email"))), "channel": "link", "token_hash": tokenHash(tok), "expires_at": exp, "opens": int64(0)}
+		"phone_e164": nilIfEmpty(r.Str("phone")), "email": nilIfEmpty(strings.ToLower(r.Str("email"))), "channel": channel, "token_hash": tokenHash(tok), "expires_at": exp, "opens": int64(0)}
 	optUser(row, "created_by", ctx)
 	err = a.Store.Tx(ctx, func(ctx context.Context) error {
 		if _, _, err := a.Store.Insert(ctx, tables.ShipmentShares, row, ports.InsertOpts{}); err != nil {
@@ -116,7 +120,44 @@ func (a *App) ShareShipmentProof(ctx context.Context, r Req) (map[string]any, er
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"shipment_id": s.Str("id"), "link_id": id, "url": a.publicURL("/p/" + tok), "channel": "link", "expires_at": exp}, nil
+	url := a.publicURL("/p/" + tok)
+	out := map[string]any{"shipment_id": s.Str("id"), "link_id": id, "url": url, "channel": channel, "expires_at": exp, "whatsapp": nil}
+	if channel == "whatsapp" {
+		out["whatsapp"] = a.sendProofWhatsApp(ctx, s, row, url, orDefault(r.Str("locale"), "en"), exp)
+	}
+	return out, nil
+}
+
+// sendProofWhatsApp sends the shipment_proof template through the notifier
+// after the link exists; the outcome is stored on the share (wa_status) and
+// returned. Failure never loses the link: the caller can still copy it.
+func (a *App) sendProofWhatsApp(ctx context.Context, s, share ports.Row, url, locale string, exp time.Time) map[string]any {
+	tenantID := s.Str("tenant_id")
+	res := map[string]any{"status": "unavailable", "message_id": nil, "error": nil}
+	if a.Shares == nil {
+		res["error"] = "WhatsApp sending is not configured"
+	} else {
+		siteName := ""
+		if site, err := a.Store.Find(ctx, tables.Sites, ports.Query{TenantIDs: []string{tenantID}, Filters: []ports.Filter{{Col: "id", Op: ports.OpEq, Val: s.Str("site_id")}}, Limit: 1}); err == nil && len(site) == 1 {
+			siteName = site[0].Str("name")
+		}
+		ref := orDefault(s.Str("lr_number"), s.Str("dock"))
+		mid, err := a.Shares.SendShipmentProof(ctx, ports.ShipmentProofMessage{TenantID: tenantID, ShareID: share.Str("id"), Phone: share.Str("phone_e164"),
+			ContactName: share.Str("contact_name"), Locale: locale, Reference: ref, SiteName: siteName, URL: url, ExpiresAt: exp})
+		if err != nil {
+			res["status"], res["error"] = "failed", firstN(err.Error(), 300)
+		} else {
+			res["status"], res["message_id"] = "sent", mid
+		}
+	}
+	set := ports.Row{"wa_status": res["status"], "wa_message_id": res["message_id"], "wa_error": res["error"]}
+	if _, err := a.Store.Update(WithPrincipal(ctx, SystemPrincipal()), tables.ShipmentShares, ports.Query{TenantIDs: []string{tenantID},
+		Filters: []ports.Filter{{Col: "id", Op: ports.OpEq, Val: share.Str("id")}}}, set); err != nil {
+		a.Log.WarnContext(ctx, "shipment share status not stored", "share_id", share.Str("id"), "err", err)
+	}
+	_ = a.Audit(ctx, AuditEntry{TenantID: tenantID, SiteID: s.Str("site_id"), Action: "shipment.share_whatsapp", ResourceType: "shipment_shares", ResourceID: share.Str("id"),
+		Details: map[string]any{"status": res["status"], "phone": maskPhone(share.Str("phone_e164"))}})
+	return res
 }
 
 // PublicShipmentProof is GET /public/proof/{token} (no login; opens logged).

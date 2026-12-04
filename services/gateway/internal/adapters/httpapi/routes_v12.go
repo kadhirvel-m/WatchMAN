@@ -215,7 +215,7 @@ func (s *Server) mediaProxy(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, problem.Unavailable("live video unavailable", err))
 		return
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode >= 400 {
 		if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusGone {
 			s.fail(w, r, problem.NotFound("media"))

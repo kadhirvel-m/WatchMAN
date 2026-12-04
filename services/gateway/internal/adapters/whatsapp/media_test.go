@@ -38,7 +38,7 @@ func TestMediaClientFetchesWithBearerAndGuardsHost(t *testing.T) {
 		t.Fatal(err)
 	}
 	b, _ := io.ReadAll(body)
-	body.Close()
+	_ = body.Close()
 	if string(b) != "HELLO" || mime != "audio/ogg" || size != 5 {
 		t.Fatalf("%q %s %d", b, mime, size)
 	}

@@ -213,10 +213,8 @@ func (a *App) Rollback(ctx context.Context, reg *Registry, versionID string) (po
 	if err != nil {
 		return nil, err
 	}
-	var vid any = versionID
-	if n, perr := parseInt(versionID); perr == nil {
-		vid = n
-	} else {
+	vid, perr := parseInt(versionID)
+	if perr != nil {
 		return nil, problem.NotFound("config version")
 	}
 	q.Filters = []ports.Filter{{Col: "id", Op: ports.OpEq, Val: vid}}

@@ -1011,7 +1011,7 @@ func (a *App) RolloutModel(ctx context.Context, r Req) (map[string]any, error) {
 		return nil, err
 	}
 	_ = a.Publish(ctx, "wm.cmd.config.changed.global", "", map[string]any{"schema_version": 1, "tenant_id": PlatformTenantID, "scope": "platform", "kind": "models",
-		"entity_id": out.Str("id"), "version": a.Now().Unix(), "op": "update", "at": a.Now().UTC()})
+		"entity_id": out.Str("id"), "version": a.Now().Unix(), "op": "upsert", "at": a.Now().UTC()})
 	return modelView(out), nil
 }
 

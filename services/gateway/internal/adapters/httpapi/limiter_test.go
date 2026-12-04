@@ -30,7 +30,8 @@ func TestLockoutWindow(t *testing.T) {
 
 func TestLimiter(t *testing.T) {
 	l := NewLimiter(0.0001, 2)
-	if !l.Allow("a") || !l.Allow("a") || l.Allow("a") || !l.Allow("b") {
+	first, second, third, other := l.Allow("a"), l.Allow("a"), l.Allow("a"), l.Allow("b")
+	if !first || !second || third || !other {
 		t.Fatal("token bucket")
 	}
 	l.Evict()
@@ -77,11 +78,11 @@ func TestSharedLimiterFallbackAndRecovery(t *testing.T) {
 	falls := 0
 	l.OnFallback = func(string, error) { falls++ }
 	ctx := context.Background()
-	if !l.AllowCtx(ctx, "a") || !l.AllowCtx(ctx, "a") || l.AllowCtx(ctx, "a") {
+	if a1, a2, a3 := l.AllowCtx(ctx, "a"), l.AllowCtx(ctx, "a"), l.AllowCtx(ctx, "a"); !a1 || !a2 || a3 {
 		t.Fatal("shared bucket")
 	}
 	st.err = errors.New("nats: no responders")
-	if !l.AllowCtx(ctx, "b") || !l.AllowCtx(ctx, "b") || l.AllowCtx(ctx, "b") {
+	if b1, b2, b3 := l.AllowCtx(ctx, "b"), l.AllowCtx(ctx, "b"), l.AllowCtx(ctx, "b"); !b1 || !b2 || b3 {
 		t.Fatal("local fallback must keep limiting")
 	}
 	if falls != 1 || st.hits != 4 {

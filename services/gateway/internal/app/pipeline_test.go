@@ -345,9 +345,6 @@ func assertKind(t *testing.T, err error, status int) {
 	if err == nil {
 		t.Fatalf("expected error with status %d", status)
 	}
-	type statuser interface{ Error() string }
-	var pe interface{ Unwrap() error }
-	_ = pe
 	got := statusOf(err)
 	if got != status {
 		t.Fatalf("expected %d, got %d (%v)", status, got, err)

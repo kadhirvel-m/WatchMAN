@@ -173,8 +173,6 @@ const (
 	keyIP
 )
 
-func reqID(ctx context.Context) string { s, _ := ctx.Value(keyReqID).(string); return s }
-
 // ClientIP returns the resolved client IP.
 func ClientIP(ctx context.Context) string { s, _ := ctx.Value(keyIP).(string); return s }
 

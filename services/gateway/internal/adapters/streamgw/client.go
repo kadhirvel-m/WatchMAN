@@ -82,7 +82,7 @@ func (c *Client) Snapshot(ctx context.Context, tenantID, cameraID, quality strin
 	if err != nil {
 		return nil, time.Time{}, fmt.Errorf("stream-gateway: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		return nil, time.Time{}, fmt.Errorf("stream-gateway snapshot: status %d", resp.StatusCode)
 	}
@@ -127,7 +127,7 @@ func (c *Client) Reconnect(ctx context.Context, tenantID, cameraID string) (port
 	if err != nil {
 		return out, fmt.Errorf("stream-gateway: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
 	switch {
 	case resp.StatusCode == http.StatusNotFound:

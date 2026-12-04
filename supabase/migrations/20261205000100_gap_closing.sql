@@ -291,3 +291,16 @@ create index if not exists emergency_drills_alert_idx on public.emergency_drills
 
 -- payment links: provider reference for webhook mapping
 alter table public.payment_links add column if not exists paid_at timestamptz;
+
+-- ---------------------------------------------------------------------------
+-- Arm override storage (contracts README §6 "arm state storage"): sites.armed
+-- null = follow the schedule, as documented on the column since v1.2. The
+-- v1.2 column was created NOT NULL DEFAULT false, which made "back to schedule"
+-- impossible; rows never explicitly armed/disarmed follow the schedule.
+alter table public.sites alter column armed drop default;
+alter table public.sites alter column armed drop not null;
+update public.sites set armed = null where armed = false and armed_at is null;
+alter table public.sites add column if not exists armed_source text
+  check (armed_source is null or armed_source in ('web','mobile','whatsapp','api','system','auto','assistant','schedule'));
+comment on column public.sites.armed_source is
+  'Who set the current arm override (GET /sites/{id}/arm-state "source"); null with armed = null (schedule).';

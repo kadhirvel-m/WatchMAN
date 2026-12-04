@@ -18,7 +18,7 @@ func fakeRTSP(t *testing.T, server string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { ln.Close() })
+	t.Cleanup(func() { _ = ln.Close() })
 	go func() {
 		for {
 			c, err := ln.Accept()
@@ -26,7 +26,7 @@ func fakeRTSP(t *testing.T, server string) string {
 				return
 			}
 			go func(c net.Conn) {
-				defer c.Close()
+				defer func() { _ = c.Close() }()
 				tp := textproto.NewReader(bufio.NewReader(c))
 				for {
 					line, err := tp.ReadLine()
@@ -37,18 +37,18 @@ func fakeRTSP(t *testing.T, server string) string {
 					cseq := h.Get("Cseq")
 					switch {
 					case strings.HasPrefix(line, "OPTIONS"):
-						c.Write([]byte("RTSP/1.0 200 OK\r\nCSeq: " + cseq + "\r\nServer: " + server + "\r\nPublic: OPTIONS, DESCRIBE\r\n\r\n"))
+						_, _ = c.Write([]byte("RTSP/1.0 200 OK\r\nCSeq: " + cseq + "\r\nServer: " + server + "\r\nPublic: OPTIONS, DESCRIBE\r\n\r\n"))
 					case strings.HasPrefix(line, "DESCRIBE") && h.Get("Authorization") == "":
-						c.Write([]byte("RTSP/1.0 401 Unauthorized\r\nCSeq: " + cseq + "\r\nWWW-Authenticate: Digest realm=\"IP Camera\", nonce=\"abc123\"\r\n\r\n"))
+						_, _ = c.Write([]byte("RTSP/1.0 401 Unauthorized\r\nCSeq: " + cseq + "\r\nWWW-Authenticate: Digest realm=\"IP Camera\", nonce=\"abc123\"\r\n\r\n"))
 					case strings.HasPrefix(line, "DESCRIBE"):
 						a := h.Get("Authorization")
 						want := digest(`Digest realm="IP Camera", nonce="abc123"`, "admin", "right", "DESCRIBE", strings.Fields(line)[1])
 						if a != want {
-							c.Write([]byte("RTSP/1.0 401 Unauthorized\r\nCSeq: " + cseq + "\r\n\r\n"))
+							_, _ = c.Write([]byte("RTSP/1.0 401 Unauthorized\r\nCSeq: " + cseq + "\r\n\r\n"))
 							continue
 						}
 						sdp := "v=0\r\nm=video 0 RTP/AVP 96\r\na=rtpmap:96 H265/90000\r\n"
-						c.Write([]byte("RTSP/1.0 200 OK\r\nCSeq: " + cseq + "\r\nContent-Type: application/sdp\r\nContent-Length: " + strconv.Itoa(len(sdp)) + "\r\n\r\n" + sdp))
+						_, _ = c.Write([]byte("RTSP/1.0 200 OK\r\nCSeq: " + cseq + "\r\nContent-Type: application/sdp\r\nContent-Length: " + strconv.Itoa(len(sdp)) + "\r\n\r\n" + sdp))
 					}
 				}
 			}(c)
@@ -79,7 +79,7 @@ func TestProbeRTSPDigestAndVendor(t *testing.T) {
 func TestProbeUnreachable(t *testing.T) {
 	ln, _ := net.Listen("tcp", "127.0.0.1:0")
 	addr := ln.Addr().(*net.TCPAddr)
-	ln.Close()
+	_ = ln.Close()
 	r := (&Prober{Timeout: time.Second}).Probe(context.Background(), "127.0.0.1", addr.Port, "/", "", "")
 	if r.Reachable || r.Error == "" {
 		t.Fatalf("%+v", r)

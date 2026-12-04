@@ -49,7 +49,7 @@ func (c *Client) do(ctx context.Context, method, path string, body any, out any)
 	if err != nil {
 		return 0, err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if resp.StatusCode >= 300 {
 		return resp.StatusCode, fmt.Errorf("supabase %s %s: status %d", method, path, resp.StatusCode)
@@ -154,7 +154,7 @@ func (c *Client) Upload(ctx context.Context, bucket, key, contentType string, da
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	rb, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
 	if resp.StatusCode == http.StatusConflict || (resp.StatusCode == http.StatusBadRequest && (bytes.Contains(rb, []byte(`"409"`)) || bytes.Contains(rb, []byte("Duplicate")))) {
 		return ports.ErrObjectExists
@@ -185,7 +185,7 @@ func (c *Client) Download(ctx context.Context, bucket, key string, maxBytes int6
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusBadRequest {
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
 		return nil, ports.ErrNotFound

@@ -87,6 +87,8 @@ type App struct {
 	AI ports.AIFeatures
 	// Payments creates hosted payment links (Razorpay).
 	Payments ports.PaymentLinker
+	// Shares sends shipment proofs over WhatsApp via the notifier (nil: link only).
+	Shares ports.ShareSender
 }
 
 // netGuard returns the configured SSRF policy or the default one.

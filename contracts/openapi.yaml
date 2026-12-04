@@ -3270,6 +3270,11 @@ components:
           type:
             - string
             - "null"
+        custom_tenant_id:
+          format: uuid
+          type:
+            - string
+            - "null"
         default_cooldown_s:
           type:
             - integer
@@ -3685,6 +3690,10 @@ components:
             - string
             - "null"
         armed_reason:
+          type:
+            - string
+            - "null"
+        armed_source:
           type:
             - string
             - "null"
@@ -40848,7 +40857,7 @@ paths:
                       type: string
                     - type: "null"
                 rule_id:
-                  pattern: ^(jewellery|logistics|platform)\.[a-z_]+\.[a-z0-9_]+$
+                  pattern: ^((jewellery|logistics|platform)\.[a-z_]+\.[a-z0-9_]+|custom\.[a-z0-9_]+\.[a-z0-9_]{1,48})$
                   type: string
                 schedule_id:
                   oneOf:
@@ -43612,6 +43621,11 @@ paths:
             schema:
               additionalProperties: false
               properties:
+                channel:
+                  enum:
+                    - link
+                    - whatsapp
+                  type: string
                 contact_name:
                   maxLength: 120
                   minLength: 1
@@ -43624,6 +43638,11 @@ paths:
                   maximum: 168
                   minimum: 1
                   type: integer
+                locale:
+                  enum:
+                    - en
+                    - ta
+                  type: string
                 phone:
                   pattern: ^\+[1-9][0-9]{7,14}$
                   type: string
@@ -43655,12 +43674,37 @@ paths:
                     type: string
                   url:
                     type: string
+                  whatsapp:
+                    oneOf:
+                      - type: "null"
+                      - additionalProperties: false
+                        properties:
+                          error:
+                            type:
+                              - string
+                              - "null"
+                          message_id:
+                            type:
+                              - string
+                              - "null"
+                          status:
+                            enum:
+                              - sent
+                              - failed
+                              - unavailable
+                            type: string
+                        required:
+                          - status
+                          - message_id
+                          - error
+                        type: object
                 required:
                   - shipment_id
                   - link_id
                   - url
                   - channel
                   - expires_at
+                  - whatsapp
                 type: object
           description: Success
         "401":
@@ -43723,7 +43767,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: Dependency unavailable
-      summary: Share the proof as an expiring link with a client contact (opens are logged) (BL-24)
+      summary: Share the proof as an expiring link with a client contact, optionally sent as the WhatsApp shipment_proof template (opens are logged) (BL-24)
       tags:
         - vehicles
       x-permission: clip:export
@@ -45374,6 +45418,324 @@ paths:
       tags:
         - sites
       x-permission: site:write
+  /api/v1/sites/{id}/arm-state:
+    get:
+      description: Requires permission `site:read` at the target scope.
+      operationId: get_site_arm_state
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
+          in: header
+          name: X-WM-Tenant-Id
+          required: false
+          schema:
+            format: uuid
+            type: string
+        - description: Support view-as token from POST /admin/impersonations (read-only; staff with platform:impersonate).
+          in: header
+          name: X-WM-View-As
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  armed:
+                    type:
+                      - boolean
+                      - "null"
+                  armed_at:
+                    format: date-time
+                    type:
+                      - string
+                      - "null"
+                  armed_by:
+                    format: uuid
+                    type:
+                      - string
+                      - "null"
+                  armed_until:
+                    format: date-time
+                    type:
+                      - string
+                      - "null"
+                  mode:
+                    type:
+                      - string
+                      - "null"
+                  reason:
+                    type:
+                      - string
+                      - "null"
+                  site_id:
+                    format: uuid
+                    type: string
+                  source:
+                    type: string
+                  state:
+                    enum:
+                      - armed
+                      - disarmed
+                      - schedule
+                    type: string
+                  tenant_id:
+                    format: uuid
+                    type: string
+                  version:
+                    type: integer
+                required:
+                  - site_id
+                  - tenant_id
+                  - state
+                  - armed
+                  - armed_until
+                  - reason
+                  - source
+                  - version
+                type: object
+          description: Success
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Unauthenticated
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not found (also returned for other tenants' resources)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Payload too large
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Validation failed
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Rate limited / locked out
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Internal error
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Dependency unavailable
+      summary: 'Current arm state of a site: armed / disarmed override or schedule, until, reason, source (BL-07)'
+      tags:
+        - sites
+      x-permission: site:read
+    put:
+      description: Requires permission `schedule:write` at the target scope.
+      operationId: put_site_arm_state
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
+          in: header
+          name: X-WM-Tenant-Id
+          required: false
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              additionalProperties: false
+              properties:
+                action:
+                  enum:
+                    - arm
+                    - disarm
+                    - extend
+                    - schedule
+                  type: string
+                mode:
+                  enum:
+                    - away
+                    - night
+                    - perimeter
+                    - manual
+                  type: string
+                reason:
+                  maxLength: 200
+                  type: string
+                source:
+                  enum:
+                    - web
+                    - mobile
+                  type: string
+                until:
+                  format: date-time
+                  type: string
+              required:
+                - action
+              type: object
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  armed:
+                    type:
+                      - boolean
+                      - "null"
+                  armed_at:
+                    format: date-time
+                    type:
+                      - string
+                      - "null"
+                  armed_by:
+                    format: uuid
+                    type:
+                      - string
+                      - "null"
+                  armed_until:
+                    format: date-time
+                    type:
+                      - string
+                      - "null"
+                  mode:
+                    type:
+                      - string
+                      - "null"
+                  reason:
+                    type:
+                      - string
+                      - "null"
+                  site_id:
+                    format: uuid
+                    type: string
+                  source:
+                    type: string
+                  state:
+                    enum:
+                      - armed
+                      - disarmed
+                      - schedule
+                    type: string
+                  tenant_id:
+                    format: uuid
+                    type: string
+                  version:
+                    type: integer
+                required:
+                  - site_id
+                  - tenant_id
+                  - state
+                  - armed
+                  - armed_until
+                  - reason
+                  - source
+                  - version
+                type: object
+          description: Success
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Unauthenticated
+        "402":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Tenant is read-only/paused for non-payment (P11)
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not found (also returned for other tenants' resources)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Payload too large
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Validation failed
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Rate limited / locked out
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Internal error
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Dependency unavailable
+      summary: Arm, disarm, extend or return a site to its schedule (audited; pushed to every stream-gateway shard; publishes cmd.emergency arm/disarm) (BL-07)
+      tags:
+        - sites
+      x-permission: schedule:write
   /api/v1/sites/{id}/bandwidth:
     get:
       description: Requires permission `site:read` at the target scope.
@@ -54993,6 +55355,151 @@ paths:
       security:
         - internalBearer: []
       summary: Control action from ai-brain / notifier (Bearer WM_INTERNAL_API_TOKEN; X-WM-Tenant-Id = tenant_id; Idempotency-Key = action_id). The actor is re-authorised for the kind's permission at the site; exactly-once per action_id (contracts/schemas/gateway.action.request.json)
+      tags:
+        - internal
+  /internal/v1/stream-state:
+    get:
+      operationId: internal_stream_state
+      parameters:
+        - in: header
+          name: X-WM-Tenant-Id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  arm_states:
+                    items:
+                      additionalProperties: false
+                      properties:
+                        actor:
+                          type: string
+                        armed:
+                          type:
+                            - boolean
+                            - "null"
+                        reason:
+                          type: string
+                        site_id:
+                          format: uuid
+                          type: string
+                        tenant_id:
+                          format: uuid
+                          type: string
+                        until:
+                          format: date-time
+                          type:
+                            - string
+                            - "null"
+                      required:
+                        - site_id
+                        - tenant_id
+                        - armed
+                        - until
+                        - reason
+                        - actor
+                      type: object
+                    type: array
+                  bandwidth_budgets:
+                    items:
+                      additionalProperties: false
+                      properties:
+                        mode:
+                          enum:
+                            - auto
+                            - normal
+                            - saver
+                            - event_only
+                          type: string
+                        monthly_mb:
+                          type: integer
+                        site_id:
+                          format: uuid
+                          type: string
+                        tenant_id:
+                          format: uuid
+                          type: string
+                        total_cameras:
+                          type: integer
+                      required:
+                        - site_id
+                        - tenant_id
+                        - mode
+                        - total_cameras
+                      type: object
+                    type: array
+                  generated_at:
+                    format: date-time
+                    type: string
+                required:
+                  - arm_states
+                  - bandwidth_budgets
+                  - generated_at
+                type: object
+          description: Success
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Unauthenticated
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not found (also returned for other tenants' resources)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Payload too large
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Validation failed
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Rate limited / locked out
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Internal error
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Dependency unavailable
+      security:
+        - internalBearer: []
+      summary: Arm overrides and bandwidth budgets of every site, as stream-gateway PUT bodies; pulled by each shard on start (Bearer WM_INTERNAL_API_TOKEN)
       tags:
         - internal
   /internal/v1/whatsapp/media/{media_id}:

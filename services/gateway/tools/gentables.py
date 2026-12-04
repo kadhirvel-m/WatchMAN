@@ -49,6 +49,7 @@ def parse_default(c):
 tables = {}
 inline_pk = {}
 alters = []
+dropped_defaults = []
 for f in sorted(glob.glob(os.path.join(mig, "*.sql"))):
     sql = open(f, encoding="utf-8").read()
     sql = re.sub(r"--[^\n]*", "", sql)
@@ -86,6 +87,8 @@ for f in sorted(glob.glob(os.path.join(mig, "*.sql"))):
                 inline_pk[name] = col
             parsed.append((col, typ, generated, parse_default(c)))
         tables[name] = parsed
+    for m in re.finditer(r"alter table (?:only )?(public\.[a-z_0-9]+)\s+alter column\s+([a-z_0-9]+)\s+drop default", sql):
+        dropped_defaults.append((m.group(1), m.group(2)))
     for m in re.finditer(r"alter table (?:only )?(public\.[a-z_0-9]+)\s+add column\s+(if not exists\s+)?([a-z_0-9]+)\s+([a-z_.0-9\[\]]+)([^;,]*)", sql):
         rest = " ".join((m.group(4) + m.group(5)).split())
         gen = " generated always as " in rest.lower()
@@ -93,6 +96,10 @@ for f in sorted(glob.glob(os.path.join(mig, "*.sql"))):
 for t, col, typ, gen, dflt in alters:
     if t in tables and col not in [c[0] for c in tables[t]]:
         tables[t].append((col, typ, gen, dflt))
+# alter column ... drop default (applied after every add column)
+for t, col in dropped_defaults:
+    if t in tables:
+        tables[t] = [(c, ty, g, None if c == col else d) for (c, ty, g, d) in tables[t]]
 
 def gotype(typ):
     arr = typ.endswith("[]")

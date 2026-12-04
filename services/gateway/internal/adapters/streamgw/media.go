@@ -62,7 +62,7 @@ func (c *Client) call(ctx context.Context, base, method, path, tenantID string, 
 	if err != nil {
 		return 0, nil, fmt.Errorf("stream-gateway: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	b, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
 	return resp.StatusCode, b, err
 }

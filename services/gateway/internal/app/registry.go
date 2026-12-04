@@ -10,7 +10,7 @@ import (
 	"github.com/watchman/gateway/internal/domain"
 	"github.com/watchman/gateway/internal/platform/problem"
 	"github.com/watchman/gateway/internal/ports"
-	. "github.com/watchman/gateway/internal/schema" //nolint:revive // schema DSL reads best unqualified
+	. "github.com/watchman/gateway/internal/schema" //nolint:revive,staticcheck // ST1001: the schema DSL reads best unqualified
 	"github.com/watchman/gateway/internal/tables"
 )
 
@@ -136,7 +136,7 @@ func NewRegistry() *Registry {
 		CreateSchema: Obj(np), UpdateSchema: Partial(Obj(without(np, "tenant_id", "site_id", "user_id"))), Delete: DeleteSoft, ConfigKind: "notify_policy",
 		Parents: []ParentRef{{Col: "site_id", Table: tables.Sites}}, Filters: map[string]FilterParam{"site_id": uuidFilter("site_id"), "user_id": uuidFilter("user_id")}})
 
-	ruleCfg := S{"tenant_id": UUID(), "site_id": Nullable(UUID()), "camera_id": Nullable(UUID()), "rule_id": Pattern(`^(jewellery|logistics|platform)\.[a-z_]+\.[a-z0-9_]+$`),
+	ruleCfg := S{"tenant_id": UUID(), "site_id": Nullable(UUID()), "camera_id": Nullable(UUID()), "rule_id": Pattern(`^((jewellery|logistics|platform)\.[a-z_]+\.[a-z0-9_]+|custom\.[a-z0-9_]+\.[a-z0-9_]{1,48})$`),
 		"enabled": Bool(), "shadow": Bool(), "severity": Nullable(Enum(severities...)), "thresholds": OpenObj(), "zone_ids": Arr(UUID(), 32),
 		"schedule_id": Nullable(UUID()), "cooldown_s": Nullable(Int(0, 86400)), "verification_policy": Nullable(Obj(S{"mode": Enum("none", "classifier", "vlm"), "min_score": Num(0, 1), "frames": Int(1, 8)})),
 		"escalation_policy_id": Nullable(UUID()), "notification_policy_id": Nullable(UUID())}
@@ -448,15 +448,6 @@ func storeCredentials(ctx context.Context, a *App, body, existing ports.Row, nam
 	}
 	body["credential_secret_id"] = id
 	return nil
-}
-
-func firstNonEmpty(xs ...string) string {
-	for _, x := range xs {
-		if x != "" {
-			return x
-		}
-	}
-	return ""
 }
 
 func validateCredentials(ctx context.Context, a *App, op Op, tenantID string, body, existing ports.Row) error {

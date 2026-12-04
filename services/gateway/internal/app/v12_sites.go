@@ -790,6 +790,10 @@ func (a *App) SetSiteArm(ctx context.Context, site ports.Row, armed *bool, mode 
 	if until != nil {
 		set["armed_until"] = until.UTC()
 	}
+	set["armed_source"] = nil
+	if armed != nil {
+		set["armed_source"] = armSource(source)
+	}
 	optUser(set, "armed_by", ctx)
 	cur := site["armed"]
 	noop := (armed == nil && cur == nil) || (armed != nil && cur != nil && site.Bool("armed") == *armed && until == nil && site["armed_until"] == nil)
@@ -830,6 +834,17 @@ func (a *App) SetSiteArm(ctx context.Context, site ports.Row, armed *bool, mode 
 	_ = a.Publish(ctx, "wm.cmd.emergency."+tenantID, "arm:"+emID, cmd)
 	a.pushArmState(ctx, out, userID(ctx))
 	return out, false, nil
+}
+
+// armSource maps an action source onto sites.armed_source.
+func armSource(s string) string {
+	switch s {
+	case "web", "mobile", "whatsapp", "api", "system", "auto", "assistant", "schedule":
+		return s
+	case "chat":
+		return "assistant"
+	}
+	return "system"
 }
 
 // cmdSource maps an action source onto the cmd.emergency source enum.
@@ -1047,7 +1062,7 @@ func (a *App) ScoreCameraPlacement(ctx context.Context, r Req) (map[string]any, 
 	if err != nil {
 		return nil, a.StoreErr(err, "camera")
 	}
-	if len(cams) == 0 || !(p.Can(domain.PermSurveyWrite, domain.Target{TenantID: cams[0].Str("tenant_id"), SiteID: cams[0].Str("site_id")}, a.Now()) || p.Can(domain.PermSurveyWrite, domain.Global(), a.Now())) {
+	if len(cams) == 0 || (!p.Can(domain.PermSurveyWrite, domain.Target{TenantID: cams[0].Str("tenant_id"), SiteID: cams[0].Str("site_id")}, a.Now()) && !p.Can(domain.PermSurveyWrite, domain.Global(), a.Now())) {
 		return nil, problem.NotFound("camera")
 	}
 	cam := cams[0]

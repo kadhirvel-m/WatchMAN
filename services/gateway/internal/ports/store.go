@@ -472,6 +472,19 @@ type PaymentLinker interface {
 	CreatePaymentLink(ctx context.Context, invoiceID, tenantID string, amountPaise int64, description string, expiresAt time.Time) (linkID, url string, err error)
 }
 
+// ShipmentProofMessage is a WhatsApp shipment-proof share (template
+// shipment_proof: contact, reference, site, link, expiry).
+type ShipmentProofMessage struct {
+	TenantID, ShareID, Phone, ContactName, Locale, Reference, SiteName, URL string
+	ExpiresAt                                                               time.Time
+}
+
+// ShareSender sends shipment proofs over WhatsApp (the notifier's
+// POST /internal/v1/shares/whatsapp). Returns the provider message id.
+type ShareSender interface {
+	SendShipmentProof(ctx context.Context, m ShipmentProofMessage) (messageID string, err error)
+}
+
 // DLQSample is one redacted dead-lettered message.
 type DLQSample struct {
 	Seq        uint64

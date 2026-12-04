@@ -222,6 +222,14 @@ type razorpayEvent struct {
 				AmountRefunded int64             `json:"amount_refunded"`
 			} `json:"entity"`
 		} `json:"payment"`
+		PaymentLink *struct {
+			Entity struct {
+				ID         string            `json:"id"`
+				Status     string            `json:"status"`
+				AmountPaid int64             `json:"amount_paid"`
+				Notes      map[string]string `json:"notes"`
+			} `json:"entity"`
+		} `json:"payment_link"`
 	} `json:"payload"`
 }
 
@@ -231,6 +239,25 @@ func (a *App) HandleRazorpayWebhook(ctx context.Context, eventID string, body []
 	var ev razorpayEvent
 	if err := json.Unmarshal(body, &ev); err != nil {
 		return problem.Validation("razorpay.invalid", "invalid payload")
+	}
+	if ev.Payload.PaymentLink != nil {
+		if err := a.applyPaymentLinkEvent(ctx, &ev); err != nil {
+			return err
+		}
+		if ev.Event != "payment_link.paid" || ev.Payload.Payment == nil {
+			return nil
+		}
+		// the payment of a paid link: notes come from the link
+		pl := ev.Payload.PaymentLink.Entity
+		if ev.Payload.Payment.Entity.Notes == nil {
+			ev.Payload.Payment.Entity.Notes = map[string]string{}
+		}
+		for _, k := range []string{"tenant_id", "invoice_id"} {
+			if ev.Payload.Payment.Entity.Notes[k] == "" {
+				ev.Payload.Payment.Entity.Notes[k] = pl.Notes[k]
+			}
+		}
+		ev.Event = "payment.captured"
 	}
 	if ev.Payload.Payment == nil {
 		return nil // events we do not handle are acknowledged
@@ -308,6 +335,40 @@ func (a *App) HandleRazorpayWebhook(ctx context.Context, eventID string, body []
 			return err
 		}
 		return nil
+	})
+}
+
+// applyPaymentLinkEvent records payment_link.paid / .expired / .cancelled on
+// the payment_links row (idempotent; a paid link never goes back).
+func (a *App) applyPaymentLinkEvent(ctx context.Context, ev *razorpayEvent) error {
+	pl := ev.Payload.PaymentLink.Entity
+	status := map[string]string{"payment_link.paid": "paid", "payment_link.expired": "expired", "payment_link.cancelled": "cancelled"}[ev.Event]
+	tenantID := strings.ToLower(pl.Notes["tenant_id"])
+	if status == "" || pl.ID == "" {
+		return nil
+	}
+	if !ids.Valid(tenantID) {
+		return problem.Validation("razorpay.unmapped", "payment link has no WatchMAN tenant reference")
+	}
+	ctx = WithPrincipal(ctx, SystemPrincipal())
+	tq := []string{tenantID}
+	return a.Store.Tx(ctx, func(ctx context.Context) error {
+		rows, err := a.Store.Find(ctx, tables.PaymentLinks, ports.Query{TenantIDs: tq, Filters: []ports.Filter{{Col: "link_id", Op: ports.OpEq, Val: pl.ID}}, Limit: 1, ForUpdate: true})
+		if err != nil {
+			return a.StoreErr(err, "payment link")
+		}
+		if len(rows) == 0 || rows[0].Str("status") == status || rows[0].Str("status") == "paid" {
+			return nil
+		}
+		set := ports.Row{"status": status}
+		if status == "paid" {
+			set["paid_at"] = a.Now()
+		}
+		if _, err := a.Store.Update(ctx, tables.PaymentLinks, ports.Query{TenantIDs: tq, Filters: []ports.Filter{{Col: "id", Op: ports.OpEq, Val: rows[0].Str("id")}}}, set); err != nil {
+			return a.StoreErr(err, "payment link")
+		}
+		return a.Audit(ctx, AuditEntry{TenantID: tenantID, Action: "payment_link." + status, ResourceType: "invoices", ResourceID: rows[0].Str("invoice_id"),
+			Details: map[string]any{"link_id": pl.ID, "amount_paid": pl.AmountPaid}})
 	})
 }
 

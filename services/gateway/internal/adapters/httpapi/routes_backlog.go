@@ -85,6 +85,10 @@ var (
 		"closing_items": schema.Arr(schema.Obj(schema.S{"key": schema.StrMin(1, 64), "label": schema.I18n(120), "camera_id": schema.UUID(), "enabled": schema.Bool()}, "key", "label"), 20)})
 
 	// ---- BL-08 / BL-32 certificates & verification ----------------------------------------
+	respArmState = obj(S{"site_id": tUUID, "tenant_id": tUUID, "state": enumOf("armed", "disarmed", "schedule"), "armed": tBoolN, "mode": tStrN, "armed_at": tTimeN,
+		"armed_by": tUUIDN, "armed_until": tTimeN, "reason": tStrN, "source": tStr, "version": tInt}, "site_id", "tenant_id", "state", "armed", "armed_until", "reason", "source", "version")
+	reqArmState = schema.Obj(schema.S{"action": schema.Enum("arm", "disarm", "extend", "schedule"), "mode": schema.Enum("away", "night", "perimeter", "manual"),
+		"until": schema.Time(), "reason": schema.Str(200), "source": schema.Enum("web", "mobile")}, "action")
 	reqEvidenceCert = schema.Obj(schema.S{"variant": schema.Enum("court_bsa63", "insurer"), "signer_name": schema.StrMin(2, 120), "signer_designation": schema.Str(120),
 		"language": schema.Enum("en", "ta"), "insurer_template": schema.Str(64)}, "variant", "signer_name")
 	respEvidenceCert = obj(S{"evidence_pack_id": tUUID, "certificate_id": tUUID, "variant": enumOf("court_bsa63", "insurer"), "status": enumOf("draft", "ready"), "pdf_url": tStr,
@@ -189,9 +193,11 @@ var (
 		"summary_clip_id": tUUIDN, "stills": tInt, "case_count": tIntN, "auto_send": tBool,
 		"shares": arr(obj(S{"link_id": tUUID, "contact_name": tStr, "created_at": tTime, "expires_at": tTime, "opened_at": tTimeN, "opens": tInt}, "link_id", "contact_name", "created_at", "expires_at", "opens"))},
 		"id", "tenant_id", "site_id", "dock", "direction", "started_at", "matched_by", "proof_status", "stills", "auto_send", "shares")
-	reqShipmentShare  = schema.Obj(schema.S{"contact_name": schema.StrMin(1, 120), "phone": schema.Phone(), "email": schema.Email(), "expires_hours": schema.Int(1, 168)}, "contact_name")
-	respShipmentShare = obj(S{"shipment_id": tUUID, "link_id": tUUID, "url": tStr, "channel": enumOf("whatsapp", "email", "link"), "expires_at": tTime},
-		"shipment_id", "link_id", "url", "channel", "expires_at")
+	reqShipmentShare = schema.Obj(schema.S{"contact_name": schema.StrMin(1, 120), "phone": schema.Phone(), "email": schema.Email(), "expires_hours": schema.Int(1, 168),
+		"channel": schema.Enum("link", "whatsapp"), "locale": schema.Enum("en", "ta")}, "contact_name")
+	respShipmentShare = obj(S{"shipment_id": tUUID, "link_id": tUUID, "url": tStr, "channel": enumOf("whatsapp", "email", "link"), "expires_at": tTime,
+		"whatsapp": S{"oneOf": []any{S{"type": "null"}, obj(S{"status": enumOf("sent", "failed", "unavailable"), "message_id": tStrN, "error": tStrN}, "status", "message_id", "error")}}},
+		"shipment_id", "link_id", "url", "channel", "expires_at", "whatsapp")
 	respPublicProof = obj(S{"shipment_id": tUUID, "lr_number": tStrN, "client_name": tStrN, "direction": enumOf("load", "unload"), "started_at": tTime, "ended_at": tTimeN,
 		"clip_url": tStrN, "stills": tStrArr, "expires_at": tTime}, "shipment_id", "direction", "started_at", "stills", "expires_at")
 	respPackingClips = paged(obj(S{"id": tUUID, "tenant_id": tUUID, "order_id": tStr, "station_id": tStr, "station_name": tStr, "camera_id": tUUID, "scanned_at": tTime,
@@ -331,6 +337,12 @@ func (s *Server) BacklogRoutes() []Route {
 	add("BL-06", "POST", "/alert-threads/{id}/ack", "ack_alert_thread", "alerts", "alert:ack", 0, nil, respAlertThread, nil,
 		"Acknowledge a thread: closes the escalation for every child alert", m(A.AckAlertThread))
 
+	// v1.2.1 arm state (web / mobile; ETag + If-Match -> 412)
+	add("BL-07", "GET", "/sites/{id}/arm-state", "get_site_arm_state", "sites", "site:read", 0, nil, respArmState, nil,
+		"Current arm state of a site: armed / disarmed override or schedule, until, reason, source", row(A.GetArmState))
+	add("BL-07", "PUT", "/sites/{id}/arm-state", "put_site_arm_state", "sites", "schedule:write", 0, reqArmState, respArmState, nil,
+		"Arm, disarm, extend or return a site to its schedule (audited; pushed to every stream-gateway shard; publishes cmd.emergency arm/disarm)", row(A.PutArmState))
+
 	// BL-07 shutter & checklists
 	add("BL-07", "GET", "/checklist-runs", "list_checklist_runs", "sites", "event:read", 0, nil, respChecklistRuns, append([]string{"kind"}, rng...),
 		"Opening / closing checklist runs with shutter state and per-item VLM results", m(A.ListChecklistRuns))
@@ -403,7 +415,7 @@ func (s *Server) BacklogRoutes() []Route {
 		"Dock sessions matched to LRs with their load/unload proof status", m(A.ListShipments))
 	add("BL-24", "GET", "/shipments/{id}", "get_shipment", "vehicles", "vehicle:read", 0, nil, respShipment, nil, "One shipment with its proof and share history", m(A.GetShipment))
 	add("BL-24", "POST", "/shipments/{id}/share", "share_shipment_proof", "vehicles", "clip:export", 201, reqShipmentShare, respShipmentShare, nil,
-		"Share the proof as an expiring link with a client contact (opens are logged)", m(A.ShareShipmentProof))
+		"Share the proof as an expiring link with a client contact, optionally sent as the WhatsApp shipment_proof template (opens are logged)", m(A.ShareShipmentProof))
 	add("BL-25", "GET", "/packing-clips", "list_packing_clips", "vehicles", "clip:read", 0, nil, respPackingClips, append([]string{"order_id", "station_id", "cursor", "limit"}, rng...),
 		"Packing-station clips bookmarked by order scan; search by order ID", m(A.ListPackingClips))
 	add("BL-25", "GET", "/packing-stations", "get_packing_stations", "vehicles", "camera:read", 0, nil, respPackingStations, []string{"tenant_id"}, "Packing station → camera mapping", row(A.GetPackingStations))

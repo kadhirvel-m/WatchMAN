@@ -2254,12 +2254,13 @@ var Sites = &ports.Table{
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
 		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
 		{Name: "deleted_at", Type: ports.TTime},
-		{Name: "armed", Type: ports.TBool, Default: false},
+		{Name: "armed", Type: ports.TBool},
 		{Name: "armed_mode", Type: ports.TText},
 		{Name: "armed_at", Type: ports.TTime},
 		{Name: "armed_by", Type: ports.TUUID},
 		{Name: "armed_until", Type: ports.TTime},
 		{Name: "armed_reason", Type: ports.TText},
+		{Name: "armed_source", Type: ports.TText},
 	},
 }
 

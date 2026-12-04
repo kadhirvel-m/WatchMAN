@@ -41,7 +41,9 @@ func (a *App) armStateView(site ports.Row) ports.Row {
 	src := "schedule"
 	if site["armed"] != nil {
 		src = "manual"
-		if r := site.Str("armed_reason"); strings.Contains(r, "via ") {
+		if s := site.Str("armed_source"); s != "" {
+			src = s
+		} else if r := site.Str("armed_reason"); strings.Contains(r, "via ") {
 			src = strings.TrimSpace(r[strings.LastIndex(r, "via ")+4:])
 		} else if site.Str("armed_mode") == "auto" {
 			src = "auto"

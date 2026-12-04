@@ -176,7 +176,7 @@ func TestR9_PlateSightingsPairedIntoVisits(t *testing.T) {
 	// low confidence is ignored
 	low := plate(w, "TN09ZZ0001", "entry", testkit.Now.Add(3*time.Hour))
 	low["attributes"].(map[string]any)["plate_confidence"] = 0.2
-	w.Store.Insert(context.Background(), tables.RuleConfigs, ports.Row{"tenant_id": w.TenantB, "rule_id": app.RuleANPR, "enabled": true, "thresholds": map[string]any{"min_plate_confidence": 0.7}}, ports.InsertOpts{})
+	_, _, _ = w.Store.Insert(context.Background(), tables.RuleConfigs, ports.Row{"tenant_id": w.TenantB, "rule_id": app.RuleANPR, "enabled": true, "thresholds": map[string]any{"min_plate_confidence": 0.7}}, ports.InsertOpts{})
 	ingestT(t, w, w.TenantB, low)
 	for _, r := range w.Store.Rows("public.vehicles_seen") {
 		if r.Str("plate") == "TN09ZZ0001" {

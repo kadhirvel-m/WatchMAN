@@ -33,7 +33,7 @@ func (c *Client) post(ctx context.Context, path string, body map[string]any) (in
 	if err != nil {
 		return 0, nil, fmt.Errorf("ai-brain: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
 	if err != nil {
 		return resp.StatusCode, nil, fmt.Errorf("ai-brain: %w", err)

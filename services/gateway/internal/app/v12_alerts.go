@@ -418,10 +418,10 @@ func (a *App) deterrenceAudio(ctx context.Context, tenantID, messageID, messageK
 	for _, m := range rows {
 		t := m.Str("tenant_id")
 		var u any
-		switch {
-		case t == "":
+		switch t {
+		case "":
 			u = a.publicURL("/static/deterrence/" + m.Str("audio_key"))
-		case t == tenantID:
+		case tenantID:
 			u = a.signKey(sys, tenantID, "assistant", m.Str("audio_key"))
 		}
 		if s, ok := u.(string); ok && strings.HasPrefix(s, "http") {
