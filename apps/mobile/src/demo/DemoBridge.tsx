@@ -5,7 +5,7 @@
  *   &onboarding=1 (with as=: keep first-run onboarding instead of skipping it)
  * so reviewers and the screenshot script can reach every hard state without a backend.
  */
-import { onlineManager } from '@tanstack/react-query';
+import { onlineManager, useIsRestoring, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 
@@ -42,14 +42,18 @@ if (BOOT) useScenario.getState().apply(parseScenarioParam(BOOT.get('demo')));
 export function DemoBridge() {
   const { status, sendPhoneOtp, verifyPhoneOtp, signInWithEmail } = useAuth();
   const hydrated = useSettings((s) => s.hydrated);
+  const restoring = useIsRestoring();
+  const qc = useQueryClient();
   const applied = useRef(false);
   const signedIn = useRef(false);
   const p = getConfig().mock ? params() : null;
 
   useEffect(() => {
-    if (!p || !hydrated || applied.current) return;
+    if (!p || !hydrated || restoring || applied.current) return;
     applied.current = true;
     const sc = parseScenarioParam(p.get('demo'));
+    // Cached (persisted) data predates the scenario: drop it so screens show the scenario's state.
+    if (Object.keys(sc).length && !sc.offline) void qc.resetQueries();
     const st = useSettings.getState();
     const theme = p.get('theme');
     if (theme === 'light' || theme === 'dark') st.setTheme(theme);
@@ -62,7 +66,7 @@ export function DemoBridge() {
       onlineManager.setEventListener(() => () => undefined);
       onlineManager.setOnline(false);
     }
-  }, [p, hydrated]);
+  }, [p, hydrated, restoring, qc]);
 
   useEffect(() => {
     const as = p?.get('as');

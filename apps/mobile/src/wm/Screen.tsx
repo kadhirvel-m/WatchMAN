@@ -69,7 +69,7 @@ export function Screen({
           {back ? <IconButton icon={I.ChevronLeft} label={t('common.back')} onPress={goBack} testID="back" /> : null}
           <View style={{ flex: 1, paddingVertical: 6 }}>
             {eyebrow ? <Text variant="eyebrow" tone="faint" numberOfLines={1}>{eyebrow}</Text> : null}
-            <Text variant={large ? 'title' : 'h2'} numberOfLines={1} accessibilityRole="header">
+            <Text variant={large ? 'title' : 'h2'} numberOfLines={large ? 2 : 1} accessibilityRole="header">
               {title}
             </Text>
             {subtitle ? <Text variant="caption" tone="muted" numberOfLines={1}>{subtitle}</Text> : null}

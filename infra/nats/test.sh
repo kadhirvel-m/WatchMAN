@@ -24,8 +24,8 @@ fail=0
 check() { if "$@"; then echo "ok   - $DESC"; else echo "FAIL - $DESC"; fail=1; fi; }
 
 BOOT="NATS_URL=$URL NATS_USER=admin NATS_PASSWORD=adm WM_STREAM_GATEWAY_SHARDS=3 $HERE/bootstrap.sh"
-DESC="bootstrap creates 7 streams + 4 KV buckets + 23 static durables + 3 shard durables"
-check bash -c "$BOOT | grep -c created | grep -qx 37"
+DESC="bootstrap creates 7 streams + 4 KV buckets + 26 static durables + 3 shard durables"
+check bash -c "$BOOT | grep -c created | grep -qx 40"
 DESC="bootstrap is idempotent (second run creates nothing)"
 check bash -c "! ($BOOT | grep -q created)"
 DESC="bootstrap rejects a non-numeric shard count"
@@ -140,4 +140,15 @@ DESC="v1.2: gateway may NOT publish wm.alert.incident.* (notifier only)"; check 
 DESC="v1.2: gateway-escrow-keyframe durable lives on WM_CMD"
 check bash -c "$(declare -f adm); PORT=$PORT; adm consumer info WM_CMD gateway-escrow-keyframe >/dev/null 2>&1"
 
+DESC="v1.2.1: stream-gateway may publish wm.event.deterrence.* (output results)"; check pub stream-gateway:sg wm.event.deterrence.t1
+DESC="v1.2.1: vision-worker may NOT publish wm.event.deterrence.*"; check bash -c "! $(declare -f pub); PORT=$PORT; pub vision-worker:vw wm.event.deterrence.t1"
+DESC="v1.2.1: gateway may publish platform-wide wm.cmd.config.changed.global"; check pub gateway:gw wm.cmd.config.changed.global
+DESC="v1.2.1: stream-gateway-deterrence durable on WM_CMD delivers wm.cmd.deterrence to stream-gateway (work-queue)"
+check bash -c "$(declare -f pub); PORT=$PORT; pub gateway:gw wm.cmd.deterrence.t9 && timeout 5 nats -s nats://stream-gateway:sg@127.0.0.1:$PORT consumer next WM_CMD stream-gateway-deterrence --count 2 >/dev/null 2>&1"
+DESC="v1.2.1: vision-worker-face-enrol durable on WM_CMD delivers wm.cmd.face.enrol to vision-worker"
+check bash -c "$(declare -f pub); PORT=$PORT; pub gateway:gw wm.cmd.face.enrol.t9 && timeout 5 nats -s nats://vision-worker:vw@127.0.0.1:$PORT consumer next WM_CMD vision-worker-face-enrol --count 1 >/dev/null 2>&1"
+DESC="v1.2.1: gateway-deterrence-result durable on WM_EVENTS delivers wm.event.deterrence to the gateway"
+check bash -c "$(declare -f pub); PORT=$PORT; pub stream-gateway:sg wm.event.deterrence.t9 && timeout 5 nats -s nats://gateway:gw@127.0.0.1:$PORT consumer next WM_EVENTS gateway-deterrence-result --count 1 >/dev/null 2>&1"
+DESC="v1.2.1: acked deterrence commands leave no pending / ack-pending work on WM_CMD"
+check bash -c "timeout 5 nats -s nats://admin:adm@127.0.0.1:$PORT consumer info WM_CMD stream-gateway-deterrence --json 2>/dev/null | python3 -c 'import json,sys;d=json.load(sys.stdin);sys.exit(0 if d[\"num_pending\"]==0 and d[\"num_ack_pending\"]==0 else 1)'"
 exit $fail
