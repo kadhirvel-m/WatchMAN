@@ -1,7 +1,10 @@
-import { ScreenPlaceholder, screenMetadata } from '@/components/common/screen-placeholder';
+import { screenMetadata } from '@/components/common/screen-placeholder';
+import { requireSession } from '@/lib/auth/session';
+import { InboxView } from '@/features/auth-shared-inbox/inbox-view';
 
 export const generateMetadata = () => screenMetadata('notificationCentre');
 
-export default function Page() {
-  return <ScreenPlaceholder area="auth-shared" screen="notificationCentre" />;
+export default async function Page() {
+  await requireSession();
+  return <InboxView />;
 }

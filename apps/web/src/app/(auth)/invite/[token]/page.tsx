@@ -3,10 +3,10 @@ import { MailOpen } from 'lucide-react';
 import { screenMetadata } from '@/components/common/screen-placeholder';
 import { isMockMode } from '@/lib/env';
 import { getAuthContext, getMe } from '@/lib/auth/session';
-import { AuthFrame } from '@/features/auth-shared-ui/frames';
-import { AuthHeading } from '@/features/auth-shared-ui/heading';
-import { invitePreviewFor } from '@/features/auth-signin/invite-fixtures';
-import { InviteView } from '@/features/auth-signin/invite-view';
+import { AuthFrame } from '@/features/auth-shared-kit/frames';
+import { AuthHeading } from '@/features/auth-shared-kit/heading';
+import { invitePreviewFor } from '@/features/auth-shared-signin/invite-fixtures';
+import { InviteView } from '@/features/auth-shared-signin/invite-view';
 
 export const generateMetadata = () => screenMetadata('inviteAccept');
 

@@ -1,7 +1,10 @@
-import { ScreenPlaceholder, screenMetadata } from '@/components/common/screen-placeholder';
+import { screenMetadata } from '@/components/common/screen-placeholder';
+import { requirePermission } from '@/lib/auth/session';
+import { WelcomeView } from '@/features/auth-shared-welcome/welcome-view';
 
 export const generateMetadata = () => screenMetadata('firstRunWizard');
 
-export default function Page() {
-  return <ScreenPlaceholder area="auth-shared" screen="firstRunWizard" />;
+export default async function Page() {
+  await requirePermission('sites:write');
+  return <WelcomeView />;
 }

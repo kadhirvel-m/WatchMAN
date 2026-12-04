@@ -11,8 +11,8 @@ import { Field, Input } from '@/components/ds/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ds/tabs';
 import { magicLinkSchema, passwordLoginSchema, phoneStartSchema, otpSchema } from '@/lib/validation/auth';
 import { loginWithPassword, sendMagicLink, sendPhoneOtp, verifyPhoneOtp, type AuthResult } from '@/app/(auth)/login/actions';
-import { CodeInput, FormAlert, PasswordInput } from '@/features/auth-shared-ui/widgets';
-import { clock, nowMs, useCountdown } from '@/features/auth-shared-ui/utils';
+import { CodeInput, FormAlert, PasswordInput } from '@/features/auth-shared-kit/widgets';
+import { clock, nowMs, useCountdown } from '@/features/auth-shared-kit/utils';
 
 type Reason = 'expired' | 'revoked' | 'reset' | 'signedOut' | 'link' | 'session' | null;
 

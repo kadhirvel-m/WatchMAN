@@ -5,9 +5,9 @@ import { screenMetadata } from '@/components/common/screen-placeholder';
 import { isMockMode } from '@/lib/env';
 import { getAuthContext, getMe } from '@/lib/auth/session';
 import { safeNext } from '@/lib/validation/auth';
-import { AuthFrame } from '@/features/auth-shared-ui/frames';
-import { AuthHeading } from '@/features/auth-shared-ui/heading';
-import { MfaSetupView } from '@/features/auth-signin/mfa-setup-view';
+import { AuthFrame } from '@/features/auth-shared-kit/frames';
+import { AuthHeading } from '@/features/auth-shared-kit/heading';
+import { MfaSetupView } from '@/features/auth-shared-signin/mfa-setup-view';
 
 export const generateMetadata = () => screenMetadata('mfaSetup');
 

@@ -12,8 +12,8 @@ import { Field, Input } from '@/components/ds/input';
 import { emailSchema } from '@/lib/validation/auth';
 import { requestPasswordReset } from '@/app/(auth)/forgot-password/actions';
 import { setNewPassword, type ResetResult } from '@/app/(auth)/reset-password/actions';
-import { FormAlert, PasswordInput, PasswordStrength } from '@/features/auth-shared-ui/widgets';
-import { checkPassword, clock, nowMs, passwordAcceptable, useCountdown } from '@/features/auth-shared-ui/utils';
+import { FormAlert, PasswordInput, PasswordStrength } from '@/features/auth-shared-kit/widgets';
+import { checkPassword, clock, nowMs, passwordAcceptable, useCountdown } from '@/features/auth-shared-kit/utils';
 
 export function ForgotPasswordView() {
   const t = useTranslations('signIn.forgot');

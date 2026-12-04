@@ -1,9 +1,9 @@
 import { getTranslations } from 'next-intl/server';
 import { LockKeyhole } from 'lucide-react';
 import { screenMetadata } from '@/components/common/screen-placeholder';
-import { AuthFrame } from '@/features/auth-shared-ui/frames';
-import { AuthHeading } from '@/features/auth-shared-ui/heading';
-import { LockedView } from '@/features/auth-signin/status-views';
+import { AuthFrame } from '@/features/auth-shared-kit/frames';
+import { AuthHeading } from '@/features/auth-shared-kit/heading';
+import { LockedView } from '@/features/auth-shared-signin/status-views';
 
 export const generateMetadata = () => screenMetadata('accountLocked');
 

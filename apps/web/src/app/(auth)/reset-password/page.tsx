@@ -5,9 +5,9 @@ import { screenMetadata } from '@/components/common/screen-placeholder';
 import { Button } from '@/components/ds/button';
 import { isMockMode } from '@/lib/env';
 import { getAuthContext, getMe } from '@/lib/auth/session';
-import { AuthFrame } from '@/features/auth-shared-ui/frames';
-import { AuthHeading } from '@/features/auth-shared-ui/heading';
-import { ResetPasswordView } from '@/features/auth-signin/recovery-views';
+import { AuthFrame } from '@/features/auth-shared-kit/frames';
+import { AuthHeading } from '@/features/auth-shared-kit/heading';
+import { ResetPasswordView } from '@/features/auth-shared-signin/recovery-views';
 
 export const generateMetadata = () => screenMetadata('resetPassword');
 

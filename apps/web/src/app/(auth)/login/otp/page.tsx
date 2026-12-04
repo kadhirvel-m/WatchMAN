@@ -2,9 +2,9 @@ import { getTranslations } from 'next-intl/server';
 import { Smartphone } from 'lucide-react';
 import { screenMetadata } from '@/components/common/screen-placeholder';
 import { safeNext } from '@/lib/validation/auth';
-import { AuthFrame } from '@/features/auth-shared-ui/frames';
-import { AuthHeading } from '@/features/auth-shared-ui/heading';
-import { OtpView } from '@/features/auth-signin/otp-view';
+import { AuthFrame } from '@/features/auth-shared-kit/frames';
+import { AuthHeading } from '@/features/auth-shared-kit/heading';
+import { OtpView } from '@/features/auth-shared-signin/otp-view';
 
 export const generateMetadata = () => screenMetadata('signInOtp');
 

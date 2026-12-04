@@ -21,7 +21,7 @@ export async function acceptInvite(input: { token: string; locale: 'en' | 'ta' }
   const parsed = schema.safeParse(input);
   if (!parsed.success) return { ok: false, error: 'validation' };
   if (isMockMode) {
-    const { findInvite } = await import('@/features/auth-signin/invite-fixtures');
+    const { findInvite } = await import('@/features/auth-shared-signin/invite-fixtures');
     const inv = findInvite(parsed.data.token);
     if (!inv || inv.state === 'expired') return { ok: false, error: 'expired' };
     if (inv.state === 'revoked') return { ok: false, error: 'revoked' };

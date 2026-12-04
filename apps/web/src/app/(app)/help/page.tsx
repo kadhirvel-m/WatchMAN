@@ -1,7 +1,10 @@
-import { ScreenPlaceholder, screenMetadata } from '@/components/common/screen-placeholder';
+import { screenMetadata } from '@/components/common/screen-placeholder';
+import { requireSession } from '@/lib/auth/session';
+import { HelpView } from '@/features/auth-shared-help/help-view';
 
 export const generateMetadata = () => screenMetadata('helpCentre');
 
-export default function Page() {
-  return <ScreenPlaceholder area="auth-shared" screen="helpCentre" />;
+export default async function Page() {
+  await requireSession();
+  return <HelpView />;
 }

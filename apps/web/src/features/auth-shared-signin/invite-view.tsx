@@ -9,8 +9,8 @@ import { Field } from '@/components/ds/input';
 import { setLocale } from '@/i18n/actions';
 import { acceptInvite, switchAccountForInvite } from '@/app/(auth)/invite/[token]/actions';
 import { setNewPassword } from '@/app/(auth)/reset-password/actions';
-import { FormAlert, PasswordInput, PasswordStrength } from '@/features/auth-shared-ui/widgets';
-import { checkPassword, passwordAcceptable } from '@/features/auth-shared-ui/utils';
+import { FormAlert, PasswordInput, PasswordStrength } from '@/features/auth-shared-kit/widgets';
+import { checkPassword, passwordAcceptable } from '@/features/auth-shared-kit/utils';
 import { cn } from '@/lib/utils';
 import type { InvitePreview } from './invite-fixtures';
 

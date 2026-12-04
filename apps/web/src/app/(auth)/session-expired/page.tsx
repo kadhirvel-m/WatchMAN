@@ -3,9 +3,9 @@ import { MonitorX, TimerOff } from 'lucide-react';
 import { screenMetadata } from '@/components/common/screen-placeholder';
 import { getAuthContext } from '@/lib/auth/session';
 import { safeNext } from '@/lib/validation/auth';
-import { AuthFrame } from '@/features/auth-shared-ui/frames';
-import { AuthHeading } from '@/features/auth-shared-ui/heading';
-import { SessionExpiredView } from '@/features/auth-signin/status-views';
+import { AuthFrame } from '@/features/auth-shared-kit/frames';
+import { AuthHeading } from '@/features/auth-shared-kit/heading';
+import { SessionExpiredView } from '@/features/auth-shared-signin/status-views';
 
 export const generateMetadata = () => screenMetadata('sessionExpired');
 

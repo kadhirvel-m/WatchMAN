@@ -8,8 +8,8 @@ import { Field } from '@/components/ds/input';
 import { otpSchema } from '@/lib/validation/auth';
 import { signOut } from '@/app/actions';
 import { verifyTotp, type MfaResult } from '@/app/(auth)/mfa/actions';
-import { CodeInput, FormAlert } from '@/features/auth-shared-ui/widgets';
-import { SUPPORT } from '@/features/auth-shared-ui/support';
+import { CodeInput, FormAlert } from '@/features/auth-shared-kit/widgets';
+import { SUPPORT } from '@/features/auth-shared-kit/support';
 
 /** TOTP challenge (P07): six-digit code, clock-skew help, lost-device path, lockout → /locked. */
 export function MfaView({ factorId, next }: { factorId: string; next: string }) {

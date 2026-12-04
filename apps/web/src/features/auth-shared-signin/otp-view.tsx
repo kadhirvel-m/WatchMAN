@@ -8,8 +8,8 @@ import { Button } from '@/components/ds/button';
 import { Field, Input } from '@/components/ds/input';
 import { phoneStartSchema, otpSchema, normaliseIndianPhone } from '@/lib/validation/auth';
 import { sendPhoneOtp, verifyPhoneOtp, type AuthResult } from '@/app/(auth)/login/actions';
-import { CodeInput, FormAlert } from '@/features/auth-shared-ui/widgets';
-import { nowMs, useCountdown } from '@/features/auth-shared-ui/utils';
+import { CodeInput, FormAlert } from '@/features/auth-shared-kit/widgets';
+import { nowMs, useCountdown } from '@/features/auth-shared-kit/utils';
 import { ResultMessage } from './login-view';
 import { cn } from '@/lib/utils';
 

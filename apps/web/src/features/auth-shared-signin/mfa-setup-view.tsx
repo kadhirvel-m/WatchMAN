@@ -10,8 +10,8 @@ import { Stepper } from '@/components/ds/progress';
 import { otpSchema } from '@/lib/validation/auth';
 import { enrollTotp } from '@/app/(auth)/mfa/actions';
 import { confirmEnrollment } from '@/app/(auth)/mfa/setup/actions';
-import { CodeInput, CopyButton, FormAlert, QrCode } from '@/features/auth-shared-ui/widgets';
-import { groupSecret } from '@/features/auth-shared-ui/utils';
+import { CodeInput, CopyButton, FormAlert, QrCode } from '@/features/auth-shared-kit/widgets';
+import { groupSecret } from '@/features/auth-shared-kit/utils';
 
 export function otpauthUri(secret: string, account: string): string {
   return `otpauth://totp/${encodeURIComponent('WatchMAN')}:${encodeURIComponent(account)}?secret=${secret}&issuer=WatchMAN&algorithm=SHA1&digits=6&period=30`;

@@ -4,9 +4,9 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { ArrowRight, FileClock, KeyRound, Mail, MessageCircle, Phone, RotateCw, Trash2, UserRoundCog } from 'lucide-react';
 import { Button } from '@/components/ds/button';
-import { FormAlert } from '@/features/auth-shared-ui/widgets';
-import { SUPPORT } from '@/features/auth-shared-ui/support';
-import { clock, useCountdown } from '@/features/auth-shared-ui/utils';
+import { FormAlert } from '@/features/auth-shared-kit/widgets';
+import { SUPPORT } from '@/features/auth-shared-kit/support';
+import { clock, useCountdown } from '@/features/auth-shared-kit/utils';
 
 /** Prefix every form uses for drafts kept across a sign-out (sessionStorage, this tab only). */
 export const DRAFT_PREFIX = 'wm:draft:';
