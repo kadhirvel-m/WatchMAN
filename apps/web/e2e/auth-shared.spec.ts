@@ -87,7 +87,7 @@ test.describe('auth-shared: signed-in screens', () => {
     await page.goto('/inbox');
     const items = page.getByTestId('inbox-item');
     await expect(items.first()).toBeVisible();
-    await items.filter({ hasText: 'Your access was updated' }).getByRole('button', { name: 'Your access was updated' }).click();
+    await items.filter({ hasText: 'Your access was updated' }).getByRole('button', { name: 'Your access was updated', exact: true }).click();
     await expect(page.getByTestId('link-denied')).toBeVisible();
     await page.getByTestId('mark-all-read').click();
     await expect(page.locator('[data-testid="inbox-item"][data-unread="true"]')).toHaveCount(0);

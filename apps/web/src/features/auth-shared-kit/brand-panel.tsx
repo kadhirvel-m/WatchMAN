@@ -42,7 +42,7 @@ export async function BrandPanel() {
           <div className="relative aspect-video overflow-hidden rounded-xl border border-border-strong bg-video shadow-pop">
             <SimScene kind="counter_overhead" seed="signin-counter-2" className="absolute inset-0 size-full" />
             <div className="absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-black/70 to-transparent px-2.5 py-2 text-[10px] font-medium text-white">
-              <span className="inline-flex items-center gap-1 rounded bg-sev-critical px-1.5 py-0.5 font-semibold tracking-wide text-white">
+              <span className="inline-flex items-center gap-1 rounded bg-red-700 px-1.5 py-0.5 font-semibold tracking-wide text-white">
                 <span className="size-1.5 animate-blink rounded-full bg-white" />
                 LIVE
               </span>

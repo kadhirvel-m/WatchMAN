@@ -254,7 +254,7 @@ export function InboxView() {
                   )}
                 >
                   {t(`kind.${k}`)}
-                  <span className="tabular text-2xs opacity-80">{n}</span>
+                  <span className="tabular text-2xs">{n}</span>
                 </button>
               );
             })}

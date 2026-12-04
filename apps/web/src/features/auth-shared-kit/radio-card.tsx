@@ -14,7 +14,7 @@ export function RadioCard({ value, title, hint, icon, lang, badge, className, di
         className,
       )}
     >
-      {icon ? <span aria-hidden className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-surface-2 text-faint group-data-[state=checked]:bg-primary/15 group-data-[state=checked]:text-primary [&_svg]:size-4">{icon}</span> : null}
+      {icon ? <span aria-hidden className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-surface-2 text-muted-foreground group-data-[state=checked]:bg-primary/15 group-data-[state=checked]:text-foreground [&_svg]:size-4">{icon}</span> : null}
       <span className="grid min-w-0 flex-1 gap-0.5">
         <span className="flex flex-wrap items-center gap-2 text-[13px] font-medium text-foreground" lang={lang}>
           {title}

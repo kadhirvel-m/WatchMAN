@@ -634,7 +634,7 @@
       "signedIn": "Signed in",
       "signOutHere": "Sign out",
       "revoke": "Sign out device",
-      "revokeDevice": "Sign out {device}",
+      "revokeDevice": "Sign out device: {device}",
       "revokeTitle": "Sign out {device}?",
       "revokeBody": "That device will need your password (and authenticator code) to get back in. Alerts on WhatsApp are not affected.",
       "revoked": "{device} was signed out.",
