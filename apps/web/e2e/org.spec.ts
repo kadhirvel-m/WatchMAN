@@ -39,6 +39,8 @@ test.describe('org: main flows', () => {
   test('legal hold can be placed from the list', async ({ page }) => {
     await login(page, USERS.owner);
     await page.goto('/legal-holds');
+    // The button is server-rendered: wait until the page has hydrated, or the click can land before React listens.
+    await page.waitForLoadState('networkidle');
     await page.getByTestId('place-hold').click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('combobox', { name: 'What to keep' }).click();

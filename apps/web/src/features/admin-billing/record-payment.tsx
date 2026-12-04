@@ -32,6 +32,8 @@ export const paymentSchema = (max: number) =>
   });
 
 const today = () => new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+/** Noon IST of the chosen day, but never in the future (a payment received today, before noon IST). */
+const paidAtIso = (day: string) => new Date(Math.min(Date.parse(`${day}T12:00:00+05:30`), Date.now())).toISOString();
 
 /** Record an offline payment (UPI / NEFT / cheque / cash) against an issued invoice. */
 export function RecordPaymentButton({ invoice, customer, size = 'xs' }: { invoice: Invoice; customer: string; size?: 'xs' | 'sm' }) {
@@ -48,7 +50,7 @@ export function RecordPaymentButton({ invoice, customer, size = 'xs' }: { invoic
   const form = useForm<V, unknown, z.output<typeof schema>>({ resolver: zodResolver(schema), defaultValues: { amount: max / 100, method: 'upi', reference: '', paid_at: today(), note: '' } });
   const m = useMutation({
     mutationFn: (v: z.output<typeof schema>) =>
-      api.admin.recordPayment(invoice.id ?? '', { amount_paise: Math.round(v.amount * 100), method: v.method, reference: v.reference, paid_at: new Date(`${v.paid_at}T12:00:00+05:30`).toISOString(), ...(v.note ? { note: v.note } : {}) }),
+      api.admin.recordPayment(invoice.id ?? '', { amount_paise: Math.round(v.amount * 100), method: v.method, reference: v.reference, paid_at: paidAtIso(v.paid_at), ...(v.note ? { note: v.note } : {}) }),
     onSuccess: (r) => {
       void qc.invalidateQueries({ queryKey: ['invoices'] });
       void qc.invalidateQueries({ queryKey: ['payments'] });

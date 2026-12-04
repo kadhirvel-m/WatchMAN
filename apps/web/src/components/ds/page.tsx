@@ -37,8 +37,8 @@ export function Breadcrumbs({ items, label, className }: { items: Crumb[]; label
 /** Page title block: optional eyebrow/meta row, h1, description and right-aligned actions. */
 export function PageHeader({ title, description, actions, meta, className }: { title: ReactNode; description?: ReactNode; actions?: ReactNode; meta?: ReactNode; className?: string }) {
   return (
-    <header className={cn('mb-5 grid gap-y-1', className)}>
-      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+    <header className={cn('mb-5 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-y-1', className)}>
+      <div className="flex min-w-0 flex-wrap items-end justify-between gap-x-4 gap-y-3">
         <h1 className="min-w-0 flex-1 basis-48 text-xl font-semibold leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-[22px]">{title}</h1>
         {actions ? <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{actions}</div> : null}
       </div>

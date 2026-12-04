@@ -58,7 +58,7 @@ export function PrivacyView({ code, lang, signage, unknown = false }: { code: st
           subject_type: 'visitor',
           name: name.trim().slice(0, 120),
           phone: toE164(phone)!,
-          ...(visited ? { occurred_at: new Date(`${visited}T12:00:00+05:30`).toISOString() } : {}),
+          ...(visited ? { occurred_at: new Date(Math.min(Date.parse(`${visited}T12:00:00+05:30`), Date.now())).toISOString() } : {}),
           details: (kind === 'withdraw_consent' ? `[Withdraw consent] ${text}` : text).slice(0, 2000),
         }),
       );

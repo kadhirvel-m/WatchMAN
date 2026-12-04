@@ -5,6 +5,7 @@
  * new owner started. History: own conversations, or the whole business for assistant:audit (read-only, audited).
  * The native <select>s are kept on purpose (keyboard + screen-reader friendly, and covered by the panel tests).
  */
+import { useHydrated } from '@/components/ds/client-only';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -305,7 +306,9 @@ function VoiceButton({ disabled, onRecorded }: { disabled: boolean; onRecorded: 
   const tm = useTranslations('monAssistant');
   const [rec, setRec] = useState<{ r: MediaRecorder; started: number } | null>(null);
   const [elapsed, setElapsed] = useState(0);
-  const supported = typeof window !== 'undefined' && 'MediaRecorder' in window && Boolean(navigator.mediaDevices?.getUserMedia);
+  // Decided after hydration: the server cannot know, and rendering the button only on the client would mismatch.
+  const hydrated = useHydrated();
+  const supported = hydrated && 'MediaRecorder' in window && Boolean(navigator.mediaDevices?.getUserMedia);
   useEffect(() => {
     if (!rec) return;
     const id = setInterval(() => {
