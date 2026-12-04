@@ -68,6 +68,7 @@ test('kill-switch flag needs the typed flag key', async ({ page }) => {
   const dialog = page.getByRole('alertdialog');
   const confirm = dialog.getByRole('button', { name: /Turn on/ });
   await expect(confirm).toBeDisabled();
+  await dialog.getByRole('textbox', { name: 'Reason' }).fill('WhatsApp BSP outage, fall back to SMS');
   await dialog.getByRole('textbox', { name: /to confirm/ }).fill('kill.whatsapp_outbound');
   await confirm.click();
   await expect(toggle).toHaveAttribute('aria-checked', 'true');
@@ -135,7 +136,7 @@ test('maintenance window is scheduled and cancelled', async ({ page }) => {
   await expect(row).toContainText('Upcoming');
   await row.getByRole('button', { name: 'Cancel window' }).click();
   await page.getByTestId('maintenance-end-confirm').click();
-  await expect(row).toContainText('Ended');
+  await expect(row).toContainText('Cancelled');
 });
 
 const AXE = readFileSync(join(process.cwd(), 'node_modules', 'axe-core', 'axe.min.js'), 'utf8');

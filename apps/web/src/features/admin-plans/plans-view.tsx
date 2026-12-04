@@ -264,7 +264,7 @@ export function PlanDetail({ id }: { id: string }) {
           ) : null
         }
       />
-      <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_22rem]">
         <Card>
           <CardHeader title={editing ? t('editTitle') : t('details')} />
           <CardContent>

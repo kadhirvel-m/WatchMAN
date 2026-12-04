@@ -73,7 +73,7 @@ export function HealthView() {
         <Stat label={t('stats.nats')} icon={<Workflow />} loading={q.isPending || c.isPending} value={backlog === null ? '—' : f.number(backlog)} hint={t('stats.natsHint', { n: streams.length })} />
         <Stat label={t('dlq')} icon={<Inbox />} loading={q.isPending} value={f.number(dlq)} hint={dlq ? t('dlqWaiting') : t('dlqEmpty')} />
       </section>
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <PanelCard title={t('services')} icon={<Server />} query={q} bodyClassName="p-0">
           <Table label={t('services')}>
             <THead><TR><TH>{t('service')}</TH><TH>{t('state')}</TH><TH>{t('version')}</TH><TH>{t('instance')}</TH><TH>{t('lastSeen')}</TH></TR></THead>
@@ -82,10 +82,10 @@ export function HealthView() {
                 const st = svcState(s);
                 return (
                   <TR key={name}>
-                    <TD className="font-mono text-[13px]">{name}</TD>
+                    <TD className="whitespace-nowrap font-mono text-[13px]">{name}</TD>
                     <TD><Badge size="sm" tone={st === 'up' ? 'success' : st === 'degraded' ? 'warning' : 'danger'} className="gap-1.5"><StatusDot tone={st === 'up' ? 'ok' : st === 'degraded' ? 'warning' : 'error'} />{t(`states.${st}`)}</Badge></TD>
                     <TD className="tabular text-xs">{s.version ?? '—'}</TD>
-                    <TD className="font-mono text-xs">{s.instance ?? '—'}</TD>
+                    <TD className="whitespace-nowrap font-mono text-xs">{s.instance ?? '—'}</TD>
                     <TD>{s.at ? <Time value={s.at} mode="relative" className="whitespace-nowrap text-xs" /> : '—'}</TD>
                   </TR>
                 );
@@ -126,11 +126,11 @@ export function HealthView() {
         </PanelCard>
         <CapacitySummary />
         <PanelCard title={t('edge')} description={t('edgeHint')} icon={<Network />}>
-          <ul className="grid gap-3">
+          <ul className="grid grid-cols-1 gap-3">
             {(['storage', 'tunnel', 'watchdog'] as const).map((k) => {
               const Icon = k === 'storage' ? HardDrive : k === 'tunnel' ? Cable : Network;
               return (
-                <li key={k} className="flex items-start gap-3 rounded-lg border border-border p-3">
+                <li key={k} className="flex flex-wrap items-start gap-3 rounded-lg border border-border p-3">
                   <Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                   <div className="grid min-w-0 flex-1 gap-1">
                     <span className="text-sm font-medium">{t(`edgeItems.${k}`)}</span>

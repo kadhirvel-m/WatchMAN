@@ -84,7 +84,7 @@ export function RetentionView() {
       <PageHeader title={t('title')} description={t('subtitle')} />
       <WriteGuard canWrite={can('admin:retention')} className="mb-4" />
       <p className="mb-4 rounded-lg border border-border bg-surface-2 px-3 py-2 text-xs text-muted-foreground">{t('legal')}</p>
-      <div className="grid gap-4 xl:grid-cols-[2fr_1fr]">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[2fr_1fr]">
         <PanelCard
           title={t('policies')}
           icon={<Archive />}

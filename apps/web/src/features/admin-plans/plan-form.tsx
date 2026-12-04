@@ -112,7 +112,7 @@ export function PlanForm({ plan, subscribers = 0, onDone }: { plan?: Plan; subsc
           }}
         />
       ) : null}
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label={t('nameEn')} error={err('name_en')}>
           {(p) => <Input {...p} {...r('name_en')} />}
         </Field>

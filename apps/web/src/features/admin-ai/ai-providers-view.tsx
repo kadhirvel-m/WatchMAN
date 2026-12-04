@@ -261,7 +261,7 @@ export function AiProvidersView() {
             const shown = (policies.data ?? []).filter((p) => task === 'all' || p.task === task);
             if (!shown.length) return <EmptyState title={t('noPolicies')} />;
             return (
-              <div className="grid gap-3 lg:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                 {shown.map((p) => <PolicyEditor key={`${p.id}-${p.version}`} policy={p} tenantName={look.tenantName(p.tenant_id)} usage={rows} canWrite={canWrite} />)}
               </div>
             );

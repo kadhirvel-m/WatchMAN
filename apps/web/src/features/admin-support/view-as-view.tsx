@@ -26,7 +26,7 @@ export function ViewAsView() {
   return (
     <div data-testid="view-as">
       <PageHeader title={t('title')} description={t('subtitle')} />
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,34rem)_1fr]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,34rem)_1fr]">
         <Card>
           <CardHeader title={t('startTitle')} icon={<Eye />} />
           <CardContent><ViewAsForm defaultTenant={pre} /></CardContent>

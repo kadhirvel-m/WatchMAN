@@ -94,7 +94,7 @@ function EditRule({ rule, onClose }: { rule: RuleDef; onClose: () => void }) {
         }}
       >
         {conflict ? <ConflictNotice onReload={() => { void qc.invalidateQueries({ queryKey: KEY }); onClose(); }} /> : null}
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <LabeledControl label={t('cols.severity')} htmlFor="rd-sev">
             <NativeSelect id="rd-sev" value={severity} onChange={(e) => setSeverity(e.target.value)}>
               {SEVERITIES.map((s) => <option key={s} value={s}>{t(`severity.${s}`)}</option>)}
@@ -107,7 +107,7 @@ function EditRule({ rule, onClose }: { rule: RuleDef; onClose: () => void }) {
         {params.length ? (
           <fieldset className="grid gap-3">
             <legend className="mb-1 text-sm font-medium">{t('thresholds')}</legend>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {params.map((p) => (
                 <Field
                   key={p.key}

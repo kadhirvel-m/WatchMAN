@@ -61,7 +61,7 @@ export function OperatorConsole() {
         <Stat label={t('stats.real')} icon={<ListChecks />} loading={q.isPending} value={f.number(done.filter((i) => i.disposition === 'real_police_called' || i.disposition === 'real_owner_handled').length)} hint={t('stats.realHint', { n: done.filter((i) => i.disposition === 'false_alarm').length })} />
       </section>
       {q.isPending ? <Skeleton className="h-96" /> : q.error ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,22rem)_1fr]">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,22rem)_1fr]">
           <Card className="min-w-0 overflow-hidden">
             <div className="border-b border-border p-3">
               <SegmentedControl label={t('show')} value={filter} onValueChange={(v) => setFilter(v as typeof filter)} options={(['waiting', 'done', 'all'] as const).map((v) => ({ value: v, label: t(`filters.${v}`) }))} />
@@ -148,7 +148,7 @@ function QueueDetail({ item }: { item: QueueItem }) {
         <form noValidate className="grid gap-4" onSubmit={form.handleSubmit((v) => save.mutate(v))}>
           <fieldset className="grid gap-2" aria-describedby={e.code ? 'op-code-err' : undefined} disabled={!canWrite}>
             <legend className="mb-1 text-sm font-medium">{t('outcome')}</legend>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {DISPOSITIONS.map((c) => (
                 <label key={c} className={cn('flex cursor-pointer items-start gap-2 rounded-lg border p-2.5 text-sm', code === c ? 'border-brand-line bg-accent' : 'border-border')}>
                   <input type="radio" value={c} {...form.register('code')} className="mt-1 accent-[var(--primary)]" />

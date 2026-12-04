@@ -103,7 +103,7 @@ export function DealerForm({ dealer, onDone }: { dealer?: Dealer; onDone?: () =>
           }}
         />
       ) : null}
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label={t('name')} error={err('name')} className="sm:col-span-2">
           {(p) => <Input {...p} {...r('name')} />}
         </Field>

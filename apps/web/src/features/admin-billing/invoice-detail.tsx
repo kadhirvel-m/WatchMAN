@@ -121,7 +121,7 @@ export function InvoiceDetail({ id }: { id: string }) {
           </Button>
         </div>
       ) : null}
-      <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_22rem]">
         <div className="grid content-start gap-4">
           <PanelCard title={td('lines')} query={lines} bodyClassName="p-0">
             {(lines.data ?? []).length === 0 ? (

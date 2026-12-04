@@ -72,7 +72,7 @@ export function CrimeModeration() {
         <SegmentedControl label={t('show')} value={status} onValueChange={(v) => setStatus(v as typeof status)} options={[...CRIME_STATUSES, 'all' as const].map((s) => ({ value: s, label: `${t(`status.${s}`)}${s !== 'all' ? ` (${f.number(count(s))})` : ''}` }))} />
       </div>
       {q.isPending ? <Skeleton className="h-64" /> : q.error ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : rows.length === 0 ? <Card><EmptyState title={t(`empty.${status}`)} /></Card> : (
-        <ul className="grid gap-3 xl:grid-cols-2" aria-label={t('posts')}>
+        <ul className="grid grid-cols-1 gap-3 xl:grid-cols-2" aria-label={t('posts')}>
           {rows.map((a) => {
             const pii = PII_RE.test(`${a.title} ${a.body}`);
             const badPlates = a.plates.filter((p) => !PLATE_RE.test(p.toUpperCase()));

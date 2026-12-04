@@ -262,7 +262,7 @@ export function FlagDetail({ id }: { id: string }) {
       />
       <WriteGuard canWrite={can('admin:flags')} className="mb-4" />
       {save.conflict ? <ConflictNotice className="mb-4" onReload={save.clearConflict} /> : null}
-      <div className="grid gap-4 lg:grid-cols-[2fr_3fr]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[2fr_3fr]">
         <PanelCard title={t('global')} description={t('globalHint')}>
           <form
             noValidate

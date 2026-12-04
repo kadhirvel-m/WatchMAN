@@ -72,7 +72,7 @@ export function RecordPaymentButton({ invoice, customer, size = 'xs' }: { invoic
       <DialogContent>
         <form noValidate className="grid gap-4" onSubmit={form.handleSubmit((v) => m.mutate(v))}>
           <DialogHeader title={t('title', { n: invoice.number ?? '' })} description={t('subtitle', { name: customer, amount: formatPaise(max, locale) })} />
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label={t('amount')} error={err('amount')}>
               {(p) => <Input {...p} type="number" step="0.01" min={0} inputMode="decimal" {...form.register('amount')} leading={<span className="text-xs text-faint">₹</span>} />}
             </Field>

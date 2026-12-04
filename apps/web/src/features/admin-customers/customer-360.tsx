@@ -197,7 +197,7 @@ function OverviewTab({ id }: { id: string }) {
         <Stat label={t('kpi.aiCost')} icon={<IndianRupee />} loading={usage.isPending} value={formatPaise(cost, locale)} hint={t('kpi.aiCostHint')} />
         <Stat label={t('kpi.tickets')} icon={<LifeBuoy />} loading={tickets.isPending} value={f.number(openTickets)} hint={t('kpi.ticketsHint', { n: (tickets.data ?? []).length })} />
       </section>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader title={t('profile')} icon={<Building2 />} />
           <CardContent>
@@ -261,7 +261,7 @@ function HealthTab({ id }: { id: string }) {
     { key: 'down', label: t('health.down'), color: 'var(--chart-critical)', value: st.offline + st.unreachable + st.auth_failed + st.tampered },
   ];
   return (
-    <div className="grid gap-4 lg:grid-cols-[18rem_1fr]">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[18rem_1fr]">
       <PanelCard title={t('health.fleet')} icon={<Cctv />} query={cams}>
         <div className="grid justify-items-center gap-3">
           <DonutChart label={t('health.fleet')} data={series} centerValue={String((cams.data ?? []).length)} centerLabel={t('health.cameras')} size={132} />
@@ -317,7 +317,7 @@ function AlertsTab({ id }: { id: string }) {
   const bySev = SEVERITY_ORDER.map((s) => ({ s, n: (alerts.data ?? []).filter((a) => a.severity === s).length }));
   const byStatus = ['open', 'acknowledged', 'resolved', 'false_alarm', 'escalated'].map((s) => ({ s, n: (alerts.data ?? []).filter((a) => a.status === s).length }));
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <PanelCard title={t('alerts.bySeverity')} description={t('alerts.window')} icon={<Bell />} query={alerts}>
         <ul className="grid gap-2">
           {bySev.map(({ s, n }) => (
@@ -378,7 +378,7 @@ function BillingTab({ id }: { id: string }) {
     { key: 'paused', at: x?.paused_since, active: x?.status === 'paused' },
   ];
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_20rem]">
       <PanelCard
         title={t('billing.invoices')}
         description={t('billing.outstanding', { amount: formatPaise(outstanding, locale) })}
@@ -537,7 +537,7 @@ function AiTab({ id }: { id: string }) {
     return [...m.entries()].sort((a, b) => b[1].paise - a[1].paise);
   }, [usage.data]);
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_22rem]">
       <PanelCard title={t('ai.trend')} description={t('ai.total', { amount: formatPaise(days.reduce((s, d) => s + d.paise, 0), locale) })} icon={<IndianRupee />} query={usage}>
         <AreaTrendChart
           label={t('ai.trend')}

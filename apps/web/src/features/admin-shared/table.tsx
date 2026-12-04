@@ -4,7 +4,8 @@ import { Table as DsTable, TableScroll, TBody as DsTBody, THead as DsTHead, Td, 
 
 export function Table({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
   return (
-    <TableScroll>
+    // focusable so keyboard users can scroll a wide table (axe scrollable-region-focusable)
+    <TableScroll tabIndex={0} role="region" aria-label={label} className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
       <DsTable aria-label={label} className={className}>
         {children}
       </DsTable>

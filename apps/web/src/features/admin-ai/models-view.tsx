@@ -178,9 +178,9 @@ export function ModelCanary({ id }: { id: string }) {
           );
         })}
       </ol>
-      <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[3fr_2fr]">
         <PanelCard title={t('metrics')} description={base ? t('baseline', { name: base.name, version: base.version }) : t('noBaselineLong')}>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <MetricDelta label={t('cols.precision')} value={m.metrics.precision} base={base?.metrics.precision} />
             <MetricDelta label={t('cols.recall')} value={m.metrics.recall} base={base?.metrics.recall} />
             <MetricDelta label={t('cols.far')} value={m.metrics.false_alarm_rate} base={base?.metrics.false_alarm_rate} lowerIsBetter />

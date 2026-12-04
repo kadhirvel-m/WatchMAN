@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { configure, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithProviders, testMe } from '@/test/render';
 import { actAs, getTestDb } from '@/test/msw';
@@ -9,6 +9,9 @@ import { CrimeModeration } from './crime-moderation';
 import { RetentionView } from '../admin-audit/retention-view';
 import { AuditView } from '../admin-audit/audit-view';
 import { MaintenanceNew } from '../admin-ops/maintenance-view';
+
+// first paint under a loaded full-suite run can exceed the 1s default
+configure({ asyncUtilTimeout: 5000 });
 
 const ADMIN = '00000000-0000-4000-8009-000000000001';
 const SUPPORT = '00000000-0000-4000-8009-000000000002';

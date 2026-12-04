@@ -176,7 +176,7 @@ export function IncidentNew() {
           <Field label={t('fields.title')} error={err('title')}>{(p) => <Input {...p} {...form.register('title')} placeholder={t('fields.titlePh')} />}</Field>
           <fieldset className="grid gap-2">
             <legend className="mb-1 text-sm font-medium">{t('cols.priority')}</legend>
-            <div className="grid gap-2 sm:grid-cols-4">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
               {PRIORITIES.map((p) => (
                 <label key={p} className={cn('flex cursor-pointer items-start gap-2 rounded-lg border p-2.5 text-sm', form.watch('priority') === p ? 'border-brand-line bg-accent' : 'border-border')}>
                   <input type="radio" value={p} {...form.register('priority')} className="mt-1 accent-[var(--primary)]" />
@@ -300,7 +300,7 @@ export function IncidentDetail({ id }: { id: string }) {
           <Button size="sm" variant="secondary" disabled={!canWrite} loading={certIn.isPending} onClick={() => certIn.mutate()}>{t('markReported')}</Button>
         </div>
       ) : null}
-      <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_20rem]">
         <Tabs value={tab} onValueChange={(v) => void setTab(v)}>
           <TabsList aria-label={t('sections')}>
             <TabsTrigger value="timeline">{t('timeline')}</TabsTrigger>
@@ -311,7 +311,7 @@ export function IncidentDetail({ id }: { id: string }) {
               <Card className="p-4">
                 <form
                   noValidate
-                  className="grid gap-3 sm:grid-cols-[12rem_1fr_auto] sm:items-start"
+                  className="grid grid-cols-1 gap-3 sm:grid-cols-[12rem_1fr_auto] sm:items-start"
                   onSubmit={(ev) => {
                     ev.preventDefault();
                     if (!status && note.trim().length < 3) return setNoteErr(true);

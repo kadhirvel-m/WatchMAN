@@ -251,7 +251,7 @@ export function SupportTicket({ id }: { id: string }) {
       />
       <WriteGuard canWrite={can('admin:support')} className="mb-4" />
       {upd.conflict ? <ConflictNotice className="mb-4" onReload={() => { upd.clearConflict(); void q.refetch(); }} /> : null}
-      <div className="grid gap-4 xl:grid-cols-[1fr_320px]">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_320px]">
         <div className="grid min-w-0 content-start gap-4">
           <Card className="p-4">
             <p className="whitespace-pre-line text-sm">{tk.description || t('noDescription')}</p>

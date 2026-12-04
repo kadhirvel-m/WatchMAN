@@ -60,7 +60,7 @@ export function DlqView() {
         <Stat label={t('stats.oldest')} loading={q.isPending} value={subjects.length ? <Time value={subjects.map((s) => s.oldest_at ?? '').filter(Boolean).sort()[0] ?? null} mode="relative" /> : '—'} hint={t('stats.oldestHint')} />
         <Stat label={t('stats.attempts')} loading={q.isPending} value="8" hint={t('stats.attemptsHint')} />
       </section>
-      <div className="grid gap-4 xl:grid-cols-[2fr_1fr]">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[2fr_1fr]">
         <PanelCard title={t('subjects')} query={q} bodyClassName="p-0">
           {subjects.length === 0 ? (
             <EmptyState title={t('empty')} description={t('emptyHint')} />
@@ -155,7 +155,7 @@ export function CapacityView() {
         <Stat label={t('stats.perNode')} icon={<Video />} loading={fleet.isPending} value={f.number(camsPerShard)} hint={t('stats.perNodeHint', { max: 64 })} />
         <Stat label={t('stats.backlog')} loading={c.isPending} value={c.data?.queues.status === 'ok' ? f.number(c.data.queues.items.reduce((s, x) => s + x.pending, 0)) : '—'} hint={t('stats.backlogHint')} />
       </section>
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <PanelCard title={th('gpus')} icon={<Cpu />} query={c}>
           {c.data && c.data.gpus.status !== 'ok' ? <p className="text-sm text-muted-foreground">{unavailable(c.data.gpus.status)}</p> : (
             <ul className="grid gap-4">
@@ -297,7 +297,7 @@ export function StreamFleetView() {
           </div>
         </PanelCard>
         <PanelCard title={t('shards')} query={fleet}>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             {shards.map((s) => (
               <div key={s.index} className="grid gap-1.5 rounded-lg border border-border p-3">
                 <span className="flex items-center gap-2 font-mono text-xs"><StatusDot tone={s.status === 'ok' ? 'ok' : s.status === 'degraded' ? 'warning' : 'error'} />{s.instance}</span>
@@ -382,7 +382,7 @@ export function WhatsappView() {
             </TBody>
           </Table>
         </PanelCard>
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <PanelCard title={t('numbers')} query={q} bodyClassName="p-0">
             <Table label={t('numbers')}>
               <THead><TR><TH>{t('cols.number')}</TH><TH>{t('cols.rating')}</TH><TH>{t('cols.limit')}</TH></TR></THead>

@@ -125,11 +125,11 @@ export function CustomerNew() {
         }
       />
       <WriteGuard canWrite={can('admin:tenants')} className="mb-4" />
-      <form noValidate onSubmit={form.handleSubmit((v) => m.mutate(v))} className="grid gap-4 lg:grid-cols-[1fr_20rem]">
+      <form noValidate onSubmit={form.handleSubmit((v) => m.mutate(v))} className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_20rem]">
         <div className="grid gap-4">
           <Card>
             <CardHeader title={t('business')} icon={<Building2 />} />
-            <CardContent className="grid gap-4 sm:grid-cols-2">
+            <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label={t('name')} error={err('name')} className="sm:col-span-2">
                 {(p) => <Input {...p} {...r('name')} autoComplete="organization" />}
               </Field>
@@ -166,7 +166,7 @@ export function CustomerNew() {
           </Card>
           <Card>
             <CardHeader title={t('owner')} description={t('ownerHint')} icon={<UserRound />} />
-            <CardContent className="grid gap-4 sm:grid-cols-2">
+            <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label={t('ownerName')} error={err('owner_name')} className="sm:col-span-2">
                 {(p) => <Input {...p} {...r('owner_name')} autoComplete="name" />}
               </Field>

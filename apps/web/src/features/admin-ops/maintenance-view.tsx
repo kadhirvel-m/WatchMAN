@@ -32,7 +32,8 @@ export type WindowState = (typeof WINDOW_STATES)[number];
 const TONE: Record<WindowState, 'warning' | 'info' | 'neutral' | 'outline'> = { live: 'warning', upcoming: 'info', ended: 'neutral', cancelled: 'outline' };
 
 export function windowState(w: Pick<Window, 'starts_at' | 'ends_at' | 'cancelled_at'>, now = Date.now()): WindowState {
-  if (w.cancelled_at) return 'cancelled';
+  // ending a window before it starts cancels it (the API has no separate cancel call)
+  if (w.cancelled_at || (w.starts_at && w.ends_at && Date.parse(w.ends_at) <= Date.parse(w.starts_at))) return 'cancelled';
   if (w.ends_at && Date.parse(w.ends_at) <= now) return 'ended';
   if (w.starts_at && Date.parse(w.starts_at) > now) return 'upcoming';
   return 'live';
@@ -67,7 +68,7 @@ function useEndNow() {
   const qc = useQueryClient();
   const t = useTranslations('maintenanceAdmin');
   return useMutation({
-    mutationFn: (w: Window) => patch('/maintenance-windows/{id}', { params: { id: w.id ?? '' }, body: { ends_at: new Date().toISOString() }, headers: { 'If-Match': w.updated_at ?? '' } } as never),
+    mutationFn: (w: Window) => patch('/maintenance-windows/{id}', { params: { id: w.id ?? '' }, body: { ends_at: w.starts_at && Date.parse(w.starts_at) > Date.now() ? w.starts_at : new Date().toISOString() }, headers: { 'If-Match': w.updated_at ?? '' } } as never),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['maintenance-windows'] });
       toast.success(t('ended'));
@@ -78,7 +79,7 @@ function useEndNow() {
 export function MaintenanceView() {
   const t = useTranslations('maintenanceAdmin');
   const f = useFormatter();
-  const now = useNow({ updateInterval: 30_000 }).getTime();
+  const now = useNow({ updateInterval: 5_000 }).getTime();
   const { can } = useMe();
   const online = useOnline();
   const canWrite = can('admin:maintenance') && online;

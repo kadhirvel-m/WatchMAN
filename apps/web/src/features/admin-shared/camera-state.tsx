@@ -21,7 +21,7 @@ export function CameraStateBadge({ status, withCode = true }: { status: string |
     <Badge size="sm" tone={meta.badge} className="gap-1.5">
       <StatusDot tone={meta.tone} />
       {t.has(s) ? t(s) : s}
-      {withCode && meta.codes.length ? <span className="font-mono text-[10px] opacity-75">{meta.codes[0]}</span> : null}
+      {withCode && meta.codes.length ? <span className="font-mono text-[10px]">{meta.codes[0]}</span> : null}
     </Badge>
   );
 }

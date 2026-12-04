@@ -97,7 +97,7 @@ export function CommissionsView() {
         <Stat label={td('commission.paid')} icon={<Banknote />} loading={comm.isPending} value={formatPaise(sumBy(all, 'paid'), locale)} hint={t('paidHint', { n: payouts.length })} />
         <Stat label={td('commission.clawed_back')} icon={<Undo2 />} loading={comm.isPending} value={formatPaise(sumBy(all, 'clawed_back'), locale)} emphasis={sumBy(all, 'on_hold') ? 'warning' : undefined} hint={t('heldHint', { amount: formatPaise(sumBy(all, 'on_hold'), locale) })} />
       </section>
-      <div className="grid gap-4 xl:grid-cols-[1fr_22rem]">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_22rem]">
         <Card className="overflow-hidden">
           <DataGrid
             data={rows}

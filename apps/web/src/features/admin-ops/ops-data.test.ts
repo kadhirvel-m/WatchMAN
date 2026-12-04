@@ -49,6 +49,7 @@ describe('maintenance windows', () => {
     expect(windowState({ starts_at: iso(NOW + H), ends_at: iso(NOW + 2 * H), cancelled_at: null }, NOW)).toBe('upcoming');
     expect(windowState({ starts_at: iso(NOW - 2 * H), ends_at: iso(NOW - H), cancelled_at: null }, NOW)).toBe('ended');
     expect(windowState({ starts_at: iso(NOW + H), ends_at: iso(NOW + 2 * H), cancelled_at: iso(NOW) }, NOW)).toBe('cancelled');
+    expect(windowState({ starts_at: iso(NOW + H), ends_at: iso(NOW + H), cancelled_at: null }, NOW)).toBe('cancelled');
   });
 
   it('validates tenant, range, 72-hour limit and reason', () => {
