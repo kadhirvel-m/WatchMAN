@@ -290,3 +290,14 @@ and `sites.timezone`. All are read tolerantly: missing columns are treated as NU
 - **Recorder search.** ONVIF Profile G search returns recording extents (earliest/latest), not per-gap spans. Hikvision and Dahua return real spans.
 - **Hint clip timing.** The hint key clip waits for its post-roll inside the shard. If the shard restarts during the wait, the clip is lost (the keyframe trail is not).
 - **WORM storage.** Supabase Storage has no object lock (see §5).
+
+## 11. v1.2.1 additions
+- **Deterrence outputs** (`src/deterrence.rs`):
+  - Durable `stream-gateway-deterrence` on `WM_CMD` (`wm.cmd.deterrence.>`). The durable is shared by every shard; any shard can execute a command because recorder credentials come from the full recorder index. A target that is not loaded yet is redelivered with backoff. On the last delivery it is reported `failed`.
+  - Alarm outputs: Hikvision `PUT /ISAPI/System/IO/outputs/{n}/trigger`, Dahua `configManager.cgi AlarmOut[n].Mode`, ONVIF `SetRelayOutputState`. They are switched on for the requested duration and then off.
+  - Talk-down: the clip is fetched over https (≤ 2 MiB) and transcoded by ffmpeg to G.711 µ-law 8 kHz. It plays through Hikvision TwoWayAudio or Dahua `audio.cgi`.
+  - There is a per-target minimum gap (`WM_DETERRENCE_MIN_GAP_SECS`, 10 s), and results are idempotent per trigger.
+  - Results are published on `wm.event.deterrence.<t>` (`event.deterrence.result.json`, `Nats-Msg-Id = deter-result:<trigger_id>`).
+  - Env: `WM_DETERRENCE_ENABLED` (true), `WM_NATS_DETERRENCE_CONSUMER`. Metric `wm_sg_deterrence_total{status}`.
+- **State on start:** with `WM_GATEWAY_INTERNAL_URL` set, each shard pulls `GET /internal/v1/stream-state` (internal bearer) on start and applies the arm overrides and bandwidth budgets, retrying with backoff from 2 s to 60 s. This closes the "gateway must re-send arm state" gap in §10.
+- `recording_gap` issues use rule id `platform.health.recording_gap`, which the gateway turns into alerts.

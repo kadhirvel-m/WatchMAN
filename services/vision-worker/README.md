@@ -140,7 +140,9 @@ severity override, per-profile (day/night) thresholds, and verification policy
 | `WM_STREAM_GATEWAY_SHARDS` / `WM_STREAM_GATEWAY_HEADLESS` / `WM_STREAM_GATEWAY_PORT` | `1` / unset / `8090` | R9 per-camera stream-gateway addressing |
 | `WM_AI_BRAIN_URL` | `http://ai-brain:8070` | verifier |
 | `WM_INTERNAL_API_TOKEN` (or `WM_INTERNAL_TOKEN`) | required in staging/prod | R5 bearer sent to stream-gateway and ai-brain `/v1/verify` |
-| `WM_FACE_TEMPLATE_KEYS` | unset | JSON `{key_id: base64 32-byte key}` to decrypt AES-256-GCM staff face templates (P10/R6) |
+| `WM_FACE_TEMPLATE_KEYS` | unset | JSON `{key_id: base64 32-byte key}` to decrypt AES-256-GCM staff face templates (P10/R6) and to encrypt newly enrolled ones |
+| `WM_FACE_TEMPLATE_ACTIVE_KEY_ID` | unset (= the only key) | v1.2.1: key id used to encrypt new templates; required when the ring holds several keys |
+| `WM_FACE_ENROL_ENABLED` / `WM_FACE_ENROL_MAX_ATTEMPTS` | `true` / `5` | v1.2.1 `wm.cmd.face.enrol` consumer (durable `vision-worker-face-enrol`; needs Supabase URL + service key) |
 | `WM_SUPABASE_URL`, `WM_SUPABASE_SERVICE_ROLE_KEY` | – | config (PostgREST) + snapshot storage |
 | `WM_OTEL_EXPORTER_OTLP_ENDPOINT` | – | OTLP gRPC traces |
 | `WM_METRICS_PORT` / `WM_HTTP_HOST` | `9100` / `0.0.0.0` | health + metrics |
@@ -244,6 +246,11 @@ liveness `/healthz`, readiness `/readyz`, `terminationGracePeriodSeconds` ≥ 30
   `WM_FACE_TEMPLATE_KEYS` (plaintext = float32 LE vector, empty AAD) and skips any row that fails to
   authenticate (`wm_vw_face_templates_rejected_total`). `xchacha20-poly1305` rows are rejected
   (not supported). Model pins are `feature_flags` rows `model_pin:<name>` with `value={"version": …}`.
+- Face enrolment (v1.2.1, `face_enrol.py`) consumes `wm.cmd.face.enrol.<t>` through the durable pull consumer `vision-worker-face-enrol`.
+  - Flow: claim with RPC `vision_start_face_enrolment` (consent active?), download the photos from `imports/<tenant>/face-enrolment/<job>/`, run YuNet + SFace (exactly one face ≥ 80 px, score ≥ 0.9, sharp), seal with AES-256-GCM, then `vision_complete_face_enrolment` (consent re-checked under lock). Photos are deleted whatever the outcome.
+  - No embedding is logged or published.
+  - Without the YuNet/SFace weights, jobs are retried and then fail with `face_models_unavailable`.
+- `wm.cmd.config.changed.global` (nil tenant, `scope: platform`, v1.2.1) reloads every served tenant.
 - Events are validated against `contracts/schemas/event.detected.json` before publish.
 - Walk-out / conversion analytics need the ERP join in gateway/ai-brain (worker emits sessions).
 - Monocular forklift distance is approximate (person-height units); needs per-camera calibration.

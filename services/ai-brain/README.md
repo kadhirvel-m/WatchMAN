@@ -72,7 +72,7 @@ Errors use RFC 9457 `application/problem+json`. Body limits are 20 MB for `/v1/v
 |---|---|---|
 | `wm.event.detected.>` | consume → caption + embed | bootstrap durable `ai-brain-events` (WM_EVENTS) |
 | `wm.chat.inbound.>` | consume → assistant | bootstrap durable `ai-brain-chat-inbound` (WM_CHAT) |
-| `wm.cmd.config.changed.*` | consume → invalidate AI policy | ephemeral ordered consumer on WM_CTRL (per replica) |
+| `wm.cmd.config.changed.*` | consume → invalidate AI policy | Ephemeral ordered consumer on WM_CTRL (per replica). v1.2.1: `wm.cmd.config.changed.global` (nil tenant, `scope: platform`) with kind `models`, `ai_policy` or `subscription` invalidates every tenant's policy, and the nil UUID is never treated as a tenant |
 | `wm.cmd.clip.ready.*` | consume (each replica acts only on its own pending requests) | ephemeral ordered consumer on WM_CTRL |
 | `wm.chat.outbound.<tenant>` | publish (assistant replies, late clips, reports) | – |
 | `wm.cmd.clip.request.<tenant>.<camera>` | publish (R1/R9: WM_CMD work-queue, partitioned per stream-gateway shard) | – |

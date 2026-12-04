@@ -436,3 +436,21 @@ The artifacts' `sha256` values are `TBD` until the training runs (`ml/training/c
   PostgREST rejects a select that names an unknown column, so supabase must add these columns, or the gateway must expose a view, before the Supabase config source works against a fresh database. vision-worker only adds zone-kind aliases. It does not change the select.
 - The new tables (§2) and enum values (§4.1, §4.2, §4.4) are not created yet.
 - BL-31 weighbridge is gateway-only and not part of vision-worker.
+
+## 9. v1.2.1 status (as built; supersedes §2 / §8 where they differ)
+- **Tables as migrated:**
+  - `suppression_rules`: uuid `id`; `region` jsonb `[x1,y1,x2,y2]`; `exemplars` jsonb (float arrays or `{embedding}` objects). Rows are validated one by one, and a bad row is skipped and logged.
+  - `heatmap_hourly` is `camera_heatmaps`.
+  - `camera_quality` is hourly history, with view `camera_quality_latest`.
+  - `rule_test_jobs.status` is `queued|running|succeeded|failed`; result `ok` maps to `succeeded`, anything else to `failed`.
+  - ERP rows are `erp_records(record_type, scheduled_at, occurred_at, data)`. The worker reads `record_type in (trip, lr, dock_schedule)` from the last 24 h, with the seal from `data.seal_number`.
+- **Face enrolment (`wm.cmd.face.enrol.<t>`):**
+  - Consumed through the durable pull consumer `vision-worker-face-enrol` (WM_CMD work-queue, one replica per job, `in_progress` heartbeats). Code: `face_enrol.py`.
+  - The job is claimed with RPC `vision_start_face_enrolment`, which returns the authoritative photo keys and whether consent is active.
+  - Every photo must be under `<tenant>/face-enrolment/<job>/` in bucket `imports`. It must contain exactly one face, at least 80 px, YuNet score ≥ 0.9 and Laplacian sharpness ≥ 40. Otherwise it is rejected with `no_face|multiple_faces|face_too_small|low_confidence|blurry|not_an_image|photo_missing|photo_too_large|invalid_key`.
+  - SFace embeddings are sealed with AES-256-GCM: a random nonce per template, key `WM_FACE_TEMPLATE_ACTIVE_KEY_ID` (or the only key in `WM_FACE_TEMPLATE_KEYS`), model `opencv_sface_2021dec`. They are stored with `vision_complete_face_enrolment`, which re-checks consent under the job lock and replaces the old templates.
+  - Photos are deleted afterwards whatever the outcome. The local gallery is refreshed.
+  - Malformed or cross-tenant messages are terminated. Transient errors (DB, storage, missing weights, missing key) are retried with a growing delay, and after `WM_FACE_ENROL_MAX_ATTEMPTS` (5) the job fails.
+  - Metric `wm_vw_face_enrolments_total{outcome}`.
+  - Settings: `WM_FACE_ENROL_ENABLED` (true), `WM_FACE_TEMPLATE_ACTIVE_KEY_ID`, `WM_FACE_ENROL_MAX_ATTEMPTS`.
+- **Platform config:** `wm.cmd.config.changed.global` (nil tenant, `scope: platform`) reloads every served tenant, which re-applies model pins. It is never treated as a tenant.

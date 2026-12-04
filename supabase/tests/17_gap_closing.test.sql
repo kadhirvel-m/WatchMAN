@@ -2,7 +2,7 @@
 -- face enrolment RPCs with consent re-check (P10), health / drill rule rows,
 -- tenant-owned custom prompt rules, camera_quality_latest, shipment WhatsApp.
 begin;
-select plan(24);
+select plan(28);
 
 create temp table ids as select
   'aaaaaaaa-0000-0000-0000-000000000001'::uuid as a, 'bbbbbbbb-0000-0000-0000-000000000001'::uuid as b,
@@ -71,6 +71,14 @@ select lives_ok($$update public.deterrence_triggers set exec_status = 'ok', exec
   'deterrence triggers carry driver results');
 select throws_ok($$update public.deterrence_triggers set exec_status = 'exploded' where true$$, '23514', null, 'exec_status is constrained');
 select has_view('public', 'camera_quality_latest', 'camera_quality_latest view exists');
+
+-- 5. arm state: null = follow schedule, armed_source vocabulary
+select col_is_null('public', 'sites', 'armed', 'sites.armed is nullable (null = follow schedule)');
+select col_hasnt_default('public', 'sites', 'armed', 'sites.armed has no default');
+select lives_ok($$update public.sites set armed = null, armed_source = 'schedule' where id = (select a1 from ids)$$,
+  'a site can follow its schedule with source schedule');
+select throws_ok($$update public.sites set armed_source = 'telepathy' where id = (select a1 from ids)$$, '23514', null,
+  'armed_source is constrained');
 
 select * from finish();
 rollback;

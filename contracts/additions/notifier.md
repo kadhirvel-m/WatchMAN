@@ -375,6 +375,7 @@ The notifier needs no new tables: its state lives in JetStream KV. The gateway p
 | `WM_DETERRENCE_COOLDOWN` | `2m` (30s–1h) | BL-13 |
 | `WM_GATEWAY_URL` | — | BL-13. Unset disables automatic deterrence. |
 | `WM_GATEWAY_ACTION_TOKEN` | — (≥32 chars when the URL is set) | BL-13 |
+| `WM_DRILL_PAGE_SUPPORT` | `false` | v1.2.1: drills (`flags.drill`) also reach WatchMAN support recipients |
 
 The container image needs `ffmpeg` when `WM_FFMPEG_PATH` is set. That is a Dockerfile change, **NEEDS (infra)**.
 
@@ -384,3 +385,7 @@ The container image needs `ffmpeg` when `WM_FFMPEG_PATH` is set. That is a Docke
 - Incident update text in session is hard-coded en/ta in `internal/engine/incident.go`, not taken from the catalog.
 - The gateway endpoint (§4), the NATS permissions (§3), Meta template approval (§5) and the incident persistence (§6) are owned by other teams.
 - An incident keeps at most the last 200 alerts in its document.
+
+## 9. v1.2.1 additions
+- **Drills:** an `alert.raise` with `flags.drill = true` is delivered through the normal plan. Titles are prefixed `DRILL: ` / `பயிற்சி: `. Voice calls are dropped (the fallback skips voice too), there is no incident grouping and no automatic deterrence. Recipients flagged `support` are dropped unless `WM_DRILL_PAGE_SUPPORT=true`.
+- **Shipment proof:** `POST /internal/v1/shares/whatsapp` (internal bearer, `Idempotency-Key: share:<share_id>`) sends template `shipment_proof` (`wm_shipment_proof_v1`, UTILITY, body `{contact, reference, site, link, expires}`). The expiry is formatted in IST. A repeated `share_id` answers `duplicate`. Errors: 400 invalid, 502 provider error, 503 when WhatsApp is not configured. **NEEDS (Meta approval)** for the template.

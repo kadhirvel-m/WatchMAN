@@ -94,7 +94,7 @@ Streams (defined only in `infra/nats/streams/*.json`, created by the bootstrap j
 | `wm.health.recorder.<t>` / `wm.health.bandwidth.<t>` | stream-gateway | gateway (`gateway-health-recorder` / `gateway-health-bandwidth`) | `health.recorder.json` / `health.bandwidth.json` | Writes recorder health, and `bandwidth_usage` per (site, day, shard). |
 | `wm.health.quality.<t>` | vision-worker | gateway (`gateway-health-quality`) | `health.quality.json` | Writes `camera_quality`, one row per camera-hour: good/fair/poor, score = overall × 100. |
 | `wm.event.detected.<t>` with `rule_id = recorder_offline_armed` | stream-gateway | gateway (`gateway-events`) | `event.detected.recorder_offline_armed.json` | Normal event path. |
-| `wm.cmd.deterrence.<t>` | gateway | stream-gateway (`stream-gateway-deterrence`, WM_CMD; v1.2.1) | `cmd.deterrence.json` | Output triggers. Rows are recorded in `deterrence_triggers` with a cooldown; the shard owning the recorder drives the outputs. |
+| `wm.cmd.deterrence.<t>` | gateway | stream-gateway (`stream-gateway-deterrence`, WM_CMD; v1.2.1) | `cmd.deterrence.json` | Output triggers. Rows are recorded in `deterrence_triggers` with a cooldown. Any shard drives the outputs, using the full recorder index. |
 | `wm.event.deterrence.<t>` (v1.2.1) | stream-gateway | gateway (`gateway-deterrence-result`) | `event.deterrence.result.json` | Stores the output result in `deterrence_triggers.exec_status` / `exec_result` / `exec_error`. |
 | `wm.cmd.face.enrol.<t>` | gateway | vision-worker (`vision-worker-face-enrol`, WM_CMD; v1.2.1) | `cmd.face.enrol.json` | Face enrolment jobs. Results are written by RPC to `face_enrolment_jobs` and `staff_face_templates`; nothing biometric is published. |
 

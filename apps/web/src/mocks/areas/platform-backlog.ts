@@ -694,7 +694,7 @@ export const handlers: RouteDef[] = [
     const store = backlogStore(db);
     store.shipmentShares[s.id] = [...s.shares, { link_id: link, contact_name: name, created_at: nowIso(), expires_at: expires, opened_at: null, opens: 0 }];
     audit(db, ctx, 'shipment.share', 'shipments', s.id, { contact: name });
-    return reply({ shipment_id: s.id, link_id: link, url: `https://watchman.in/proof/${link}`, channel: asString(b.phone) ? 'whatsapp' : asString(b.email) ? 'email' : 'link', expires_at: expires }, 201);
+    return reply({ shipment_id: s.id, link_id: link, url: `https://watchman.in/proof/${link}`, channel: asString(b.phone) ? 'whatsapp' : asString(b.email) ? 'email' : 'link', expires_at: expires, whatsapp: asString(b.phone) ? { status: 'sent', message_id: `wamid.${link.slice(0, 12)}`, error: null } : null }, 201);
   }),
   mockRoute('get', '/packing-clips', 'clip:read', ({ ctx, db, query, reply }) => {
     const t = tenantOf(db, ctx, query);

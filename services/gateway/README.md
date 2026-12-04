@@ -73,6 +73,9 @@ Publishing failures surface to JetStream; redelivery republishes the persisted a
 | `WM_EVIDENCE_SIGNING_KEY`, `WM_EVIDENCE_KEY_ID` | –, `v1` | ≥ 32 bytes; evidence manifests + public clip links |
 | `WM_WHATSAPP_VERIFY_TOKEN`, `WM_WHATSAPP_APP_SECRET` | – | webhook verification + `X-Hub-Signature-256` |
 | `WM_RAZORPAY_WEBHOOK_SECRET` | – | `X-Razorpay-Signature` |
+| `WM_RAZORPAY_KEY_ID`, `WM_RAZORPAY_KEY_SECRET`, `WM_RAZORPAY_API_BASE` | –, –, `https://api.razorpay.com/v1` | v1.2.1 payment links (`POST /invoices/{id}/payment-link`, `adapters/razorpay`). Unset: the endpoint answers 503 |
+| `WM_NOTIFIER_URL` | – | v1.2.1 notifier internal API (internal bearer) for shipment proof over WhatsApp (`channel: whatsapp`). Unset: `whatsapp.status = unavailable` |
+| `WM_DRILL_PAGE_SUPPORT`, `WM_DRILL_ACK_WINDOW` | `false`, `15m` | v1.2.1 drills: whether WatchMAN support is paged, and the ack window within which a drill passes |
 | `WM_PUBLIC_BASE_URL` | – | used for clip links in alerts (`/c/{token}`) |
 | `WM_CORS_ORIGINS` | – | explicit list (no `*`) |
 | `WM_TRUSTED_PROXIES`, `WM_CLIENT_IP_HEADER` | `127.0.0.1/32,::1/128,10.0.0.0/8`, `CF-Connecting-IP` | header honoured only from trusted peers |
@@ -135,12 +138,13 @@ make docker       # distroless, non-root image
 | R7 dashboard, admin overview, recorder test/discover, assistant proxy (text + voice), notification settings, vertical reports, DLQ replay, impersonation, push subscriptions, enriched /me, X-WM-Tenant-Id, typed OpenAPI | `app/v11.go`, `app/mobile.go`, `adapters/httpapi/routes_v11.go`, `respschemas.go` | `TestR7_*`, `TestMobile_*`, `TestR7_ResponsesFullyTyped` |
 | R8 `wm_alert_delivery_latency_seconds`, `wm_alert_feedback_total` | `platform/telemetry` | `TestR3_R8_DeliveryStatusesAndLatency` |
 | v1.2 panel completion (§4.5): signed URLs (storage RLS mirror, tenant prefix), GST invoice / evidence / DPDP PDFs (content-addressed, sha256 recorded, idempotent), camera reconnect (shard proxy, per-camera rate limit), assistant history, dealer leads, provider test, manual payments, tenant status override vs P11 sweep, plan/tenant retention tier, integration-run retry, Prometheus capacity | `app/storage_access.go`, `app/documents.go`, `app/panel.go`, `adapters/httpapi/routes_panel.go`, `platform/pdf` | `TestPanel_*`, `TestPostgresPanelCompletion`, `TestPDF*`, `TestReconnectContract`, `TestProviderTestProxiesWithInternalBearer`, `TestQueryVectorScalarAndErrors`, `TestStoragePolicyMirrorsBucketRLS`, `TestAmountInWordsIndianSystem` |
+| v1.2.1 gap closing: recorder health + persistent poor quality alerts (dedupe, cooldown, auto-resolve), custom.* rule events, drills through the notifier, deterrence results, shipment proof via WhatsApp, Razorpay payment links + webhooks, Tamil PDFs (HarfBuzz shaping, embedded Noto Sans Tamil), `GET|PUT /sites/{id}/arm-state` (ETag/412), `GET /internal/v1/stream-state`, bounded session-touch LRU, platform `config.changed.global` | `app/v121_*.go`, `app/v12_logistics.go`, `app/billing.go`, `adapters/razorpay`, `adapters/notifierclient`, `platform/pdf/tamil.go` | `TestV121_*`, `TestArmStateHTTP`, `TestInternalStreamState`, `TestTamil*`, `TestEvidenceDocumentsRenderTamil`, `TestClient*` (razorpay / notifierclient) |
 | R9 plate_seen / vehicle_movement pairing, detention (exit + sweeper), unpaired, pts_drift → recorders.clock_offset_ms | `app/integrations.go`, `app/health.go` | `TestR9_*`, `TestV07_PtsDriftPersistedToRecorder`, `TestPostgresV11` |
 
 ## Known limitations
 
 * Rate limits and brute-force counters are per replica (in memory); use Cloudflare WAF rate rules for global limits.
-* Generated PDFs use the standard Helvetica/Courier fonts (no embedded font): Tamil text in names renders as `?` in the page body; the full Unicode text is kept in the PDF metadata. Embedding a Tamil font (e.g. Noto Sans Tamil, OFL) would need a TrueType subsetter.
+* Generated PDFs use Helvetica/Courier for Latin text. Tamil runs are shaped with HarfBuzz (go-text/typesetting) and drawn with embedded Noto Sans Tamil Regular/Bold (OFL, `platform/pdf/fonts`) as Identity-H CID fonts with ToUnicode + ActualText, so they render and extract correctly. The whole font file is embedded (about 70 KB per weight), not a subset. Other Indic scripts are not supported yet.
 * PDFs are signed URLs to stored files; e-invoicing (IRN/QR from the GST IRP) is not integrated — `irn` is printed when present.
 * Capacity panel metric names assume dcgm-exporter (`DCGM_FI_DEV_*`) and prometheus-nats-exporter (`jetstream_*`).
 * `min_push_severity` (mobile notification prefs) is persisted only once `notification_policies.min_push_severity` exists (requested from supabase/); until then GET returns `info`.
