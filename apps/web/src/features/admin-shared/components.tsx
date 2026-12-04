@@ -206,18 +206,9 @@ export function ReasonDialog({
 // ---------------------------------------------------------------------------------------------------------------
 // Layout helpers
 // ---------------------------------------------------------------------------------------------------------------
-/** Definition list in a responsive two-column grid. */
+/** Definition list in a responsive two-column grid (design-system KeyValues, stacked layout). */
 export function KeyValues({ items, className, cols = 2 }: { items: { label: string; value: ReactNode; mono?: boolean }[]; className?: string; cols?: 1 | 2 | 3 }) {
-  return (
-    <dl className={cn('grid gap-x-6 gap-y-3', cols === 1 ? 'grid-cols-1' : cols === 3 ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1 sm:grid-cols-2', className)}>
-      {items.map((it) => (
-        <div key={it.label} className="grid min-w-0 gap-0.5">
-          <dt className="text-xs text-faint">{it.label}</dt>
-          <dd className={cn('min-w-0 break-words text-[13px] text-foreground', it.mono && 'font-mono text-xs')}>{it.value ?? '—'}</dd>
-        </div>
-      ))}
-    </dl>
-  );
+  return <DsKeyValues items={items} cols={cols} className={className} />;
 }
 
 /** Card whose body degrades on its own (U3): skeleton while loading, compact error + retry when it fails. */
@@ -318,15 +309,7 @@ export function TenantStatusBadge({ status }: { status: string | null | undefine
 /** Shows a 412/409 "changed by someone else" notice with reload; the form keeps the user's input. */
 export function ConflictNotice({ onReload, className }: { onReload: () => void; className?: string }) {
   const t = useTranslations('adminKit');
-  return (
-    <div role="alert" className={cn('flex flex-wrap items-center gap-2 rounded-lg border border-warning/30 bg-warning-bg px-3 py-2 text-xs text-warning', className)}>
-      <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
-      <span className="min-w-0 flex-1">{t('conflict')}</span>
-      <Button size="xs" variant="secondary" onClick={onReload}>
-        {t('reloadKeep')}
-      </Button>
-    </div>
-  );
+  return <BaseConflictNotice onReload={onReload} className={className} message={t('conflict')} reloadLabel={t('reloadKeep')} testId="admin-conflict" />;
 }
 
 /** Small horizontal meter with a value label; colour follows thresholds. */
@@ -385,21 +368,8 @@ export function LabeledControl({ label, children, className, htmlFor }: { label:
   );
 }
 
-/** navigator.onLine with live updates (writes are disabled while offline). */
-export function useOnline(): boolean {
-  const [online, setOnline] = useState(true);
-  useEffect(() => {
-    const sync = () => setOnline(navigator.onLine);
-    sync();
-    window.addEventListener('online', sync);
-    window.addEventListener('offline', sync);
-    return () => {
-      window.removeEventListener('online', sync);
-      window.removeEventListener('offline', sync);
-    };
-  }, []);
-  return online;
-}
+/** navigator.onLine with live updates (promoted to components/common/use-online). */
+export { useOnline } from '@/components/common/use-online';
 
 /** Inline offline / read-only notice shown above a form or toolbar. */
 export function WriteGuard({ canWrite, className }: { canWrite: boolean; className?: string }) {

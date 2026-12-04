@@ -12,15 +12,8 @@ const subscribeOnline = (cb: () => void) => {
   };
 };
 
-/** Browser connectivity (true on the server and before hydration). Writes are disabled while false (U5). */
-export function useOnline(): boolean {
-  return useSyncExternalStore(
-    subscribeOnline,
-    () => navigator.onLine,
-    () => true,
-  );
-}
-
+/** Browser connectivity (promoted to components/common/use-online). */
+export { useOnline } from '@/components/common/use-online';
 const ROUTES = SCREENS.map((s) => ({ re: new RegExp(`^${s.route.replace(/\[[^\]]+\]/g, '[^/]+')}/?$`), perm: s.perm, specificity: s.route.split('/').length - (s.route.match(/\[/g) ?? []).length * 0.5 })).sort((a, b) => b.specificity - a.specificity);
 
 /** Permission the screen behind an in-app path needs (null = any signed-in user, undefined = unknown path). */

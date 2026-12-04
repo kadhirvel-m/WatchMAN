@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
@@ -17,6 +17,7 @@ import { setLocale } from '@/i18n/actions';
 import { endViewAs, signOut } from '@/app/actions';
 import { cn, localized } from '@/lib/utils';
 import { useMe } from '@/components/common/me-context';
+import { useOnline } from '@/components/common/use-online';
 import { Avatar } from '@/components/ds/avatar';
 import { StatusDot, type StatusTone } from '@/components/ds/badge';
 import { Banner } from '@/components/ds/banner';
@@ -35,7 +36,7 @@ import { GlobalPalette } from './global-palette';
 import { NotificationsBell } from './notifications';
 import { ScopeSwitcher } from './scope-switcher';
 import { ShellProvider, useShell } from './shell-context';
-import { NavList, Sidebar, isActivePath } from './sidebar';
+import { NavList, Sidebar } from './sidebar';
 
 const LIVE_TONE: Record<LiveStatus, StatusTone> = { live: 'online', polling: 'online', offline: 'offline', connecting: 'idle' };
 
@@ -48,21 +49,6 @@ function LiveIndicator({ status, compact }: { status: LiveStatus; compact?: bool
         <span className={compact ? 'sr-only' : undefined}>{t(status)}</span>
       </span>
     </Tooltip>
-  );
-}
-
-function useOnline(): boolean {
-  return useSyncExternalStore(
-    (cb) => {
-      window.addEventListener('online', cb);
-      window.addEventListener('offline', cb);
-      return () => {
-        window.removeEventListener('online', cb);
-        window.removeEventListener('offline', cb);
-      };
-    },
-    () => navigator.onLine,
-    () => true,
   );
 }
 

@@ -50,18 +50,5 @@ export function useConnectors(enabled = true) {
   return useQuery({ queryKey: ['site-connectors'], queryFn: () => get('/site-connectors', { query: { limit: 200 } }), select: (p) => p.items, enabled });
 }
 
-/** navigator.onLine with live updates (offline writes are disabled; the shell shows the banner). */
-export function useOnline(): boolean {
-  const [online, setOnline] = useState(true);
-  useEffect(() => {
-    const sync = () => setOnline(navigator.onLine);
-    sync();
-    window.addEventListener('online', sync);
-    window.addEventListener('offline', sync);
-    return () => {
-      window.removeEventListener('online', sync);
-      window.removeEventListener('offline', sync);
-    };
-  }, []);
-  return online;
-}
+/** navigator.onLine with live updates (promoted to components/common/use-online). */
+export { useOnline } from '@/components/common/use-online';

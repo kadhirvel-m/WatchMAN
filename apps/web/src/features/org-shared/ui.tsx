@@ -146,16 +146,13 @@ export function ApiErrorState({ error, onRetry, compact, className }: { error: u
 export function ConflictNotice({ onReload, className }: { onReload: () => void; className?: string }) {
   const t = useTranslations('orgShared.conflict');
   return (
-    <div role="alert" className={cn('flex flex-wrap items-center gap-3 rounded-lg border border-warning/30 bg-warning-bg px-3 py-2 text-xs text-warning', className)}>
-      <TriangleAlert className="size-4 shrink-0" aria-hidden />
-      <span className="min-w-0 flex-1">
-        <span className="font-semibold">{t('title')}</span> {t('body')}
-      </span>
-      <Button size="xs" variant="outline" onClick={onReload}>
-        <RefreshCw aria-hidden />
-        {t('reload')}
-      </Button>
-    </div>
+    <BaseConflictNotice
+      onReload={onReload}
+      className={className}
+      testId="org-conflict"
+      message={<><span className="font-semibold">{t('title')}</span> {t('body')}</>}
+      reloadLabel={t('reload')}
+    />
   );
 }
 
@@ -173,26 +170,8 @@ export function GatedButton({ gate, children, ...props }: ButtonProps & { gate: 
   );
 }
 
-export function PageSkeleton({ cards = 3, rows = 6 }: { cards?: number; rows?: number }) {
-  return (
-    <LoadingRegion className="grid gap-4">
-      <Skeleton className="h-7 w-full max-w-64" />
-      <Skeleton className="h-4 w-full max-w-96" />
-      {cards ? (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {Array.from({ length: cards }, (_, i) => (
-            <Skeleton key={i} className="h-28" />
-          ))}
-        </div>
-      ) : null}
-      <Card className="grid gap-2 p-4">
-        {Array.from({ length: rows }, (_, i) => (
-          <Skeleton key={i} className="h-9 w-full" />
-        ))}
-      </Card>
-    </LoadingRegion>
-  );
-}
+/** Page-shaped loading skeleton (promoted to the design system). */
+export { PageSkeleton } from '@/components/ds/states';
 
 export function DetailSkeleton() {
   return (
@@ -273,5 +252,5 @@ export function useMoney() {
     paise == null ? '—' : f.number(paise / 100, { style: 'currency', currency: 'INR', maximumFractionDigits: opts.compact ? 0 : 2, minimumFractionDigits: opts.compact ? 0 : 2 });
 }
 
-export const isConflict = (e: unknown) => e instanceof ApiError && (e.status === 409 || e.status === 412);
+export { isConflict } from '@/components/common/conflict-notice';
 export const isPrecondition = (e: unknown) => e instanceof ApiError && e.status === 412;

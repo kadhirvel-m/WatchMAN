@@ -4,14 +4,17 @@
  * orchestrator agrees (listed in the builder report): 501-aware error, write gate, vertical gate,
  * hash chip, key/value list, filter bar, conflict notice.
  */
-import { useSyncExternalStore, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { useLocale, useTranslations } from 'next-intl';
-import { ArrowLeft, Check, Copy, Hourglass, RefreshCw, Store, Truck, X } from 'lucide-react';
+import { ArrowLeft, Check, Copy, Hourglass, RefreshCw, Store, Truck } from 'lucide-react';
 import { api, ApiError } from '@/lib/api/client';
 import { localized, cn } from '@/lib/utils';
 import { useMe } from '@/components/common/me-context';
+import { ConflictNotice as BaseConflictNotice } from '@/components/common/conflict-notice';
+import { useWriteGate } from '@/components/common/write-gate';
+import { KeyValues as DsKeyValues } from '@/components/ds/key-values';
 import { Banner } from '@/components/ds/banner';
 import { Badge } from '@/components/ds/badge';
 import { Button, IconButton } from '@/components/ds/button';
@@ -121,18 +124,7 @@ export interface KvItem {
   hidden?: boolean;
 }
 export function KeyValues({ items, className }: { items: KvItem[]; className?: string }) {
-  return (
-    <dl className={cn('grid grid-cols-[minmax(6rem,auto)_minmax(0,1fr)] gap-x-4 gap-y-2 text-xs', className)}>
-      {items
-        .filter((i) => !i.hidden)
-        .map((i) => (
-          <div key={i.label} className="contents">
-            <dt className="text-faint">{i.label}</dt>
-            <dd className={cn('min-w-0 break-words', i.mono ? 'break-all font-mono text-[11px]' : 'text-[13px]')}>{i.value ?? '—'}</dd>
-          </div>
-        ))}
-    </dl>
-  );
+  return <DsKeyValues layout="inline" dense items={items} className={className} />;
 }
 
 /** Filter strip above a list: wraps on narrow screens, never scrolls the page sideways. */
@@ -191,62 +183,14 @@ export function HashChip({ value, label, className }: { value: string | null | u
 
 export function ConflictNotice({ onReload, onDismiss, message }: { onReload: () => void; onDismiss?: () => void; message?: string }) {
   const t = useTranslations('monShared');
-  const tc = useTranslations('common');
-  return (
-    <div role="alert" data-testid="conflict-notice" className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-warning/30 bg-warning-bg px-3 py-2 text-[13px] text-warning">
-      <RefreshCw className="size-4 shrink-0" aria-hidden />
-      <span className="min-w-0 flex-1">{message ?? t('conflict')}</span>
-      <Button size="xs" variant="secondary" onClick={onReload}>
-        {t('reloadReapply')}
-      </Button>
-      {onDismiss ? (
-        <IconButton label={tc('close')} size="xs" tooltip={false} className="text-warning hover:bg-warning/10 hover:text-warning" onClick={onDismiss}>
-          <X aria-hidden />
-        </IconButton>
-      ) : null}
-    </div>
-  );
+  return <BaseConflictNotice className="mb-4" onReload={onReload} onDismiss={onDismiss} message={message ?? t('conflict')} reloadLabel={t('reloadReapply')} />;
 }
 
 // ---------------------------------------------------------------------------------------------------------
 // write gating: view-as, offline, tenant read-only (non-payment) — U5, U11, U14
 // ---------------------------------------------------------------------------------------------------------
-const tenantReadOnly = {
-  value: false,
-  listeners: new Set<() => void>(),
-  set(v: boolean) {
-    this.value = v;
-    this.listeners.forEach((l) => l());
-  },
-};
-/** Called from mutation error handlers: a 403 telling us the tenant is read-only flips the page banner on. */
-export function noteWriteError(err: unknown) {
-  if (err instanceof ApiError && err.status === 403 && /read_only|suspended|tenant_read_only|non_payment/i.test(`${err.problem.title} ${err.problem.code ?? ''}`) && err.problem.title !== 'read_only_impersonation') tenantReadOnly.set(true);
-}
-const subscribeOnline = (cb: () => void) => {
-  window.addEventListener('online', cb);
-  window.addEventListener('offline', cb);
-  return () => {
-    window.removeEventListener('online', cb);
-    window.removeEventListener('offline', cb);
-  };
-};
-
-/** Can the user write right now? Returns the reason when not (for disabled-button tooltips and banners). */
-export function useWriteGate(perm?: Parameters<ReturnType<typeof useMe>['can']>[0]) {
-  const { can, readOnly } = useMe();
-  const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
-  const tenantRo = useSyncExternalStore(
-    (cb) => {
-      tenantReadOnly.listeners.add(cb);
-      return () => tenantReadOnly.listeners.delete(cb);
-    },
-    () => tenantReadOnly.value,
-    () => false,
-  );
-  const reason: 'viewAs' | 'offline' | 'tenantReadOnly' | 'forbidden' | null = readOnly ? 'viewAs' : tenantRo ? 'tenantReadOnly' : !online ? 'offline' : perm && !can(perm) ? 'forbidden' : null;
-  return { allowed: reason === null, reason, tenantReadOnly: tenantRo, online };
-}
+// Promoted to src/components/common/write-gate.ts (now also reads the tenant's billing state from GET /me).
+export { noteWriteError, useWriteGate } from '@/components/common/write-gate';
 
 /** In-page banner for a write-heavy screen when the tenant is read-only (non-payment). The shell shows view-as/offline. */
 export function WriteGateBanner() {

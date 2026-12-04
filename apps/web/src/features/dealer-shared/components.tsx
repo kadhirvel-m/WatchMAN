@@ -4,19 +4,11 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { KeyValues } from '@/components/ds/key-values';
 
-/** Two-column definition list that collapses to one column at 360 px. */
+/** Two-column definition list that collapses to one column at 360 px (design-system KeyValues, stacked layout). */
 export function DefinitionList({ items, className }: { items: { label: string; value: ReactNode; wide?: boolean }[]; className?: string }) {
-  return (
-    <dl className={cn('grid grid-cols-1 gap-x-6 gap-y-3 text-[13px] sm:grid-cols-2', className)}>
-      {items.map((i) => (
-        <div key={i.label} className={cn('grid min-w-0 gap-0.5', i.wide && 'sm:col-span-2')}>
-          <dt className="text-xs text-faint">{i.label}</dt>
-          <dd className="min-w-0 break-words">{i.value ?? '—'}</dd>
-        </div>
-      ))}
-    </dl>
-  );
+  return <KeyValues items={items} className={className} />;
 }
 
 export function BackLink({ href, label }: { href: string; label: string }) {

@@ -37,9 +37,7 @@ export function useNowMs(interval = 60_000) {
   return useNow({ updateInterval: interval }).getTime();
 }
 
-export function useOnline() {
-  return useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
-}
+export { useOnline } from '@/components/common/use-online';
 
 export type DenyReason = 'readOnly' | 'offline' | 'permission';
 
@@ -122,18 +120,9 @@ export function Section({ title, description, actions, icon, children, className
   );
 }
 
-/** Two-column description list that stacks on phones. */
+/** Two-column description list that stacks on phones (design-system KeyValues, inline layout). */
 export function KeyValues({ items, className }: { items: { label: string; value: ReactNode; mono?: boolean }[]; className?: string }) {
-  return (
-    <dl className={cn('grid grid-cols-1 gap-x-4 gap-y-2.5 text-[13px] sm:grid-cols-[minmax(8rem,auto)_1fr]', className)}>
-      {items.map((it) => (
-        <div key={it.label} className="contents">
-          <dt className="text-muted-foreground">{it.label}</dt>
-          <dd className={cn('min-w-0 break-words', it.mono && 'font-mono text-xs')}>{it.value ?? '—'}</dd>
-        </div>
-      ))}
-    </dl>
-  );
+  return <DsKeyValues layout="inline" items={items} className={className} />;
 }
 
 export function PageSkeleton({ cards = 3 }: { cards?: number }) {
@@ -176,19 +165,10 @@ export { Notice } from '@/components/ds/banner';
 /** 409/412 notice: keeps the user's input and offers to reload the latest version. */
 export function ConflictNotice({ onReload, className }: { onReload: () => void; className?: string }) {
   const t = useTranslations('cfgCommon');
-  return (
-    <div role="alert" className={cn('mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-warning/30 bg-warning-bg px-4 py-2.5 text-[13px] text-warning', className)} data-testid="conflict-notice">
-      <TriangleAlert className="size-4 shrink-0" aria-hidden />
-      <span className="min-w-0 flex-1">{t('conflict')}</span>
-      <Button size="xs" variant="secondary" onClick={onReload}>
-        <RefreshCw aria-hidden />
-        {t('reloadLatest')}
-      </Button>
-    </div>
-  );
+  return <BaseConflictNotice onReload={onReload} className={cn('mb-4', className)} message={t('conflict')} reloadLabel={t('reloadLatest')} />;
 }
 
-export const isConflict = (e: unknown) => e instanceof ApiError && e.isConflict;
+export { isConflict } from '@/components/common/conflict-notice';
 export const isNotImplemented = (e: unknown) => e instanceof ApiError && e.status === 501;
 /** Field errors of a 422 problem (`errors: [{field, message}]` or `{field: msg}`), when the gateway sends them. */
 export function problemDetail(e: unknown): string | null {
