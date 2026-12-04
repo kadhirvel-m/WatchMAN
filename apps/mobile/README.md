@@ -141,9 +141,17 @@ Suites (14): API client, contract alignment, config, roles/entry redirects, auth
 
 ## Contract alignment
 
-Every path the app calls is in `src/api/endpoints.ts` and is checked against `contracts/openapi.yaml` (v1.2, `/api/v1` prefix): alerts and alert actions, alert threads/deliveries, incidents, cameras, live sessions, playback, recordings, clips, evidence packs, live shares, snoozes, schedules, checklists, emergency (+ config, drills), recorders and recorder health, escrow, image quality, placement scores, bandwidth, platform status, inbox, sessions, assistant, inventory, technician jobs (GET/PATCH, connector, speed test), push subscriptions, notification settings. Schemas accept the gateway's DB-row shapes.
+Every path the app calls is in `src/api/endpoints.ts` and is checked against `contracts/openapi.yaml` (v1.2.2, `/api/v1` prefix) by `__tests__/contractPaths.test.ts`: each client function is invoked against a capturing fetch, and the test fails if a call is not a contract operation, or if a JSON body uses an undeclared property, an invalid enum value or misses a required field. Schemas accept the gateway's DB-row shapes.
 
-Not in the contract yet: `GET/PUT /sites/{id}/arm-state` (Home hero and Arm screen). The mock gateway implements it; against a real gateway those two views show their error/retry state until the operation is added.
+Aligned with v1.2.2:
+
+- **Arm state** — `GET/PUT /sites/{id}/arm-state`: `state` is `armed | disarmed | schedule`, PUT sends `{ action: arm | disarm | extend | schedule, reason?, until?, source: "mobile" }`. Arm changes queued by older app versions (`state`) are still replayed as actions.
+- **/me banners** — `billing_state` (grace / read_only / paused, with `grace_until`), `active_maintenance` and `active_emergencies` (with the drill flag) drive the same banner stack as the web shell.
+- **Permissions** — the app gates on the gateway's permission keys (`alert:ack`, `emergency:trigger`, `face_template:write`, …), the same keys `/me` returns.
+- **Face enrolment** — More → Staff face enrolment: `GET /staff`, `POST /staff/{id}/face-templates` (multipart), then `GET /staff/{id}/face-templates/jobs/{job_id}` until done. Each rejected photo shows the reason from `contracts/schemas/face.enrol.result.json` in English or Tamil.
+- **Snoozes** — `POST /snoozes` (`create_snooze`, v1.2.2) with `channel: "mobile"`.
+- **Job completion** — jobs are site surveys, so the signed report is merged into the survey checklist and sent with `PATCH /site-surveys/{id}` (`status: submitted`, parts, signature path in the web viewBox).
+- **Shipment proof shares** are a web/console feature (`POST /shipments/{id}/share`, `channel: link | whatsapp`); the mobile app has no shipment screens.
 
 ## Known limitations
 

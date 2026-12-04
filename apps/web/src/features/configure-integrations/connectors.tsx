@@ -9,7 +9,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLocale, useTranslations } from 'next-intl';
+import { useLocale, useTranslations, useFormatter } from 'next-intl';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Activity, ArrowRight, Boxes, CircleAlert, FileUp, KeyRound, Pause, Play, PlugZap, Plus, Receipt, RotateCcw, Rows3, Scale, Trash2, Truck, Webhook, Wand2 } from 'lucide-react';
@@ -630,6 +630,7 @@ export function IntegrationRuns({ id }: { id: string }) {
 }
 
 export function RunDialog({ run, onClose, redeliver }: { run: IntegrationRun; onClose: () => void; redeliver?: boolean }) {
+  const fmtDate = useFormatter();
   const t = useTranslations('connectors');
   const qc = useQueryClient();
   const errMsg = useErrorMessage();
@@ -643,7 +644,7 @@ export function RunDialog({ run, onClose, redeliver }: { run: IntegrationRun; on
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent size="md">
-        <DialogHeader title={t('runTitle')} description={run.started_at ? new Date(run.started_at).toLocaleString() : undefined} />
+        <DialogHeader title={t('runTitle')} description={run.started_at ? fmtDate.dateTime(new Date(run.started_at), { dateStyle: 'medium', timeStyle: 'short' }) : undefined} />
         <div className="grid gap-4" data-testid="run-detail">
           <div className="grid grid-cols-3 gap-3">
             <Stat label={t('read')} value={run.rows_read ?? 0} />

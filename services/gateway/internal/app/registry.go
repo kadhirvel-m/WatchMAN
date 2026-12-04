@@ -331,7 +331,7 @@ func NewRegistry() *Registry {
 	reg.add(&Resource{Name: "data-requests", Table: tables.DataRequests, ReadPerm: domain.PermDataRequestsRead, WritePerm: domain.PermDataRequestsExec,
 		UpdateSchema: Partial(Obj(S{"status": Enum("verifying", "on_hold_legal", "completed", "cancelled"), "description": Str(5000), "result": OpenObj()})),
 		Filters: map[string]FilterParam{"status": enumFilter("status", "received", "verifying", "in_progress", "on_hold_legal", "completed", "rejected", "cancelled"),
-			"request_type": enumFilter("request_type", "access", "export", "correction", "erasure", "nomination", "grievance")},
+			"request_type": enumFilter("request_type", "access", "export", "correction", "erasure", "nomination", "grievance", "withdraw_consent")},
 		Validate: func(ctx context.Context, a *App, op Op, tenantID string, body, existing ports.Row) error {
 			if s := body.Str("status"); s == "completed" {
 				if existing["verified_at"] == nil {

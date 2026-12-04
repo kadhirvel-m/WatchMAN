@@ -312,6 +312,10 @@ class OpenCVFaceEngine:
         return EnrolFace(_l2(feat), enrol_quality(score, face_px, sharp))
 
 
+# Reasons the face models can give (a subset of face_enrol.REJECTION_REASONS, the contract list).
+ENROL_REASONS = ("no_face", "multiple_faces", "face_too_small", "low_confidence", "blurry")
+
+
 @dataclass(frozen=True)
 class EnrolFace:
     """Result of analysing one enrolment photo: an embedding + quality, or a rejection reason."""

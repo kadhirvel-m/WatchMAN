@@ -21,6 +21,8 @@ INFRA_SERVICES := nats nats-bootstrap nats-exporter db db-migrate auth rest real
 GO_SERVICES  := gateway notifier
 PY_SERVICES  := vision-worker ai-brain
 NODE_APPS    := apps/web apps/mobile
+# A Python service's own virtualenv (services/<svc>/.venv) wins over $(PYTHON) when present (run inside the service dir).
+svc_python = `if [ -x .venv/bin/python ]; then echo .venv/bin/python; else echo $(PYTHON); fi`
 
 .PHONY: help
 help: ## Show this help
@@ -66,7 +68,7 @@ test-rust: ## stream-gateway: cargo test
 
 test-python: ## Python services: pytest
 	@for s in $(PY_SERVICES); do \
-	  if [ -f services/$$s/pyproject.toml ]; then echo "== $$s"; (cd services/$$s && $(PYTHON) -m pytest -q); else echo "skip $$s"; fi; done
+	  if [ -f services/$$s/pyproject.toml ]; then echo "== $$s"; (cd services/$$s && $(call svc_python) -m pytest -q); else echo "skip $$s"; fi; done
 
 test-node: ## web + mobile unit tests
 	@for a in $(NODE_APPS); do \
@@ -94,7 +96,7 @@ lint-rust:
 
 lint-python:
 	@for s in $(PY_SERVICES); do \
-	  if [ -f services/$$s/pyproject.toml ]; then echo "== $$s"; (cd services/$$s && ruff check . && ruff format --check . && mypy src); fi; done
+	  if [ -f services/$$s/pyproject.toml ]; then echo "== $$s"; (cd services/$$s && $(call svc_python) -m ruff check . && $(call svc_python) -m ruff format --check . && $(call svc_python) -m mypy src); fi; done
 
 lint-node:
 	@for a in $(NODE_APPS); do \

@@ -1187,6 +1187,10 @@ components:
           type:
             - string
             - "null"
+        declared_subject_type:
+          type:
+            - string
+            - "null"
         description:
           type:
             - string
@@ -19048,6 +19052,7 @@ paths:
                     - erasure
                     - nomination
                     - grievance
+                    - withdraw_consent
                   type: string
                 subject_name:
                   maxLength: 200
@@ -47500,6 +47505,161 @@ paths:
       tags:
         - alerts
       x-permission: alert:read
+    post:
+      description: Requires permission `alert:ack` at the target scope.
+      operationId: create_snooze
+      parameters:
+        - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
+          in: header
+          name: X-WM-Tenant-Id
+          required: false
+          schema:
+            format: uuid
+            type: string
+        - description: Replays the original response for 24 h; 422 if reused with a different body.
+          in: header
+          name: Idempotency-Key
+          required: false
+          schema:
+            maxLength: 255
+            minLength: 8
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              additionalProperties: false
+              properties:
+                alert_id:
+                  format: uuid
+                  pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+                  type: string
+                camera_id:
+                  format: uuid
+                  pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+                  type: string
+                channel:
+                  enum:
+                    - web
+                    - mobile
+                  type: string
+                minutes:
+                  maximum: 10080
+                  minimum: 5
+                  type: integer
+                reason:
+                  maxLength: 500
+                  type: string
+                rule_id:
+                  maxLength: 200
+                  minLength: 1
+                  type: string
+                scope:
+                  enum:
+                    - camera
+                    - rule
+                    - camera_rule
+                  type: string
+                until:
+                  format: date-time
+                  type: string
+              required:
+                - scope
+              type: object
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  refused_rule_ids:
+                    items:
+                      type: string
+                    type: array
+                  snooze_id:
+                    format: uuid
+                    type: string
+                  snooze_ids:
+                    items:
+                      format: uuid
+                      type: string
+                    type: array
+                  until:
+                    format: date-time
+                    type: string
+                required:
+                  - snooze_id
+                  - snooze_ids
+                  - until
+                  - refused_rule_ids
+                type: object
+          description: Success
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Unauthenticated
+        "402":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Tenant is read-only/paused for non-payment (P11)
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not found (also returned for other tenants' resources)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Payload too large
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Validation failed
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Rate limited / locked out
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Internal error
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Dependency unavailable
+      summary: Snooze a camera, a rule or a camera+rule from the web or mobile app (minutes or until, at most 7 days; life-safety rules are never snoozed; a rule snooze without a camera needs alert:manage) (BL-04)
+      tags:
+        - alerts
+      x-permission: alert:ack
   /api/v1/snoozes/{id}:
     delete:
       description: Requires permission `alert:ack` at the target scope.
@@ -49079,12 +49239,17 @@ paths:
                         index:
                           type: integer
                         reason:
+                          description: Why a photo was not enrolled (contracts/schemas/face.enrol.result.json)
                           enum:
                             - no_face
                             - multiple_faces
+                            - face_too_small
+                            - low_confidence
+                            - blurry
                             - low_quality
                             - too_large
                             - unsupported_type
+                            - photo_missing
                           type: string
                       required:
                         - index
@@ -49172,6 +49337,171 @@ paths:
       tags:
         - staff
       x-permission: face_template:write
+  /api/v1/staff/{id}/face-templates/jobs/{job_id}:
+    get:
+      description: Requires permission `staff:read` at the target scope.
+      operationId: get_face_enrolment_job
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: job_id
+          required: true
+          schema:
+            type: string
+        - description: Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422.
+          in: header
+          name: X-WM-Tenant-Id
+          required: false
+          schema:
+            format: uuid
+            type: string
+        - description: Support view-as token from POST /admin/impersonations (read-only; staff with platform:impersonate).
+          in: header
+          name: X-WM-View-As
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  accepted:
+                    type: integer
+                  created_at:
+                    format: date-time
+                    type: string
+                  error:
+                    enum:
+                      - consent_inactive
+                      - no_usable_face
+                      - face_models_unavailable
+                      - encryption_key_unavailable
+                      - photo_download_failed
+                      - null
+                    type:
+                      - string
+                      - "null"
+                  finished_at:
+                    format: date-time
+                    type:
+                      - string
+                      - "null"
+                  job_id:
+                    format: uuid
+                    type: string
+                  rejected:
+                    items:
+                      additionalProperties: false
+                      properties:
+                        index:
+                          type: integer
+                        reason:
+                          description: Why a photo was not enrolled (contracts/schemas/face.enrol.result.json)
+                          enum:
+                            - no_face
+                            - multiple_faces
+                            - face_too_small
+                            - low_confidence
+                            - blurry
+                            - low_quality
+                            - too_large
+                            - unsupported_type
+                            - photo_missing
+                          type: string
+                      required:
+                        - index
+                        - reason
+                      type: object
+                    type: array
+                  staff_id:
+                    format: uuid
+                    type: string
+                  status:
+                    enum:
+                      - queued
+                      - processing
+                      - enrolled
+                      - failed
+                    type: string
+                  templates:
+                    type: integer
+                required:
+                  - staff_id
+                  - job_id
+                  - status
+                  - accepted
+                  - templates
+                  - rejected
+                  - error
+                  - created_at
+                  - finished_at
+                type: object
+          description: Success
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Unauthenticated
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not found (also returned for other tenants' resources)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Payload too large
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Validation failed
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Rate limited / locked out
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Internal error
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Dependency unavailable
+      summary: Face enrolment job status with per-photo rejection reasons from vision-worker (poll while queued / processing)
+      tags:
+        - staff
+      x-permission: staff:read
   /api/v1/status:
     get:
       operationId: platform_status
@@ -55596,6 +55926,135 @@ paths:
       summary: Operational endpoint
       tags:
         - ops
+  /public/invitations/{token}:
+    get:
+      operationId: public_invitation_preview
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  billing_hold:
+                    type: boolean
+                  expires_at:
+                    format: date-time
+                    type: string
+                  inviter_first_name:
+                    type:
+                      - string
+                      - "null"
+                  locale:
+                    enum:
+                      - en
+                      - ta
+                      - null
+                    type:
+                      - string
+                      - "null"
+                  role_key:
+                    type: string
+                  scope_type:
+                    enum:
+                      - tenant
+                      - site
+                    type: string
+                  site_name_masked:
+                    type:
+                      - string
+                      - "null"
+                  state:
+                    enum:
+                      - valid
+                      - expired
+                      - revoked
+                      - accepted
+                    type: string
+                  tenant_name_masked:
+                    type: string
+                  vertical:
+                    enum:
+                      - jewellery
+                      - logistics
+                      - both
+                      - null
+                    type:
+                      - string
+                      - "null"
+                required:
+                  - state
+                  - tenant_name_masked
+                  - billing_hold
+                  - role_key
+                  - scope_type
+                  - expires_at
+                type: object
+          description: Success
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Unauthenticated
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not found (also returned for other tenants' resources)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Payload too large
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Validation failed
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Rate limited / locked out
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Internal error
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Dependency unavailable
+      security: []
+      summary: 'Invitation preview before accepting: masked business name, role, inviter''s first name and state (valid / expired / revoked / accepted) (v1.2.2)'
+      tags:
+        - public
   /public/live-shares/{token}/session:
     post:
       operationId: public_live_share_session
@@ -55748,12 +56207,15 @@ paths:
                     - erasure
                     - correction
                     - grievance
+                    - withdraw_consent
                   type: string
                 subject_type:
                   enum:
                     - visitor
-                    - staff
                     - customer
+                    - staff
+                    - vendor
+                    - other
                   type: string
               required:
                 - code
@@ -55872,6 +56334,24 @@ paths:
                     type:
                       - string
                       - "null"
+                  custody:
+                    items:
+                      additionalProperties: false
+                      properties:
+                        action:
+                          type: string
+                        actor_role:
+                          description: Role key of the actor in the tenant (e.g. tenant_owner, site_manager), or system / watchman_staff / member
+                          type: string
+                        at:
+                          format: date-time
+                          type: string
+                      required:
+                        - at
+                        - action
+                        - actor_role
+                      type: object
+                    type: array
                   direction:
                     enum:
                       - load
@@ -55886,6 +56366,19 @@ paths:
                     format: date-time
                     type: string
                   lr_number:
+                    type:
+                      - string
+                      - "null"
+                  seal_number:
+                    type:
+                      - string
+                      - "null"
+                  sealed_at:
+                    format: date-time
+                    type:
+                      - string
+                      - "null"
+                  shared_by_masked:
                     type:
                       - string
                       - "null"
@@ -55905,6 +56398,7 @@ paths:
                   - started_at
                   - stills
                   - expires_at
+                  - custody
                 type: object
           description: Success
         "401":
@@ -55965,6 +56459,151 @@ paths:
       summary: Client view of a shipment's load/unload proof (expiring link; opens logged) (BL-24)
       tags:
         - public
+  /public/signage/{code}:
+    get:
+      operationId: public_signage
+      parameters:
+        - in: path
+          name: code
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  business_name:
+                    type: string
+                  code:
+                    type: string
+                  generated_at:
+                    format: date-time
+                    type: string
+                  grievance:
+                    additionalProperties: false
+                    properties:
+                      email:
+                        type:
+                          - string
+                          - "null"
+                      name:
+                        type:
+                          - string
+                          - "null"
+                      phone:
+                        type:
+                          - string
+                          - "null"
+                    required:
+                      - name
+                      - phone
+                      - email
+                    type: object
+                  languages:
+                    items:
+                      enum:
+                        - en
+                        - ta
+                      type: string
+                    type: array
+                  purposes:
+                    items:
+                      additionalProperties: false
+                      properties:
+                        en:
+                          type: string
+                        ta:
+                          type: string
+                      required:
+                        - en
+                      type: object
+                    type: array
+                  retention_days:
+                    type:
+                      - integer
+                      - "null"
+                  site_name:
+                    type:
+                      - string
+                      - "null"
+                  status:
+                    enum:
+                      - active
+                      - revoked
+                    type: string
+                required:
+                  - code
+                  - status
+                  - business_name
+                  - site_name
+                  - purposes
+                  - retention_days
+                  - grievance
+                  - languages
+                  - generated_at
+                type: object
+          description: Success
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Unauthenticated
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not found (also returned for other tenants' resources)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Payload too large
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Validation failed
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Rate limited / locked out
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Internal error
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Dependency unavailable
+      security: []
+      summary: 'CCTV notice behind the signage QR code: business, site, purposes, retention, grievance contact, languages (BL-09)'
+      tags:
+        - public
   /public/verify/{sha256}:
     get:
       operationId: public_verify_hash
@@ -55978,6 +56617,24 @@ paths:
                   checked_at:
                     format: date-time
                     type: string
+                  custody:
+                    items:
+                      additionalProperties: false
+                      properties:
+                        action:
+                          type: string
+                        actor_role:
+                          description: Role key of the actor in the tenant (e.g. tenant_owner, site_manager), or system / watchman_staff / member
+                          type: string
+                        at:
+                          format: date-time
+                          type: string
+                      required:
+                        - at
+                        - action
+                        - actor_role
+                      type: object
+                    type: array
                   evidence_pack_id:
                     format: uuid
                     type:
@@ -56009,6 +56666,7 @@ paths:
                   - sha256
                   - match
                   - checked_at
+                  - custody
                 type: object
           description: Success
         "401":

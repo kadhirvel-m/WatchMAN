@@ -1,12 +1,21 @@
-# WatchMAN Service Contracts (source of truth, v1.2.1)
+# WatchMAN Service Contracts (source of truth, v1.2.2)
 
-_Last consolidated 2026-12-04 (v1.2.1 gap closing, see changelog). v1.2 (2026-12-03): v1.2 folds in `contracts/additions/*.md` (ai-brain, notifier, stream-gateway, vision-worker) and implements every UI v2 / competitor-backlog operation (§4.6). v1.1 items from `docs/enterprise/PENDING_CONTRACT_CHANGES.md` remain folded in._
+_Last consolidated 2026-12-04 (v1.2.2 public-link completion; v1.2.1 gap closing; see changelog). v1.2 (2026-12-03): v1.2 folds in `contracts/additions/*.md` (ai-brain, notifier, stream-gateway, vision-worker) and implements every UI v2 / competitor-backlog operation (§4.6). v1.1 items from `docs/enterprise/PENDING_CONTRACT_CHANGES.md` remain folded in._
 
 Every service MUST conform to these. Change requires updating this file + `contracts/schemas/*.json` + tests in all affected services.
 This file is the single source; `RESOLUTIONS-v1.1.md` is kept as the changelog of the v1.1 decisions (R1–R9) that are folded in below.
 Payload `schema_version` stays `1`: v1.1 and v1.2 only add subjects, optional fields and enum values (consumers MUST ignore unknown fields).
 
 ### Changelog
+- **v1.2.2 (2026-12-04): public links, face reasons, mobile alignment.** Migration `20261206000100_public_links.sql`, pgTAP `18_public_links.test.sql`.
+  - **New public operations** (per-IP limited like the other public ops, `Cache-Control: no-store`, `Referrer-Policy: no-referrer`):
+    - `GET /public/invitations/{token}` (`public_invitation_preview`): `state` (valid | accepted | expired | revoked), masked business and site name, `vertical`, `billing_hold`, `role_key`, `scope_type`, inviter first name, `expires_at`, `locale`. The token is HMAC-signed, kind-bound (`invite`) and expiring; only its sha256 is stored, in the new `public.invitations` table (clients can never read `token_hash`). Unknown and tampered tokens both answer 404.
+    - `GET /public/signage/{code}` (`public_signage`, BL-09): business and site name, bilingual purposes, retention days, grievance contact, notice languages; a revoked code answers `status: revoked` with the business name only.
+  - **Custody:** `GET /public/verify/{sha256}` and `GET /public/proof/{token}` add `custody[]` (`at`, `action`, `actor_role`; never names or ids). Proof adds `seal_number`, `sealed_at` and `shared_by_masked`.
+  - **Privacy intake:** `POST /public/privacy-requests` takes `request_type: withdraw_consent` (new `data_request_type` value) and `subject_type: visitor | customer | staff | vendor | other`, stored as `data_requests.declared_subject_type`. Signage QR codes now point at `/privacy-request/<code>`; the web app redirects the older `/privacy/<code>`, `/p/<token>`, `/l/<token>` and `/verify/<sha>` short links to their pages.
+  - **Face enrolment reasons:** new `schemas/face.enrol.result.json` holds the single rejection-reason enum (`no_face`, `multiple_faces`, `face_too_small`, `low_confidence`, `blurry`, `low_quality`, `too_large`, `unsupported_type`, `photo_missing`) and the job error enum. New `GET /staff/{id}/face-templates/jobs/{job_id}` (`get_face_enrolment_job`) returns the job status and the per-photo reasons. vision-worker, gateway, web and mobile use the same values, with a test in each.
+  - **Snoozes:** new `POST /snoozes` (`create_snooze`) for web and mobile. It follows the WhatsApp snooze rules: life-safety rules are never snoozed, the maximum is 7 days, and a rule snooze without a camera needs `alert:manage`.
+  - **Invitations:** invite emails link to `/invite/<signed token>`. The Supabase invite template must append `?th={{ .TokenHash }}`, and GoTrue's redirect allow-list must include `/invite/*`.
 - **v1.2.1 (2026-12-04): gap closing.** Every open item of the v1.2 §6 list is resolved. Migration `20261205000100_gap_closing.sql`, pgTAP `17_gap_closing.test.sql`.
   - **New consumers:**
     - stream-gateway consumes `wm.cmd.deterrence` (durable `stream-gateway-deterrence`): DVR alarm outputs (Hikvision ISAPI, Dahua CGI, ONVIF relay) and talk-down audio (Hikvision TwoWayAudio, Dahua `audio.cgi`). It publishes the result on the new subject `wm.event.deterrence.<t>` (`event.deterrence.result.json`). The gateway consumes that with durable `gateway-deterrence-result` and stores `deterrence_triggers.exec_status|exec_result|exec_error`.

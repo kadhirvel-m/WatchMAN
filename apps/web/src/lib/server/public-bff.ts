@@ -6,7 +6,7 @@ import { log } from './log';
 
 /**
  * Same-origin proxy for the gateway's no-login root operations: browser -> /api/public/* -> gateway /public/*.
- * Only the four contract operations are forwarded (allow-list below); no session cookie or token is attached,
+ * Only the contract's public operations are forwarded (allow-list below); no session cookie or token is attached,
  * the client IP travels as X-Forwarded-For (the gateway rate-limits and logs it masked), and POSTs must be
  * same-origin. In mock mode the request is answered by the MSW public handlers (src/mocks/public.ts).
  */
@@ -15,6 +15,8 @@ const ALLOWED: { method: 'GET' | 'POST'; re: RegExp }[] = [
   { method: 'POST', re: /^\/live-shares\/[A-Za-z0-9_-]{1,128}\/session$/ },
   { method: 'GET', re: /^\/proof\/[A-Za-z0-9_-]{1,128}$/ },
   { method: 'POST', re: /^\/privacy-requests$/ },
+  { method: 'GET', re: /^\/signage\/[A-Za-z0-9_-]{4,64}$/ },
+  { method: 'GET', re: /^\/invitations\/[A-Za-z0-9._~-]{6,512}$/ },
 ];
 const MAX_BODY_BYTES = 16 * 1024;
 const FORWARD_RESPONSE_HEADERS = ['content-type', 'retry-after', 'x-request-id'];
@@ -63,5 +65,24 @@ export async function handlePublic(req: Request, segments: string[]): Promise<Re
     const timeout = err instanceof DOMException && err.name === 'TimeoutError';
     log.error('gateway_unreachable', { path: '/public', err: String(err), timeout });
     return problem(timeout ? 504 : 502, timeout ? 'gateway_timeout' : 'gateway_unavailable');
+  }
+}
+
+/**
+ * For server components (invitation preview, signage notice): runs a public GET through the same allow-list and
+ * gateway proxy as the browser (MSW handlers in mock mode), forwarding the visitor's IP and language.
+ */
+export async function getPublicOnServer<T>(segments: string[], from: Headers): Promise<{ ok: true; data: T } | { ok: false; status: number }> {
+  const headers = new Headers();
+  const fwd = from.get('x-forwarded-for') ?? from.get('x-real-ip');
+  if (fwd) headers.set('x-forwarded-for', fwd);
+  const lang = from.get('accept-language');
+  if (lang) headers.set('accept-language', lang);
+  const res = await handlePublic(new Request(`http://internal.invalid/api/public/${segments.map(encodeURIComponent).join('/')}`, { method: 'GET', headers }), segments);
+  if (!res.ok) return { ok: false, status: res.status };
+  try {
+    return { ok: true, data: (await res.json()) as T };
+  } catch {
+    return { ok: false, status: 502 };
   }
 }

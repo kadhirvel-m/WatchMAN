@@ -1,6 +1,6 @@
 /**
  * Mock-mode only. Reads demo parameters (web URL query; native: nothing) and applies them:
- *   ?demo=offline,readOnly,maintenance,emergency,failLists,empty,slow,stale
+ *   ?demo=offline,grace,readOnly,paused,maintenance,emergency,failLists,empty,slow,stale
  *   &theme=dark|light  &lang=en|ta  &motion=reduce  &as=owner|kaveri|viewer|manager|admin|technician
  *   &onboarding=1 (with as=: keep first-run onboarding instead of skipping it)
  * so reviewers and the screenshot script can reach every hard state without a backend.

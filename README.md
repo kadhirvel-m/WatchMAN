@@ -56,6 +56,47 @@ make help          # all targets
 
 Each component's README has its configuration table, run/test commands and failure-mode coverage.
 
+## UI v2 (web + mobile)
+
+The web panel (`apps/web`, Next.js 16) and the mobile app (`apps/mobile`, Expo) were rebuilt on one design system
+(dark first, light theme, English + Tamil, phone widths down to 360 px). Screenshots, made in mock mode with demo
+data, are in [docs/screenshots/v2/](docs/screenshots/v2/README.md).
+
+| Web area | Screens | Who uses it |
+|---|---:|---|
+| Sign-in, account and public pages | 22 | everyone (incl. public verify, live-share, shipment-proof and privacy-request links) |
+| Monitor | 46 | tenant owners, managers, viewers |
+| Configure | 50 | tenant owners and admins |
+| Organisation | 30 | tenant owners and admins |
+| Platform admin | 40 | WatchMAN staff (MFA required) |
+| Dealer and technician | 22 | dealers, field technicians |
+| **Total** | **210** | registry: `apps/web/src/lib/screens/` · spec: [docs/ui-rebuild/SCREENS.md](docs/ui-rebuild/SCREENS.md) |
+
+Mobile: customer mode (home, alerts, live, playback, SOS, emergency, arm/disarm schedule, staff face enrolment,
+assistant) and technician mode (jobs, surveys, commissioning, signature, offline queue). There are 55 screenshots.
+
+Live video plays as HLS in every browser: Safari natively, and Chromium and Firefox through
+[hls.js](https://github.com/video-dev/hls.js) (Apache-2.0, pinned and lazy-loaded). The player has error recovery and
+falls back to the latest snapshot when a stream cannot play.
+
+**Try it without a backend (mock mode):**
+
+```bash
+cd apps/web && npm ci && npm run build:mock && PORT=3000 node scripts/start-standalone.mjs   # http://localhost:3000
+cd apps/mobile && npm ci && npm run start:mock                                               # Expo (press w for web)
+```
+
+| Demo login (mock mode only) | Role |
+|---|---|
+| `owner@lakshmijewellers.in` | jewellery tenant owner (Lakshmi Jewellers, 3 showrooms) |
+| `owner@kaveri-logistics.in` | logistics tenant owner (Kaveri Logistics) |
+| `manager@lakshmijewellers.in` · `viewer@lakshmijewellers.in` | site manager · viewer |
+| `admin@watchman.in` · `support@watchman.in` | WatchMAN super-admin · support (MFA) |
+| `dealer@securetech.in` · `tech@watchman.in` | dealer · technician |
+
+Password `WatchMAN@demo1`, authenticator code `123456`. Mobile mock: any email (its local part picks the role, e.g.
+`technician@demo.in`) or a phone number with OTP `123456`. Mock mode is refused in production builds.
+
 ## Documentation map
 
 | Where | What |

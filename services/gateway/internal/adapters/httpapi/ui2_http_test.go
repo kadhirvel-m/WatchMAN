@@ -109,6 +109,17 @@ func TestBacklogRoutesImplementedAndGuarded(t *testing.T) {
 		{"GET", "/public/verify/" + strings.Repeat("a", 64), "", nil, "", 200},
 		{"GET", "/public/proof/not-a-token", "", nil, "", 404},
 		{"POST", "/public/live-shares/not-a-token/session", "", nil, "", 404},
+		{"GET", "/public/invitations/not-a-token", "", nil, "", 404},
+		{"GET", "/public/signage/zzzzzzzzzzzzzzzz", "", nil, "", 404},
+		{"POST", "/public/privacy-requests", "", nil, `{"code":"zzzzzzzzzzzzzzzz","subject_type":"vendor","request_type":"withdraw_consent","name":"Ravi"}`, 404},
+		{"POST", "/public/privacy-requests", "", nil, `{"code":"zzzzzzzzzzzzzzzz","subject_type":"alien","request_type":"withdraw_consent","name":"Ravi"}`, 422},
+		{"GET", "/api/v1/staff/" + ids.NewV4() + "/face-templates/jobs/" + ids.NewV4(), viewer, nil, "", 403},
+		{"GET", "/api/v1/staff/" + ids.NewV4() + "/face-templates/jobs/" + ids.NewV4(), owner, nil, "", 404},
+		{"GET", "/api/v1/staff/" + ids.NewV4() + "/face-templates/jobs/" + ids.NewV4(), "", nil, "", 401},
+		{"POST", "/api/v1/snoozes", owner, nil, `{"scope":"camera","camera_id":"` + ids.NewV4() + `","minutes":30,"channel":"mobile"}`, 404},
+		{"POST", "/api/v1/snoozes", owner, nil, `{"scope":"camera","minutes":30,"channel":"whatsapp"}`, 422},
+		{"POST", "/api/v1/snoozes", owner, nil, `{"scope":"camera","minutes":3}`, 422},
+		{"POST", "/api/v1/snoozes", "", nil, `{"scope":"camera","minutes":30}`, 401},
 	})
 	// public verify of an unknown hash answers "not sealed by WatchMAN", never 5xx
 	rec := e.do(t, "GET", "/public/verify/"+strings.Repeat("b", 64), "", "")

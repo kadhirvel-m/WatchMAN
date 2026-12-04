@@ -62,6 +62,9 @@ var (
 		"id", "tenant_id", "camera_id", "rule_id", "class", "region", "has_embedding", "source", "created_at", "expires_at", "suppressed_count", "status")
 	reqSuppression = schema.Obj(schema.S{"camera_id": schema.UUID(), "rule_id": schema.StrMin(3, 200), "class": schema.StrMin(1, 64), "region": sPolygon,
 		"alert_id": schema.UUID(), "expires_days": schema.Int(1, 90), "include_embedding": schema.Bool()}, "camera_id", "rule_id", "class", "region")
+	reqSnooze = schema.Obj(schema.S{"scope": schema.Enum("camera", "rule", "camera_rule"), "camera_id": schema.UUID(), "rule_id": schema.StrMin(1, 200), "alert_id": schema.UUID(),
+		"minutes": schema.Int(5, 10080), "until": schema.Time(), "reason": schema.Str(500), "channel": schema.Enum("web", "mobile")}, "scope")
+	respSnoozeCreated = obj(S{"snooze_id": tUUID, "snooze_ids": arr(tUUID), "until": tTime, "refused_rule_ids": arr(tStr)}, "snooze_id", "snooze_ids", "until", "refused_rule_ids")
 	respSnoozes = items(obj(S{"id": tUUID, "tenant_id": tUUID, "camera_id": tUUIDN, "rule_id": tStrN, "scope": enumOf("camera", "rule", "camera_rule"),
 		"set_by": tUUIDN, "set_by_name": tStrN, "channel": enumOf("whatsapp", "web", "mobile"), "created_at": tTime, "expires_at": tTime},
 		"id", "tenant_id", "scope", "channel", "created_at", "expires_at"))
@@ -94,8 +97,17 @@ var (
 	respEvidenceCert = obj(S{"evidence_pack_id": tUUID, "certificate_id": tUUID, "variant": enumOf("court_bsa63", "insurer"), "status": enumOf("draft", "ready"), "pdf_url": tStr,
 		"sha256": tStr, "verify_url": tStr, "legal_hold_id": tUUIDN, "generated_at": tTime},
 		"evidence_pack_id", "certificate_id", "variant", "status", "pdf_url", "sha256", "verify_url", "generated_at")
+	// custodyEvent is one public chain-of-custody entry: actors appear by role only (never a name, id or IP).
+	custodyEvent = obj(S{"at": tTime, "action": tStr, "actor_role": S{"type": "string", "description": "Role key of the actor in the tenant (e.g. tenant_owner, site_manager), or system / watchman_staff / member"}},
+		"at", "action", "actor_role")
 	respVerify = obj(S{"sha256": tStr, "match": tBool, "kind": enumN("evidence_file", "certificate", "report"), "evidence_pack_id": tUUIDN, "sealed_at": tTimeN,
-		"issuer_masked": tStrN, "checked_at": tTime}, "sha256", "match", "checked_at")
+		"issuer_masked": tStrN, "checked_at": tTime, "custody": arr(custodyEvent)}, "sha256", "match", "checked_at", "custody")
+	respPublicInvite = obj(S{"state": enumOf("valid", "expired", "revoked", "accepted"), "tenant_name_masked": tStr, "vertical": enumN("jewellery", "logistics", "both"),
+		"billing_hold": tBool, "role_key": tStr, "scope_type": enumOf("tenant", "site"), "site_name_masked": tStrN, "inviter_first_name": tStrN, "expires_at": tTime,
+		"locale": enumN("en", "ta")}, "state", "tenant_name_masked", "billing_hold", "role_key", "scope_type", "expires_at")
+	respPublicSignage = obj(S{"code": tStr, "status": enumOf("active", "revoked"), "business_name": tStr, "site_name": tStrN, "purposes": arr(tI18n), "retention_days": tIntN,
+		"grievance": obj(S{"name": tStrN, "phone": tStrN, "email": tStrN}, "name", "phone", "email"), "languages": arr(enumOf("en", "ta")), "generated_at": tTime},
+		"code", "status", "business_name", "site_name", "purposes", "retention_days", "grievance", "languages", "generated_at")
 	respCertificate = obj(S{"id": tUUID, "tenant_id": tUUID, "kind": enumOf("monthly_insurer", "roi"), "period": tStr, "site_id": tUUIDN, "status": enumOf("generating", "ready", "failed"),
 		"pdf_url": tStrN, "sha256": tStrN, "verify_url": tStrN, "generated_at": tTimeN,
 		"metrics": obj(S{"uptime_pct": tNumN, "armed_coverage_pct": tNumN, "alerts": tInt, "real_incidents": tInt, "p50_ack_seconds": tNumN, "false_alarm_rate": tNumN}, "alerts", "real_incidents")},
@@ -114,8 +126,8 @@ var (
 		"masks": arr(obj(S{"id": tStr, "label": tStrN, "polygon": tPolygon}, "id", "polygon")), "updated_at": tTimeN}, "camera_id", "version", "face_blur_exports", "masks")
 	reqPrivacyMasks = schema.Obj(schema.S{"face_blur_exports": schema.Bool(),
 		"masks": schema.Arr(schema.Obj(schema.S{"id": schema.StrMin(1, 64), "label": schema.Str(80), "polygon": sPolygon}, "id", "polygon"), 32)}, "masks")
-	reqPublicPrivacy = schema.Obj(schema.S{"code": schema.StrMin(4, 64), "subject_type": schema.Enum("visitor", "staff", "customer"),
-		"request_type": schema.Enum("access", "erasure", "correction", "grievance"), "name": schema.StrMin(1, 120), "phone": schema.Phone(), "email": schema.Email(),
+	reqPublicPrivacy = schema.Obj(schema.S{"code": schema.StrMin(4, 64), "subject_type": schema.Enum("visitor", "customer", "staff", "vendor", "other"),
+		"request_type": schema.Enum("access", "erasure", "correction", "grievance", "withdraw_consent"), "name": schema.StrMin(1, 120), "phone": schema.Phone(), "email": schema.Email(),
 		"details": schema.Str(2000), "occurred_at": schema.Time()}, "code", "subject_type", "request_type", "name")
 	respPublicPrivacy = obj(S{"reference": tStr, "status": enumOf("received"), "due_at": tTime}, "reference", "status", "due_at")
 
@@ -199,7 +211,8 @@ var (
 		"whatsapp": S{"oneOf": []any{S{"type": "null"}, obj(S{"status": enumOf("sent", "failed", "unavailable"), "message_id": tStrN, "error": tStrN}, "status", "message_id", "error")}}},
 		"shipment_id", "link_id", "url", "channel", "expires_at", "whatsapp")
 	respPublicProof = obj(S{"shipment_id": tUUID, "lr_number": tStrN, "client_name": tStrN, "direction": enumOf("load", "unload"), "started_at": tTime, "ended_at": tTimeN,
-		"clip_url": tStrN, "stills": tStrArr, "expires_at": tTime}, "shipment_id", "direction", "started_at", "stills", "expires_at")
+		"clip_url": tStrN, "stills": tStrArr, "expires_at": tTime, "seal_number": tStrN, "sealed_at": tTimeN, "shared_by_masked": tStrN, "custody": arr(custodyEvent)},
+		"shipment_id", "direction", "started_at", "stills", "expires_at", "custody")
 	respPackingClips = paged(obj(S{"id": tUUID, "tenant_id": tUUID, "order_id": tStr, "station_id": tStr, "station_name": tStr, "camera_id": tUUID, "scanned_at": tTime,
 		"clip_from": tTime, "clip_to": tTime, "clip_id": tUUIDN, "status": enumOf("pending", "ready", "expired"), "source": enumOf("scanner", "erp_webhook", "csv")},
 		"id", "tenant_id", "order_id", "station_id", "station_name", "camera_id", "scanned_at", "clip_from", "clip_to", "status", "source"))
@@ -328,6 +341,8 @@ func (s *Server) BacklogRoutes() []Route {
 	add("BL-05", "DELETE", "/suppressions/{id}", "revoke_suppression", "rules", "rule:write", 204, nil, nil, nil, "Undo a suppression", none(A.RevokeSuppression))
 	add("BL-04", "GET", "/snoozes", "list_snoozes", "alerts", "alert:read", 0, nil, respSnoozes, []string{"tenant_id", "camera_id", "rule_id"},
 		"Active camera/rule snoozes (set from WhatsApp, web or mobile) and who set them", m(A.ListSnoozes))
+	add("BL-04", "POST", "/snoozes", "create_snooze", "alerts", "alert:ack", 201, reqSnooze, respSnoozeCreated, nil,
+		"Snooze a camera, a rule or a camera+rule from the web or mobile app (minutes or until, at most 7 days; life-safety rules are never snoozed; a rule snooze without a camera needs alert:manage)", m(A.CreateSnooze))
 	add("BL-04", "DELETE", "/snoozes/{id}", "cancel_snooze", "alerts", "alert:ack", 204, nil, nil, nil, "Cancel a snooze early", none(A.CancelSnooze))
 
 	// BL-06 incident threads
@@ -522,6 +537,16 @@ func (s *Server) BacklogPublicRoutes() []Route {
 	add("BL-24", "GET", "/public/proof/{token}", "public_shipment_proof", 200, nil, respPublicProof, "Client view of a shipment's load/unload proof (expiring link; opens logged)", s.pubLim,
 		func(ctx context.Context, r *http.Request, b app.Req) (any, error) {
 			return A.PublicShipmentProof(ctx, chi.URLParam(r, "token"), b.IP)
+		})
+	add("v1.2.2", "GET", "/public/invitations/{token}", "public_invitation_preview", 200, nil, respPublicInvite,
+		"Invitation preview before accepting: masked business name, role, inviter's first name and state (valid / expired / revoked / accepted)", s.pubLim,
+		func(ctx context.Context, r *http.Request, _ app.Req) (any, error) {
+			return A.PublicInvitation(ctx, chi.URLParam(r, "token"))
+		})
+	add("BL-09", "GET", "/public/signage/{code}", "public_signage", 200, nil, respPublicSignage,
+		"CCTV notice behind the signage QR code: business, site, purposes, retention, grievance contact, languages", s.pubLim,
+		func(ctx context.Context, r *http.Request, _ app.Req) (any, error) {
+			return A.PublicSignage(ctx, chi.URLParam(r, "code"))
 		})
 	add("BL-35", "POST", "/public/live-shares/{token}/session", "public_live_share_session", 201, nil, respPublicLive, "Open a time-boxed live share link (no download; viewer IP logged)", s.pubLim,
 		func(ctx context.Context, r *http.Request, b app.Req) (any, error) {

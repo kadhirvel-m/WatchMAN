@@ -230,7 +230,10 @@
         "revoked": "This invitation was withdrawn.",
         "server": "We couldn’t accept the invitation right now. Please retry.",
         "validation": "This invitation link is not valid."
-      }
+      },
+      "accepted": "This invitation was already accepted. Sign in with the account it was sent to.",
+      "invitedByTeam": "Invited by the business’s team",
+      "maskedNote": "Names are partly hidden until you accept, to keep the link safe if it is forwarded."
     },
     "expired": {
       "title": {
@@ -1033,7 +1036,8 @@
     "noDownload": "Viewing only. Recording, downloading or forwarding this view is not allowed.",
     "title": "Shared live view",
     "cameraCount": "{count, plural, one {# camera} other {# cameras}}",
-    "ipLoggedGeneric": "Your IP address and viewing time are recorded and visible to the business."
+    "ipLoggedGeneric": "Your IP address and viewing time are recorded and visible to the business.",
+    "streamUnavailable": "This camera cannot be played in this browser right now. Try refreshing, or open the link in another browser."
   },
   "privacyIntake": {
     "eyebrow": "Your data rights · DPDP Act 2023",
@@ -1097,6 +1101,24 @@
       "copy": "Copy reference number",
       "due": "Reply due by",
       "next": "You will get an SMS when your request is accepted. If footage is shared with you, it will be through a time-limited link that only you can open."
+    },
+    "subtitleOrg": "About CCTV footage recorded by {org}.",
+    "subjectLabel": "I am a",
+    "subjectHint": "Helps the business find the right records.",
+    "subject": {
+      "visitor": "Visitor or passer-by",
+      "customer": "Customer",
+      "staff": "Staff member",
+      "vendor": "Vendor or delivery",
+      "other": "Someone else"
+    },
+    "notice": {
+      "title": "About this CCTV",
+      "purposes": "Why they record",
+      "retention": "How long recordings are kept",
+      "retentionDays": "{days, plural, one {# day} other {# days}}, unless needed as evidence",
+      "grievance": "Grievance officer",
+      "languages": "Notice languages: {list}"
     }
   },
   "shipmentProof": {
@@ -1138,6 +1160,46 @@
     },
     "stillAlt": "Photo {n}",
     "clipTitle": "Loading video",
-    "opensLogged": "Each open of this link is recorded."
+    "opensLogged": "Each open of this link is recorded.",
+    "sealNumber": "Seal number",
+    "sharedBy": "Shared by"
+  },
+  "publicCustody": {
+    "title": "Chain of custody",
+    "by": "by {role}",
+    "note": "People are shown by their role only. Every view and download is recorded in the business’s audit log.",
+    "action": {
+      "evidence_pack_create": "Evidence pack created",
+      "evidence_seal": "Sealed (SHA-256 fixed)",
+      "evidence_sign": "Signed by WatchMAN",
+      "evidence_pdf_generated": "PDF report generated",
+      "evidence_certificate": "Court / insurer certificate generated",
+      "evidence_certificate_download": "Certificate downloaded",
+      "evidence_downloaded": "Evidence downloaded",
+      "evidence_verify": "Verified",
+      "legal_hold_create": "Legal hold placed",
+      "certificate_create": "Certificate created",
+      "clip_requested": "Clip requested",
+      "clip_viewed": "Clip viewed",
+      "clip_link_opened": "Clip link opened",
+      "shipment_share": "Proof link shared",
+      "shipment_share_whatsapp": "Proof sent on WhatsApp",
+      "shipment_proof_opened": "Proof link opened"
+    },
+    "role": {
+      "system": "WatchMAN (automatic)",
+      "watchman_staff": "WatchMAN staff",
+      "member": "a team member",
+      "tenant_owner": "the owner",
+      "tenant_admin": "an admin",
+      "site_manager": "a site manager",
+      "viewer": "a viewer",
+      "auditor": "an auditor",
+      "technician": "a technician",
+      "dealer_admin": "the installer",
+      "dealer_agent": "the installer’s agent",
+      "support_agent": "WatchMAN support",
+      "super_admin": "WatchMAN staff"
+    }
   }
 }

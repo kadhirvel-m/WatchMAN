@@ -38,13 +38,15 @@ describe('role-based mode selection', () => {
   });
 
   it('uses server permissions when present, role defaults otherwise', () => {
-    expect(hasPermission({ roles: ['viewer'], permissions: [] }, 'alerts:ack')).toBe(false);
-    expect(hasPermission({ roles: ['viewer'], permissions: [] }, 'emergency:panic')).toBe(true);
-    expect(hasPermission({ roles: ['tenant_owner'], permissions: [] }, 'emergency:lockdown')).toBe(true);
-    expect(hasPermission({ roles: ['site_manager'], permissions: [] }, 'emergency:lockdown')).toBe(false);
+    expect(hasPermission({ roles: ['viewer'], permissions: [] }, 'alert:ack')).toBe(true);
+    expect(hasPermission({ roles: ['viewer'], permissions: [] }, 'emergency:trigger')).toBe(false);
+    expect(hasPermission({ roles: ['viewer'], permissions: [] }, 'schedule:write')).toBe(false);
+    expect(hasPermission({ roles: ['tenant_owner'], permissions: [] }, 'emergency:trigger')).toBe(true);
+    expect(hasPermission({ roles: ['site_manager'], permissions: [] }, 'emergency:trigger')).toBe(false);
     // Server-granted permissions are authoritative even for a "lower" role.
-    expect(hasPermission({ roles: ['viewer'], permissions: ['alerts:ack'] }, 'alerts:ack')).toBe(true);
-    expect(hasPermission(null, 'alerts:ack')).toBe(false);
+    expect(hasPermission({ roles: ['viewer'], permissions: ['emergency:trigger'] }, 'emergency:trigger')).toBe(true);
+    expect(hasPermission({ roles: ['tenant_owner'], permissions: ['alert:read'] }, 'alert:ack')).toBe(false);
+    expect(hasPermission(null, 'alert:ack')).toBe(false);
   });
 
   it.each([

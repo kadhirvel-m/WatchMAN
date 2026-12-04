@@ -5,6 +5,7 @@ import { EyeOff, SignalMedium, TriangleAlert, VideoOff } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Camera, Severity } from '@/lib/api/types';
 import { Time } from '@/components/common/time';
+import { HlsVideo } from './hls-video';
 import { SEVERITY_META } from './severity';
 import { SimScene, sceneKind } from './sim-scene';
 
@@ -38,6 +39,8 @@ export interface CameraTileProps {
   siteName?: string | undefined;
   /** Signed snapshot URL (real mode). In mock mode the tile renders a simulated scene instead. */
   snapshotUrl?: string | null | undefined;
+  /** Signed live stream (HLS or MP4). Plays muted at the live edge; falls back to `snapshotUrl` if it cannot play. */
+  streamUrl?: string | null | undefined;
   simulate?: boolean;
   /** 'live' shows the red LIVE chip; 'snapshot' shows the neutral "Snapshot" chip. */
   mode?: 'live' | 'snapshot';
@@ -52,13 +55,23 @@ export interface CameraTileProps {
 }
 
 /** One camera on the wall: media, status chip, name, last-frame age, and tamper / offline overlays. */
-export function CameraTile({ camera, siteName, snapshotUrl, simulate, mode = 'snapshot', alert, dense, selected, actions, className, children }: CameraTileProps) {
+export function CameraTile({ camera, siteName, snapshotUrl, streamUrl, simulate, mode: modeProp = 'snapshot', alert, dense, selected, actions, className, children }: CameraTileProps) {
   const t = useTranslations('wm.camera');
   const ts = useTranslations('severity');
   const state = tileState(camera.status);
   const down = state === 'offline';
   const sev = alert ? SEVERITY_META[alert.severity] : null;
   const SevIcon = sev?.icon;
+  const [streamFailed, setStreamFailed] = useState<string | null>(null);
+  const streaming = Boolean(streamUrl) && !down && !simulate && streamFailed !== streamUrl;
+  const mode = streaming ? 'live' : modeProp;
+  const still =
+    snapshotUrl && !down ? (
+      // eslint-disable-next-line @next/next/no-img-element -- short-lived signed snapshot URL
+      <img src={snapshotUrl} alt="" className="absolute inset-0 size-full object-cover" />
+    ) : (
+      <div className="bg-grid absolute inset-0 opacity-40" aria-hidden />
+    );
   return (
     <div
       data-state={state}
@@ -72,11 +85,23 @@ export function CameraTile({ camera, siteName, snapshotUrl, simulate, mode = 'sn
     >
       {simulate ? (
         <SimScene kind={sceneKind(camera.kind)} seed={camera.id ?? ''} dim={down} detections={!down && !dense} accent={sev ? `var(--sev-${alert!.severity})` : '#2fd1bd'} className="absolute inset-0 size-full" />
-      ) : snapshotUrl && !down ? (
-        // eslint-disable-next-line @next/next/no-img-element -- short-lived signed snapshot URL
-        <img src={snapshotUrl} alt="" className="absolute inset-0 size-full object-cover" />
+      ) : streaming && streamUrl ? (
+        <HlsVideo
+          src={streamUrl}
+          live
+          muted
+          autoPlay
+          playsInline
+          disablePictureInPicture
+          poster={snapshotUrl ?? undefined}
+          aria-hidden
+          tabIndex={-1}
+          className="absolute inset-0 size-full object-cover"
+          fallback={still}
+          onFatal={() => setStreamFailed(streamUrl)}
+        />
       ) : (
-        <div className="bg-grid absolute inset-0 opacity-40" aria-hidden />
+        still
       )}
 
       {state === 'tampered' ? (

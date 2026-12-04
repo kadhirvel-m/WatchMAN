@@ -52,6 +52,27 @@ MODEL_NAME = "opencv_sface_2021dec"
 ALGO = "aes-256-gcm"
 MAX_PHOTO_BYTES = 10 * 1024 * 1024
 MAX_TEMPLATES = 5
+# The single rejection-reason list is contracts/schemas/face.enrol.result.json ($defs.rejection_reason);
+# tests/unit/test_face_enrol_P10.py checks this tuple against it. Keys outside the job prefix are
+# reported as photo_missing (never downloaded), undecodable files as unsupported_type.
+REJECTION_REASONS = (
+    "no_face",
+    "multiple_faces",
+    "face_too_small",
+    "low_confidence",
+    "blurry",
+    "low_quality",
+    "too_large",
+    "unsupported_type",
+    "photo_missing",
+)
+JOB_ERRORS = (
+    "consent_inactive",
+    "no_usable_face",
+    "face_models_unavailable",
+    "encryption_key_unavailable",
+    "photo_download_failed",
+)
 UUID_RE = r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
 
 
@@ -249,7 +270,7 @@ class FaceEnroller:
         self, req: FaceEnrolRequest, job: Mapping[str, Any], safe: list[str], keys: list[str]
     ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], str | None]:
         rejected: list[dict[str, Any]] = [
-            {"key": _base(k), "reason": "invalid_key"} for k in keys if k not in safe
+            {"key": _base(k), "reason": "photo_missing"} for k in keys if k not in safe
         ]
         if not job.get("consent_active"):
             return [], rejected, "consent_inactive"
@@ -271,7 +292,7 @@ class FaceEnroller:
                     continue
                 raise _Retry("photo_download_failed") from e
             except ValueError:
-                rejected.append({"key": _base(k), "reason": "photo_too_large"})
+                rejected.append({"key": _base(k), "reason": "too_large"})
                 continue
             except httpx.HTTPError as e:
                 raise _Retry("photo_download_failed") from e
@@ -297,7 +318,7 @@ class FaceEnroller:
 def _analyse(engine: EnrolEngine, blob: bytes) -> EnrolFace:
     img = decode_image(blob)
     if img is None:
-        return EnrolFace(None, 0.0, "not_an_image")
+        return EnrolFace(None, 0.0, "unsupported_type")
     return engine.enrol(img)
 
 

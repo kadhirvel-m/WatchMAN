@@ -7,6 +7,8 @@ import { mockState } from '@/api/mock/mockFetch';
 import { Alert, Camera, Me } from '@/api/types';
 import { EmergencyScreen } from '@/screens/customer/MoreScreens';
 
+import i18nEn from '@/i18n/locales/en.json';
+
 import { renderWithProviders } from '../test/utils';
 
 const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
@@ -115,10 +117,15 @@ describe('Emergency controls screen', () => {
     expect(await screen.findByText('Emergency controls are not available for your role')).toBeOnTheScreen();
   });
 
-  it('site managers can mute but not start lockdown', async () => {
+  it('emergency controls need emergency:trigger (owner by default); site managers are told why', async () => {
     await renderWithProviders(<EmergencyScreen />, { role: 'site_manager' });
+    expect(await screen.findByText(i18nEn.emergency.notAllowed)).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Mute alerts' })).toBeNull();
+  });
+
+  it('owners can mute', async () => {
+    await renderWithProviders(<EmergencyScreen />, { role: 'tenant_owner' });
     await screen.findByTestId('emergency-lockdown');
-    expect(screen.getAllByText('Your role cannot change this.').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByRole('button', { name: 'Mute alerts' })).toBeOnTheScreen();
   });
 });

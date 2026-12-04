@@ -19,6 +19,9 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
+	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -448,6 +451,102 @@ func (a *App) meBanners(ctx context.Context, p *domain.Principal, out map[string
 
 // ---------------------------------------------------------------------------
 // organisation
+
+// FaceRejectionReasons is the single list of photo rejection reasons
+// (contracts/schemas/face.enrol.result.json $defs.rejection_reason; checked by
+// TestFaceReasonsMatchContract). The upload pre-check gives too_large,
+// unsupported_type and low_quality; vision-worker gives the others.
+var FaceRejectionReasons = []string{"no_face", "multiple_faces", "face_too_small", "low_confidence", "blurry", "low_quality", "too_large", "unsupported_type", "photo_missing"}
+
+// FaceEnrolJobErrors are the job-level failure reasons (face.enrol.result.json properties.error).
+var FaceEnrolJobErrors = []string{"consent_inactive", "no_usable_face", "face_models_unavailable", "encryption_key_unavailable", "photo_download_failed"}
+
+// legacyFaceReasons maps reasons stored by vision-worker before contract v1.2.2.
+var legacyFaceReasons = map[string]string{"photo_too_large": "too_large", "not_an_image": "unsupported_type", "invalid_key": "photo_missing"}
+
+// normalizeFaceReason passes a contract reason through and maps anything else
+// (legacy or unknown) to the closest contract value, never inventing one.
+func normalizeFaceReason(r string) string {
+	if slices.Contains(FaceRejectionReasons, r) {
+		return r
+	}
+	if v, ok := legacyFaceReasons[r]; ok {
+		return v
+	}
+	return "low_quality"
+}
+
+// faceKeyIndex turns a stored photo key ("<tenant>/face-enrolment/<job>/3.jpg"
+// or "3.jpg") back into its upload index (-1 when it is not one of ours).
+func faceKeyIndex(key string) int {
+	base := key[strings.LastIndex(key, "/")+1:]
+	stem, _, _ := strings.Cut(base, ".")
+	n, err := strconv.Atoi(stem)
+	if err != nil || n < 0 || n > 4 {
+		return -1
+	}
+	return n
+}
+
+// FaceEnrolmentJob is GET /staff/{id}/face-templates/jobs/{job_id}: the job
+// outcome with the worker's per-photo reasons (by upload index).
+func (a *App) FaceEnrolmentJob(ctx context.Context, r Req) (map[string]any, error) {
+	staff, err := a.rowFor(ctx, tables.Staff, r.SubID, domain.PermStaffRead, "staff")
+	if err != nil {
+		return nil, err
+	}
+	jobID, err := uuidParam("job_id", r.ID)
+	if err != nil {
+		return nil, err
+	}
+	tenantID := staff.Str("tenant_id")
+	jobs, err := a.Store.Find(ctx, tables.FaceEnrolmentJobs, ports.Query{TenantIDs: []string{tenantID}, Filters: []ports.Filter{{Col: "id", Op: ports.OpEq, Val: jobID},
+		{Col: "staff_id", Op: ports.OpEq, Val: staff.Str("id")}}, Limit: 1})
+	if err != nil {
+		return nil, a.StoreErr(err, "face enrolment")
+	}
+	if len(jobs) == 0 {
+		return nil, problem.NotFound("face enrolment job")
+	}
+	j := jobs[0]
+	rejected := []map[string]any{}
+	seen := map[int]bool{}
+	for _, it := range toAnySlice(j["rejected"]) {
+		m, _ := it.(map[string]any)
+		if m == nil {
+			continue
+		}
+		idx := -1
+		switch v := m["index"].(type) {
+		case float64:
+			idx = int(v)
+		case int64:
+			idx = int(v)
+		case int:
+			idx = v
+		}
+		if k, ok := m["key"].(string); ok && idx < 0 {
+			idx = faceKeyIndex(k)
+		}
+		reason, _ := m["reason"].(string)
+		if idx < 0 || idx > 4 || seen[idx] {
+			continue
+		}
+		seen[idx] = true
+		rejected = append(rejected, map[string]any{"index": idx, "reason": normalizeFaceReason(reason)})
+	}
+	sort.Slice(rejected, func(x, y int) bool { return rejected[x]["index"].(int) < rejected[y]["index"].(int) })
+	var jobErr any
+	if e := j.Str("error"); e != "" {
+		if slices.Contains(FaceEnrolJobErrors, e) {
+			jobErr = e
+		} else {
+			jobErr = "no_usable_face"
+		}
+	}
+	return map[string]any{"staff_id": staff.Str("id"), "job_id": j.Str("id"), "status": j.Str("status"), "accepted": j.Int("accepted"),
+		"templates": int64(len(j.Strings("template_ids"))), "rejected": rejected, "error": jobErr, "created_at": j["created_at"], "finished_at": j["finished_at"]}, nil
+}
 
 // FacePhoto is one uploaded enrolment photo.
 type FacePhoto struct {

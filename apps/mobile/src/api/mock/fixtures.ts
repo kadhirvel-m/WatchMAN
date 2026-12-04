@@ -4,7 +4,7 @@
  * (T. Nagar, Mylapore, Anna Nagar) and Kaveri Logistics (Peelamedu, Tiruppur, Hosur).
  * Times are relative to module load so "4 minutes ago" stays true in a running demo.
  */
-import type { Alert, AlertStatus, Camera, CameraStatus, DailySummary, Job, Me, Role, Severity, SiteHealth } from '../types';
+import type { Alert, AlertStatus, BillingState, Camera, CameraStatus, DailySummary, Job, Me, Role, Severity, SiteHealth } from '../types';
 
 export const MEDIA = 'https://media.watchman.test';
 export type TenantKey = 'lakshmi' | 'kaveri';
@@ -52,17 +52,21 @@ export const tenantOf = (tenantId: string | null | undefined): TenantKey => (ten
 export const siteName = (id: string | null | undefined) => SITES.find((s) => s.site_id === id)?.name ?? 'Site';
 
 /* ------------------------------------------------------------------ identity */
+/** Mirrors the gateway role seeds (services/gateway/internal/domain/permissions_gen.go) for the keys the app uses. */
 const PERMS: Record<string, string[]> = {
-  tenant_owner: ['alerts:read', 'alerts:ack', 'emergency:panic', 'emergency:mute', 'emergency:pause', 'emergency:lockdown', 'cameras:read', 'camera:live_view', 'clip:export', 'evidence:create', 'schedule:write', 'assistant:use', 'alert_policy:write', 'deterrence:trigger'],
-  tenant_admin: ['alerts:read', 'alerts:ack', 'emergency:panic', 'emergency:mute', 'emergency:pause', 'cameras:read', 'camera:live_view', 'clip:export', 'evidence:create', 'schedule:write', 'assistant:use', 'alert_policy:write', 'deterrence:trigger'],
-  site_manager: ['alerts:read', 'alerts:ack', 'emergency:panic', 'emergency:mute', 'cameras:read', 'camera:live_view', 'clip:export', 'evidence:create', 'schedule:write', 'assistant:use'],
-  viewer: ['alerts:read', 'alerts:ack', 'cameras:read', 'camera:live_view', 'emergency:panic', 'assistant:use'],
-  technician: ['jobs:read', 'surveys:write', 'dvr:test', 'camera:live_view'],
+  tenant_owner: ['alert:read', 'alert:ack', 'alert:manage', 'emergency:read', 'emergency:trigger', 'camera:read', 'camera:live_view', 'clip:read', 'clip:export', 'evidence:create', 'schedule:read', 'schedule:write', 'assistant:use', 'alert_policy:write', 'staff:read', 'face_template:write'],
+  tenant_admin: ['alert:read', 'alert:ack', 'alert:manage', 'emergency:read', 'camera:read', 'camera:live_view', 'clip:read', 'clip:export', 'evidence:create', 'schedule:read', 'schedule:write', 'assistant:use', 'alert_policy:write', 'staff:read', 'face_template:write'],
+  site_manager: ['alert:read', 'alert:ack', 'alert:manage', 'emergency:read', 'camera:read', 'camera:live_view', 'clip:read', 'clip:export', 'evidence:create', 'schedule:read', 'schedule:write', 'assistant:use', 'staff:read', 'face_template:write'],
+  viewer: ['alert:read', 'alert:ack', 'emergency:read', 'camera:read', 'camera:live_view', 'clip:read', 'schedule:read', 'assistant:use'],
+  technician: ['survey:read', 'survey:write', 'camera:live_view'],
 };
 
-export function mockMe(role: Role, tenant: TenantKey = 'lakshmi', opts: { readOnly?: boolean } = {}): Me {
+export function mockMe(role: Role, tenant: TenantKey = 'lakshmi', opts: { readOnly?: boolean; billing?: BillingState } = {}): Me {
   const t = TENANTS[tenant];
   const tech = role === 'technician';
+  const billing: BillingState = opts.billing ?? (opts.readOnly ? 'read_only' : 'active');
+  const readOnly = billing === 'read_only' || billing === 'paused';
+  const day = 86_400_000;
   return {
     user_id: `0193a000-0000-7000-8000-00000000u${role.length}`,
     tenant_id: tech ? null : t.id,
@@ -71,9 +75,21 @@ export function mockMe(role: Role, tenant: TenantKey = 'lakshmi', opts: { readOn
     locale: 'en',
     roles: [role],
     permissions: PERMS[role] ?? [],
-    tenants: tech ? [] : [{ tenant_id: t.id, name: t.name, vertical: t.vertical, status: opts.readOnly ? 'read_only' : 'active' }],
+    tenants: tech
+      ? []
+      : [
+          {
+            tenant_id: t.id, name: t.name, vertical: t.vertical, status: readOnly ? 'read_only' : 'active', billing_state: billing,
+            grace_until: billing === 'grace' ? new Date(Date.now() + 5 * day).toISOString() : null,
+            read_only_since: readOnly ? new Date(Date.now() - 3 * day).toISOString() : null,
+            paused_since: billing === 'paused' ? new Date(Date.now() - day).toISOString() : null,
+          },
+        ],
+    billing_state: tech ? undefined : billing,
+    active_maintenance: [],
+    active_emergencies: [],
     sites: tech ? [] : SITES.filter((s) => s.tenant === tenant).map((s) => ({ site_id: s.site_id, name: s.name, timezone: 'Asia/Kolkata' })),
-    read_only: !!opts.readOnly,
+    read_only: readOnly,
     mfa_verified: true,
     profile: { email: tech ? 'murugan@sritech.in' : tenant === 'kaveri' ? 'arun@kaverilogistics.in' : 'lakshmi@lakshmijewellers.in', phone_e164: null, mfa_required: role === 'tenant_owner', whatsapp_opted_out: false },
   };

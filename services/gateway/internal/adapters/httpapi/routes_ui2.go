@@ -22,6 +22,13 @@ var (
 	tCountMapN = mapOf(tInt)
 	enumOf     = func(vals ...any) S { return S{"type": "string", "enum": vals} }
 	enumN      = func(vals ...any) S { return S{"type": []any{"string", "null"}, "enum": append(vals, nil)} }
+	toAnyStrs  = func(vals []string) []any {
+		out := make([]any, len(vals))
+		for i, v := range vals {
+			out[i] = v
+		}
+		return out
+	}
 
 	// ---- live video -------------------------------------------------------
 
@@ -187,9 +194,15 @@ var (
 
 	respFacePhotos = obj(S{"photos": arr(S{"type": "string", "format": "binary", "description": "JPEG/PNG ≤ 5 MB, one face, frontal"})}, "photos")
 	// RespFaceEnrol is POST /staff/{id}/face-templates.
-	RespFaceEnrol = obj(S{"staff_id": tUUID, "job_id": tUUID, "status": enumOf("queued", "enrolled", "failed"), "accepted": tInt,
-		"rejected": arr(obj(S{"index": tInt, "reason": enumOf("no_face", "multiple_faces", "low_quality", "too_large", "unsupported_type")}, "index", "reason"))},
+	// faceReason is the single rejection-reason enum of contracts/schemas/face.enrol.result.json.
+	faceReason    = S{"type": "string", "enum": toAnyStrs(app.FaceRejectionReasons), "description": "Why a photo was not enrolled (contracts/schemas/face.enrol.result.json)"}
+	faceRejected  = arr(obj(S{"index": tInt, "reason": faceReason}, "index", "reason"))
+	RespFaceEnrol = obj(S{"staff_id": tUUID, "job_id": tUUID, "status": enumOf("queued", "enrolled", "failed"), "accepted": tInt, "rejected": faceRejected},
 		"staff_id", "job_id", "status", "accepted", "rejected")
+	// RespFaceEnrolJob is GET /staff/{id}/face-templates/jobs/{job_id}.
+	RespFaceEnrolJob = obj(S{"staff_id": tUUID, "job_id": tUUID, "status": enumOf("queued", "processing", "enrolled", "failed"), "accepted": tInt, "templates": tInt,
+		"rejected": faceRejected, "error": enumN(toAnyStrs(app.FaceEnrolJobErrors)...),
+		"created_at": tTime, "finished_at": tTimeN}, "staff_id", "job_id", "status", "accepted", "templates", "rejected", "error", "created_at", "finished_at")
 	reqPlanChange = schema.Obj(schema.S{
 		"plan_id":   schema.UUID(),
 		"effective": schema.Enum("now", "next_cycle"),
@@ -318,6 +331,8 @@ func (s *Server) UI2Routes() []Route {
 		return A.EnrolFaceTemplates(r.Context(), req, photos)
 	}, 202)
 	routes = append(routes, face)
+	add(Route{Method: "GET", Path: "/staff/{id}/face-templates/jobs/{job_id}", OpID: "get_face_enrolment_job", Tag: "staff", Resp: RespFaceEnrolJob, Perm: "staff:read",
+		Summary: "Face enrolment job status with per-photo rejection reasons from vision-worker (poll while queued / processing)"}, m(A.FaceEnrolmentJob))
 	add(Route{Method: "POST", Path: "/subscriptions/{id}/plan-change", OpID: "change_plan", Tag: "subscriptions", Request: reqPlanChange, Resp: RespPlanChange, Perm: "tenant:write",
 		Summary: "Preview (dry_run) or request a plan change with GST proration; downgrades below usage need WatchMAN approval"}, m(A.ChangePlan))
 	add(Route{Method: "POST", Path: "/invoices/{id}/payment-link", OpID: "create_payment_link", Tag: "invoices", Status: 201, Resp: RespPaymentLink, Perm: "billing:read",

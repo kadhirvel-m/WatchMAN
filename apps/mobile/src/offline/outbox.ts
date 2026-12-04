@@ -20,6 +20,8 @@ export type OutboxAction =
   | { type: 'alert.ack'; alertId: string; action: AckAction; note?: string }
   | { type: 'thread.ack'; threadId: string }
   | { type: 'snooze.create'; scope: 'camera' | 'rule' | 'camera_rule'; cameraId?: string; ruleId?: string; minutes: number; alertId?: string }
+  | { type: 'arm.set'; siteId: string; action: 'arm' | 'disarm' | 'schedule'; reason?: string }
+  /** Persisted by app versions before contract v1.2.1 (`state` instead of `action`); still replayed. */
   | { type: 'arm.set'; siteId: string; state: 'armed' | 'disarmed'; reason?: string }
   | { type: 'notifications.read'; id: string };
 
@@ -52,7 +54,7 @@ export async function executeAction(api: Api, a: OutboxAction, key: string): Pro
       await api.createSnooze({ scope: a.scope, ...(a.cameraId ? { camera_id: a.cameraId } : {}), ...(a.ruleId ? { rule_id: a.ruleId } : {}), minutes: a.minutes, ...(a.alertId ? { alert_id: a.alertId } : {}) }, key);
       return;
     case 'arm.set':
-      await api.setArmState(a.siteId, { state: a.state, ...(a.reason ? { reason: a.reason } : {}) }, key);
+      await api.setArmState(a.siteId, { action: 'action' in a ? a.action : a.state === 'armed' ? 'arm' : 'disarm', ...(a.reason ? { reason: a.reason } : {}) }, key);
       return;
     case 'notifications.read':
       await api.markRead(a.id);

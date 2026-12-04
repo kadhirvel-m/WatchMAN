@@ -83,7 +83,7 @@ export function SosScreen({ holdMs = 3000 }: { holdMs?: number }) {
   const { trigger, panic, cancel } = usePanic();
   const cfg = useEmergencyConfig();
   const elapsed = useElapsed(panic?.created_at ?? null);
-  const allowed = hasPermission(me, 'emergency:panic');
+  const allowed = hasPermission(me, 'emergency:trigger');
 
   if (!allowed) {
     return (

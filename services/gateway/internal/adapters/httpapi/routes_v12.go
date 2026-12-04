@@ -29,6 +29,10 @@ func (s *Server) v12Req(w http.ResponseWriter, r *http.Request, v *schema.Valida
 	req := app.Req{Tenant: tenantQ(r), ID: chi.URLParam(r, "id"), SubID: chi.URLParam(r, "session_id"), Q: queryMap(r),
 		IfMatch: r.Header.Get("If-Match"), IP: ClientIP(r.Context()), UA: r.UserAgent()}
 	if j := chi.URLParam(r, "job_id"); j != "" {
+		// /staff/{id}/face-templates/jobs/{job_id}: the job is the subject, the parent id goes to SubID
+		if req.ID != "" && req.SubID == "" {
+			req.SubID = req.ID
+		}
 		req.ID = j
 	}
 	if v == nil {

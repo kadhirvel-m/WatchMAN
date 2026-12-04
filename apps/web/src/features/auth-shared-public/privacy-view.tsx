@@ -2,28 +2,31 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
-import { CircleCheck, FileQuestion, Languages, MessageCircle, Send, ShieldOff } from 'lucide-react';
+import { CircleCheck, Clock3, FileQuestion, Languages, Mail, MessageCircle, Send, ShieldOff, Target, UserRound } from 'lucide-react';
 import { Button } from '@/components/ds/button';
 import { Checkbox, RadioGroup } from '@/components/ds/controls';
+import { Select } from '@/components/ds/select';
 import { Field, Input, Textarea } from '@/components/ds/input';
 import { useOnline } from '@/features/auth-shared-kit/hooks';
 import { RadioCard } from '@/features/auth-shared-kit/radio-card';
 import { SUPPORT } from '@/features/auth-shared-kit/support';
 import { CopyButton, FormAlert, KeyValue } from '@/features/auth-shared-kit/widgets';
 import { toE164 } from '@/features/auth-shared-welcome/model';
-import { PublicError, submitPrivacyRequest, type PrivacyKind, type PrivacyReceipt, type Signage } from './public-api';
+import { PublicError, submitPrivacyRequest, type PrivacyKind, type PrivacyReceipt, type PrivacySubject, type Signage } from './public-api';
 
 const KINDS: PrivacyKind[] = ['access', 'erasure', 'correction', 'withdraw_consent', 'grievance'];
+const SUBJECTS: PrivacySubject[] = ['visitor', 'customer', 'staff', 'vendor', 'other'];
 
 /**
  * /privacy-request/[code] — DPDP request from the QR on the CCTV signage. Tamil first (the page wraps this
- * in a provider for `lang`); the toggle switches to English. Signage details come from a fixture in mock mode.
+ * in a provider for `lang`); the toggle switches to English. The notice comes from GET /public/signage/{code}.
  */
 export function PrivacyView({ code, lang, signage, unknown = false }: { code: string; lang: 'ta' | 'en'; signage: Signage | null; unknown?: boolean }) {
   const t = useTranslations('privacyIntake');
   const f = useFormatter();
   const online = useOnline();
   const [kind, setKind] = useState<PrivacyKind>('access');
+  const [subject, setSubject] = useState<PrivacySubject>('visitor');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [visited, setVisited] = useState('');
@@ -33,7 +36,7 @@ export function PrivacyView({ code, lang, signage, unknown = false }: { code: st
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ code: string; retry?: number | null } | null>(null);
   const [receipt, setReceipt] = useState<PrivacyReceipt | null>(null);
-  const wa = signage?.whatsapp.replace(/\D/g, '') ?? SUPPORT.whatsapp.replace(/\D/g, '');
+  const wa = (signage?.phone ?? SUPPORT.whatsapp).replace(/\D/g, '');
   const waHref = `https://wa.me/${wa}?text=${encodeURIComponent(t('waText', { code }))}`;
 
   const errs = {
@@ -53,13 +56,12 @@ export function PrivacyView({ code, lang, signage, unknown = false }: { code: st
       setReceipt(
         await submitPrivacyRequest({
           code,
-          // The contract has no "withdraw consent" type: it is an erasure request, labelled in the details.
-          request_type: kind === 'withdraw_consent' ? 'erasure' : kind,
-          subject_type: 'visitor',
+          request_type: kind,
+          subject_type: subject,
           name: name.trim().slice(0, 120),
           phone: toE164(phone)!,
           ...(visited ? { occurred_at: new Date(Math.min(Date.parse(`${visited}T12:00:00+05:30`), Date.now())).toISOString() } : {}),
-          details: (kind === 'withdraw_consent' ? `[Withdraw consent] ${text}` : text).slice(0, 2000),
+          details: text.slice(0, 2000),
         }),
       );
     } catch (err) {
@@ -124,11 +126,12 @@ export function PrivacyView({ code, lang, signage, unknown = false }: { code: st
         <div className="grid min-w-0 gap-1">
           <p className="text-2xs font-semibold uppercase tracking-wide text-primary">{t('eyebrow')}</p>
           <h1 className="text-xl font-semibold tracking-tight">{t('title')}</h1>
-          <p className="text-[13px] leading-5 text-muted-foreground">{signage ? t('subtitle', { org: signage.organisation, site: signage.site[lang] }) : t('subtitleGeneric', { code })}</p>
+          <p className="text-[13px] leading-5 text-muted-foreground">{signage?.site ? t('subtitle', { org: signage.organisation, site: signage.site }) : signage ? t('subtitleOrg', { org: signage.organisation }) : t('subtitleGeneric', { code })}</p>
         </div>
         {toggle}
       </div>
       {!online ? <FormAlert tone="warning">{t('offline')}</FormAlert> : null}
+      {signage ? <NoticeCard signage={signage} lang={lang} /> : null}
       <form onSubmit={submit} noValidate className="grid gap-5 rounded-2xl border border-border bg-surface p-4 shadow-card sm:p-6">
         <fieldset className="grid gap-2">
           <legend className="mb-1 text-[13px] font-medium">{t('kindLabel')}</legend>
@@ -139,6 +142,9 @@ export function PrivacyView({ code, lang, signage, unknown = false }: { code: st
           </RadioGroup>
         </fieldset>
         <div className="grid items-start gap-4 sm:grid-cols-2">
+          <Field label={t('subjectLabel')} hint={t('subjectHint')}>
+            {(p) => <Select id={p.id} value={subject} onValueChange={setSubject} options={SUBJECTS.map((v) => ({ value: v, label: t(`subject.${v}`) }))} className="w-full" />}
+          </Field>
           <Field label={t('name')} error={errs.name}>
             {(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />}
           </Field>
@@ -177,10 +183,69 @@ export function PrivacyView({ code, lang, signage, unknown = false }: { code: st
       <div className="grid gap-2 rounded-xl border border-border bg-surface p-4 text-[13px] sm:grid-cols-[1fr_auto] sm:items-center">
         <div>
           <p className="font-medium">{t('altTitle')}</p>
-          <p className="text-xs text-muted-foreground">{signage ? t('altBody', { officer: signage.grievance_officer }) : t('altBodyGeneric')}</p>
+          <p className="text-xs text-muted-foreground">{signage?.grievanceName ? t('altBody', { officer: signage.grievanceName }) : t('altBodyGeneric')}</p>
         </div>
         {WhatsApp}
       </div>
     </div>
+  );
+}
+
+/** The CCTV notice printed on the poster: who records, why, for how long, and whom to contact. */
+function NoticeCard({ signage, lang }: { signage: Signage; lang: 'ta' | 'en' }) {
+  const t = useTranslations('privacyIntake');
+  return (
+    <section aria-labelledby="notice-h" className="grid gap-3 rounded-2xl border border-border bg-surface p-4 sm:p-5" data-testid="privacy-notice">
+      <h2 id="notice-h" className="text-[13px] font-semibold">
+        {t('notice.title')}
+      </h2>
+      <dl className="grid gap-3 text-[13px] sm:grid-cols-2">
+        <div className="grid gap-1 sm:col-span-2">
+          <dt className="flex items-center gap-1.5 text-xs text-faint">
+            <Target className="size-3.5" aria-hidden />
+            {t('notice.purposes')}
+          </dt>
+          <dd>
+            <ul className="ms-4 list-disc leading-5">
+              {signage.purposes.map((p) => (
+                <li key={p.en}>{p[lang]}</li>
+              ))}
+            </ul>
+          </dd>
+        </div>
+        {signage.retentionDays ? (
+          <div className="grid gap-1">
+            <dt className="flex items-center gap-1.5 text-xs text-faint">
+              <Clock3 className="size-3.5" aria-hidden />
+              {t('notice.retention')}
+            </dt>
+            <dd>{t('notice.retentionDays', { days: signage.retentionDays })}</dd>
+          </div>
+        ) : null}
+        {signage.grievanceName || signage.phone || signage.email ? (
+          <div className="grid gap-1">
+            <dt className="flex items-center gap-1.5 text-xs text-faint">
+              <UserRound className="size-3.5" aria-hidden />
+              {t('notice.grievance')}
+            </dt>
+            <dd className="grid gap-0.5">
+              {signage.grievanceName ? <span>{signage.grievanceName}</span> : null}
+              {signage.phone ? (
+                <a href={`tel:${signage.phone}`} className="inline-flex min-h-6 w-fit items-center font-mono text-xs text-primary hover:underline">
+                  {signage.phone}
+                </a>
+              ) : null}
+              {signage.email ? (
+                <a href={`mailto:${signage.email}`} className="inline-flex min-h-6 w-fit items-center gap-1 break-all text-xs text-primary hover:underline">
+                  <Mail className="size-3" aria-hidden />
+                  {signage.email}
+                </a>
+              ) : null}
+            </dd>
+          </div>
+        ) : null}
+      </dl>
+      {signage.languages.length ? <p className="text-2xs text-faint">{t('notice.languages', { list: signage.languages.map((l) => (l === 'ta' ? 'தமிழ்' : 'English')).join(' · ') })}</p> : null}
+    </section>
   );
 }

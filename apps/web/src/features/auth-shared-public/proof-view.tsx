@@ -10,6 +10,7 @@ import { SimScene } from '@/components/wm/sim-scene';
 import { KeyValue } from '@/features/auth-shared-kit/widgets';
 import { isMockMode } from '@/lib/env';
 import { PublicError, getProof } from './public-api';
+import { CustodyTrail } from './custody';
 
 /** /proof/[token] — what the consignee sees: loading stills, sealed-door clip, expiry; only this shipment. */
 export function ProofView({ token }: { token: string }) {
@@ -65,7 +66,13 @@ export function ProofView({ token }: { token: string }) {
           {p.client_name ? <KeyValue label={t('consignee')}>{p.client_name}</KeyValue> : null}
           <KeyValue label={t('directionLabel')}>{t(`direction.${p.direction}`)}</KeyValue>
           <KeyValue label={t('loaded')}>{dt(p.started_at)}</KeyValue>
-          {p.ended_at ? <KeyValue label={t('sealedAt')}>{dt(p.ended_at)}</KeyValue> : null}
+          {p.sealed_at || p.ended_at ? <KeyValue label={t('sealedAt')}>{dt((p.sealed_at ?? p.ended_at)!)}</KeyValue> : null}
+          {p.seal_number ? (
+            <KeyValue label={t('sealNumber')}>
+              <span className="font-mono" data-testid="proof-seal">{p.seal_number}</span>
+            </KeyValue>
+          ) : null}
+          {p.shared_by_masked ? <KeyValue label={t('sharedBy')}>{p.shared_by_masked}</KeyValue> : null}
         </dl>
       </header>
 
@@ -116,6 +123,12 @@ export function ProofView({ token }: { token: string }) {
             )}
           </div>
         </section>
+      ) : null}
+
+      {p.custody.length ? (
+        <div className="rounded-xl border border-border bg-surface p-4">
+          <CustodyTrail events={p.custody} testId="proof-custody" />
+        </div>
       ) : null}
 
       <footer className="grid gap-2 rounded-xl border border-border bg-surface p-4 text-xs leading-5 text-muted-foreground sm:grid-cols-3" data-testid="proof-footer">

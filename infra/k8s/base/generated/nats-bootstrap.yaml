@@ -18,6 +18,11 @@ data:
     # partition(fnv1a(camera_id) % WM_STREAM_GATEWAY_SHARDS) and one durable per
     # stream-gateway shard (stream-gateway-clip-request-<n>) filters its partition.
     # WM_CTRL (limits, 24h) fans out config.changed / emergency / clip.ready.
+    # Contract v1.2: WM_CMD also carries wm.cmd.escrow.keyframe.> (durable
+    # gateway-escrow-keyframe: the gateway bridges hints to the owning shard's
+    # POST /v1/cameras/{id}/escrow/hints), wm.cmd.deterrence.> and wm.cmd.face.enrol.>;
+    # WM_CTRL also fans out wm.cmd.suppression.> to vision-worker replicas.
+    # wm.cmd.rule_test.request.<tenant> is core NATS (queue group vision-worker-rule-test).
     #
     # KV buckets (contracts §1): WM_NOTIFIER_JOBS, WM_NOTIFIER_LEASES (TTL = notifier
     # WM_JOB_LEASE_TTL), WM_NOTIFIER_STATE (TTL 8 d) are provisioned here from kv/*.json as their
@@ -173,7 +178,10 @@ data:
     {
       "name": "WM_CMD",
       "subjects": [
-        "wm.cmd.clip.request.>"
+        "wm.cmd.clip.request.>",
+        "wm.cmd.escrow.keyframe.>",
+        "wm.cmd.deterrence.>",
+        "wm.cmd.face.enrol.>"
       ],
       "retention": "workqueue",
       "max_consumers": -1,
@@ -202,7 +210,8 @@ data:
       "subjects": [
         "wm.cmd.config.changed.>",
         "wm.cmd.emergency.>",
-        "wm.cmd.clip.ready.>"
+        "wm.cmd.clip.ready.>",
+        "wm.cmd.suppression.>"
       ],
       "retention": "limits",
       "max_consumers": -1,
@@ -313,6 +322,29 @@ data:
       "max_waiting": 512,
       "num_replicas": 0
     }
+  consumers__WM_ALERTS__gateway-alert-incident.json: |
+    {
+      "durable_name": "gateway-alert-incident",
+      "description": "gateway-alert-incident on wm.alert.incident.>",
+      "filter_subject": "wm.alert.incident.>",
+      "deliver_policy": "all",
+      "ack_policy": "explicit",
+      "ack_wait": 30000000000,
+      "max_deliver": 8,
+      "backoff": [
+        5000000000,
+        15000000000,
+        30000000000,
+        60000000000,
+        120000000000,
+        300000000000,
+        600000000000
+      ],
+      "replay_policy": "instant",
+      "max_ack_pending": 1000,
+      "max_waiting": 512,
+      "num_replicas": 0
+    }
   consumers__WM_ALERTS__notifier-alert-ack.json: |
     {
       "durable_name": "notifier-alert-ack",
@@ -405,6 +437,29 @@ data:
       "max_waiting": 512,
       "num_replicas": 0
     }
+  consumers__WM_CMD__gateway-escrow-keyframe.json: |
+    {
+      "durable_name": "gateway-escrow-keyframe",
+      "description": "gateway-escrow-keyframe on wm.cmd.escrow.keyframe.>",
+      "filter_subject": "wm.cmd.escrow.keyframe.>",
+      "deliver_policy": "all",
+      "ack_policy": "explicit",
+      "ack_wait": 30000000000,
+      "max_deliver": 8,
+      "backoff": [
+        5000000000,
+        15000000000,
+        30000000000,
+        60000000000,
+        120000000000,
+        300000000000,
+        600000000000
+      ],
+      "replay_policy": "instant",
+      "max_ack_pending": 1000,
+      "max_waiting": 512,
+      "num_replicas": 0
+    }
   consumers__WM_CMD__stream-gateway-clip-request.json.tmpl: |
     {
       "durable_name": "stream-gateway-clip-request-@SHARD@",
@@ -425,6 +480,52 @@ data:
       ],
       "replay_policy": "instant",
       "max_ack_pending": 1000,
+      "max_waiting": 512,
+      "num_replicas": 0
+    }
+  consumers__WM_CMD__stream-gateway-deterrence.json: |
+    {
+      "durable_name": "stream-gateway-deterrence",
+      "description": "stream-gateway-deterrence on wm.cmd.deterrence.>",
+      "filter_subject": "wm.cmd.deterrence.>",
+      "deliver_policy": "all",
+      "ack_policy": "explicit",
+      "ack_wait": 30000000000,
+      "max_deliver": 8,
+      "backoff": [
+        5000000000,
+        15000000000,
+        30000000000,
+        60000000000,
+        120000000000,
+        300000000000,
+        600000000000
+      ],
+      "replay_policy": "instant",
+      "max_ack_pending": 256,
+      "max_waiting": 512,
+      "num_replicas": 0
+    }
+  consumers__WM_CMD__vision-worker-face-enrol.json: |
+    {
+      "durable_name": "vision-worker-face-enrol",
+      "description": "vision-worker-face-enrol on wm.cmd.face.enrol.>",
+      "filter_subject": "wm.cmd.face.enrol.>",
+      "deliver_policy": "all",
+      "ack_policy": "explicit",
+      "ack_wait": 30000000000,
+      "max_deliver": 8,
+      "backoff": [
+        5000000000,
+        15000000000,
+        30000000000,
+        60000000000,
+        120000000000,
+        300000000000,
+        600000000000
+      ],
+      "replay_policy": "instant",
+      "max_ack_pending": 64,
       "max_waiting": 512,
       "num_replicas": 0
     }
@@ -488,6 +589,75 @@ data:
       "max_waiting": 512,
       "num_replicas": 0
     }
+  consumers__WM_EVENTS__gateway-appearance.json: |
+    {
+      "durable_name": "gateway-appearance",
+      "description": "gateway-appearance on wm.event.appearance.>",
+      "filter_subject": "wm.event.appearance.>",
+      "deliver_policy": "all",
+      "ack_policy": "explicit",
+      "ack_wait": 30000000000,
+      "max_deliver": 8,
+      "backoff": [
+        5000000000,
+        15000000000,
+        30000000000,
+        60000000000,
+        120000000000,
+        300000000000,
+        600000000000
+      ],
+      "replay_policy": "instant",
+      "max_ack_pending": 1000,
+      "max_waiting": 512,
+      "num_replicas": 0
+    }
+  consumers__WM_EVENTS__gateway-deterrence-result.json: |
+    {
+      "durable_name": "gateway-deterrence-result",
+      "description": "gateway-deterrence-result on wm.event.deterrence.>",
+      "filter_subject": "wm.event.deterrence.>",
+      "deliver_policy": "all",
+      "ack_policy": "explicit",
+      "ack_wait": 30000000000,
+      "max_deliver": 8,
+      "backoff": [
+        5000000000,
+        15000000000,
+        30000000000,
+        60000000000,
+        120000000000,
+        300000000000,
+        600000000000
+      ],
+      "replay_policy": "instant",
+      "max_ack_pending": 1000,
+      "max_waiting": 512,
+      "num_replicas": 0
+    }
+  consumers__WM_EVENTS__gateway-escrow.json: |
+    {
+      "durable_name": "gateway-escrow",
+      "description": "gateway-escrow on wm.event.escrow.>",
+      "filter_subject": "wm.event.escrow.>",
+      "deliver_policy": "all",
+      "ack_policy": "explicit",
+      "ack_wait": 30000000000,
+      "max_deliver": 8,
+      "backoff": [
+        5000000000,
+        15000000000,
+        30000000000,
+        60000000000,
+        120000000000,
+        300000000000,
+        600000000000
+      ],
+      "replay_policy": "instant",
+      "max_ack_pending": 1000,
+      "max_waiting": 512,
+      "num_replicas": 0
+    }
   consumers__WM_EVENTS__gateway-events.json: |
     {
       "durable_name": "gateway-events",
@@ -511,11 +681,195 @@ data:
       "max_waiting": 512,
       "num_replicas": 0
     }
+  consumers__WM_EVENTS__gateway-heatmap.json: |
+    {
+      "durable_name": "gateway-heatmap",
+      "description": "gateway-heatmap on wm.event.heatmap.>",
+      "filter_subject": "wm.event.heatmap.>",
+      "deliver_policy": "all",
+      "ack_policy": "explicit",
+      "ack_wait": 30000000000,
+      "max_deliver": 8,
+      "backoff": [
+        5000000000,
+        15000000000,
+        30000000000,
+        60000000000,
+        120000000000,
+        300000000000,
+        600000000000
+      ],
+      "replay_policy": "instant",
+      "max_ack_pending": 1000,
+      "max_waiting": 512,
+      "num_replicas": 0
+    }
+  consumers__WM_EVENTS__gateway-rule-test.json: |
+    {
+      "durable_name": "gateway-rule-test",
+      "description": "gateway-rule-test on wm.event.rule_test.result.>",
+      "filter_subject": "wm.event.rule_test.result.>",
+      "deliver_policy": "all",
+      "ack_policy": "explicit",
+      "ack_wait": 30000000000,
+      "max_deliver": 8,
+      "backoff": [
+        5000000000,
+        15000000000,
+        30000000000,
+        60000000000,
+        120000000000,
+        300000000000,
+        600000000000
+      ],
+      "replay_policy": "instant",
+      "max_ack_pending": 1000,
+      "max_waiting": 512,
+      "num_replicas": 0
+    }
+  consumers__WM_EVENTS__gateway-suppression-hits.json: |
+    {
+      "durable_name": "gateway-suppression-hits",
+      "description": "gateway-suppression-hits on wm.event.suppression_hits.>",
+      "filter_subject": "wm.event.suppression_hits.>",
+      "deliver_policy": "all",
+      "ack_policy": "explicit",
+      "ack_wait": 30000000000,
+      "max_deliver": 8,
+      "backoff": [
+        5000000000,
+        15000000000,
+        30000000000,
+        60000000000,
+        120000000000,
+        300000000000,
+        600000000000
+      ],
+      "replay_policy": "instant",
+      "max_ack_pending": 1000,
+      "max_waiting": 512,
+      "num_replicas": 0
+    }
+  consumers__WM_EVENTS__gateway-suppression-proposed.json: |
+    {
+      "durable_name": "gateway-suppression-proposed",
+      "description": "gateway-suppression-proposed on wm.event.suppression_proposed.>",
+      "filter_subject": "wm.event.suppression_proposed.>",
+      "deliver_policy": "all",
+      "ack_policy": "explicit",
+      "ack_wait": 30000000000,
+      "max_deliver": 8,
+      "backoff": [
+        5000000000,
+        15000000000,
+        30000000000,
+        60000000000,
+        120000000000,
+        300000000000,
+        600000000000
+      ],
+      "replay_policy": "instant",
+      "max_ack_pending": 1000,
+      "max_waiting": 512,
+      "num_replicas": 0
+    }
+  consumers__WM_EVENTS__vision-worker-feedback.json: |
+    {
+      "durable_name": "vision-worker-feedback",
+      "description": "vision-worker-feedback on wm.event.feedback.>",
+      "filter_subject": "wm.event.feedback.>",
+      "deliver_policy": "all",
+      "ack_policy": "explicit",
+      "ack_wait": 30000000000,
+      "max_deliver": 8,
+      "backoff": [
+        5000000000,
+        15000000000,
+        30000000000,
+        60000000000,
+        120000000000,
+        300000000000,
+        600000000000
+      ],
+      "replay_policy": "instant",
+      "max_ack_pending": 1000,
+      "max_waiting": 512,
+      "num_replicas": 0
+    }
+  consumers__WM_HEALTH__gateway-health-bandwidth.json: |
+    {
+      "durable_name": "gateway-health-bandwidth",
+      "description": "gateway-health-bandwidth on wm.health.bandwidth.>",
+      "filter_subject": "wm.health.bandwidth.>",
+      "deliver_policy": "all",
+      "ack_policy": "explicit",
+      "ack_wait": 30000000000,
+      "max_deliver": 8,
+      "backoff": [
+        5000000000,
+        15000000000,
+        30000000000,
+        60000000000,
+        120000000000,
+        300000000000,
+        600000000000
+      ],
+      "replay_policy": "instant",
+      "max_ack_pending": 1000,
+      "max_waiting": 512,
+      "num_replicas": 0
+    }
   consumers__WM_HEALTH__gateway-health-camera.json: |
     {
       "durable_name": "gateway-health-camera",
       "description": "gateway-health-camera on wm.health.camera.>",
       "filter_subject": "wm.health.camera.>",
+      "deliver_policy": "all",
+      "ack_policy": "explicit",
+      "ack_wait": 30000000000,
+      "max_deliver": 8,
+      "backoff": [
+        5000000000,
+        15000000000,
+        30000000000,
+        60000000000,
+        120000000000,
+        300000000000,
+        600000000000
+      ],
+      "replay_policy": "instant",
+      "max_ack_pending": 1000,
+      "max_waiting": 512,
+      "num_replicas": 0
+    }
+  consumers__WM_HEALTH__gateway-health-quality.json: |
+    {
+      "durable_name": "gateway-health-quality",
+      "description": "gateway-health-quality on wm.health.quality.>",
+      "filter_subject": "wm.health.quality.>",
+      "deliver_policy": "all",
+      "ack_policy": "explicit",
+      "ack_wait": 30000000000,
+      "max_deliver": 8,
+      "backoff": [
+        5000000000,
+        15000000000,
+        30000000000,
+        60000000000,
+        120000000000,
+        300000000000,
+        600000000000
+      ],
+      "replay_policy": "instant",
+      "max_ack_pending": 1000,
+      "max_waiting": 512,
+      "num_replicas": 0
+    }
+  consumers__WM_HEALTH__gateway-health-recorder.json: |
+    {
+      "durable_name": "gateway-health-recorder",
+      "description": "gateway-health-recorder on wm.health.recorder.>",
+      "filter_subject": "wm.health.recorder.>",
       "deliver_policy": "all",
       "ack_policy": "explicit",
       "ack_wait": 30000000000,

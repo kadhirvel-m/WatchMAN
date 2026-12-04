@@ -593,7 +593,7 @@ func (a *App) snoozeAction(ctx context.Context, req *actionReq) (*actionOutcome,
 		channel = "whatsapp"
 	}
 	base := ports.Row{"tenant_id": req.TenantID, "site_id": nilIfEmpty(siteID), "camera_id": nilIfEmpty(camID), "channel": channel, "reason": nilIfEmpty(firstN(req.Reason, 500)),
-		"action_id": req.ActionID, "expires_at": until.UTC()}
+		"action_id": nilIfEmpty(req.ActionID), "expires_at": until.UTC()}
 	optUser(base, "set_by", ctx)
 	var idsOut []string
 	err = a.Store.Tx(ctx, func(ctx context.Context) error {

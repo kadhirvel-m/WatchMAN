@@ -13,6 +13,8 @@ const { ShareView } = await import('./share-view');
 const { ProofView } = await import('./proof-view');
 const { PrivacyView } = await import('./privacy-view');
 const { DEMO_HASH, DEMO_TEXT, signageFixture } = await import('./fixtures');
+const { toSignage } = await import('./public-api');
+const sig = (code: string) => toSignage(signageFixture(code)!);
 const { sha256Hex } = await import('@/features/auth-shared-kit/sha256');
 
 const msg = MESSAGES.en as unknown as Record<string, Record<string, string> & { kind?: Record<string, string> }>;
@@ -26,6 +28,11 @@ describe('/verify', () => {
     renderWithProviders(<VerifyView initialHash={DEMO_HASH.toUpperCase()} />);
     expect(await screen.findByTestId('verify-match')).toHaveTextContent('La******');
     expect(screen.getByText(msg.evidenceVerify!.kind!.evidence_file!)).toBeInTheDocument();
+    // v1.2.2 chain of custody: actions and roles, never names
+    const custody = screen.getByTestId('verify-custody');
+    expect(custody).toHaveTextContent('Sealed (SHA-256 fixed)');
+    expect(custody).toHaveTextContent('by a site manager');
+    expect(custody).toHaveTextContent('by WatchMAN (automatic)');
   });
   it('a sealed evidence pack manifest hash from the mock gateway matches', async () => {
     const pack = getTestDb().evidencePacks.find((p) => p.status === 'sealed' && p.manifest_sha256)!;
@@ -89,6 +96,9 @@ describe('/proof/[token]', () => {
     expect(screen.getByText('Shipment KL/CBE/26-27/04571')).toBeInTheDocument();
     expect(screen.getByTestId('proof-stills').querySelectorAll('li')).toHaveLength(4);
     expect(screen.getByTestId('proof-footer')).toHaveTextContent(msg.shipmentProof!.opensLogged!);
+    expect(screen.getByTestId('proof-seal')).toHaveTextContent('KL-SEAL-0047113');
+    expect(screen.getByText('Mu****')).toBeInTheDocument();
+    expect(screen.getByTestId('proof-custody')).toHaveTextContent('Proof sent on WhatsApp');
   });
   it('explains an expired link', async () => {
     renderWithProviders(<ProofView token="demo-proof-expired" />);
@@ -97,10 +107,17 @@ describe('/proof/[token]', () => {
 });
 
 describe('/privacy-request/[code]', () => {
-  const pi = (MESSAGES.ta as unknown as { privacyIntake: Record<string, string> & { err: Record<string, string> } }).privacyIntake;
+  const pi = (MESSAGES.ta as unknown as { privacyIntake: Record<string, string> & { err: Record<string, string>; kind: Record<string, string> } }).privacyIntake;
   it('validates in Tamil, then submits and shows the reference and due date', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<PrivacyView code="LJ-TNR-01" lang="ta" signage={signageFixture('LJ-TNR-01')} />, { locale: 'ta' });
+    let sent: Record<string, unknown> | null = null;
+    server.events.on('request:start', async ({ request }) => {
+      if (request.method === 'POST' && request.url.includes('/privacy-requests')) sent = (await request.clone().json()) as Record<string, unknown>;
+    });
+    renderWithProviders(<PrivacyView code="LJ-TNR-01" lang="ta" signage={sig('LJ-TNR-01')} />, { locale: 'ta' });
+    expect(screen.getByTestId('privacy-notice')).toHaveTextContent('30 நாட்கள்');
+    expect(screen.getByTestId('privacy-notice')).toHaveTextContent('privacy@lakshmijewellers.in');
+    await user.click(screen.getByRole('radio', { name: new RegExp(pi.kind!.withdraw_consent!) }));
     await user.click(screen.getByTestId('privacy-submit'));
     expect(screen.getByText(pi.err.name!)).toBeInTheDocument();
     expect(screen.getByText(pi.err.confirm!)).toBeInTheDocument();
@@ -111,13 +128,16 @@ describe('/privacy-request/[code]', () => {
     await user.click(screen.getByTestId('privacy-submit'));
     expect(await screen.findByTestId('privacy-receipt')).toBeInTheDocument();
     expect(screen.getByTestId('privacy-reference')).toHaveTextContent(/DR-[0-9A-F]{8}/);
+    server.events.removeAllListeners();
+    // withdraw consent is a native request type since v1.2.2 (no longer folded into erasure)
+    expect(sent).toMatchObject({ code: 'LJ-TNR-01', request_type: 'withdraw_consent', subject_type: 'visitor', phone: '+919840055667' });
   });
   it('explains unknown and revoked signage codes with a WhatsApp alternative', () => {
     const { unmount } = renderWithProviders(<PrivacyView code="XX-1" lang="en" signage={null} unknown />);
     expect(screen.getByTestId('privacy-unknown')).toBeInTheDocument();
     expect(screen.getByTestId('privacy-whatsapp')).toHaveAttribute('href', expect.stringContaining('wa.me'));
     unmount();
-    renderWithProviders(<PrivacyView code="LJ-OLD-09" lang="ta" signage={signageFixture('LJ-OLD-09')} />, { locale: 'ta' });
+    renderWithProviders(<PrivacyView code="LJ-OLD-09" lang="ta" signage={sig('LJ-OLD-09')} />, { locale: 'ta' });
     expect(screen.getByTestId('privacy-revoked')).toBeInTheDocument();
   });
 });

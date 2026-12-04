@@ -48,6 +48,7 @@ export function MoreScreen() {
   const unread = inbox.data?.items.filter((x) => !x.read_at).length ?? 0;
   const theme = useSettings((s) => s.theme);
   const canTech = me?.roles.includes('technician');
+  const canFace = hasPermission(me, 'face_template:write');
   return (
     <Screen large title={t('tabs.more')} testID="more">
       <Card onPress={() => router.push('/profile')} testID="profile-card">
@@ -64,6 +65,7 @@ export function MoreScreen() {
         <ListRow title={t('arm.title')} icon={I.Lock} onPress={() => router.push('/arm')} />
         <ListRow title={t('checklist.title')} icon={I.ListChecks} onPress={() => router.push('/checklist')} />
         <ListRow title={t('emergency.title')} icon={I.ShieldAlert} iconColor={c.destructive} onPress={() => router.push('/emergency')} />
+        {canFace ? <ListRow title={t('face.title')} icon={I.ScanSearch} onPress={() => router.push('/face')} testID="more-face" /> : null}
         <ListRow title={t('incidents.title')} icon={I.MessageSquare} onPress={() => router.push('/incidents')} />
         <ListRow title={t('snoozes.title')} icon={I.BellOff} onPress={() => router.push('/snoozes')} />
       </Group>
@@ -155,14 +157,14 @@ export function EmergencyScreen() {
   });
   const drill = useMutation({ mutationFn: () => api().startDrill(siteId!), onSuccess: () => void qc.invalidateQueries({ queryKey: qk.drills }) });
   const can = (p: Permission) => hasPermission(me, p);
-  const anyAllowed = can('emergency:mute') || can('emergency:pause') || can('emergency:lockdown');
+  const anyAllowed = can('emergency:trigger');
   const reasonOk = reason.trim().length >= 3;
   const s = state.data;
   const controls: { perm: Permission; on: boolean; action: ToggleAction; key: string }[] = s
     ? [
-        { perm: 'emergency:mute', on: s.muted, action: 'mute', key: 'mute' },
-        { perm: 'emergency:pause', on: s.analysis_paused, action: 'pause_analysis', key: 'pause' },
-        { perm: 'emergency:lockdown', on: s.lockdown, action: 'lockdown', key: 'lockdown' },
+        { perm: 'emergency:trigger', on: s.muted, action: 'mute', key: 'mute' },
+        { perm: 'emergency:trigger', on: s.analysis_paused, action: 'pause_analysis', key: 'pause' },
+        { perm: 'emergency:trigger', on: s.lockdown, action: 'lockdown', key: 'lockdown' },
       ]
     : [];
   return (
@@ -221,7 +223,7 @@ export function EmergencyScreen() {
               </View>
             ))}
           </View>
-          {can('emergency:lockdown') ? <Button label={t('emergency.runDrill')} variant="secondary" full icon={I.Play} loading={drill.isPending} onPress={() => drill.mutate()} /> : null}
+          {can('emergency:trigger') ? <Button label={t('emergency.runDrill')} variant="secondary" full icon={I.Play} loading={drill.isPending} onPress={() => drill.mutate()} /> : null}
         </Card>
       ) : null}
     </Screen>

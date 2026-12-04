@@ -50,6 +50,9 @@ spec:
             - { name: HOSTNAME, value: "0.0.0.0" }
             - { name: NEXT_TELEMETRY_DISABLED, value: "1" }
             - { name: WM_LOG_LEVEL, value: info }
+            # Space-separated extra origins the CSP allows for media (HLS playlists/segments, clips) when they are not
+            # served from the gateway/Supabase origin, e.g. "https://media.example.in". Empty = same-origin only.
+            - { name: WM_MEDIA_ORIGINS, value: "" }
             - name: OTEL_RESOURCE_ATTRIBUTES
               value: service.name=web,deployment.environment=$(WM_ENV)
           resources:

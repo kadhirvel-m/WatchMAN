@@ -335,6 +335,19 @@ var errBadToken = errors.New("invalid token")
 
 // verifyToken checks the MAC and expiry of a public token of kind.
 func (a *App) verifyToken(kind, tok string) (tenantID, subject string, exp time.Time, err error) {
+	tenantID, subject, exp, err = a.parseToken(kind, tok)
+	if err != nil {
+		return "", "", exp, err
+	}
+	if !a.Now().Before(exp) {
+		return "", "", exp, errBadToken
+	}
+	return tenantID, subject, exp, nil
+}
+
+// parseToken checks the MAC of a public token of kind but not its expiry
+// (invitation previews report "expired" instead of hiding the link).
+func (a *App) parseToken(kind, tok string) (tenantID, subject string, exp time.Time, err error) {
 	if len(tok) > 512 {
 		return "", "", exp, errBadToken
 	}
@@ -361,9 +374,6 @@ func (a *App) verifyToken(kind, tok string) (tenantID, subject string, exp time.
 		return "", "", exp, errBadToken
 	}
 	exp = time.Unix(sec, 0).UTC()
-	if !a.Now().Before(exp) {
-		return "", "", exp, errBadToken
-	}
 	return parts[1], parts[2], exp, nil
 }
 

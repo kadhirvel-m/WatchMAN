@@ -51,6 +51,7 @@ describe('MSW handlers ⊆ openapi.yaml', () => {
   });
 });
 
+let faceJob = { id: '', job_id: '' };
 let ruleTestJob = '';
 /** First id of list routes whose rows are derived (not stored in the fixture DB); filled before the GET loop. */
 const listed: Record<string, string> = {};
@@ -90,6 +91,7 @@ function sampleParams(path: string): Record<string, string> | null {
     '/vehicles-seen/{id}': () => first(db.vehicles), '/reports/{id}': () => first(ext<{ reports: Row[] }>('monitor').reports),
   };
   if (path === '/rules/test/{job_id}') return { job_id: ruleTestJob };
+  if (path === '/staff/{id}/face-templates/jobs/{job_id}') return faceJob;
   if (!path.includes('{')) return {};
   const f = table[path];
   return f ? { id: f() } : null;
@@ -114,6 +116,13 @@ describe('mock fixture responses validate against the response schemas', () => {
     const job = await fetch('/api/v1/rules/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rule_id: getTestDb().ruleDefinitions[0]!.id, camera_id: getTestDb().cameras[0]!.id, from: new Date(Date.now() - 600_000).toISOString(), to: new Date(Date.now() - 60_000).toISOString() }) });
     expect(job.status).toBe(202);
     ruleTestJob = ((await job.json()) as { job_id: string }).job_id;
+    const db = getTestDb();
+    const consented = db.staffConsents.find((c) => c.purpose === 'face_attendance' && !c.withdrawn_at && db.staff.some((st) => st.id === c.staff_id && st.tenant_id === db.tenants[0]?.id))?.staff_id ?? '';
+    const fd = new FormData();
+    fd.append('photos', new File(['x'], 'front.jpg', { type: 'image/jpeg' }));
+    const enrol = await fetch(`/api/v1/staff/${consented}/face-templates`, { method: 'POST', body: fd });
+    expect(enrol.status).toBe(202);
+    faceJob = { id: consented, job_id: ((await enrol.json()) as { job_id: string }).job_id };
     for (const [path, user] of [['/alert-threads', OWNER], ['/billing-exceptions', OWNER], ['/shipments', KAVERI_OWNER]] as const) {
       actAs(user);
       const list = (await (await fetch(`/api/v1${path}`)).json()) as { items: { id: string }[] };

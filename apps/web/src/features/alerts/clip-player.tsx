@@ -4,9 +4,11 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { ImageOff } from 'lucide-react';
 import { api } from '@/lib/api/client';
+import { HlsVideo } from '@/components/wm/hls-video';
 
 /**
- * Plays the event clip from a short-lived signed URL (GET /clips/{id}/url, audited). If the clip is
+ * Plays the event clip from a short-lived signed URL (GET /clips/{id}/url, audited) — MP4 directly, HLS through
+ * hls.js or the native player. If the clip is
  * missing, purged or not in the DVR buffer (V10), falls back to the alert snapshot
  * (GET /alerts/{id}/snapshot-url, signed, audited) with a notice.
  */
@@ -23,9 +25,9 @@ export function ClipPlayer({ clipId, label, snapshotUrl }: { clipId: string | nu
 
   if (src && !failed) {
     return (
-      <video src={src} controls playsInline preload="metadata" className="aspect-video w-full rounded-md bg-black" aria-label={t('clipOf', { title: label })} onError={() => setFailed(true)}>
+      <HlsVideo src={src} controls playsInline preload="metadata" className="aspect-video w-full rounded-md bg-black" aria-label={t('clipOf', { title: label })} onFatal={() => setFailed(true)}>
         <track kind="captions" />
-      </video>
+      </HlsVideo>
     );
   }
   const still = safeImageUrl(snapshotUrl);

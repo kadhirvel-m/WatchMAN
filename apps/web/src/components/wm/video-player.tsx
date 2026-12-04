@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import type { Severity } from '@/lib/api/types';
 import { Tooltip } from '@/components/ds/tooltip';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ds/menu';
+import { useHlsSource } from './hls-video';
 import { SimScene, type SceneKind } from './sim-scene';
 
 export interface VideoMarker {
@@ -25,8 +26,13 @@ export function formatClock(sec: number): string {
 }
 
 export interface VideoPlayerProps {
-  /** Signed clip URL. When absent the player runs the simulated scene (if given) or shows `fallback`. */
+  /**
+   * Signed clip or stream URL (MP4 or HLS .m3u8; HLS plays through hls.js where the browser lacks native HLS).
+   * When absent — or when the stream cannot be played — the player runs the simulated scene (if given) or shows `fallback`.
+   */
   src?: string | null | undefined;
+  /** Live stream: low-latency HLS tuning (small buffer, stay near the live edge). */
+  live?: boolean;
   /** Simulated source for mock mode / styleguide; clearly labelled as demo footage. */
   simulate?: { kind: SceneKind; seed: string; duration?: number; accent?: string } | undefined;
   markers?: VideoMarker[];
@@ -49,13 +55,15 @@ export interface VideoPlayerProps {
  * snapshot, fullscreen. Keyboard (when focus is inside the player):
  * Space/K play · ←/→ ±5 s · ,/. frame step · [ / ] speed · M next marker · S snapshot · F fullscreen · Home/End.
  */
-export function VideoPlayer({ src, simulate, markers = [], label, osd, fallback, badges, onError, onTimeChange, className, autoFocus }: VideoPlayerProps) {
+export function VideoPlayer({ src, live = false, simulate, markers = [], label, osd, fallback, badges, onError, onTimeChange, className, autoFocus }: VideoPlayerProps) {
   const t = useTranslations('wm.player');
   const root = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
-  const hasVideo = Boolean(src);
+  // hls.js / native HLS / MP4; a stream that cannot be played drops to the fallback (snapshot) below.
+  const failed = useHlsSource(video, src, { live, onFatal: onError });
+  const hasVideo = Boolean(src) && !failed;
   const hasSim = !hasVideo && Boolean(simulate);
   const playable = hasVideo || hasSim;
 
@@ -269,8 +277,9 @@ export function VideoPlayer({ src, simulate, markers = [], label, osd, fallback,
         {hasVideo ? (
           <video
             ref={video}
-            src={src ?? undefined}
             playsInline
+            muted={live}
+            autoPlay={live}
             preload="metadata"
             className="absolute inset-0 size-full bg-black object-contain"
             aria-label={label}
@@ -279,7 +288,6 @@ export function VideoPlayer({ src, simulate, markers = [], label, osd, fallback,
             onPlay={() => setPlaying(true)}
             onPause={() => setPlaying(false)}
             onEnded={() => setPlaying(false)}
-            onError={onError}
           >
             <track kind="captions" />
           </video>

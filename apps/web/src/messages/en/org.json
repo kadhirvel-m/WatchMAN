@@ -496,9 +496,13 @@
     "reason": {
       "no_face": "No face found",
       "multiple_faces": "More than one face",
-      "low_quality": "Too dark or blurred",
+      "low_quality": "Too dark or low quality",
       "too_large": "File too large",
-      "unsupported_type": "Not a supported image"
+      "unsupported_type": "Not a supported image",
+      "face_too_small": "Face too small — move closer",
+      "low_confidence": "Face not clear enough",
+      "blurry": "Photo is blurred",
+      "photo_missing": "Photo could not be read — upload again"
     },
     "dropHint": "No photos yet. Use the buttons above to upload or take photos.",
     "submit": "Enrol photos",
@@ -514,13 +518,22 @@
     "job": {
       "queued": "Queued — templates are ready in a few minutes.",
       "enrolled": "Enrolled — face attendance is active.",
-      "failed": "Enrolment failed. Try clearer photos."
+      "failed": "Enrolment failed. Try clearer photos.",
+      "processing": "Processing — checking each photo now."
     },
     "deleteTitle": "Delete face data",
     "deleteHint": "Deletes every face template of this person.",
     "deleteBody": "Their face templates are deleted permanently and face attendance stops. Type their name to confirm.",
     "delete": "Delete face data",
-    "deleted": "{count, plural, =0 {No face data was stored} one {# face template deleted} other {# face templates deleted}}"
+    "deleted": "{count, plural, =0 {No face data was stored} one {# face template deleted} other {# face templates deleted}}",
+    "jobError": {
+      "consent_inactive": "Consent was withdrawn before enrolment finished. Nothing was stored.",
+      "no_usable_face": "None of the photos had a usable face. Try clearer, closer photos.",
+      "face_models_unavailable": "Face recognition is temporarily unavailable. Try again in a few minutes.",
+      "encryption_key_unavailable": "Templates could not be encrypted safely, so nothing was stored. WatchMAN support has been alerted.",
+      "photo_download_failed": "The photos could not be read back for processing. Upload them again."
+    },
+    "jobUnknown": "Status is not available right now; it will refresh automatically."
   },
   "billingV2": {
     "title": "Billing",
@@ -823,6 +836,7 @@
       "export": "Copy of data",
       "correction": "Correction",
       "erasure": "Erasure",
+      "withdraw_consent": "Withdraw consent",
       "nomination": "Nomination",
       "grievance": "Grievance"
     },
@@ -873,6 +887,7 @@
         "export": "They want a copy of their data.",
         "correction": "Something about them is wrong — for example a name on attendance.",
         "erasure": "They want their data deleted. Legal holds can block this.",
+        "withdraw_consent": "They withdraw consent (e.g. face attendance). Stop the processing and delete what depended on it.",
         "nomination": "They name someone to act for them.",
         "grievance": "A complaint about how their data was handled."
       },

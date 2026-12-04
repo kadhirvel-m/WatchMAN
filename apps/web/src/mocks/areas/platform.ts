@@ -13,8 +13,14 @@ import { asArray, asNumber, asRecord, asString } from '@/lib/api/json';
 import type { MockDb } from '../fixtures';
 import { audit, findScoped, invalid, isUuid, mockRoute, notFound, nowIso, problem, scope, snapshotSvg, type Ctx, type RouteDef } from '../kit';
 import { areaStore } from './store';
+import { FACE_REJECTION_REASONS } from '@/features/org-staff/face-reasons';
 
 const IST_MS = 330 * 60_000;
+// Face enrolment jobs (POST /staff/{id}/face-templates → GET …/jobs/{job_id}); the "worker" finishes after FACE_JOB_MS.
+type FaceRejection = ResponseOf<'/staff/{id}/face-templates/jobs/{job_id}', 'get'>['rejected'][number];
+const FACE_REASONS = FACE_REJECTION_REASONS;
+const FACE_JOB_MS = 3000;
+const faceJobs = new Map<string, { staff_id: string; job_id: string; accepted: number; worker: FaceRejection[]; pre: FaceRejection[]; created: number }>();
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const SEVERITIES: T.Severity[] = ['critical', 'high', 'medium', 'low', 'info'];
@@ -469,13 +475,41 @@ export const handlers: RouteDef[] = [
   }),
 
   // ---- organisation -------------------------------------------------------------------
-  mockRoute('post', '/staff/{id}/face-templates', 'face_template:write', ({ ctx, db, params, reply }) => {
+  mockRoute('post', '/staff/{id}/face-templates', 'face_template:write', async ({ ctx, db, params, request, reply }) => {
     const s = findScoped(db.staff, ctx, params.id!);
     if (!s) return notFound();
     const consent = db.staffConsents.find((c) => c.staff_id === s.id && c.purpose === 'face_attendance' && !c.withdrawn_at);
     if (!consent) return problem(409, 'conflict', 'an active face_attendance consent is required before enrolment (P10)', 'face.no_consent');
     audit(db, ctx, 'staff.face_enrol', 'staff', s.id ?? null);
-    return reply({ staff_id: s.id ?? '', job_id: crypto.randomUUID(), status: 'queued', accepted: 3, rejected: [] }, 202);
+    // Demo: a file whose name contains a contract reason (e.g. "ravi-blurry.jpg") is rejected with it —
+    // too_large / unsupported_type at the POST pre-check, the rest by the "worker" in the job result.
+    const form = await request.clone().formData().catch(() => null);
+    const names = form ? form.getAll('photos').map((f) => (typeof f === 'string' ? f : f.name)) : ['1.jpg', '2.jpg', '3.jpg'];
+    const reasonOf = (n: string) => FACE_REASONS.find((r) => n.toLowerCase().includes(r));
+    const pre: FaceRejection[] = [];
+    const worker: FaceRejection[] = [];
+    names.forEach((n, index) => {
+      const reason = reasonOf(n);
+      if (reason === 'too_large' || reason === 'unsupported_type') pre.push({ index, reason });
+      else if (reason) worker.push({ index, reason });
+    });
+    const job = { staff_id: s.id ?? '', job_id: crypto.randomUUID(), accepted: names.length - pre.length, worker, pre, created: Date.now() };
+    faceJobs.set(job.job_id, job);
+    return reply({ staff_id: job.staff_id, job_id: job.job_id, status: job.accepted ? 'queued' : 'failed', accepted: job.accepted, rejected: pre }, 202);
+  }),
+  mockRoute('get', '/staff/{id}/face-templates/jobs/{job_id}', 'staff:read', ({ ctx, db, params, reply }) => {
+    const s = findScoped(db.staff, ctx, params.id!);
+    const job = faceJobs.get(params.job_id ?? '');
+    if (!s || !job || job.staff_id !== s.id) return notFound();
+    const elapsed = Date.now() - job.created;
+    const done = elapsed >= FACE_JOB_MS;
+    const templates = done ? job.accepted - job.worker.length : 0;
+    const status = !done ? (elapsed < FACE_JOB_MS / 3 ? 'queued' : 'processing') : templates > 0 ? 'enrolled' : 'failed';
+    return reply({
+      staff_id: job.staff_id, job_id: job.job_id, status, accepted: job.accepted, templates,
+      rejected: done ? [...job.pre, ...job.worker].sort((a, b) => a.index - b.index) : job.pre,
+      error: status === 'failed' ? 'no_usable_face' : null, created_at: iso(job.created), finished_at: done ? iso(job.created + FACE_JOB_MS) : null,
+    });
   }),
   mockRoute('post', '/subscriptions/{id}/plan-change', 'tenant:write', async ({ ctx, db, params, body, reply }) => {
     const sub = findScoped(db.subscriptions, ctx, params.id!);

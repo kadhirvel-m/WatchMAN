@@ -7,7 +7,7 @@
  */
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useTranslations } from 'next-intl';
+import { useTranslations, useFormatter } from 'next-intl';
 import {
   Copy, CopyPlus, Grid3x3, Keyboard, LayoutTemplate, Magnet, MousePointer2, PenLine, Redo2, Save, Spline, Square, Trash2, Undo2, Shapes, CircleAlert, RefreshCw,
 } from 'lucide-react';
@@ -66,6 +66,7 @@ export function ZoneEditorV2({ id: cameraId }: { id: string }) {
 }
 
 function Editor({ cameraId, siteId, cameraName, initial, refetch }: { cameraId: string; siteId: string; cameraName: string; initial: ZoneShape[]; refetch: () => Promise<ZoneShape[]> }) {
+  const fmtDate = useFormatter();
   const t = useTranslations('zoneEditor');
   const tz = useTranslations('zones');
   const errMsg = useErrorMessage();
@@ -298,7 +299,7 @@ function Editor({ cameraId, siteId, cameraName, initial, refetch }: { cameraId: 
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
             <span className="flex items-center gap-1.5">
               {snap.error ? <CircleAlert className="size-3.5 text-warning" aria-hidden /> : null}
-              {snap.error ? t('noSnapshot') : snap.data?.captured_at ? t('snapshotAt', { time: new Date(snap.data.captured_at).toLocaleTimeString() }) : t('snapshotLive')}
+              {snap.error ? t('noSnapshot') : snap.data?.captured_at ? t('snapshotAt', { time: fmtDate.dateTime(new Date(snap.data.captured_at), { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }) }) : t('snapshotLive')}
             </span>
             <Button size="xs" variant="ghost" onClick={() => void snap.refetch()} loading={snap.isFetching}>
               <RefreshCw aria-hidden />

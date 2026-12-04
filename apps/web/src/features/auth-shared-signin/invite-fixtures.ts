@@ -1,11 +1,13 @@
 /**
- * Invitation previews for mock mode. The real invitation link carries a Supabase token hash that is only
- * redeemed with supabase:auth.verifyOtp({ type: 'invite' }); there is no public "preview invitation"
- * operation in contracts/openapi.yaml yet, so in real mode the page shows a generic invitation card.
+ * Invitations of the mock world. The mock gateway serves them as GET /public/invitations/{token}
+ * (src/mocks/public.ts, masked exactly like the gateway); accepting signs in as `demoEmail`
+ * (src/app/(auth)/invite/[token]/actions.ts). Real invitation links carry the gateway's signed token.
  */
-export interface InvitePreview {
+import type { PublicInvitation } from '@/features/auth-shared-public/public-api';
+
+export interface MockInvite {
   token: string;
-  state: 'valid' | 'expired' | 'revoked';
+  state: 'valid' | 'expired' | 'revoked' | 'accepted';
   tenantName: string;
   vertical: 'jewellery' | 'logistics';
   tenantStatus: 'active' | 'grace' | 'suspended';
@@ -19,7 +21,7 @@ export interface InvitePreview {
   locale: 'en' | 'ta';
 }
 
-export const MOCK_INVITES: InvitePreview[] = [
+export const MOCK_INVITES: MockInvite[] = [
   { token: 'lj-manager-7Q2K', state: 'valid', tenantName: 'Lakshmi Jewellers', vertical: 'jewellery', tenantStatus: 'active', roleKey: 'site_manager', scopeName: 'Mylapore Branch', invitedBy: 'Lakshmi Narayanan', expiresInH: 118, demoEmail: 'manager@lakshmijewellers.in', locale: 'ta' },
   { token: 'kv-owner-3TXA', state: 'valid', tenantName: 'Kaveri Logistics', vertical: 'logistics', tenantStatus: 'active', roleKey: 'tenant_owner', scopeName: null, invitedBy: 'Murali Kaveri', expiresInH: 30, demoEmail: 'owner@kaveri-logistics.in', locale: 'en' },
   // Billing on hold (P11): the owner can still join to settle the bill. Demo stand-in account: Lakshmi's owner.
@@ -30,12 +32,31 @@ export const MOCK_INVITES: InvitePreview[] = [
 
 export const findInvite = (token: string) => MOCK_INVITES.find((i) => i.token === token) ?? null;
 
-/** The mock preview as the page renders it, with an absolute expiry; unknown tokens read as expired. */
-export function invitePreviewFor(token: string): InvitePreview & { expiresAt: string } {
-  const fixture = findInvite(token);
-  const now = Date.now();
-  if (!fixture) {
-    return { token, state: 'expired', tenantName: 'WatchMAN', vertical: 'jewellery', tenantStatus: 'active', roleKey: 'viewer', scopeName: null, invitedBy: '', expiresInH: -1, demoEmail: '', locale: 'en', expiresAt: new Date(now).toISOString() };
-  }
-  return { ...fixture, expiresAt: new Date(now + fixture.expiresInH * 3_600_000).toISOString() };
+/** Same masking as the gateway (maskBusiness): every word keeps two characters, then up to six stars. */
+export const maskWords = (s: string) =>
+  s
+    .trim()
+    .split(/\s+/)
+    .map((w) => {
+      const r = [...w];
+      return r.length <= 2 ? '***' : r.slice(0, 2).join('') + '*'.repeat(Math.min(r.length - 2, 6));
+    })
+    .join(' ') || '***';
+
+/** GET /public/invitations/{token} for a mock invitation (null = unknown token, answered 404). */
+export function invitationFixture(token: string, now = Date.now()): PublicInvitation | null {
+  const f = findInvite(token);
+  if (!f) return null;
+  return {
+    state: f.state,
+    tenant_name_masked: maskWords(f.tenantName),
+    vertical: f.vertical,
+    billing_hold: f.tenantStatus === 'suspended',
+    role_key: f.roleKey,
+    scope_type: f.scopeName ? 'site' : 'tenant',
+    site_name_masked: f.scopeName ? maskWords(f.scopeName) : null,
+    inviter_first_name: f.invitedBy.split(/\s+/)[0] || null,
+    expires_at: new Date(now + f.expiresInH * 3_600_000).toISOString(),
+    locale: f.locale,
+  };
 }

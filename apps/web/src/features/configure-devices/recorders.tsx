@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useLocale, useTranslations } from 'next-intl';
+import { useLocale, useTranslations, useFormatter } from 'next-intl';
 import {
   Cable, Check, CircleAlert, CircleCheck, Clock, HardDrive, KeyRound, Loader2, Network, Plus, Radar, RefreshCw, ShieldAlert, Trash2, Vault, Wifi, X,
 } from 'lucide-react';
@@ -491,6 +491,7 @@ export function RecorderDetail({ id }: { id: string }) {
 }
 
 function RecOverview({ r }: { r: Recorder }) {
+  const fmtDate = useFormatter();
   const t = useTranslations('recorders');
   const tc = useTranslations('cfgCommon');
   const sites = useSiteList();
@@ -510,7 +511,7 @@ function RecOverview({ r }: { r: Recorder }) {
           { label: t('fields.firmware'), value: r.firmware ?? '—' },
           { label: t('cols.drift'), value: t('driftS', { s: Math.round((r.clock_offset_ms ?? 0) / 1000) }) },
           { label: t('cols.seen'), value: <Time value={r.last_seen_at ?? null} mode="relative" /> },
-          { label: t('credentials'), value: r.has_credentials ? t('credentialsSet', { when: r.credentials_updated_at ? new Date(r.credentials_updated_at).toLocaleDateString() : '—' }) : t('credentialsMissing') },
+          { label: t('credentials'), value: r.has_credentials ? t('credentialsSet', { when: r.credentials_updated_at ? fmtDate.dateTime(new Date(r.credentials_updated_at), { day: 'numeric', month: 'short', year: 'numeric' }) : '—' }) : t('credentialsMissing') },
         ]} />
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <Button size="sm" variant="secondary" onClick={() => testNow.mutate()} loading={testNow.isPending} data-testid="rec-test-now"><RefreshCw aria-hidden />{t('testNow')}</Button>

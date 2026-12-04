@@ -157,9 +157,13 @@ func (a *App) invite(ctx context.Context, tenantID string, who map[string]any, r
 			userID = rows[0].Str("id") // existing user: just grant the role
 		}
 	}
+	// New users get a previewable invitation link (GET /public/invitations/{token});
+	// existing users are only granted the role.
+	var inv *pendingInvite
 	if userID == "" {
+		inv = a.newPendingInvite(tenantID)
 		var err error
-		if userID, err = a.IdP.InviteUser(ctx, email, phone, name, a.Cfg.PublicBaseURL); err != nil {
+		if userID, err = a.IdP.InviteUser(ctx, email, phone, name, a.publicURL("/invite/"+inv.Token)); err != nil {
 			return nil, problem.Unavailable("could not invite user", err)
 		}
 	}
@@ -186,6 +190,12 @@ func (a *App) invite(ctx context.Context, tenantID string, who map[string]any, r
 	row, err := a.grant(ctx, m)
 	if err != nil {
 		return nil, err
+	}
+	if inv != nil {
+		locale, _ := who["locale"].(string)
+		if err := a.storePendingInvite(ctx, inv, userID, row.Str("id"), roleKey, scope, siteID, locale); err != nil {
+			return nil, err
+		}
 	}
 	logx.From(ctx).InfoContext(ctx, "user invited", "tenant_id", tenantID, "user_id", userID, "role", roleKey, "phone", logx.MaskPhone(phone))
 	return row, nil

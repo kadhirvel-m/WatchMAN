@@ -10,6 +10,7 @@ from typing import Any
 
 import cv2
 import httpx
+import jsonschema
 import numpy as np
 import pytest
 import yaml
@@ -154,7 +155,7 @@ async def test_enrolment_encrypts_templates_rejects_bad_photos_and_deletes_them(
     )
     assert plain.shape == (128,) and float(plain[-1]) > 0.9
     reasons = {r["key"]: r["reason"] for r in done["rejected"]}
-    assert reasons == {"b.jpg": "no_face", "c.jpg": "invalid_key"}
+    assert reasons == {"b.jpg": "no_face", "c.jpg": "photo_missing"}
     # a key outside <tenant>/face-enrolment/<job>/ is never downloaded nor deleted
     assert f"{TENANT}/other/c.jpg" not in photos.downloads + photos.deleted
     assert sorted(photos.deleted) == [PREFIX + "a.jpg", PREFIX + "b.jpg"]
@@ -232,9 +233,9 @@ async def test_missing_photo_and_garbage_are_rejected_per_photo():
     done = store.completed[0]
     assert done["error"] == "no_usable_face"
     assert {r["key"]: r["reason"] for r in done["rejected"]} == {
-        "a.jpg": "not_an_image",
+        "a.jpg": "unsupported_type",
         "b.jpg": "photo_missing",
-        "c.jpg": "invalid_key",
+        "c.jpg": "photo_missing",
     }
 
 
@@ -446,3 +447,27 @@ async def test_snapshot_store_delete_uses_storage_prefixes_api():
         with pytest.raises(ValueError):
             await st.delete(["../x"], bucket="imports")
     assert seen == [("DELETE", "/storage/v1/object/imports", {"prefixes": [PREFIX + "a.jpg"]})]
+
+
+def test_rejection_reasons_match_the_contract():
+    """One enum: contracts/schemas/face.enrol.result.json lists every reason the worker can emit."""
+    import json as _json
+    from pathlib import Path as _Path
+
+    from vision_worker.face_enrol import JOB_ERRORS, REJECTION_REASONS
+    from vision_worker.models.faces import ENROL_REASONS
+
+    schema = _json.loads(
+        (_Path(__file__).resolve().parents[4] / "contracts/schemas/face.enrol.result.json").read_text()
+    )
+    assert list(REJECTION_REASONS) == schema["$defs"]["rejection_reason"]["enum"]
+    assert set(ENROL_REASONS) <= set(REJECTION_REASONS)
+    assert [e for e in schema["properties"]["error"]["enum"] if e is not None] == list(JOB_ERRORS)
+    item = schema["properties"]["rejected"]["items"]
+    result = {
+        "status": "failed",
+        "error": "no_usable_face",
+        "rejected": [{"key": "0.jpg", "reason": "blurry"}],
+    }
+    jsonschema.validate(result, schema)
+    assert item["required"] == ["reason"]

@@ -97,11 +97,23 @@ i18n plumbing and mocks are unchanged; old pages keep working inside the new she
 | `NEXT_PUBLIC_WM_VAPID_PUBLIC_KEY` | build (public) | – | Web Push VAPID public key (push disabled when empty). |
 | `WM_GATEWAY_URL` | runtime (server) | `http://localhost:8080` | Gateway base URL (cluster-internal). Required in production when mock mode is off. |
 | `WM_GATEWAY_TIMEOUT_MS` | runtime (server) | `15000` | Per-request gateway timeout (×8 for CSV upload / channel discovery). |
+| `WM_MEDIA_ORIGINS` | runtime (server) | – | Comma-separated exact https origins that serve HLS/MP4 to the browser (stream-gateway, signed-URL CDN). Added to CSP `media-src` and `connect-src`. Without them every player falls back to snapshots. |
 | `WM_LOG_LEVEL` | runtime (server) | `info` | `debug|info|warn|error`; JSON-line logs with secrets redacted and phones masked. |
 | `PORT` / `HOSTNAME` | runtime | `3000` / `0.0.0.0` | Standalone server bind. |
 
 No secret is ever exposed to the browser: the gateway URL and the user's access token stay on the server
 (BFF); only `NEXT_PUBLIC_*` values are inlined.
+
+### Video playback
+
+`src/lib/media/hls.ts` picks the engine per stream. HLS (`.m3u8`) plays through hls.js 1.7.4 (Apache-2.0, pinned and
+loaded with a dynamic import only when a stream is shown) when the browser has Media Source Extensions, and through
+the native player otherwise (iOS Safari). MP4 files play directly. Live streams use low-latency settings and a small
+buffer. Fatal errors follow a recovery policy: media errors are recovered in place, then retried with the audio codec
+swapped; network errors reload the playlist up to 3 times. If recovery fails, the component shows its snapshot
+fallback. Teardown destroys the hls.js instance and releases the decoder. Used by `VideoPlayer`, `HlsVideo`, the live
+wall `CameraTile`, alert clips and the public `/share` view. Tests: `src/lib/media/hls.test.ts`,
+`src/components/wm/hls-video.test.tsx`, and `e2e/hls.spec.ts`, which plays a real H.264 fixture in Chromium.
 
 ## Run
 

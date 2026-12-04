@@ -330,7 +330,8 @@ func (a *App) PublicVerify(ctx context.Context, sha string) (map[string]any, err
 		return nil, problem.Validation("sha256", "sha256 must be 64 hex characters")
 	}
 	ctx = WithPrincipal(ctx, SystemPrincipal())
-	out := map[string]any{"sha256": sha, "match": false, "kind": nil, "evidence_pack_id": nil, "sealed_at": nil, "issuer_masked": nil, "checked_at": a.Now().UTC()}
+	out := map[string]any{"sha256": sha, "match": false, "kind": nil, "evidence_pack_id": nil, "sealed_at": nil, "issuer_masked": nil, "checked_at": a.Now().UTC(),
+		"custody": []map[string]any{}}
 	issuer := func(tenantID string) any {
 		rows, err := a.Store.Find(ctx, tables.Tenants, ports.Query{AllTenants: true, Filters: []ports.Filter{{Col: "id", Op: ports.OpEq, Val: tenantID}}, Limit: 1})
 		if err != nil || len(rows) == 0 {
@@ -345,6 +346,7 @@ func (a *App) PublicVerify(ctx context.Context, sha string) (map[string]any, err
 		}
 		if len(rows) == 1 {
 			out["match"], out["kind"], out["evidence_pack_id"], out["sealed_at"], out["issuer_masked"] = true, "evidence_file", rows[0].Str("id"), rows[0]["sealed_at"], issuer(rows[0].Str("tenant_id"))
+			out["custody"] = a.custodyTrail(ctx, rows[0].Str("tenant_id"), rows[0].Str("id"))
 			return out, nil
 		}
 	}
@@ -354,6 +356,7 @@ func (a *App) PublicVerify(ctx context.Context, sha string) (map[string]any, err
 	}
 	if len(rows) == 1 {
 		out["match"], out["kind"], out["sealed_at"], out["issuer_masked"] = true, "evidence_file", rows[0]["ready_at"], issuer(rows[0].Str("tenant_id"))
+		out["custody"] = a.custodyTrail(ctx, rows[0].Str("tenant_id"), rows[0].Str("id"))
 		return out, nil
 	}
 	certs, err := a.Store.Find(ctx, tables.EvidenceCertificates, ports.Query{AllTenants: true, Filters: []ports.Filter{{Col: "sha256", Op: ports.OpEq, Val: sha}}, Limit: 1})
@@ -362,6 +365,7 @@ func (a *App) PublicVerify(ctx context.Context, sha string) (map[string]any, err
 	}
 	if len(certs) == 1 {
 		out["match"], out["kind"], out["evidence_pack_id"], out["sealed_at"], out["issuer_masked"] = true, "certificate", certs[0].Str("evidence_pack_id"), certs[0]["generated_at"], issuer(certs[0].Str("tenant_id"))
+		out["custody"] = a.custodyTrail(ctx, certs[0].Str("tenant_id"), certs[0].Str("evidence_pack_id"), certs[0].Str("id"))
 		return out, nil
 	}
 	pcs, err := a.Store.Find(ctx, tables.PeriodicCertificates, ports.Query{AllTenants: true, Filters: []ports.Filter{{Col: "sha256", Op: ports.OpEq, Val: sha}}, Limit: 1})
@@ -402,7 +406,7 @@ func (a *App) CreatePrivacySignage(ctx context.Context, r Req) (map[string]any, 
 		return nil, a.StoreErr(err, "tenant")
 	}
 	code := newIntakeCode()
-	qr := a.publicURL("/privacy/" + code)
+	qr := a.publicURL("/privacy-request/" + code)
 	grievance := map[string]any{"name": nilIfEmpty(r.Str("grievance_name")), "phone": nilIfEmpty(r.Str("grievance_phone")), "email": nilIfEmpty(r.Str("grievance_email"))}
 	now := a.Now().UTC()
 	d := pdf.New(pdf.Meta{Title: "CCTV notice " + ascii(site.Str("name")), Author: "WatchMAN", Subject: "DPDP Act 2023 CCTV notice", Created: now})
@@ -614,7 +618,11 @@ func (a *App) PublicPrivacyRequest(ctx context.Context, r Req) (map[string]any, 
 	}
 	c := codes[0]
 	tenantID := c.Str("tenant_id")
-	subject := map[string]string{"visitor": "visitor", "customer": "contact", "staff": "contact"}[r.Str("subject_type")]
+	declared := r.Str("subject_type")
+	subject := "contact"
+	if declared == "visitor" {
+		subject = "visitor"
+	}
 	desc := fmt.Sprintf("[%s via CCTV notice at site %s] %s", r.Str("subject_type"), c.Str("site_id"), r.Str("details"))
 	if t := r.Str("occurred_at"); t != "" {
 		desc += " (occurred at " + t + ")"
@@ -624,7 +632,7 @@ func (a *App) PublicPrivacyRequest(ctx context.Context, r Req) (map[string]any, 
 	}
 	due := a.Now().Add(30 * 24 * time.Hour)
 	row := ports.Row{"id": ids.NewV4(), "tenant_id": tenantID, "status": "received", "due_at": due, "request_type": r.Str("request_type"), "subject_type": subject,
-		"subject_name": r.Str("name"), "description": firstN(desc, 4000), "received_via": "web"}
+		"subject_name": r.Str("name"), "description": firstN(desc, 4000), "received_via": "web", "declared_subject_type": declared}
 	if p := r.Str("phone"); p != "" {
 		row["subject_phone_e164"] = p
 	}

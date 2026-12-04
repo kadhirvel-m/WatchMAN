@@ -251,17 +251,28 @@ export const Schedule = z.object({
 export type Schedule = z.infer<typeof Schedule>;
 export const SchedulePage = z.object({ items: z.array(Schedule) });
 
-/** Requested contract addition: per-site arm state (armed by schedule / manually / disarmed). */
+/**
+ * GET/PUT /sites/{id}/arm-state (contract v1.2.1). `state` is the manual override: armed | disarmed, or
+ * `schedule` when there is none and the site follows its schedule (`armed` is then null).
+ */
+export const ARM_STATES = ['armed', 'disarmed', 'schedule'] as const;
 export const ArmState = z.object({
   site_id: Uuid,
-  state: z.enum(['armed', 'disarmed', 'armed_schedule']),
-  source: z.enum(['schedule', 'manual', 'shutter', 'whatsapp']).catch('manual'),
-  changed_at: Timestamp,
-  changed_by_name: N(z.string()),
-  next_change_at: N(Timestamp),
-  closing_time_today: N(z.string()),
+  tenant_id: z.string().optional(),
+  state: z.enum(ARM_STATES),
+  armed: N(z.boolean()),
+  mode: N(z.string()).optional(),
+  armed_at: N(Timestamp).optional(),
+  armed_by: N(z.string()).optional(),
+  armed_until: N(Timestamp),
+  reason: N(z.string()),
+  source: z.string(),
+  version: z.number().int(),
 });
 export type ArmState = z.infer<typeof ArmState>;
+/** PUT /sites/{id}/arm-state body (put_site_arm_state). */
+export type ArmAction = 'arm' | 'disarm' | 'extend' | 'schedule';
+export type ArmRequest = { action: ArmAction; mode?: 'away' | 'night' | 'perimeter' | 'manual'; reason?: string; until?: string; source?: 'web' | 'mobile' };
 
 export const ChecklistConfig = z.object({
   site_id: Uuid,
@@ -433,3 +444,28 @@ export const DeterrenceTrigger = z.object({ trigger_id: z.string(), output_id: z
 export const Part = z.object({ sku: z.string(), name: z.string(), unit: z.string().default('pc') });
 export const PartList = z.object({ items: z.array(Part) });
 export type Part = z.infer<typeof Part>;
+
+/* ---------------- staff face enrolment (contracts/schemas/face.enrol.result.json) ---------------- */
+export const StaffMember = z.object({ id: Uuid, full_name: N(z.string()), designation: N(z.string()).optional(), employee_code: N(z.string()).optional(), site_id: N(z.string()).optional(), active: N(z.boolean()).optional() });
+export type StaffMember = z.infer<typeof StaffMember>;
+export const StaffPage = z.object({ items: z.array(StaffMember), next_cursor: z.string().optional() });
+/** Single rejection-reason enum shared by vision-worker, gateway, web and mobile. */
+export const FACE_REJECTION_REASONS = ['no_face', 'multiple_faces', 'face_too_small', 'low_confidence', 'blurry', 'low_quality', 'too_large', 'unsupported_type', 'photo_missing'] as const;
+export const FACE_JOB_ERRORS = ['consent_inactive', 'no_usable_face', 'face_models_unavailable', 'encryption_key_unavailable', 'photo_download_failed'] as const;
+export type FaceReason = (typeof FACE_REJECTION_REASONS)[number];
+// An unknown reason from a newer server reads as low_quality (the gateway normalises the same way).
+const FaceRejected = z.array(z.object({ index: z.number().int(), reason: z.enum(FACE_REJECTION_REASONS).catch('low_quality') })).default([]);
+export const FaceEnrolResult = z.object({ staff_id: Uuid, job_id: Uuid, status: z.enum(['queued', 'enrolled', 'failed']), accepted: z.number().int(), rejected: FaceRejected });
+export type FaceEnrolResult = z.infer<typeof FaceEnrolResult>;
+export const FaceJob = z.object({
+  staff_id: Uuid,
+  job_id: Uuid,
+  status: z.enum(['queued', 'processing', 'enrolled', 'failed']),
+  accepted: z.number().int(),
+  templates: z.number().int(),
+  rejected: FaceRejected,
+  error: z.enum(FACE_JOB_ERRORS).nullable().catch(null),
+  created_at: Timestamp,
+  finished_at: N(Timestamp),
+});
+export type FaceJob = z.infer<typeof FaceJob>;

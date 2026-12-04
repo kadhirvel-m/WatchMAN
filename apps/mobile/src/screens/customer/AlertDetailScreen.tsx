@@ -37,7 +37,7 @@ export function AlertDetailScreen() {
   const ev = useEvent(a?.event_id);
   const cams = useCameras(a?.site_id);
   const act = useAlertAction();
-  const guard = useWriteGuard('alerts:ack');
+  const guard = useWriteGuard('alert:ack');
   const canExport = useCan('clip:export');
   const [snooze, setSnooze] = useState(false);
 

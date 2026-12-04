@@ -35,7 +35,7 @@ export function AlertsScreen() {
   const q = useAlerts({ status: status === 'open' ? 'open' : 'all' });
   const threads = useThreads();
   const act = useAlertAction();
-  const canAck = useCan('alerts:ack');
+  const canAck = useCan('alert:ack');
   const openThreads = (threads.data?.items ?? []).filter((x) => x.status === 'open');
 
   const now = useNow(60_000);

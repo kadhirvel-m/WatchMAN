@@ -819,6 +819,62 @@ func (a *App) profileNames(ctx context.Context, rows []ports.Row, col string) ma
 	return out
 }
 
+// CreateSnooze is POST /snoozes: a camera, rule or camera+rule snooze set from
+// the web or mobile app (the WhatsApp path goes through the action pipeline).
+// It shares snoozeAction's rules: life-safety rules are never snoozed, 7 days
+// at most, and a snooze without a camera (whole tenant/site for a rule) needs
+// alert:manage. The caller needs alert:ack on the camera / alert's site.
+func (a *App) CreateSnooze(ctx context.Context, r Req) (map[string]any, error) {
+	tenantID, err := a.ActiveTenant(ctx, r.Tenant, domain.PermAlertsAck)
+	if err != nil {
+		return nil, err
+	}
+	siteID := ""
+	if c := r.Str("camera_id"); c != "" {
+		cam, err := a.cameraFor(ctx, c, domain.PermAlertsAck)
+		if err != nil || cam.Str("tenant_id") != tenantID {
+			return nil, problem.NotFound("camera")
+		}
+		siteID = cam.Str("site_id")
+	} else if al := r.Str("alert_id"); al != "" {
+		row, err := a.rowFor(ctx, tables.Alerts, al, domain.PermAlertsAck, "alert")
+		if err != nil || row.Str("tenant_id") != tenantID {
+			return nil, problem.NotFound("alert")
+		}
+		siteID = row.Str("site_id")
+	}
+	if err := a.RequireWritable(ctx, tenantID, domain.PermAlertsAck); err != nil {
+		return nil, err
+	}
+	params := map[string]any{"scope": orDefault(r.Str("scope"), "camera_rule"), "channel": orDefault(r.Str("channel"), "web")}
+	if r.Has("minutes") {
+		params["minutes"] = r.Body["minutes"]
+	}
+	if u := r.Str("until"); u != "" {
+		params["until"] = u
+	}
+	req := &actionReq{TenantID: tenantID, Source: params["channel"].(string), Kind: "snooze", SiteID: siteID, CameraID: r.Str("camera_id"), AlertID: r.Str("alert_id"),
+		RuleID: r.Str("rule_id"), Params: params, Reason: r.Str("reason")}
+	out, err := a.snoozeAction(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	if out.status == "rejected" {
+		return nil, problem.Validation(out.errCode, out.errMsg)
+	}
+	ids, _ := out.result["snooze_ids"].([]string)
+	for _, id := range ids {
+		if err := a.Audit(ctx, AuditEntry{TenantID: tenantID, SiteID: siteID, Action: "snooze.create", ResourceType: "alert_snoozes", ResourceID: id,
+			Details: map[string]any{"scope": params["scope"], "channel": params["channel"], "until": out.result["until"]}}); err != nil {
+			return nil, err
+		}
+	}
+	if out.result["refused_rule_ids"] == nil {
+		out.result["refused_rule_ids"] = []string{}
+	}
+	return out.result, nil
+}
+
 // CancelSnooze ends a snooze early (alert:ack).
 func (a *App) CancelSnooze(ctx context.Context, r Req) error {
 	s, err := a.rowFor(ctx, tables.AlertSnoozes, r.ID, domain.PermAlertsAck, "snooze")

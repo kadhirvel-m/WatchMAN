@@ -1332,6 +1332,7 @@
       "access": "Access (copy of data)",
       "correction": "Correction",
       "erasure": "Erasure (delete)",
+      "withdraw_consent": "Withdraw consent",
       "nomination": "Nomination",
       "grievance": "Grievance"
     },

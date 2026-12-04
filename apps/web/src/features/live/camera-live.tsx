@@ -136,7 +136,13 @@ export function CameraLive({ cameraId }: { cameraId: string }) {
             <div className="p-2 pb-0">
               {mode === 'live' ? (
                 session?.url ? (
-                  <VideoPlayer src={session.url} label={t('liveOf', { camera: c.name ?? '' })} osd={osd(now)} />
+                  <VideoPlayer
+                    src={session.url}
+                    live
+                    label={t('liveOf', { camera: c.name ?? '' })}
+                    osd={osd(now)}
+                    fallback={<SignedImg src={liveStill} alt={t('liveOf', { camera: c.name ?? '' })} className="absolute inset-0 size-full object-contain" fallbackLabel={t('noPicture')} />}
+                  />
                 ) : isMockMode && !offline ? (
                   <VideoPlayer
                     simulate={{ kind: sceneKind(c.kind), seed: cameraId, duration: 60 }}
@@ -396,7 +402,8 @@ export function DeterrenceCard({ siteId, alertId }: { siteId: string; alertId?: 
   return (
     <Card data-testid="deterrence-card">
       <CardHeader title={t('title')} description={t('description')} icon={<Megaphone />} />
-      <CardContent className="grid gap-3">
+      {/* minmax(0,1fr): long message names must not widen the card past a narrow side column. */}
+      <CardContent className="grid grid-cols-[minmax(0,1fr)] gap-3">
         {outputs.isPending ? (
           <p className="text-xs text-muted-foreground">{tg('refresh')}…</p>
         ) : outputs.error ? (
@@ -411,11 +418,11 @@ export function DeterrenceCard({ siteId, alertId }: { siteId: string; alertId?: 
                 <Select id="det-msg" size="sm" value={msg} onValueChange={setMessage} options={messages.data.map((m) => ({ value: m.id, label: `${localized(m.name, locale)} · ${m.duration_s}s` }))} />
               </div>
             ) : null}
-            <ul className="grid gap-2">
+            <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
               {items.map((o) => {
                 const left = Math.max(0, Math.ceil(((cooldown[o.id] ?? (o.last_triggered_at ? Date.parse(o.last_triggered_at) + o.cooldown_s * 1000 : 0)) - now) / 1000));
                 return (
-                  <li key={o.id} className="flex items-center justify-between gap-2 rounded-lg border border-border p-2">
+                  <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-2">
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-medium">{o.name}</span>
                       <span className="text-xs text-muted-foreground">{t(`kind.${o.kind}`)} · {t(`status.${o.status}`)}</span>

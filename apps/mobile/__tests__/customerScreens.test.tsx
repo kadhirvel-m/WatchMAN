@@ -149,6 +149,46 @@ describe('shared states', () => {
     expect(await screen.findByTestId('banner-maintenance')).toBeOnTheScreen();
   });
 
+  it('shows the payment-grace banner from the /me billing state', async () => {
+    useScenario.getState().apply({ grace: true });
+    await renderWithProviders(<HomeScreen />);
+    expect(await screen.findByTestId('banner-grace')).toBeOnTheScreen();
+    expect(screen.getByText(/Payment overdue — pay by/)).toBeOnTheScreen();
+    expect(screen.queryByTestId('banner-readonly')).toBeNull();
+  });
+
+  it('shows the monitoring-paused banner (and not read-only) when billing is paused', async () => {
+    useScenario.getState().apply({ paused: true });
+    await renderWithProviders(<HomeScreen />);
+    expect(await screen.findByTestId('banner-paused')).toBeOnTheScreen();
+    expect(screen.queryByTestId('banner-readonly')).toBeNull();
+  });
+
+  it('shows /me active emergencies (drill flag) to roles that cannot list emergencies', async () => {
+    useScenario.getState().apply({ emergency: true });
+    await renderWithProviders(<HomeScreen />, { role: 'viewer' });
+    expect(await screen.findByTestId('banner-emergency')).toBeOnTheScreen();
+    expect(screen.getByText(/drill/)).toBeOnTheScreen();
+  });
+
+  it('shows site maintenance from /me active_maintenance', async () => {
+    useScenario.getState().apply({ maintenance: true });
+    await renderWithProviders(<HomeScreen />);
+    expect(await screen.findByText(/Maintenance at your site until/)).toBeOnTheScreen();
+  });
+
+  it('arm screen sends contract actions and can return to the schedule', async () => {
+    await renderWithProviders(<ArmScreen />);
+    const state = await screen.findByTestId('arm-state');
+    expect(state).toBeOnTheScreen();
+    expect(screen.getByText('Following schedule')).toBeOnTheScreen();
+    fireEvent.press(screen.getByTestId('arm-toggle'));
+    fireEvent.press(await screen.findByTestId('arm-confirm'));
+    expect(await screen.findByText('Armed', {}, { timeout: 8000 })).toBeOnTheScreen();
+    fireEvent.press(await screen.findByTestId('arm-schedule'));
+    expect(await screen.findByText('Following schedule', {}, { timeout: 8000 })).toBeOnTheScreen();
+  }, 20000);
+
   it('shows permission denied for roles without access', async () => {
     await renderWithProviders(<AssistantScreen />, { role: 'auditor' });
     expect(await screen.findByTestId('state-denied')).toBeOnTheScreen();

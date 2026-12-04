@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useLocale, useTranslations } from 'next-intl';
+import { useLocale, useTranslations, useFormatter } from 'next-intl';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Ban, Copy, KeyRound, Plus, RefreshCw, Send, ShieldCheck, Trash2, Webhook } from 'lucide-react';
@@ -162,6 +162,7 @@ function useHeldGatewayKeys() {
 export function ApiKeyNew() {
   const t = useTranslations('apiKeys');
   const tc = useTranslations('cfgCommon');
+  const fmt = useFormatter();
   const router = useRouter();
   const qc = useQueryClient();
   const errMsg = useErrorMessage();
@@ -249,7 +250,7 @@ export function ApiKeyNew() {
           <Section title={t('summary')}>
             <KeyValues items={[
               { label: t('scopes'), value: String(watched.scopes.length) },
-              { label: t('expires'), value: Number.isFinite(watched.ttl) ? new Date(now + (watched.ttl || 0) * 86_400_000).toLocaleDateString() : '—' },
+              { label: t('expires'), value: Number.isFinite(watched.ttl) ? fmt.dateTime(new Date(now + (watched.ttl || 0) * 86_400_000), { day: 'numeric', month: 'short', year: 'numeric' }) : '—' },
               { label: t('allowedIps'), value: splitCidrs(watched.cidrs).length ? String(splitCidrs(watched.cidrs).length) : t('anyIp') },
             ]} />
           </Section>

@@ -52,6 +52,8 @@ export interface LiveWallProps {
   siteName: (siteId: string | null | undefined) => string;
   alerts?: ReadonlyMap<string, { severity: Severity; count: number }>;
   snapshots?: ReadonlyMap<string, string>;
+  /** Playable live stream URLs by camera id (tiles with one play video; the rest show snapshots). */
+  streams?: ReadonlyMap<string, string>;
   simulate?: boolean;
   mode?: 'live' | 'snapshot';
   /** Wall mode: fills the viewport on black with a minimal header (also requests native fullscreen). */
@@ -71,7 +73,7 @@ export interface LiveWallProps {
  * Camera wall: 1 / 4 / 9 / 16 layouts with paging, drag-to-rearrange (and Alt+←/→ on a focused tile),
  * per-tile alert flash, and a fullscreen wall mode that auto-cycles pages.
  */
-export function LiveWall({ cameras, layout, onLayoutChange, order, onOrderChange, siteName, alerts, snapshots, simulate, mode = 'snapshot', fullscreen, onFullscreenChange, title, notice, onOpenCamera, preview, className }: LiveWallProps) {
+export function LiveWall({ cameras, layout, onLayoutChange, order, onOrderChange, siteName, alerts, snapshots, streams, simulate, mode = 'snapshot', fullscreen, onFullscreenChange, title, notice, onOpenCamera, preview, className }: LiveWallProps) {
   const t = useTranslations('wm.wall');
   const root = useRef<HTMLDivElement>(null);
   const ordered = useMemo(() => applyOrder(cameras, order), [cameras, order]);
@@ -196,6 +198,7 @@ export function LiveWall({ cameras, layout, onLayoutChange, order, onOrderChange
               siteName={siteName(c.site_id)}
               simulate={simulate}
               snapshotUrl={snapshots?.get(id)}
+              streamUrl={streams?.get(id)}
               mode={mode}
               alert={alerts?.get(id)}
               dense={layout === 16 && !fullscreen}

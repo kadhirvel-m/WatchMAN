@@ -53,7 +53,7 @@ export function CameraScreen() {
   const [full, setFull] = useState(fs === '1');
   const [talk, setTalk] = useState(false);
   const msgs = useDeterrenceMessages();
-  const guardDeter = useWriteGuard('deterrence:trigger');
+  const guardDeter = useWriteGuard('emergency:trigger');
 
   useEffect(() => {
     void lockLandscape(full);

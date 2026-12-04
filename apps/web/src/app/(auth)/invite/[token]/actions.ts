@@ -10,20 +10,25 @@ import { log } from '@/lib/server/log';
 
 export type AcceptResult = { ok: true; next: string; mfa: boolean } | { ok: false; error: 'validation' | 'expired' | 'revoked' | 'server' };
 
-const schema = z.object({ token: z.string().min(6).max(512).regex(/^[A-Za-z0-9._~-]+$/), locale: z.enum(['en', 'ta']) });
+const schema = z.object({ token: z.string().min(6).max(512).regex(/^[A-Za-z0-9._~-]+$/), locale: z.enum(['en', 'ta']), tokenHash: z.string().min(6).max(512).regex(/^[A-Za-z0-9._~-]+$/).optional() });
 
 async function setLocaleCookie(locale: 'en' | 'ta') {
   (await cookies()).set(COOKIES.locale, locale, { path: '/', maxAge: 60 * 60 * 24 * 365, sameSite: 'lax', secure: SECURE_COOKIE });
 }
 
-/** Redeems the invitation (supabase:auth.verifyOtp type=invite), stores the chosen language, then reads GET /me. */
-export async function acceptInvite(input: { token: string; locale: 'en' | 'ta' }): Promise<AcceptResult> {
+/**
+ * Redeems the invitation and stores the chosen language, then reads GET /me. The link is the gateway's signed
+ * invitation token (`/invite/<token>`, previewed with GET /public/invitations/{token}); the Supabase invite email
+ * template appends `?th={{ .TokenHash }}`, which is redeemed with supabase:auth.verifyOtp({ type: 'invite' }).
+ * Without `th` the visitor must already hold the invitee's session (GoTrue's /verify redirect signed them in).
+ */
+export async function acceptInvite(input: { token: string; locale: 'en' | 'ta'; tokenHash?: string }): Promise<AcceptResult> {
   const parsed = schema.safeParse(input);
   if (!parsed.success) return { ok: false, error: 'validation' };
   if (isMockMode) {
     const { findInvite } = await import('@/features/auth-shared-signin/invite-fixtures');
     const inv = findInvite(parsed.data.token);
-    if (!inv || inv.state === 'expired') return { ok: false, error: 'expired' };
+    if (!inv || inv.state === 'expired' || inv.state === 'accepted') return { ok: false, error: 'expired' };
     if (inv.state === 'revoked') return { ok: false, error: 'revoked' };
     const { getMockDb } = await import('@/mocks/handlers');
     const user = getMockDb().users.find((u) => u.email === inv.demoEmail);
@@ -38,11 +43,14 @@ export async function acceptInvite(input: { token: string; locale: 'en' | 'ta' }
   try {
     const { createSupabaseServerClient } = await import('@/lib/supabase/server');
     const supabase = await createSupabaseServerClient();
-    const { error } = await supabase.auth.verifyOtp({ token_hash: parsed.data.token, type: 'invite' });
-    // Supabase does not distinguish expired from revoked/used invitation tokens.
-    if (error) return { ok: false, error: 'expired' };
-    await setLocaleCookie(parsed.data.locale);
+    if (parsed.data.tokenHash) {
+      const { error } = await supabase.auth.verifyOtp({ token_hash: parsed.data.tokenHash, type: 'invite' });
+      // Supabase does not distinguish expired from revoked/used invitation tokens.
+      if (error) return { ok: false, error: 'expired' };
+    }
     const me = await getMe();
+    if (!me) return { ok: false, error: 'expired' };
+    await setLocaleCookie(parsed.data.locale);
     return { ok: true, mfa: Boolean(me?.mfa_required), next: '/' };
   } catch (err) {
     log.error('invite_accept_failed', { err: String(err) });

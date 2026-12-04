@@ -12,6 +12,7 @@
  *    /assistant/query multipart voice, /technician/jobs[/{id}], /site-surveys/photos,
  *    /technician/speed-test, /site-connectors/enrollment.
  */
+import { Platform } from 'react-native';
 import { z } from 'zod';
 
 import type { ApiClient } from './client';
@@ -53,6 +54,10 @@ import {
   AlertThreadPage,
   AppearanceResults,
   ArmState,
+  type ArmRequest,
+  FaceEnrolResult,
+  FaceJob,
+  StaffPage,
   Bandwidth,
   CameraQuality,
   ChecklistConfig,
@@ -132,6 +137,23 @@ export function emergencyStateFor(siteId: string, items: readonly ActiveEmergenc
     until: untils[0] ?? null,
     ids,
   };
+}
+
+/** GET /site-surveys/{id}: only what job completion needs. */
+const SurveyRow = z.object({ id: z.string(), checklist: z.record(z.string(), z.unknown()).nullable().optional(), updated_at: z.string().nullable().optional() });
+
+/**
+ * The pad's SVG (viewBox 0 0 320 160, one <path> per stroke) as the single path in the web signature
+ * viewBox (0 0 300 120) that the technician console and the completion record render.
+ */
+export function signaturePath(svg: string): string {
+  const ds = [...svg.matchAll(/\sd="([^"]+)"/g)].map((m) => m[1]!);
+  const sx = 300 / 320;
+  const sy = 120 / 160;
+  return ds
+    .map((d) => d.replace(/([ML])\s*(-?[\d.]+)\s+(-?[\d.]+)/g, (_m, c: string, x: string, y: string) => `${c}${(Number(x) * sx).toFixed(1)} ${(Number(y) * sy).toFixed(1)}`))
+    .join(' ')
+    .trim();
 }
 
 export function createApi(client: ApiClient) {
@@ -221,6 +243,19 @@ export function createApi(client: ApiClient) {
     getNotificationPrefs: () => client.request('/notification-settings', { schema: NotificationPrefs }),
     putNotificationPrefs: (prefs: NotificationPrefs) =>
       client.request('/notification-settings', { method: 'PUT', body: prefs, schema: NotificationPrefs }),
+
+    /* Staff face enrolment (P10: needs an active face_attendance consent; reasons per contracts/schemas/face.enrol.result.json) */
+    listStaff: (q?: string) => client.request('/staff', { schema: StaffPage, query: { active: true, limit: 100, q } }),
+    enrolFace: async (staffId: string, photos: { uri: string; name: string; type: string }[]) => {
+      const form = new FormData();
+      for (const p of photos) {
+        // Native FormData takes { uri, name, type } file parts; the browser (Expo web) needs a Blob.
+        if (Platform.OS === 'web') form.append('photos', await (await fetch(p.uri)).blob(), p.name);
+        else form.append('photos', p as unknown as Blob);
+      }
+      return client.request(`/staff/${enc(staffId)}/face-templates`, { method: 'POST', form, schema: FaceEnrolResult, timeoutMs: 60_000 });
+    },
+    faceJob: (staffId: string, jobId: string) => client.request(`/staff/${enc(staffId)}/face-templates/jobs/${enc(jobId)}`, { schema: FaceJob }),
 
     /* Technician */
     listJobs: () => client.request('/technician/jobs', { schema: JobList }),
@@ -337,8 +372,8 @@ export function createApi(client: ApiClient) {
 
     /* BL-04 arming, late closing, holiday, snoozes */
     armState: (siteId: string) => client.request(`/sites/${enc(siteId)}/arm-state`, { schema: ArmState }),
-    setArmState: (siteId: string, p: { state: 'armed' | 'disarmed'; reason?: string }, idempotencyKey?: string) =>
-      client.request(`/sites/${enc(siteId)}/arm-state`, { method: 'PUT', body: p, schema: ArmState, ...(idempotencyKey ? { idempotencyKey } : {}) }),
+    setArmState: (siteId: string, p: ArmRequest, idempotencyKey?: string) =>
+      client.request(`/sites/${enc(siteId)}/arm-state`, { method: 'PUT', body: { source: 'mobile', ...p }, schema: ArmState, ...(idempotencyKey ? { idempotencyKey } : {}) }),
     listSchedules: (siteId?: string) => client.request('/schedules', { schema: SchedulePage, query: { site_id: siteId } }),
     patchSchedule: (id: string, p: Partial<Pick<Schedule, 'exceptions' | 'windows'>>) => client.request(`/schedules/${enc(id)}`, { method: 'PATCH', body: p, schema: z.unknown() }),
     listSnoozes: (p: { camera_id?: string } = {}) => client.request('/snoozes', { schema: SnoozePage, query: p }),
@@ -379,8 +414,21 @@ export function createApi(client: ApiClient) {
 
     /* Technician extras (requested contract additions) */
     partsCatalog: () => client.request('/inventory', { schema: PartList }),
-    completeJob: (jobId: string, p: { parts: { sku: string; qty: number }[]; signature_svg: string; signed_by: string; checklist: Record<string, boolean>; notes?: string }, idempotencyKey: string) =>
-      client.request(`/technician/jobs/${enc(jobId)}`, { method: 'PATCH', body: { status: 'completed', completion: p }, schema: z.unknown(), idempotencyKey }),
+    /**
+     * Completes a field job. Jobs are site surveys (GET /technician/jobs/{id} is a view of site_surveys), so the
+     * signed report is merged into the survey checklist and submitted with PATCH /site-surveys/{id}
+     * (patch_site_survey) — the same shape the web technician console writes (parts, signature, completion).
+     */
+    completeJob: async (jobId: string, p: { parts: { sku: string; qty: number }[]; signature_svg: string; signed_by: string; checklist: Record<string, boolean>; notes?: string }, idempotencyKey: string) => {
+      const cur = await client.request(`/site-surveys/${enc(jobId)}`, { schema: SurveyRow });
+      const checklist = {
+        ...(cur.checklist ?? {}),
+        parts: p.parts.map((x) => ({ id: x.sku, serial: null, name: x.sku, qty: x.qty })),
+        signature: { name: p.signed_by, signed_at: new Date().toISOString(), path: signaturePath(p.signature_svg) },
+        completion: { items: p.checklist, completed_via: 'mobile' },
+      };
+      return client.request(`/site-surveys/${enc(jobId)}`, { method: 'PATCH', body: { status: 'submitted', checklist, ...(p.notes ? { notes: p.notes } : {}) }, schema: z.unknown(), idempotencyKey });
+    },
   };
 }
 

@@ -211,8 +211,23 @@ func (a *App) PublicShipmentProof(ctx context.Context, token, ip string) (map[st
 			stills = append(stills, u)
 		}
 	}
+	var seal, sealedAt, sharedBy any
+	if id := s.Str("erp_record_id"); id != "" {
+		if er := a.findOne(ctx, tables.ErpRecords, ports.Query{TenantIDs: []string{tenantID}, Filters: []ports.Filter{{Col: "id", Op: ports.OpEq, Val: id}}}); er != nil {
+			seal = nilIfEmpty(er.Str("seal_number"))
+		}
+	}
+	if s.Str("direction") == "load" {
+		sealedAt = s["ended_at"]
+	}
+	if by := sh.Str("created_by"); by != "" {
+		if p := a.findOne(ctx, tables.Profiles, ports.Query{AllTenants: true, Filters: []ports.Filter{{Col: "id", Op: ports.OpEq, Val: by}}}); p != nil && p.Str("full_name") != "" {
+			sharedBy = maskName(p.Str("full_name"))
+		}
+	}
 	return map[string]any{"shipment_id": s.Str("id"), "lr_number": s["lr_number"], "client_name": s["client_name"], "direction": s.Str("direction"), "started_at": s["started_at"],
-		"ended_at": s["ended_at"], "clip_url": clip, "stills": stills, "expires_at": sh["expires_at"]}, nil
+		"ended_at": s["ended_at"], "clip_url": clip, "stills": stills, "expires_at": sh["expires_at"], "seal_number": seal, "sealed_at": sealedAt, "shared_by_masked": sharedBy,
+		"custody": a.custodyTrail(ctx, tenantID, s.Str("id"), sh.Str("id"))}, nil
 }
 
 // ---------------------------------------------------------------------------

@@ -10,6 +10,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { z } from 'zod';
 import { Cpu, HardDriveUpload, Megaphone, PackageCheck, Play, Plus, Radio as RadioIcon, Siren, Trash2, Volume2, Wifi } from 'lucide-react';
 import { post, put } from '@/lib/api/client';
+import { isPlayableStream } from '@/features/monitor-shared/format';
 import { Time } from '@/components/common/time';
 import { Badge } from '@/components/ds/badge';
 import { Button } from '@/components/ds/button';
@@ -96,7 +97,8 @@ function MessageItem({ m, locale }: { m: DeterrenceMessage; locale: string }) {
         <p className="text-sm" lang={m.language}>{label}</p>
         <p className="text-xs text-muted-foreground">{m.language === 'ta' ? 'தமிழ்' : 'English'} · {t('seconds', { s: m.duration_s.toFixed(1) })}{m.builtin ? ` · ${t('builtin')}` : ''}</p>
       </div>
-      <audio controls preload="none" src={m.audio_url} className="h-8 w-36 max-w-full" aria-label={t('play', { name: label })} />
+      {/* Only signed https media (never the demo placeholders, which the CSP media-src rightly refuses). */}
+      {isPlayableStream(m.audio_url) ? <audio controls preload="none" src={m.audio_url ?? undefined} className="h-8 w-36 max-w-full" aria-label={t('play', { name: label })} /> : null}
     </li>
   );
 }

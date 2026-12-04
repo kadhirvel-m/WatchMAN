@@ -35,7 +35,8 @@ const { MfaSetupView, otpauthUri } = await import('./mfa-setup-view');
 const { ForgotPasswordView, ResetPasswordView } = await import('./recovery-views');
 const { InviteView } = await import('./invite-view');
 const { SessionExpiredView, LockedView } = await import('./status-views');
-const { invitePreviewFor } = await import('./invite-fixtures');
+const { invitationFixture } = await import('./invite-fixtures');
+const { toInvitePreview, unknownInvitePreview } = await import('./invite-preview');
 
 
 describe('/login', () => {
@@ -108,13 +109,31 @@ describe('/forgot-password and /reset-password', () => {
 });
 
 describe('/invite/[token]', () => {
-  it('renders valid and expired invitations from the preview', () => {
-    const valid = invitePreviewFor('demo');
-    const { unmount } = renderWithProviders(<InviteView token="demo" preview={valid} signedInAs={null} />);
-    expect(screen.getByTestId(`invite-${valid.state}`)).toBeInTheDocument();
-    unmount();
-    renderWithProviders(<InviteView token="nope" preview={invitePreviewFor('nope')} signedInAs={null} />);
+  it('renders the masked preview of GET /public/invitations/{token}', () => {
+    const p = toInvitePreview('lj-manager-7Q2K', invitationFixture('lj-manager-7Q2K')!);
+    expect(p).toMatchObject({ state: 'valid', tenantName: 'La***** Je******', scopeName: 'My****** Br****', invitedBy: 'Lakshmi', roleKey: 'site_manager' });
+    renderWithProviders(<InviteView token="lj-manager-7Q2K" preview={p} signedInAs={null} />);
+    expect(screen.getByText(p.tenantName)).toBeInTheDocument();
+    expect(screen.getByTestId('invite-masked')).toBeInTheDocument();
+    expect(screen.queryByText(/Lakshmi Jewellers/)).toBeNull();
+  });
+  it('explains expired, revoked, accepted and unknown links', () => {
+    for (const token of ['expired-demo', 'revoked-demo']) {
+      const p = toInvitePreview(token, invitationFixture(token)!);
+      const { unmount } = renderWithProviders(<InviteView token={token} preview={p} signedInAs={null} />);
+      expect(screen.getByTestId(`invite-${p.state}`)).toBeInTheDocument();
+      unmount();
+    }
+    const acc = { ...toInvitePreview('kv-owner-3TXA', invitationFixture('kv-owner-3TXA')!), state: 'accepted' as const };
+    const r = renderWithProviders(<InviteView token="kv-owner-3TXA" preview={acc} signedInAs={null} />);
+    expect(screen.getByTestId('invite-already-accepted')).toBeInTheDocument();
+    r.unmount();
+    renderWithProviders(<InviteView token="nope" preview={unknownInvitePreview('nope')} signedInAs={null} />);
     expect(screen.getByTestId('invite-expired')).toBeInTheDocument();
+  });
+  it('shows the billing-hold note for a suspended business', () => {
+    renderWithProviders(<InviteView token="sm-owner-9PLD" preview={toInvitePreview('sm-owner-9PLD', invitationFixture('sm-owner-9PLD')!)} signedInAs={null} />);
+    expect(screen.getByTestId('invite-suspended')).toBeInTheDocument();
   });
 });
 

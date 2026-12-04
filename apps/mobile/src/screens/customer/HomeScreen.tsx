@@ -20,7 +20,9 @@ import { Text } from '@/ds/Text';
 import { useTheme } from '@/ds/theme';
 import { radius } from '@/ds/tokens';
 import { timeIst } from '@/lib/time';
+import type { ArmState } from '@/api/types-ext';
 import { AlertRow } from '@/wm/alerts';
+import { armDetail } from '@/wm/arm';
 import { useLoc } from '@/wm/format';
 import { useCan } from '@/wm/hooks';
 import { LivePlayer } from '@/wm/media';
@@ -46,7 +48,7 @@ export function HomeScreen() {
   const summary = useSummary(site?.site_id);
   const inbox = useInbox();
   const act = useAlertAction();
-  const canAck = useCan('alerts:ack');
+  const canAck = useCan('alert:ack');
   const unread = inbox.data?.items.filter((i) => !i.read_at).length ?? 0;
   const firstName = (me?.display_name ?? '').split(' ')[0] ?? '';
 
@@ -78,7 +80,7 @@ export function HomeScreen() {
       {/* Status hero */}
       {arm.data || arm.isPending ? (
         arm.data ? (
-          <ArmHero state={arm.data.state} by={arm.data.changed_by_name} at={arm.data.changed_at} next={arm.data.next_change_at} openCount={openItems.length} critical={openItems.filter((a) => a.severity === 'critical').length} />
+          <ArmHero arm={arm.data} openCount={openItems.length} critical={openItems.filter((a) => a.severity === 'critical').length} />
         ) : (
           <CardSkeleton h={132} />
         )
@@ -204,10 +206,11 @@ export function HomeScreen() {
   );
 }
 
-function ArmHero({ state, by, at, next, openCount, critical }: { state: 'armed' | 'disarmed' | 'armed_schedule'; by?: string | null; at: string; next?: string | null; openCount: number; critical: number }) {
+function ArmHero({ arm, openCount, critical }: { arm: ArmState; openCount: number; critical: number }) {
   const { t } = useTranslation();
   const { c } = useTheme();
-  const armed = state !== 'disarmed';
+  const state = arm.state;
+  const armed = state === 'armed';
   const tone = critical ? c.destructive : armed ? c.primary : c.warning;
   return (
     <View
@@ -222,7 +225,7 @@ function ArmHero({ state, by, at, next, openCount, critical }: { state: 'armed' 
           <Text variant="eyebrow" color={tone}>{t(`arm.state.${state}`)}</Text>
           <Text variant="h2">{critical ? t('home.heroCritical', { count: critical }) : openCount ? t('home.heroOpen', { count: openCount }) : t('home.heroQuiet')}</Text>
           <Text variant="caption" tone="muted" numberOfLines={2}>
-            {next ? t(armed ? 'arm.disarmsAt' : 'arm.armsAt', { time: timeIst(next) }) : t('arm.changedBy', { name: by ?? '—', time: timeIst(at) })}
+            {armDetail(arm, t)}
           </Text>
         </View>
       </View>

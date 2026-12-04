@@ -138,6 +138,14 @@ export function LiveView() {
     return m;
   })();
 
+  // Sessions with a playable stream (HLS via hls.js or native, or MP4) play video in their tile.
+  const streams = (() => {
+    const m = new Map<string, string>();
+    if (isMockMode) return m;
+    for (const [cam, sess] of live.sessions) if (sess.url) m.set(cam, sess.url);
+    return m;
+  })();
+
   const refreshedAgo = cams.dataUpdatedAt ? Math.max(0, Math.round((now - cams.dataUpdatedAt) / 1000)) : null;
   const notice = (
     <Tooltip content={t('snapshotModeHint')}>
@@ -258,6 +266,7 @@ export function LiveView() {
           siteName={names.site}
           alerts={alerts}
           snapshots={snapshots}
+          streams={streams}
           simulate={isMockMode}
           mode="snapshot"
           fullscreen={view.fs === '1'}

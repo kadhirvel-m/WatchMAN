@@ -12,14 +12,14 @@ import { setNewPassword } from '@/app/(auth)/reset-password/actions';
 import { FormAlert, PasswordInput, PasswordStrength } from '@/features/auth-shared-kit/widgets';
 import { checkPassword, passwordAcceptable } from '@/features/auth-shared-kit/utils';
 import { cn } from '@/lib/utils';
-import type { InvitePreview } from './invite-fixtures';
+import type { InvitePreview } from './invite-preview';
 
 export function useRoleLabel() {
   const t = useTranslations('shell.roles');
   return (role: string) => (t.has(role as never) ? t(role as never) : role.replace(/_/g, ' '));
 }
 
-export function InviteView({ token, preview, signedInAs }: { token: string; preview: (InvitePreview & { expiresAt: string }) | null; signedInAs: { name: string; email: string | null } | null }) {
+export function InviteView({ token, tokenHash, preview, signedInAs }: { token: string; tokenHash?: string; preview: InvitePreview | null; signedInAs: { name: string; email: string | null } | null }) {
   const t = useTranslations('signIn.invite');
   const f = useFormatter();
   const now = useNow({ updateInterval: 60_000 });
@@ -42,9 +42,11 @@ export function InviteView({ token, preview, signedInAs }: { token: string; prev
 
   if (preview && preview.state !== 'valid') {
     return (
-      <div className="grid gap-4" data-testid={`invite-${preview.state}`}>
-        <FormAlert tone="warning">{preview.state === 'expired' ? (preview.invitedBy ? t('expired', { inviter: preview.invitedBy }) : t('expiredAnon')) : t('revoked')}</FormAlert>
-        <p className="text-xs text-muted-foreground">{t('askAgain', { tenant: preview.tenantName })}</p>
+      <div className="grid gap-4" data-testid={preview.state === 'accepted' ? 'invite-already-accepted' : `invite-${preview.state}`}>
+        <FormAlert tone={preview.state === 'accepted' ? 'info' : 'warning'}>
+          {preview.state === 'accepted' ? t('accepted') : preview.state === 'expired' ? (preview.invitedBy ? t('expired', { inviter: preview.invitedBy }) : t('expiredAnon')) : t('revoked')}
+        </FormAlert>
+        {preview.state !== 'accepted' ? <p className="text-xs text-muted-foreground">{t('askAgain', { tenant: preview.tenantName })}</p> : null}
         <Button variant="secondary" onClick={() => router.push('/login')}>
           {t('toSignIn')}
         </Button>
@@ -114,9 +116,14 @@ export function InviteView({ token, preview, signedInAs }: { token: string; prev
           </span>
           <div className="min-w-0">
             <p className="truncate text-base font-semibold">{preview?.tenantName ?? t('genericTenant')}</p>
-            <p className="text-xs text-muted-foreground">{preview ? t('invitedBy', { name: preview.invitedBy }) : t('genericBody')}</p>
+            <p className="text-xs text-muted-foreground">{preview ? (preview.invitedBy ? t('invitedBy', { name: preview.invitedBy }) : t('invitedByTeam')) : t('genericBody')}</p>
           </div>
         </div>
+        {preview ? (
+          <p className="border-b border-border-subtle px-4 py-2 text-2xs text-faint" data-testid="invite-masked">
+            {t('maskedNote')}
+          </p>
+        ) : null}
         {preview ? (
           <dl className="grid grid-cols-2 gap-3 p-4 text-[13px]">
             <div className="grid gap-0.5">
@@ -141,7 +148,7 @@ export function InviteView({ token, preview, signedInAs }: { token: string; prev
             </div>
           </dl>
         ) : null}
-        {preview?.tenantStatus === 'suspended' || preview?.tenantStatus === 'grace' ? (
+        {preview?.billingHold ? (
           <div className="flex items-start gap-2 border-t border-border bg-warning-bg px-4 py-2.5 text-xs text-warning" data-testid="invite-suspended">
             <Lock className="mt-0.5 size-3.5 shrink-0" aria-hidden />
             <span>{t('suspended')}</span>
@@ -198,7 +205,7 @@ export function InviteView({ token, preview, signedInAs }: { token: string; prev
         onClick={async () => {
           setBusy(true);
           setError(null);
-          const r = await acceptInvite({ token, locale: lang });
+          const r = await acceptInvite({ token, locale: lang, ...(tokenHash ? { tokenHash } : {}) });
           setBusy(false);
           if (r.ok) setAccepted({ next: r.next, mfa: r.mfa });
           else setError(r.error);

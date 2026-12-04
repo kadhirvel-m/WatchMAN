@@ -51,7 +51,7 @@ describe('Outbox', () => {
     const setArmState = jest.fn(async () => ({}) as never);
     const { ob, advance } = setup({ ackAlert, setArmState } as unknown as unknown as Partial<Api>);
     await ob.enqueue({ type: 'alert.ack', alertId: 'a1', action: 'ack' });
-    await ob.enqueue({ type: 'arm.set', siteId: 's1', state: 'armed' });
+    await ob.enqueue({ type: 'arm.set', siteId: 's1', action: 'arm' });
     await ob.process();
     expect(setArmState).not.toHaveBeenCalled();
     expect(ob.snapshot()[0]).toMatchObject({ status: 'pending', attempts: 1, lastError: 'network' });
@@ -60,7 +60,16 @@ describe('Outbox', () => {
     await ob.process();
     expect(keys[0]).toBe(keys[1]);
     expect(setArmState).toHaveBeenCalledTimes(1);
+    expect(setArmState).toHaveBeenCalledWith('s1', { action: 'arm' }, expect.any(String));
     expect(ob.snapshot()).toHaveLength(0);
+  });
+
+  it('replays arm changes persisted before v1.2.1 (state) as contract actions', async () => {
+    const setArmState = jest.fn(async () => ({}) as never);
+    const { ob } = setup({ setArmState } as unknown as Partial<Api>);
+    await ob.enqueue({ type: 'arm.set', siteId: 's1', state: 'disarmed', reason: 'stock count' });
+    await ob.process();
+    expect(setArmState).toHaveBeenCalledWith('s1', { action: 'disarm', reason: 'stock count' }, expect.any(String));
   });
 
   it('parks permanent failures (read-only account) and emits a failed event', async () => {

@@ -661,7 +661,16 @@
     "maintenance": "Scheduled maintenance until {{time}}. Live view may pause.",
     "readOnly": "Account on hold: view only",
     "readOnlyBody": "Alerts still reach you. Clear the pending payment to respond and change settings.",
-    "stale": "Data may be out of date. Pull down to refresh."
+    "stale": "Data may be out of date. Pull down to refresh.",
+    "drill": "drill",
+    "emergencyMore_one": "+{{count}} more",
+    "emergencyMore_other": "+{{count}} more",
+    "maintenanceSite": "Maintenance at your site until {{time}}. Some cameras may be offline.",
+    "paused": "Monitoring paused for non-payment",
+    "pausedBody": "New alerts are not being sent. Clear the pending payment to resume monitoring.",
+    "grace": "Payment overdue — pay by {{date}}",
+    "graceNoDate": "Payment overdue",
+    "graceBody": "Everything works for now. After the due date the account becomes view-only."
   },
   "states": {
     "requestId": "Reference: {{id}}",
@@ -1084,9 +1093,8 @@
     "state": {
       "armed": "Armed",
       "disarmed": "Disarmed",
-      "armed_schedule": "Armed by schedule"
+      "schedule": "Following schedule"
     },
-    "changedBy": "By {{name}} at {{time}}",
     "arm": "Arm",
     "disarm": "Disarm",
     "armNow": "Arm now",
@@ -1122,8 +1130,20 @@
     "holidayFoot": "You can end holiday mode early from this screen.",
     "armedToast": "Site armed",
     "disarmedToast": "Site disarmed",
-    "armsAt": "Arms at {{time}}",
-    "disarmsAt": "Disarms at {{time}}"
+    "until": "Override until {{time}}",
+    "changedVia": "Changed via {{source}} at {{time}}",
+    "source": {
+      "web": "web dashboard",
+      "mobile": "mobile app",
+      "whatsapp": "WhatsApp",
+      "manual": "manual change",
+      "auto": "automatic closing check",
+      "shutter": "shutter camera",
+      "schedule": "schedule"
+    },
+    "followsSchedule": "Arms and disarms automatically at the times below.",
+    "backToSchedule": "Back to schedule",
+    "scheduleToast": "Back on the normal schedule"
   },
   "checklist": {
     "title": "Closing checklist",
@@ -1405,7 +1425,9 @@
     "failLists": "Server errors",
     "empty": "Empty account",
     "slow": "Slow network",
-    "stale": "Old data"
+    "stale": "Old data",
+    "grace": "Payment grace period",
+    "paused": "Monitoring paused (non-payment)"
   },
   "notifications": {
     "title": "Notifications",
@@ -1626,6 +1648,50 @@
       "counter": "Counter",
       "doorway": "Doorway",
       "safe": "Safe"
+    }
+  },
+  "face": {
+    "title": "Staff face enrolment",
+    "pickStaff": "Choose who to enrol for face attendance. They must have given face consent first.",
+    "search": "Search staff",
+    "noStaff": "No staff found",
+    "subtitle": "Add up to five clear photos. Photos are encrypted and turned into templates; the photos themselves are not kept.",
+    "camera": "Take photo",
+    "library": "Choose photos",
+    "limits": "Up to {{max}} photos, JPEG or PNG, one face each.",
+    "noPhotos": "No photos yet",
+    "tips": "Face the camera, even light, no sunglasses, one person per photo.",
+    "photo": "Photo {{n}}",
+    "accepted": "Accepted",
+    "remove": "Remove",
+    "submit": "Enrol photos",
+    "noConsent": "There is no active face consent for this person. Record consent on the web dashboard first.",
+    "statusTitle": "Enrolment status",
+    "counts": "{{accepted}} accepted, {{rejected}} rejected",
+    "again": "Enrol more photos",
+    "job": {
+      "queued": "Queued — checking starts in a moment.",
+      "processing": "Processing — checking each photo now.",
+      "enrolled": "Enrolled — face attendance is active.",
+      "failed": "Enrolment failed."
+    },
+    "reason": {
+      "no_face": "No face found",
+      "multiple_faces": "More than one face",
+      "face_too_small": "Face too small — move closer",
+      "low_confidence": "Face not clear enough",
+      "blurry": "Photo is blurred",
+      "low_quality": "Too dark or low quality",
+      "too_large": "File too large",
+      "unsupported_type": "Not a supported image",
+      "photo_missing": "Photo could not be read — upload again"
+    },
+    "jobError": {
+      "consent_inactive": "Consent was withdrawn before enrolment finished. Nothing was stored.",
+      "no_usable_face": "None of the photos had a usable face. Try clearer, closer photos.",
+      "face_models_unavailable": "Face recognition is temporarily unavailable. Try again in a few minutes.",
+      "encryption_key_unavailable": "Templates could not be encrypted safely, so nothing was stored. WatchMAN support has been alerted.",
+      "photo_download_failed": "The photos could not be read back for processing. Upload them again."
     }
   }
 }

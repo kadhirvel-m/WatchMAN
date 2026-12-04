@@ -719,6 +719,7 @@ var DataRequests = &ports.Table{
 		{Name: "subject_phone_masked", Type: ports.TText},
 		{Name: "certificate_pdf_key", Type: ports.TText},
 		{Name: "certificate_pdf_sha256", Type: ports.TText},
+		{Name: "declared_subject_type", Type: ports.TText},
 	},
 }
 
@@ -1331,6 +1332,28 @@ var InventoryItems = &ports.Table{
 		{Name: "status", Type: ports.TText, Default: "in_stock"},
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
 		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+	},
+}
+
+// Invitations is public.invitations.
+var Invitations = &ports.Table{
+	Name: "public.invitations", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "site_id", Type: ports.TUUID},
+		{Name: "user_id", Type: ports.TUUID},
+		{Name: "membership_id", Type: ports.TUUID},
+		{Name: "role_key", Type: ports.TText},
+		{Name: "scope_type", Type: ports.TText},
+		{Name: "invited_by", Type: ports.TUUID},
+		{Name: "locale", Type: ports.TEnum, PGType: "public.locale"},
+		{Name: "token_hash", Type: ports.TText},
+		{Name: "expires_at", Type: ports.TTime},
+		{Name: "accepted_at", Type: ports.TTime},
+		{Name: "revoked_at", Type: ports.TTime},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
 	},
 }
 
@@ -2813,6 +2836,7 @@ var All = map[string]*ports.Table{
 	"public.integration_runs":          IntegrationRuns,
 	"public.integrations":              Integrations,
 	"public.inventory_items":           InventoryItems,
+	"public.invitations":               Invitations,
 	"public.invoice_lines":             InvoiceLines,
 	"public.invoices":                  Invoices,
 	"public.legal_holds":               LegalHolds,

@@ -29,7 +29,14 @@ import { ruleLabel, useLoc } from '@/wm/format';
 import { useWriteGuard } from '@/wm/hooks';
 import { SnapshotView } from '@/wm/media';
 import { QueryView, SiteSwitcher } from '@/wm/QueryView';
+import { armDetail } from '@/wm/arm';
 import { Screen } from '@/wm/Screen';
+
+/** Today's scheduled closing time (IST) from the first schedule window covering today (ISO weekday, 7 = Sunday). */
+function scheduledClose(schedule: Schedule | undefined): string | undefined {
+  const dow = new Date(Date.now() + 330 * 60_000).getUTCDay() || 7;
+  return schedule?.windows.find((w) => w.days.includes(dow))?.end;
+}
 
 function usePatchExceptions(schedule: Schedule | undefined) {
   const qc = useQueryClient();
@@ -54,20 +61,24 @@ export function ArmScreen() {
   const sch = useSchedules(site?.site_id);
   const schedule = sch.data?.items[0];
   const queue = useQueuedAction();
+  const qc = useQueryClient();
   const guard = useWriteGuard('schedule:write');
   const patch = usePatchExceptions(schedule);
-  const [confirm, setConfirm] = useState<null | 'armed' | 'disarmed'>(null);
+  const [confirm, setConfirm] = useState<null | 'arm' | 'disarm'>(null);
   const [reason, setReason] = useState('');
   const [late, setLate] = useState(false);
   const [holiday, setHoliday] = useState(false);
   const today = istDate();
   const exceptions = schedule?.exceptions ?? [];
   const todayEx = exceptions.find((e) => e.date === today);
-  const armed = arm.data ? arm.data.state !== 'disarmed' : false;
+  const armed = arm.data?.state === 'armed';
+  const overridden = arm.data ? arm.data.state !== 'schedule' : false;
 
-  const setArm = async (state: 'armed' | 'disarmed') => {
+  const setArm = async (action: 'arm' | 'disarm' | 'schedule') => {
     if (!site) return;
-    await queue({ type: 'arm.set', siteId: site.site_id, state, ...(reason.trim() ? { reason: reason.trim() } : {}) }, t(state === 'armed' ? 'arm.armedToast' : 'arm.disarmedToast'));
+    const toast = action === 'arm' ? 'arm.armedToast' : action === 'disarm' ? 'arm.disarmedToast' : 'arm.scheduleToast';
+    await queue({ type: 'arm.set', siteId: site.site_id, action, ...(action !== 'schedule' && reason.trim() ? { reason: reason.trim() } : {}) }, t(toast));
+    void qc.invalidateQueries({ queryKey: qk.arm(site.site_id) });
     setConfirm(null);
     setReason('');
   };
@@ -83,10 +94,7 @@ export function ArmScreen() {
             <Icon as={armed ? I.ShieldCheck : I.ShieldOff} size={34} color={armed ? c.primary : c.warning} />
           </View>
           <Text variant="title" center>{t(`arm.state.${arm.data.state}`)}</Text>
-          <Text variant="body" tone="muted" center>
-            {arm.data.next_change_at ? t(armed ? 'arm.disarmsAt' : 'arm.armsAt', { time: timeIst(arm.data.next_change_at) }) : ''}
-            {arm.data.changed_by_name ? `\n${t('arm.changedBy', { name: arm.data.changed_by_name, time: timeIst(arm.data.changed_at) })}` : ''}
-          </Text>
+          <Text variant="body" tone="muted" center testID="arm-detail">{armDetail(arm.data, t)}</Text>
           <Button
             label={armed ? t('arm.disarmNow') : t('arm.armNow')}
             icon={armed ? I.LockOpen : I.Lock}
@@ -94,9 +102,12 @@ export function ArmScreen() {
             size="lg"
             full
             disabled={!!guard}
-            onPress={() => setConfirm(armed ? 'disarmed' : 'armed')}
+            onPress={() => setConfirm(armed ? 'disarm' : 'arm')}
             testID="arm-toggle"
           />
+          {overridden ? (
+            <Button label={t('arm.backToSchedule')} icon={I.Calendar} variant="ghost" full disabled={!!guard} onPress={() => void setArm('schedule')} testID="arm-schedule" />
+          ) : null}
           {guard ? <Text variant="caption" tone="muted" center>{guard}</Text> : null}
         </View>
       )}
@@ -104,7 +115,7 @@ export function ArmScreen() {
       <Group title={t('arm.tonight')}>
         <ListRow
           title={t('arm.closingToday')}
-          value={todayEx?.closed ? t('arm.closedToday') : todayEx?.end ?? arm.data?.closing_time_today ?? '21:00'}
+          value={todayEx?.closed ? t('arm.closedToday') : todayEx?.end ?? scheduledClose(schedule) ?? '—'}
           icon={I.Clock}
         />
         <ListRow title={t('arm.lateClosing')} subtitle={t('arm.lateClosingHint')} icon={I.AlarmClock} onPress={() => setLate(true)} disabled={!!guard || !schedule} testID="late-closing" />
@@ -128,11 +139,11 @@ export function ArmScreen() {
       <BottomSheet
         visible={!!confirm}
         onClose={() => setConfirm(null)}
-        title={confirm === 'disarmed' ? t('arm.confirmDisarm') : t('arm.confirmArm')}
+        title={confirm === 'disarm' ? t('arm.confirmDisarm') : t('arm.confirmArm')}
         subtitle={site?.name}
-        footer={<Button label={confirm === 'disarmed' ? t('arm.disarmNow') : t('arm.armNow')} variant={confirm === 'disarmed' ? 'gold' : 'primary'} size="lg" full onPress={() => void setArm(confirm!)} testID="arm-confirm" />}
+        footer={<Button label={confirm === 'disarm' ? t('arm.disarmNow') : t('arm.armNow')} variant={confirm === 'disarm' ? 'gold' : 'primary'} size="lg" full onPress={() => void setArm(confirm!)} testID="arm-confirm" />}
       >
-        <Text variant="body" tone="muted">{confirm === 'disarmed' ? t('arm.disarmExplain') : t('arm.armExplain')}</Text>
+        <Text variant="body" tone="muted">{confirm === 'disarm' ? t('arm.disarmExplain') : t('arm.armExplain')}</Text>
         <TextField label={t('arm.reason')} value={reason} onChangeText={setReason} placeholder={t('arm.reasonPlaceholder')} />
       </BottomSheet>
 

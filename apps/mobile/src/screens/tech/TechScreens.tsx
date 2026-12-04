@@ -30,6 +30,9 @@ import { getQueue, useQueueItems } from '@/technician/queueRuntime';
 import { QueryView } from '@/wm/QueryView';
 import { Screen } from '@/wm/Screen';
 
+/** Submitted (signed, awaiting office approval) and completed jobs are both done for the technician. */
+const isDone = (s: string) => s === 'completed' || s === 'submitted';
+
 const STEP_ICON: Record<StepKey, LucideIcon> = { survey: I.ListChecks, bandwidth: I.Gauge, install: I.Wrench, commission: I.ScanSearch, recorder: I.HardDrive, parts: I.Package, signature: I.PenLine };
 const STEP_ROUTE: Record<StepKey, string> = { survey: '/survey', bandwidth: '/bandwidth', install: '/install', commission: '/commission', recorder: '/recorder-check', parts: '/parts', signature: '/signature' };
 /** Which steps apply to which job kind. */
@@ -48,8 +51,8 @@ export function JobsScreen() {
   const q = useJobs();
   const [view, setView] = useState<'list' | 'map'>('list');
   const all = useJobStore((s) => s.jobs);
-  const jobs = useMemo(() => (q.data?.items ?? []).slice().sort((a, b) => (a.status === 'completed' ? 1 : 0) - (b.status === 'completed' ? 1 : 0) || (a.priority === 'urgent' ? -1 : 0) - (b.priority === 'urgent' ? -1 : 0)), [q.data]);
-  const today = jobs.filter((j) => j.status !== 'completed' && j.status !== 'cancelled');
+  const jobs = useMemo(() => (q.data?.items ?? []).slice().sort((a, b) => (isDone(a.status) ? 1 : 0) - (isDone(b.status) ? 1 : 0) || (a.priority === 'urgent' ? -1 : 0) - (b.priority === 'urgent' ? -1 : 0)), [q.data]);
+  const today = jobs.filter((j) => !isDone(j.status) && j.status !== 'cancelled');
   return (
     <Screen
       large
@@ -71,7 +74,7 @@ export function JobsScreen() {
                 const steps = STEPS_FOR[j.kind];
                 const done = steps.filter((s) => all[j.job_id]?.steps[s]).length;
                 return (
-                  <Card key={j.job_id} onPress={() => router.push(`/job/${j.job_id}`)} testID={`job-${j.job_id}`} tone={j.priority === 'urgent' && j.status !== 'completed' ? 'warning' : 'default'}>
+                  <Card key={j.job_id} onPress={() => router.push(`/job/${j.job_id}`)} testID={`job-${j.job_id}`} tone={j.priority === 'urgent' && !isDone(j.status) ? 'warning' : 'default'}>
                     <View style={{ flexDirection: 'row', gap: 12 }}>
                       <View style={{ width: 40, height: 40, borderRadius: 10, backgroundColor: c.surface2, borderWidth: 1, borderColor: c.border, alignItems: 'center', justifyContent: 'center' }}>
                         <Icon as={j.kind === 'survey' ? I.ListChecks : j.kind === 'install' ? I.Wrench : I.HardDrive} size={20} color={c.primary} />
@@ -80,14 +83,14 @@ export function JobsScreen() {
                         <Text variant="h3" numberOfLines={1}>{j.site_name}</Text>
                         <Text variant="caption" tone="muted" numberOfLines={1}>{`${j.tenant_name} · ${t(`tech.kind.${j.kind}`)}`}</Text>
                         <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginTop: 2 }}>
-                          <Badge label={t(`tech.status.${j.status}`)} tone={j.status === 'completed' ? 'success' : j.status === 'in_progress' ? 'primary' : 'neutral'} />
-                          {j.priority === 'urgent' && j.status !== 'completed' ? <Badge label={t('tech.urgent')} tone="warning" icon={I.Zap} /> : null}
+                          <Badge label={t(`tech.status.${j.status}`)} tone={isDone(j.status) ? 'success' : j.status === 'in_progress' ? 'primary' : 'neutral'} />
+                          {j.priority === 'urgent' && !isDone(j.status) ? <Badge label={t('tech.urgent')} tone="warning" icon={I.Zap} /> : null}
                           {j.scheduled_for ? <Badge label={`${dayIst(j.scheduled_for)} ${timeIst(j.scheduled_for)}`} icon={I.Clock} /> : null}
                           {j.distance_km !== null && j.distance_km !== undefined ? <Badge label={`${j.distance_km} km`} icon={I.Navigation} /> : null}
                         </View>
                       </View>
                     </View>
-                    {j.status !== 'completed' ? (
+                    {!isDone(j.status) ? (
                       <View style={{ marginTop: 12, gap: 4 }}>
                         <ProgressBar value={done / steps.length} />
                         <Text variant="caption" tone="faint">{t('tech.steps', { done, total: steps.length })}</Text>
@@ -176,7 +179,7 @@ export function JobDetailScreen() {
   return (
     <Screen title={job.site_name} subtitle={`${job.tenant_name} · ${t(`tech.kind.${job.kind}`)}`} back testID="job-detail" onRefresh={() => void q.refetch()} refreshing={q.isRefetching}>
       {p.completion === 'pending' ? <Banner inline tone="warning" icon={I.CloudUpload} title={t('tech.completionPending')} body={t('tech.completionPendingBody')} /> : null}
-      {job.status === 'completed' || p.completion === 'done' ? <Banner inline tone="success" icon={I.CircleCheck} title={t('tech.completed')} /> : null}
+      {isDone(job.status) || p.completion === 'done' ? <Banner inline tone="success" icon={I.CircleCheck} title={t('tech.completed')} /> : null}
       <Card>
         <View style={{ gap: 8 }}>
           {job.address ? <Row icon={I.MapPin} text={job.address} /> : null}

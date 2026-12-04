@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
 import { StatusBadge, useEnumLabel, type Tone } from '@/features/org-shared/ui';
 
-export const REQUEST_TYPES = ['access', 'export', 'correction', 'erasure', 'nomination', 'grievance'] as const;
+export const REQUEST_TYPES = ['access', 'export', 'correction', 'erasure', 'withdraw_consent', 'nomination', 'grievance'] as const;
 export const CHANNELS = ['web', 'mobile', 'whatsapp', 'email', 'paper', 'phone'] as const;
 export const SUBJECTS = ['visitor', 'staff', 'user', 'contact'] as const;
 export const STATUS_TONES: Record<string, Tone> = { received: 'info', verified: 'warning', completed: 'success', rejected: 'neutral' };

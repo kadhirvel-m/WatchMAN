@@ -8,6 +8,7 @@ import { getScenario } from '@/demo/scenario';
 
 import type { FetchLike } from '../client';
 import { ROLES, type Alert, type Role } from '../types';
+import { FACE_REJECTION_REASONS } from '../types-ext';
 import {
   ALERT_EXTRA, CAMERAS, MEDIA, NOW, PARTS, PEOPLE, SITES, TENANTS, ago, ahead, bandwidth, camById, cameraQuality, dailySummary, deliveriesFor, escalationPolicy,
   escrowStatus, mockMe, recorderHealth, seedAlerts, seedCameras, seedClips, seedEvidence, seedJobs, seedThreads, siteHealth, timeseries, uid, type TenantKey,
@@ -27,7 +28,7 @@ type MockState = {
   surveys: Map<string, unknown>;
   prefs: unknown;
   snoozes: { id: string; tenant: TenantKey; scope: string; camera_id: string | null; rule_id: string | null; expires_at: string; created_at: string; set_by_name: string; channel: string }[];
-  arm: Map<string, { state: string; source: string; changed_at: string; changed_by_name: string | null }>;
+  arm: Map<string, { armed: boolean | null; armed_at: string | null; armed_by: string | null; armed_until: string | null; reason: string | null; source: string; mode: string | null }>;
   schedules: Map<string, { exceptions: SchedException[] }>;
   shares: { id: string; tenant: TenantKey; camera_ids: string[]; label: string | null; url: string; status: string; expires_at: string; created_at: string; views: number; last_viewer_ip_masked: string | null }[];
   evidence: ReturnType<typeof seedEvidence>;
@@ -36,6 +37,7 @@ type MockState = {
   emergencyConfig: Record<TenantKey, { silent_mode: boolean; live_link_minutes: number; police_contact: { station: string | null; phone: string | null; verified: boolean } }>;
   drills: { id: string; site_id: string; status: string; scheduled_at: string; completed_at: string | null; next_due_at: string | null; steps: { key: string; ok: boolean | null; latency_s: number | null; note: string | null }[] }[];
   jobs: Map<string, unknown>;
+  faceJobs: Map<string, { staff_id: string; accepted: number; pre: { index: number; reason: string }[]; worker: { index: number; reason: string }[]; created: number }>;
   live: Set<string>;
 };
 
@@ -69,6 +71,7 @@ function fresh(): MockState {
       ] },
     ],
     jobs: new Map(),
+    faceJobs: new Map(),
     live: new Set(),
   };
 }
@@ -97,6 +100,30 @@ const problem = (status: number, title: string, code?: string) => json(status, {
 
 export type MockFetchOptions = { latencyMs?: number };
 
+/** Mock "vision-worker" takes this long to finish a face enrolment job. */
+export const FACE_JOB_MS = 1500;
+const STAFF: Record<TenantKey, { id: string; full_name: string; designation: string; employee_code: string; face_consent: boolean }[]> = {
+  lakshmi: [
+    { id: uid(30, 1), full_name: 'Senthil M', designation: 'Counter sales', employee_code: 'LJ-014', face_consent: true },
+    { id: uid(30, 2), full_name: 'Priya V', designation: 'Floor manager', employee_code: 'LJ-007', face_consent: true },
+    { id: uid(30, 3), full_name: 'Karthik R', designation: 'Security guard', employee_code: 'LJ-021', face_consent: false },
+  ],
+  kaveri: [
+    { id: uid(30, 11), full_name: 'Divya R', designation: 'Dock supervisor', employee_code: 'KV-102', face_consent: true },
+    { id: uid(30, 12), full_name: 'Manoj K', designation: 'Loader', employee_code: 'KV-118', face_consent: false },
+  ],
+};
+
+/** File names of a multipart field (web/undici FormData or React Native's `{ uri, name, type }` parts). */
+function formNames(body: unknown, field: string): string[] {
+  if (!body || typeof body !== 'object') return [];
+  const fd = body as { getAll?: (k: string) => unknown[]; getParts?: () => { fieldName?: string; name?: string; fileName?: string }[]; _parts?: [string, unknown][] };
+  const nameOf = (v: unknown) => (typeof v === 'string' ? v : ((v as { name?: string; fileName?: string } | null)?.name ?? (v as { fileName?: string } | null)?.fileName ?? 'photo.jpg'));
+  if (Array.isArray(fd._parts)) return fd._parts.filter(([k]) => k === field).map(([, v]) => nameOf(v));
+  if (typeof fd.getAll === 'function') return fd.getAll(field).map(nameOf);
+  return [];
+}
+
 const LIST_PATHS = /^\/(alerts|alert-threads|cameras|clips|events|sites)$/;
 
 export function createMockFetch(opts: MockFetchOptions = {}): FetchLike {
@@ -119,7 +146,7 @@ export function createMockFetch(opts: MockFetchOptions = {}): FetchLike {
       return problem(400, 'Invalid JSON');
     }
     const idem = headers.get('Idempotency-Key');
-    const me = mockMe(role, tenant, { readOnly: sc.readOnly });
+    const me = mockMe(role, tenant, { billing: sc.paused ? 'paused' : sc.readOnly ? 'read_only' : sc.grace ? 'grace' : 'active' });
     const can = (p: string) => me.permissions.includes(p);
     const T = TENANTS[tenant];
     const mine = <X extends { tenant_id?: string | null; tenant?: TenantKey }>(x: X) => (x.tenant ? x.tenant === tenant : x.tenant_id === T.id);
@@ -134,7 +161,14 @@ export function createMockFetch(opts: MockFetchOptions = {}): FetchLike {
 
     if (method === 'GET' && path === '/me') {
       const { user_id, ...rest } = me;
-      return json(200, { ...rest, id: user_id });
+      const siteId = SITES.find((s) => s.tenant === tenant)?.site_id ?? null;
+      // Banner snapshot (contract v1.2.2): emergencies in force (incl. the demo drill) and tenant maintenance windows.
+      const emergencies = [...mockState.emergencies.values()]
+        .filter((e) => e.tenant === tenant && !e.ended)
+        .map((e) => ({ id: e.id, tenant_id: T.id, scope: e.scope ?? 'site', action: e.action, site_id: e.site_id ?? null, camera_id: null, started_at: e.at ?? ago(1), expires_at: e.until ?? null, is_drill: false }));
+      if (sc.emergency && !emergencies.some((e) => e.action === 'lockdown')) emergencies.push({ id: 'em-demo', tenant_id: T.id, scope: 'site', action: 'lockdown', site_id: siteId, camera_id: null, started_at: ago(3), expires_at: ahead(45), is_drill: true });
+      const maintenance = sc.maintenance ? [{ id: 'mw-site-1', tenant_id: T.id, site_id: siteId, camera_id: null, starts_at: ago(10), ends_at: ahead(50), scope: 'site', reason: 'Recorder firmware update by Sri Tech' }] : [];
+      return json(200, { ...rest, id: user_id, active_emergencies: me.tenant_id ? emergencies : [], active_maintenance: me.tenant_id ? maintenance : [] });
     }
     if (headers.get('X-WM-Tenant-Id') && me.tenant_id && headers.get('X-WM-Tenant-Id') !== me.tenant_id) return problem(403, 'Tenant not permitted');
     if (method === 'GET' && path === '/status') {
@@ -166,7 +200,7 @@ export function createMockFetch(opts: MockFetchOptions = {}): FetchLike {
 
     /* ---------------- alerts ---------------- */
     if (method === 'GET' && path === '/alerts') {
-      if (!can('alerts:read')) return problem(403, 'Forbidden');
+      if (!can('alert:read')) return problem(403, 'Forbidden');
       if (empty) return json(200, { items: [] });
       const status = q('status');
       const items = mockState.alerts
@@ -188,7 +222,7 @@ export function createMockFetch(opts: MockFetchOptions = {}): FetchLike {
       return a ? json(200, toRow(a)) : problem(404, 'Not found');
     }
     if (method === 'POST' && (m = /^\/alerts\/([^/]+)\/(ack|false-alarm|real-incident|escalate|resolve)$/.exec(path))) {
-      if (!can('alerts:ack')) return problem(403, 'Forbidden');
+      if (!can('alert:ack')) return problem(403, 'Forbidden');
       const a = mockState.alerts.find((x) => x.alert_id === id1());
       if (!a) return problem(404, 'Not found');
       const map = { ack: 'acknowledged', 'false-alarm': 'false_alarm', 'real-incident': 'real_incident', escalate: 'escalated', resolve: 'resolved' } as const;
@@ -210,7 +244,7 @@ export function createMockFetch(opts: MockFetchOptions = {}): FetchLike {
       const t = mockState.threads.find((x) => x.id === id1() && mine(x));
       if (!t) return problem(404, 'Not found');
       if (method === 'POST' && m[2]) {
-        if (!can('alerts:ack')) return problem(403, 'Forbidden');
+        if (!can('alert:ack')) return problem(403, 'Forbidden');
         // One acknowledgement closes the escalation for the whole incident (BL-06).
         mockState.alerts.filter((a) => t.alert_ids.includes(a.alert_id) && a.status === 'open').forEach((a) => {
           a.status = 'acknowledged';
@@ -328,10 +362,28 @@ export function createMockFetch(opts: MockFetchOptions = {}): FetchLike {
       const sid = id1();
       if (method === 'PUT') {
         if (!can('schedule:write')) return problem(403, 'Forbidden');
-        mockState.arm.set(sid, { state: String(body.state), source: 'manual', changed_at: new Date().toISOString(), changed_by_name: me.display_name });
+        const action = String(body.action ?? '');
+        if (!['arm', 'disarm', 'extend', 'schedule'].includes(action)) return problem(422, 'action must be arm, disarm, extend or schedule');
+        const via = typeof body.source === 'string' ? body.source : 'web';
+        const reason = typeof body.reason === 'string' && body.reason ? body.reason : `${action} via ${via}`;
+        const until = typeof body.until === 'string' ? body.until : null;
+        const prev = mockState.arm.get(sid);
+        if (action === 'schedule') mockState.arm.delete(sid);
+        else if (action === 'extend') {
+          if (!prev || prev.armed === null || !until) return problem(422, 'there is no arm override to extend');
+          mockState.arm.set(sid, { ...prev, armed_until: until, reason });
+        } else {
+          const armed = action === 'arm';
+          mockState.arm.set(sid, { armed, armed_at: new Date().toISOString(), armed_by: me.user_id, armed_until: until, reason, source: via, mode: armed ? (typeof body.mode === 'string' ? body.mode : 'manual') : null });
+        }
       }
-      const cur = mockState.arm.get(sid) ?? { state: sid === SITES[1]!.site_id ? 'armed_schedule' : 'disarmed', source: 'schedule', changed_at: ago(60 * 3), changed_by_name: null };
-      return json(200, { site_id: sid, ...cur, next_change_at: cur.state === 'disarmed' ? ahead(60 * 9) : ahead(60 * 14), closing_time_today: (mockState.schedules.get(sid)?.exceptions.find((e) => e.date === new Date(NOW).toISOString().slice(0, 10))?.end) ?? '21:00' });
+      // T. Nagar (site 2) starts with a WhatsApp arm override; the others follow their schedule.
+      const cur = mockState.arm.get(sid) ?? (sid === SITES[1]!.site_id ? { armed: true, armed_at: ago(60 * 3), armed_by: null, armed_until: ahead(60 * 14), reason: 'armed via whatsapp', source: 'whatsapp', mode: 'night' } : null);
+      const state = cur === null || cur.armed === null ? 'schedule' : cur.armed ? 'armed' : 'disarmed';
+      return json(200, {
+        site_id: sid, tenant_id: T.id, state, armed: cur?.armed ?? null, mode: cur?.mode ?? null, armed_at: cur?.armed_at ?? null, armed_by: cur?.armed_by ?? null,
+        armed_until: cur?.armed_until ?? null, reason: cur?.reason ?? null, source: cur ? cur.source : 'schedule', version: cur?.armed_at ? Date.parse(cur.armed_at) : 1,
+      });
     }
     if (method === 'GET' && (m = /^\/sites\/([^/]+)\/checklists$/.exec(path))) {
       const cams = CAMERAS.filter((c) => c.site_id === id1());
@@ -475,7 +527,7 @@ export function createMockFetch(opts: MockFetchOptions = {}): FetchLike {
     }
     if (method === 'POST' && path === '/emergency') {
       const action = String(body.action);
-      const perm = action === 'panic' ? 'emergency:panic' : action === 'mute' ? 'emergency:mute' : action === 'pause_analysis' ? 'emergency:pause' : 'emergency:lockdown';
+      const perm = 'emergency:trigger';
       if (!can(perm)) return problem(403, 'Forbidden');
       if (typeof body.reason !== 'string' || body.reason.length < 3) return problem(422, 'Validation failed');
       const id = `em-${mockState.emergencies.size + 1}`;
@@ -506,7 +558,7 @@ export function createMockFetch(opts: MockFetchOptions = {}): FetchLike {
     }
     if (path === '/emergency/config') {
       if (method === 'PUT') {
-        if (!can('emergency:lockdown') && !can('emergency:pause')) return problem(403, 'Forbidden');
+        if (!can('emergency:trigger')) return problem(403, 'Forbidden');
         Object.assign(mockState.emergencyConfig[tenant], body);
       }
       const cfg = mockState.emergencyConfig[tenant];
@@ -524,7 +576,7 @@ export function createMockFetch(opts: MockFetchOptions = {}): FetchLike {
       { id: 'dm-3', label: { en: 'Siren + strobe (20 s)', ta: 'சைரன் + ஒளி (20 வி)' }, language: 'none', duration_s: 20 },
     ] });
     if (method === 'POST' && (m = /^\/deterrence\/outputs\/([^/]+)\/trigger$/.exec(path))) {
-      if (!can('deterrence:trigger') && role !== 'site_manager') return problem(403, 'Forbidden');
+      if (!can('emergency:trigger')) return problem(403, 'Forbidden');
       return remember({ trigger_id: `dt-${Date.now() % 10000}`, output_id: id1(), status: 'playing', triggered_at: new Date().toISOString(), cooldown_until: ahead(2), message_id: body.message_id ?? null });
     }
 
@@ -591,6 +643,46 @@ export function createMockFetch(opts: MockFetchOptions = {}): FetchLike {
       return json(204, undefined);
     }
 
+    /* ---------------- staff face enrolment (P10) ---------------- */
+    if (method === 'GET' && path === '/staff') {
+      if (!can('staff:read')) return problem(403, 'Forbidden');
+      const qq = (q('q') ?? '').toLowerCase();
+      return json(200, { items: STAFF[tenant].filter((st) => !qq || st.full_name.toLowerCase().includes(qq)).map((st) => ({ ...st, tenant_id: T.id, active: true })) });
+    }
+    if ((m = /^\/staff\/([^/]+)\/face-templates$/.exec(path)) && method === 'POST') {
+      if (!can('face_template:write')) return problem(403, 'Forbidden');
+      const st = STAFF[tenant].find((x) => x.id === id1());
+      if (!st) return problem(404, 'Not found');
+      if (!st.face_consent) return problem(409, 'an active face_attendance consent is required before enrolment (P10)', 'face.no_consent');
+      // Demo: a file named after a contract reason (e.g. "side-blurry.jpg") is rejected with it.
+      const names = formNames(init.body, 'photos');
+      if (names.length === 0) return problem(422, 'photos are required');
+      const reasonOf = (n: string) => FACE_REJECTION_REASONS.find((r) => n.toLowerCase().includes(r));
+      const pre: { index: number; reason: string }[] = [];
+      const worker: { index: number; reason: string }[] = [];
+      names.forEach((n, index) => {
+        const r = reasonOf(n);
+        if (r === 'too_large' || r === 'unsupported_type') pre.push({ index, reason: r });
+        else if (r) worker.push({ index, reason: r });
+      });
+      const jobId = `0193f000-0000-7000-8000-${String(mockState.faceJobs.size + 1).padStart(12, '0')}`;
+      mockState.faceJobs.set(jobId, { staff_id: st.id, accepted: names.length - pre.length, pre, worker, created: Date.now() });
+      return json(202, { staff_id: st.id, job_id: jobId, status: names.length - pre.length > 0 ? 'queued' : 'failed', accepted: names.length - pre.length, rejected: pre });
+    }
+    if (method === 'GET' && (m = /^\/staff\/([^/]+)\/face-templates\/jobs\/([^/]+)$/.exec(path))) {
+      if (!can('staff:read')) return problem(403, 'Forbidden');
+      const job = mockState.faceJobs.get(m[2]!);
+      if (!job || job.staff_id !== id1()) return problem(404, 'Not found');
+      const elapsed = Date.now() - job.created;
+      const doneJob = elapsed >= FACE_JOB_MS;
+      const templates = doneJob ? job.accepted - job.worker.length : 0;
+      const status = !doneJob ? (elapsed < FACE_JOB_MS / 3 ? 'queued' : 'processing') : templates > 0 ? 'enrolled' : 'failed';
+      return json(200, {
+        staff_id: job.staff_id, job_id: m[2], status, accepted: job.accepted, templates, rejected: doneJob ? [...job.pre, ...job.worker].sort((a, b) => a.index - b.index) : job.pre,
+        error: status === 'failed' ? 'no_usable_face' : null, created_at: new Date(job.created).toISOString(), finished_at: doneJob ? new Date(job.created + FACE_JOB_MS).toISOString() : null,
+      });
+    }
+
     /* ---------------- technician ---------------- */
     if (method === 'GET' && path === '/technician/jobs') {
       if (role !== 'technician') return problem(403, 'Forbidden');
@@ -599,11 +691,24 @@ export function createMockFetch(opts: MockFetchOptions = {}): FetchLike {
     if ((m = /^\/technician\/jobs\/([^/]+)$/.exec(path))) {
       const j = seedJobs().find((x) => x.job_id === id1());
       if (!j) return problem(404, 'Not found');
-      if (method === 'PATCH') {
-        mockState.jobs.set(j.job_id, { status: body.status });
-        return remember({ ...j, status: body.status });
-      }
+      if (method !== 'GET') return problem(405, 'Method not allowed');
       return json(200, { ...j, ...((mockState.jobs.get(j.job_id) as object) ?? {}) });
+    }
+    // Jobs are site surveys: completion reads the survey and PATCHes it (status submitted + checklist meta).
+    if ((m = /^\/site-surveys\/([^/]+)$/.exec(path))) {
+      const j = seedJobs().find((x) => x.job_id === id1());
+      if (!j) return problem(404, 'Not found');
+      const saved = (mockState.jobs.get(j.job_id) as { status?: string; checklist?: Record<string, unknown>; updated_at?: string } | undefined) ?? {};
+      const row = { id: j.job_id, site_id: j.site_id, tenant_id: j.vertical === 'logistics' ? TENANTS.kaveri.id : TENANTS.lakshmi.id, status: saved.status === 'submitted' ? 'submitted' : 'draft', checklist: saved.checklist ?? { kind: j.kind }, updated_at: saved.updated_at ?? ago(60) };
+      if (method === 'PATCH') {
+        const allowed = new Set(['checklist', 'jitter_ms', 'notes', 'photo_keys', 'status', 'upload_mbps']);
+        if (!Object.keys(body).length || Object.keys(body).some((k) => !allowed.has(k))) return problem(422, 'Validation failed');
+        const next = { status: body.status === 'submitted' ? 'submitted' : saved.status, checklist: (body.checklist as Record<string, unknown> | undefined) ?? row.checklist, updated_at: new Date().toISOString() };
+        mockState.jobs.set(j.job_id, next);
+        return remember({ ...row, status: body.status ?? row.status, checklist: next.checklist, updated_at: next.updated_at });
+      }
+      if (method !== 'GET') return problem(405, 'Method not allowed');
+      return json(200, row);
     }
     if (method === 'GET' && path === '/inventory') return json(200, { items: PARTS });
     if (method === 'POST' && path === '/placement-scores') {

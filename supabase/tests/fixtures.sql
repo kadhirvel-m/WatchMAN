@@ -173,6 +173,8 @@ begin
     insert into public.crime_alerts (tenant_id, author_id, title, body) values (p_tenant, p_user, 'Theft ' || p_tag || ' alert', 'Two men on a bike snatched a chain');
     insert into public.assistant_pending_actions (tenant_id, user_id, token, payload, expires_at) values (p_tenant, p_user, 'tok-' || p_tag, '{}', now() + interval '5 minutes');
     insert into public.prompt_rule_vlm_spend (tenant_id, day, paise, calls) values (p_tenant, current_date, 120, 3);
+    insert into public.invitations (tenant_id, site_id, user_id, role_key, scope_type, invited_by, token_hash, expires_at)
+      values (p_tenant, p_site, p_user, 'viewer', 'site', p_user, encode(extensions.digest('invite-' || p_tag, 'sha256'), 'hex'), now() + interval '7 days');
   end if;
 end $$;
 

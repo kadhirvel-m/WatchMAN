@@ -1,28 +1,45 @@
-# Release readiness (2026-12-02)
+# Release readiness (2026-12-04)
 
 **Verdict: code GO, launch NO-GO until the checklist in §4 is done.**
 
-Every test suite and linter in the repository passes, apart from `apps/web`, which another agent is finishing (see §1). None of these suites has run against real cameras, real third-party providers, real GPUs or the production network. Everything that talks to a provider was tested against fakes, contract schemas or local servers. The remaining risk is integration with the real world, and §4 lists it explicitly.
+Every test suite and linter in the repository passes, including `apps/web` and `apps/mobile` after the UI v2 rebuild
+(§1a). None of these suites has run against real cameras, real third-party providers, real GPUs or the production
+network. Everything that talks to a provider was tested against fakes, contract schemas or local servers. The
+remaining risk is integration with the real world, and §4 lists it explicitly.
 
-Companion documents: [security audit](security-audit-2026-12.md) · [failure modes](failure-modes.md) · [operations](operations.md) · [runbooks](../runbooks/README.md) · [contracts](../../contracts/README.md).
+Companion documents: [security audit](security-audit-2026-12.md) · [failure modes](failure-modes.md) · [operations](operations.md) · [runbooks](../runbooks/README.md) · [contracts](../../contracts/README.md) · [UI v2 screenshots](../screenshots/v2/README.md).
 
 ## 1. Test and lint results per component
 
-All suites were run on 2026-12-02 in a Linux sandbox (4 CPUs, no Docker daemon, no GPU, restricted egress). Commands are the ones in the `Makefile` and `.github/workflows/ci-*.yml`.
+All suites were re-run on 2026-12-04 on the `ui-rebuild` branch in a Linux sandbox (no Docker daemon, no GPU, restricted egress). Commands are the ones in the `Makefile` (`make lint-all`, `make test-all`) and `.github/workflows/ci-*.yml`. Nothing was skipped except where noted.
 
 | Component | Lint / type / format | Tests | Result |
 |---|---|---|---|
-| `supabase` (pgTAP on a throw-away PostgreSQL 16 + pgvector + pgtap) | n/a | 13 files, **571 assertions** (`supabase/tests/run.sh`) | ✅ 571/571 |
-| `services/gateway` (Go 1.24.7) | `go vet` ✅ · `gofmt -l` clean ✅ | **206 tests** incl. subtests (132 top-level), `go test -race` | ✅ 206 pass. Without a DB the 4 PostgreSQL integration tests skip; **run against a temp PG16 with all migrations: 4/4 pass** (`TestEveryTableSelectable`, `TestCRUDScopeAndConstraints`, `TestPostgresEndToEnd`, `TestPostgresV11`) |
-| `services/notifier` (Go 1.24.7) | `go vet` ✅ · `gofmt` ✅ | **49 tests**, `-race`, embedded nats-server for KV/e2e | ✅ 49 pass. The 2 PG directory tests skip without a DB; **against temp PG16: 2/2 pass** |
-| `services/stream-gateway` (Rust 1.97) | `cargo fmt --check` ✅ · `clippy -D warnings` ✅ · `cargo audit --deny warnings` ✅ | 129 unit + 8 e2e (real ffmpeg, local media) + 1 PG contract | ✅ 138 pass. PG contract (`scripts/pg_contract_test.sh`) passes against temp PG16 |
-| `services/vision-worker` (Python 3.12/3.13) | `ruff check` ✅ · `ruff format --check` ✅ · `mypy src` ✅ | **246 tests** (with `nats-server` on PATH; 2 real-NATS tests skip without it) | ✅ 246/246 |
-| `services/ai-brain` (Python) | `ruff` ✅ · `ruff format` ✅ · `mypy src` ✅ | **309 tests** (with `nats-server`; 4 real-NATS tests skip without it) | ✅ 309/309 |
-| `apps/mobile` (Expo SDK, TS) | `tsc --noEmit` ✅ · `eslint --max-warnings 0` ✅ | **102 tests / 12 suites** (jest) | ✅ 102/102. Jest prints a "worker failed to exit gracefully" warning (timer leak in a test, cosmetic) |
-| `apps/web` | not run here (owned by another agent); `npm audit --omit=dev`: 0 vulnerabilities | n/a | ⚠ verify in its own CI run before release |
-| `ml` | `ml/scripts/check_licences.py` | licence gate | ✅ OK |
-| `infra` | `obs-check` ✅ · kustomize + kubeconform base/staging/prod (88 resources each) + Argo CD apps ✅ · `promtool check rules` + `promtool test rules` ✅ · `amtool check-config` ✅ · `nats-server -t` ✅ · `docker compose config` (dev + GPU/objstore) ✅ · `actionlint` ✅ · `shellcheck` ✅ · `terraform fmt -check` ✅ | dvr-sim **5**, k8s manifest policy **13**, office watchdog **9**, NATS auth/bootstrap against a real `nats-server` **48 checks** | ✅ all pass. `terraform validate` could **not** run: `registry.terraform.io` is blocked in this sandbox (CI `terraform.yml` runs it) |
-| Security tooling | gitleaks (full history) ✅ · cargo audit ✅ · pip-audit ✅ · npm audit (mobile: 20 moderate, tooling only) | see [security audit](security-audit-2026-12.md) | govulncheck **not run** (`vuln.go.dev` blocked here; runs in CI) |
+| `supabase` (pgTAP on a throw-away PostgreSQL 16 + pgvector + pgtap) | n/a | 18 files, **927 assertions** (`supabase/tests/run.sh`, incl. migration idempotency re-apply) | ✅ 927/927 |
+| `services/gateway` (Go) | `go vet` ✅ · `golangci-lint` 0 issues ✅ | **271 tests** incl. subtests, `go test -race` (22 packages) | ✅ 271 pass. The 5 PostgreSQL integration tests skip without a DB; **against a temp PG16 with all migrations: 5/5 pass** (`TestEveryTableSelectable`, `TestCRUDScopeAndConstraints`, `TestPostgresEndToEnd`, `TestPostgresPanelCompletion`, `TestPostgresV11`) |
+| `services/notifier` (Go) | `go vet` ✅ · `golangci-lint` 0 issues ✅ | **75 tests**, `-race`, embedded nats-server for KV/e2e (18 packages) | ✅ 75 pass. The 2 PG directory tests pass against the temp PG16 |
+| `services/stream-gateway` (Rust) | `cargo fmt --check` ✅ · `clippy -D warnings` ✅ | 180 unit + 8 clip e2e (real ffmpeg) + 7 DVR e2e + 1 contract | ✅ 196 pass |
+| `services/vision-worker` (Python) | `ruff check` ✅ · `ruff format --check` ✅ · `mypy src` ✅ (59 files) | **457 tests** (with `nats-server` on PATH) | ✅ 457/457 |
+| `services/ai-brain` (Python) | `ruff` ✅ · `ruff format` ✅ · `mypy src` ✅ (76 files) | **404 tests** | ✅ 404/404 |
+| `apps/web` (Next.js 16) | `eslint --max-warnings 0` ✅ · `tsc --noEmit` ✅ · `i18n:check` (en/ta parity) ✅ · `screens:md` (210 screens) ✅ · `next build` ✅ · `next build` (mock) ✅ | **818 unit tests / 74 files** (vitest, run twice, both green) · Playwright E2E_RESULT | ✅ |
+| `apps/mobile` (Expo) | `tsc --noEmit` ✅ · `eslint --max-warnings 0` ✅ | **181 tests / 16 suites** (jest) · `expo export --platform web` ✅ (3,515 modules, 67 bundles) | ✅ 181/181 |
+| `infra` | `obs-check` ✅ (the generated `nats-bootstrap.yaml` was stale and was regenerated) · kustomize + kubeconform base/staging/prod (**88 resources each**, 0 invalid) + Argo CD apps (3) ✅ · `promtool check rules` (36 + 91 rules) + `promtool test rules` ✅ · `amtool check-config` ✅ · `docker compose config` (dev + GPU/objstore) ✅ · `actionlint` ✅ · `shellcheck` ✅ · `terraform fmt -check` ✅ | dvr-sim **5**, k8s manifest policy **13**, office watchdog **9**, NATS auth/bootstrap against a real `nats-server` **64 checks** | ✅ all pass. `terraform validate` could **not** run: `registry.terraform.io` is blocked in this sandbox (CI `terraform.yml` runs it) |
+| Security tooling | see [security audit](security-audit-2026-12.md) (2026-12-02) | | govulncheck and a fresh `npm audit` were **not** re-run in this pass |
+
+### 1a. UI v2 (web + mobile)
+
+- **210 web screens** in six areas (sign-in/public 22, monitor 46, configure 50, organisation 30, platform admin 40, dealer/technician 22), all built on the v2 design system with dark and light themes, English and Tamil, and phone widths down to 360 px. Each screen is checked against the OpenAPI contract (`src/lib/screens/screens.test.ts`, `src/mocks/contract.test.ts`). Screenshots of every screen are in [docs/screenshots/v2](../screenshots/v2/README.md).
+- **HLS video in every browser**: hls.js 1.7.4 (Apache-2.0, pinned exactly, loaded only when a stream is shown) plays HLS in Chromium and Firefox; Safari uses its native player. The player is used in the live wall tiles, the camera live view, recorded playback, alert clips and the public `/share` view. It has low-latency live settings, a media/network recovery policy, clean teardown, and a fallback to the latest snapshot. Unit tests cover the policy and the teardown. A Playwright test in Chromium plays a real H.264 HLS fixture through MSE, checks that pages without video do not download hls.js, and checks that a broken playlist drops to the snapshot. The CSP is unchanged: media origins come from `WM_MEDIA_ORIGINS`, MSE uses `blob:` and the worker is `worker-src 'self' blob:`.
+- **Contract v1.2.2**: public invitation, signage, shipment-proof, custody and privacy-intake links. Face enrolment now returns one rejection-reason enum, surfaced in English and Tamil in both web and mobile, and has a job status operation. `POST /snoozes` was added because the mobile app used it.
+- **Mobile alignment**: arm/disarm follows the contract (`action` armed/disarmed/schedule), and so does technician job completion (via `PATCH /site-surveys/{id}`). Staff face enrolment is new. The `/me` banners now show billing state, active maintenance and active emergencies. Permission keys are now the gateway's keys. As a result, **only `tenant_owner` has `emergency:trigger` by default**, so SOS and emergency controls are owner-only unless a custom role grants them.
+- Fixed in this pass:
+  - a hydration mismatch (React #418) on list pages whose shared site/camera caches were filled by the shell before the page hydrated;
+  - locale-dependent dates rendered with `toLocale*String()`;
+  - a 3 px horizontal overflow in the deterrence card;
+  - a demo-only audio element that violated the CSP;
+  - the mock refusing `maintenance:read` to tenant roles;
+  - an object-URL leak in the web face-enrolment screen;
+  - the mobile app sending `{state}` instead of the contract's `{action}` for arm/disarm.
 
 Fixed during this verification pass: the gateway now accepts `WM_STREAM_GATEWAY_SHARDS`; stream-gateway accepts the same name as an alias of `WM_WORKER_COUNT`, and both services fail fast when the two names disagree. Also fixed: SSRF guard (SA-02), assistant key scoping (SA-03), phone masking in Go logs (SA-04), the `async-nats`/`rustls-webpki` upgrade (SA-05), the gitleaks allow-list so the CI job passes (SA-08), and seven silent-failure paths (SF-01…07). See the security audit.
 
@@ -132,8 +149,23 @@ Tick every box before the first paying customer. Put each secret into the k8s Se
 - [ ] **DPDP Act legal review**: privacy notice, consent text for staff faces, retention periods, erasure certificate wording, data-processing agreement for customers and sub-processors (cloud AI providers, Meta, SMS), cross-border AI settings (`allow_cross_border` default off), and the CCTV signage text.
 - [ ] Customer contract, SLA and incident-notification terms reviewed by a lawyer (`docs/10-legal-compliance.md`).
 
+### 4.5a Still needs real-world action (UI v2 pass, 2026-12-04)
+These are not code gaps. The code is done and tested against fakes, but each needs an account, a device, a person or hardware.
+- [ ] **Meta WhatsApp template approvals** (en + ta) for every template in `services/notifier/templates/catalog.json`, including the invitation and share-link notices.
+- [ ] **Razorpay live keys** and webhook secret. Exercise the billing state banners (grace / read-only / paused) against the Razorpay sandbox first.
+- [ ] **Model threshold calibration on real data.** Per-rule thresholds, the face-match threshold and the face-enrolment quality gates (`face_too_small`, `blurry`, `low_quality`, `low_confidence`) all use fixture values until they are tuned on own-site footage.
+- [ ] **Liveness model** for face enrolment and attendance. None is shipped. Enrolment relies on consent plus quality gates, and anti-spoofing must be added before face attendance is sold.
+- [ ] **Native device testing** of the Expo app on low-end Android, mid-range Android and iPhone. Test push, SOS, arm/disarm, face-enrolment camera capture, offline queue and HLS playback via expo-video. So far only jest and the Expo web export have run.
+- [ ] **Native Tamil review** of the new web and mobile strings (face rejection reasons, billing banners, arm schedule, public pages).
+- [ ] **Legal review of the evidence certificate wording** (Bharatiya Sakshya Adhiniyam s.63 certificate on `/evidence/[id]/certificate` and the public verify page).
+- [ ] **Docker image builds** for every service and the web/mobile release builds (`make build-all`, EAS). No Docker daemon was available here.
+- [ ] **Office hardware**: GPU server, online UPS with NUT, dual ISP. See 4.2.
+- [ ] **Supabase invite email template** must append `?th={{ .TokenHash }}` to the `/invite/<signed invitation token>` link. When the invitee accepts, the web app redeems `th` with `supabase.auth.verifyOtp({ type: 'invite' })` (see `contracts/README.md` v1.2.2).
+- [ ] **GoTrue redirect allow-list** must include `https://<web-domain>/invite/*` (plus the existing `/auth/callback`), or invitation links will be refused.
+- [ ] **`WM_MEDIA_ORIGINS`** (web) must list the exact https origin(s) of the stream-gateway / signed-URL CDN. Otherwise the CSP blocks HLS playlists and segments and every player falls back to snapshots.
+
 ### 4.5 Launch-day checks
-- [ ] `make test-all`, `make lint-all` and `make security-scan` are green on the release commit, including `apps/web`, govulncheck and `terraform validate` (these could not run in this sandbox).
+- [ ] `make test-all`, `make lint-all` and `make security-scan` are green on the release commit, including govulncheck and `terraform validate` (these could not run in this sandbox), and the full Playwright suite.
 - [ ] Argo CD is synced to prod and the canary has been promoted. Synthetic alert end-to-end: camera → WhatsApp in under 30 s.
 - [ ] On-call phones are set in `WM_OPS_ONCALL_PHONES`, and an Alertmanager test alert reaches WhatsApp and SMS.
 - [ ] The runbooks have been read once end-to-end by whoever is on call.

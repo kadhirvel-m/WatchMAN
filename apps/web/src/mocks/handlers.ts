@@ -1299,7 +1299,9 @@ export function createHandlers(getDb: () => MockDb) {
     const own = bucket === 'exports' && seg[1] === ctx.user.id;
     if (!own && (!perm || !ctx.perms.has(perm) || (!ctx.platform && seg[0] !== ctx.tenantId))) return problem(403, 'forbidden', 'no access to this object');
     audit(db, ctx, 'storage.signed_url', 'storage_objects', null, { bucket, storage_key: key });
-    return reply(signed(bucket, key, `data:image/svg+xml;charset=utf-8,${encodeURIComponent(snapshotSvg(undefined, key.split('/').pop()))}`));
+    // Keys are <tenant>/<site>/<camera>/…: label the placeholder with the camera, not the file name.
+    const cam = db.cameras.find((c) => c.id === seg[2]);
+    return reply(signed(bucket, key, `data:image/svg+xml;charset=utf-8,${encodeURIComponent(cam ? snapshotSvg(cam) : snapshotSvg(undefined, 'Snapshot'))}`));
   });
   route('get', '/alerts/{id}/snapshot-url', 'alert:read', ({ ctx, db, params, reply }) => {
     const a = findScoped(db.alerts, ctx, params.id!);

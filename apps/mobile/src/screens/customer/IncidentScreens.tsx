@@ -71,8 +71,8 @@ export function IncidentDetailScreen() {
   const alerts = useAlerts({ status: 'all' });
   const queue = useQueuedAction();
   const act = useAlertAction();
-  const guard = useWriteGuard('alerts:ack');
-  const canAck = useCan('alerts:ack');
+  const guard = useWriteGuard('alert:ack');
+  const canAck = useCan('alert:ack');
   const th = q.data;
   if (!th) {
     return (

@@ -12,6 +12,7 @@ import { useOnline } from '@/features/auth-shared-kit/hooks';
 import { hashBlob, isSha256 } from '@/features/auth-shared-kit/sha256';
 import { CopyButton, FormAlert, KeyValue } from '@/features/auth-shared-kit/widgets';
 import { PublicError, verifyHash, type VerifyResult } from './public-api';
+import { CustodyTrail } from './custody';
 
 type Hashing = { name: string; size: number; progress: number } | null;
 
@@ -240,6 +241,11 @@ function Certificate({ c }: { c: VerifyResult }) {
         ) : null}
         <KeyValue label={t('cert.checked')}>{dt(c.checked_at)} IST</KeyValue>
       </dl>
+      {c.custody.length ? (
+        <div className="border-t border-border-subtle px-5 py-4">
+          <CustodyTrail events={c.custody} testId="verify-custody" />
+        </div>
+      ) : null}
       <p className="flex items-start gap-2 border-t border-border-subtle px-5 py-3 text-xs leading-5 text-muted-foreground">
         <ShieldCheck className="mt-0.5 size-4 shrink-0 text-faint" aria-hidden />
         {t('privacyNote')}

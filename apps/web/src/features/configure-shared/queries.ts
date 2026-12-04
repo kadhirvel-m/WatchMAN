@@ -6,6 +6,7 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { get, listAll } from '@/lib/api/client';
+import { useHydrationSafe } from '@/lib/api/hydration-safe';
 import type { QueryOf, ResponseOf } from '@/lib/api/types';
 
 const MIN = 60_000;
@@ -46,7 +47,8 @@ async function fromList<T extends { id?: string | null }>(list: () => Promise<{ 
 }
 
 // ---- sites --------------------------------------------------------------------------------------
-export const useSiteList = () => useQuery({ queryKey: ['sites'], queryFn: () => get('/sites', { query: { limit: LIST } }), select: (p) => p.items, staleTime: MIN });
+// Same keys as the shell's useSites/useCameras (lib/api/hooks), so these are hydration-safe too.
+export const useSiteList = () => useHydrationSafe(useQuery({ queryKey: ['sites'], queryFn: () => get('/sites', { query: { limit: LIST } }), select: (p) => p.items, staleTime: MIN }));
 export const useSite = (id: string) => useQuery({ queryKey: ['sites', id], queryFn: () => get('/sites/{id}', byId(id)), enabled: !!id });
 export const useSiteHealth = (id: string, enabled = true) => useQuery({ queryKey: ['sites', id, 'health'], queryFn: () => get('/sites/{id}/health', byId(id)), enabled: enabled && !!id, refetchInterval: MIN });
 export const useSiteConnectors = (siteId?: string, enabled = true) =>
@@ -66,7 +68,7 @@ export const useRecorders = (siteId?: string) =>
 export const useRecorder = (id: string) => useQuery({ queryKey: ['recorders', 'one', id], queryFn: () => fromList(() => get('/recorders', { query: { limit: LIST } }), () => get('/recorders/{id}', byId(id)), id), enabled: !!id });
 export const useRecorderHealth = (id: string, enabled = true) => useQuery({ queryKey: ['recorders', 'one', id, 'health'], queryFn: () => get('/recorders/{id}/health', byId(id)), enabled: enabled && !!id, refetchInterval: 2 * MIN });
 export const useCameraList = (siteId?: string) =>
-  useQuery({ queryKey: ['cameras', { site: siteId ?? '' }], queryFn: () => get('/cameras', { query: siteId ? { site_id: siteId, limit: LIST } : { limit: LIST } }), select: (p) => p.items, staleTime: 30_000 });
+  useHydrationSafe(useQuery({ queryKey: ['cameras', { site: siteId ?? '' }], queryFn: () => get('/cameras', { query: siteId ? { site_id: siteId, limit: LIST } : { limit: LIST } }), select: (p) => p.items, staleTime: 30_000 }));
 export const useCamera = (id: string) => useQuery({ queryKey: ['cameras', 'one', id], queryFn: () => get('/cameras/{id}', byId(id)), enabled: !!id });
 export const useCameraHealth = (siteId?: string) =>
   useQuery({ queryKey: ['camera-health', siteId ?? ''], queryFn: () => get('/camera-health', { query: siteId ? { site_id: siteId, limit: LIST } : { limit: LIST } }), select: (p) => p.items, refetchInterval: 30_000 });

@@ -62,6 +62,31 @@ export type Role = z.infer<typeof Role>;
 export const SiteRef = z.object({ site_id: Uuid, name: z.string(), timezone: z.string().default('Asia/Kolkata') });
 export type SiteRef = z.infer<typeof SiteRef>;
 
+export const BILLING_STATES = ['active', 'grace', 'read_only', 'paused'] as const;
+export const BillingState = z.enum(BILLING_STATES).catch('active');
+export type BillingState = z.infer<typeof BillingState>;
+export const MeMaintenance = z.object({
+  id: z.string(),
+  tenant_id: z.string().optional(),
+  site_id: z.string().nullable().optional(),
+  camera_id: z.string().nullable().optional(),
+  starts_at: z.string(),
+  ends_at: z.string(),
+  scope: z.string(),
+  reason: z.string().nullable().optional(),
+});
+export const MeEmergency = z.object({
+  id: z.string(),
+  tenant_id: z.string().optional(),
+  scope: z.string(),
+  action: z.string(),
+  site_id: z.string().nullable().optional(),
+  camera_id: z.string().nullable().optional(),
+  started_at: z.string(),
+  expires_at: z.string().nullable().optional(),
+  is_drill: z.boolean().default(false),
+});
+
 export const Me = z.preprocess(renameKeys({ id: 'user_id', name: 'display_name', full_name: 'display_name' }), z.object({
   user_id: Uuid,
   tenant_id: Uuid.nullable(),
@@ -72,7 +97,26 @@ export const Me = z.preprocess(renameKeys({ id: 'user_id', name: 'display_name',
   roles: z.array(z.string()).transform((rs) => rs.filter((r): r is Role => (ROLES as readonly string[]).includes(r))),
   permissions: z.array(z.string()).default([]),
   sites: z.array(z.preprocess(renameKeys({ id: 'site_id' }), SiteRef)).default([]),
-  tenants: z.array(z.object({ tenant_id: Uuid, name: z.string(), vertical: z.string().optional(), status: z.string().optional() })).default([]),
+  tenants: z
+    .array(
+      z.object({
+        tenant_id: Uuid,
+        name: z.string(),
+        vertical: z.string().optional(),
+        status: z.string().optional(),
+        billing_state: BillingState.optional(),
+        grace_until: z.string().nullable().optional(),
+        read_only_since: z.string().nullable().optional(),
+        paused_since: z.string().nullable().optional(),
+      }),
+    )
+    .default([]),
+  /** Non-payment state of the active tenant (contract v1.2.2 /me): grace → read_only → paused. */
+  billing_state: BillingState.optional(),
+  /** Maintenance windows in force now for the caller's tenant / sites (banner). */
+  active_maintenance: z.array(MeMaintenance).default([]),
+  /** Emergency controls in force now, incl. drills — visible to every role (banner). */
+  active_emergencies: z.array(MeEmergency).default([]),
   /** Non-payment: tenant is read-only (P11). Writes are rejected server-side; the app explains why. */
   read_only: z.boolean().nullable().optional().transform((v) => v ?? false),
   mfa_verified: z.boolean().nullable().optional().transform((v) => v ?? true),

@@ -4427,7 +4427,11 @@ export interface paths {
          */
         get: operations["list_snoozes"];
         put?: never;
-        post?: never;
+        /**
+         * Snooze a camera, a rule or a camera+rule from the web or mobile app (minutes or until, at most 7 days; life-safety rules are never snoozed; a rule snooze without a camera needs alert:manage) (BL-04)
+         * @description Requires permission `alert:ack` at the target scope.
+         */
+        post: operations["create_snooze"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4607,6 +4611,26 @@ export interface paths {
         post: operations["enrol_face_templates"];
         /** Delete a staff member's face templates */
         delete: operations["delete_face_templates"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/{id}/face-templates/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Face enrolment job status with per-photo rejection reasons from vision-worker (poll while queued / processing)
+         * @description Requires permission `staff:read` at the target scope.
+         */
+        get: operations["get_face_enrolment_job"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -5344,6 +5368,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/invitations/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Invitation preview before accepting: masked business name, role, inviter's first name and state (valid / expired / revoked / accepted) (v1.2.2) */
+        get: operations["public_invitation_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/public/live-shares/{token}/session": {
         parameters: {
             query?: never;
@@ -5387,6 +5428,23 @@ export interface paths {
         };
         /** Client view of a shipment's load/unload proof (expiring link; opens logged) (BL-24) */
         get: operations["public_shipment_proof"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/signage/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** CCTV notice behind the signage QR code: business, site, purposes, retention, grievance contact, languages (BL-09) */
+        get: operations["public_signage"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5902,6 +5960,7 @@ export interface components {
             completed_at?: string | null;
             /** Format: date-time */
             created_at?: string | null;
+            declared_subject_type?: string | null;
             description?: string | null;
             /** Format: date-time */
             due_at?: string | null;
@@ -19874,7 +19933,7 @@ export interface operations {
                     /** @enum {string} */
                     received_via?: "web" | "mobile" | "whatsapp" | "email" | "paper" | "phone";
                     /** @enum {string} */
-                    request_type: "access" | "export" | "correction" | "erasure" | "nomination" | "grievance";
+                    request_type: "access" | "export" | "correction" | "erasure" | "nomination" | "grievance" | "withdraw_consent";
                     subject_name?: string;
                     subject_phone_e164?: string;
                     /** Format: uuid */
@@ -45380,6 +45439,146 @@ export interface operations {
             };
         };
     };
+    create_snooze: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replays the original response for 24 h; 422 if reused with a different body. */
+                "Idempotency-Key"?: string;
+                /** @description Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422. */
+                "X-WM-Tenant-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    alert_id?: string;
+                    /** Format: uuid */
+                    camera_id?: string;
+                    /** @enum {string} */
+                    channel?: "web" | "mobile";
+                    minutes?: number;
+                    reason?: string;
+                    rule_id?: string;
+                    /** @enum {string} */
+                    scope: "camera" | "rule" | "camera_rule";
+                    /** Format: date-time */
+                    until?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        refused_rule_ids: string[];
+                        /** Format: uuid */
+                        snooze_id: string;
+                        snooze_ids: string[];
+                        /** Format: date-time */
+                        until: string;
+                    };
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Tenant is read-only/paused for non-payment (P11) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (also returned for other tenants' resources) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited / locked out */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     cancel_snooze: {
         parameters: {
             query?: never;
@@ -46878,8 +47077,11 @@ export interface operations {
                         job_id: string;
                         rejected: {
                             index: number;
-                            /** @enum {string} */
-                            reason: "no_face" | "multiple_faces" | "low_quality" | "too_large" | "unsupported_type";
+                            /**
+                             * @description Why a photo was not enrolled (contracts/schemas/face.enrol.result.json)
+                             * @enum {string}
+                             */
+                            reason: "no_face" | "multiple_faces" | "face_too_small" | "low_confidence" | "blurry" | "low_quality" | "too_large" | "unsupported_type" | "photo_missing";
                         }[];
                         /** Format: uuid */
                         staff_id: string;
@@ -47016,6 +47218,138 @@ export interface operations {
             };
             /** @description Tenant is read-only/paused for non-payment (P11) */
             402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (also returned for other tenants' resources) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited / locked out */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_face_enrolment_job: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Active tenant (contract v1.1 R7). Becomes the tenant_id filter; a conflicting tenant_id query is 422. */
+                "X-WM-Tenant-Id"?: string;
+                /** @description Support view-as token from POST /admin/impersonations (read-only; staff with platform:impersonate). */
+                "X-WM-View-As"?: string;
+            };
+            path: {
+                id: string;
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        accepted: number;
+                        /** Format: date-time */
+                        created_at: string;
+                        /** @enum {string|null} */
+                        error: "consent_inactive" | "no_usable_face" | "face_models_unavailable" | "encryption_key_unavailable" | "photo_download_failed" | null;
+                        /** Format: date-time */
+                        finished_at: string | null;
+                        /** Format: uuid */
+                        job_id: string;
+                        rejected: {
+                            index: number;
+                            /**
+                             * @description Why a photo was not enrolled (contracts/schemas/face.enrol.result.json)
+                             * @enum {string}
+                             */
+                            reason: "no_face" | "multiple_faces" | "face_too_small" | "low_confidence" | "blurry" | "low_quality" | "too_large" | "unsupported_type" | "photo_missing";
+                        }[];
+                        /** Format: uuid */
+                        staff_id: string;
+                        /** @enum {string} */
+                        status: "queued" | "processing" | "enrolled" | "failed";
+                        templates: number;
+                    };
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -53135,6 +53469,125 @@ export interface operations {
             };
         };
     };
+    public_invitation_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        billing_hold: boolean;
+                        /** Format: date-time */
+                        expires_at: string;
+                        inviter_first_name?: string | null;
+                        /** @enum {string|null} */
+                        locale?: "en" | "ta" | null;
+                        role_key: string;
+                        /** @enum {string} */
+                        scope_type: "tenant" | "site";
+                        site_name_masked?: string | null;
+                        /** @enum {string} */
+                        state: "valid" | "expired" | "revoked" | "accepted";
+                        tenant_name_masked: string;
+                        /** @enum {string|null} */
+                        vertical?: "jewellery" | "logistics" | "both" | null;
+                    };
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (also returned for other tenants' resources) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited / locked out */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     public_live_share_session: {
         parameters: {
             query?: never;
@@ -53279,9 +53732,9 @@ export interface operations {
                     occurred_at?: string;
                     phone?: string;
                     /** @enum {string} */
-                    request_type: "access" | "erasure" | "correction" | "grievance";
+                    request_type: "access" | "erasure" | "correction" | "grievance" | "withdraw_consent";
                     /** @enum {string} */
-                    subject_type: "visitor" | "staff" | "customer";
+                    subject_type: "visitor" | "customer" | "staff" | "vendor" | "other";
                 };
             };
         };
@@ -53413,6 +53866,13 @@ export interface operations {
                     "application/json": {
                         client_name?: string | null;
                         clip_url?: string | null;
+                        custody: {
+                            action: string;
+                            /** @description Role key of the actor in the tenant (e.g. tenant_owner, site_manager), or system / watchman_staff / member */
+                            actor_role: string;
+                            /** Format: date-time */
+                            at: string;
+                        }[];
                         /** @enum {string} */
                         direction: "load" | "unload";
                         /** Format: date-time */
@@ -53420,11 +53880,137 @@ export interface operations {
                         /** Format: date-time */
                         expires_at: string;
                         lr_number?: string | null;
+                        seal_number?: string | null;
+                        /** Format: date-time */
+                        sealed_at?: string | null;
+                        shared_by_masked?: string | null;
                         /** Format: uuid */
                         shipment_id: string;
                         /** Format: date-time */
                         started_at: string;
                         stills: string[];
+                    };
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (also returned for other tenants' resources) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Payload too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited / locked out */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    public_signage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        business_name: string;
+                        code: string;
+                        /** Format: date-time */
+                        generated_at: string;
+                        grievance: {
+                            email: string | null;
+                            name: string | null;
+                            phone: string | null;
+                        };
+                        languages: ("en" | "ta")[];
+                        purposes: {
+                            en: string;
+                            ta?: string;
+                        }[];
+                        retention_days: number | null;
+                        site_name: string | null;
+                        /** @enum {string} */
+                        status: "active" | "revoked";
                     };
                 };
             };
@@ -53529,6 +54115,13 @@ export interface operations {
                     "application/json": {
                         /** Format: date-time */
                         checked_at: string;
+                        custody: {
+                            action: string;
+                            /** @description Role key of the actor in the tenant (e.g. tenant_owner, site_manager), or system / watchman_staff / member */
+                            actor_role: string;
+                            /** Format: date-time */
+                            at: string;
+                        }[];
                         /** Format: uuid */
                         evidence_pack_id?: string | null;
                         issuer_masked?: string | null;

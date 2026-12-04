@@ -1,6 +1,6 @@
 /**
  * Mock handlers for the no-login root operations (`/public/*` in contracts/openapi.yaml): evidence verification,
- * live share links, shipment proof links and the signage privacy intake. They answer exactly like the gateway
+ * live share links, shipment proof links, the signage notice and privacy intake, and invitation previews. They answer exactly like the gateway
  * (services/gateway/internal/app/v12_*.go): unknown, expired and revoked links are all 404, the issuer is masked,
  * and the responses validate against the spec (src/mocks/contract.test.ts).
  *
@@ -10,6 +10,7 @@
 import { http, HttpResponse } from 'msw';
 import type { paths } from '@/lib/api/generated';
 import { DEMO_HASH, signageFixture } from '@/features/auth-shared-public/fixtures';
+import { invitationFixture } from '@/features/auth-shared-signin/invite-fixtures';
 import type { MockDb } from './fixtures';
 import { problem, tagged } from './kit';
 import { areaStore, mockId } from './areas/store';
@@ -24,6 +25,7 @@ export type PublicVerify = Json<'/public/verify/{sha256}', 'get', 200>;
 export type PublicLiveShare = Json<'/public/live-shares/{token}/session', 'post', 201>;
 export type PublicProof = Json<'/public/proof/{token}', 'get', 200>;
 export type PublicPrivacyReceipt = Json<'/public/privacy-requests', 'post', 201>;
+type Custody = PublicVerify['custody'];
 
 /** Public routes the mock serves, as (method, spec path) — checked against the contract in contract.test.ts. */
 export const PUBLIC_MOCK_ROUTES = [
@@ -31,6 +33,8 @@ export const PUBLIC_MOCK_ROUTES = [
   { method: 'post', path: '/public/live-shares/{token}/session' },
   { method: 'get', path: '/public/proof/{token}' },
   { method: 'post', path: '/public/privacy-requests' },
+  { method: 'get', path: '/public/signage/{code}' },
+  { method: 'get', path: '/public/invitations/{token}' },
 ] as const;
 
 const MIN = 60_000;
@@ -41,27 +45,39 @@ export const maskName = (s: string) => {
   return r.length <= 2 ? '***' : r.slice(0, 2).join('') + '*'.repeat(Math.min(r.length - 2, 6));
 };
 const DEMO_SEALED_AT = '2026-11-28T16:40:00Z';
+const at = (base: string, min: number) => new Date(Date.parse(base) + min * MIN).toISOString();
+/** Custody trail of a sealed pack as the gateway builds it from the audit log (actors by role only). */
+function packCustody(sealedAt: string): Custody {
+  return [
+    { at: at(sealedAt, -42), action: 'evidence_pack.create', actor_role: 'site_manager' },
+    { at: at(sealedAt, 0), action: 'evidence.seal', actor_role: 'site_manager' },
+    { at: at(sealedAt, 1), action: 'evidence.pdf_generated', actor_role: 'system' },
+    { at: at(sealedAt, 95), action: 'evidence.certificate', actor_role: 'tenant_owner' },
+    { at: at(sealedAt, 97), action: 'evidence.certificate_download', actor_role: 'tenant_owner' },
+  ];
+}
 
 function publicStore(db: MockDb) {
   return areaStore(db, 'public', () => ({ privacySubmits: [] as number[], privacySeq: 0 }));
 }
 
 function verify(db: MockDb, sha: string): PublicVerify {
-  const out: PublicVerify = { sha256: sha, match: false, kind: null, evidence_pack_id: null, sealed_at: null, issuer_masked: null, checked_at: new Date().toISOString() };
+  const out: PublicVerify = { sha256: sha, match: false, kind: null, evidence_pack_id: null, sealed_at: null, issuer_masked: null, checked_at: new Date().toISOString(), custody: [] };
   const tenantName = (id: string | null | undefined) => {
     const t = db.tenants.find((x) => x.id === id);
     return t?.name ? maskName(t.name) : null;
   };
   if (sha === DEMO_HASH) {
     const t = db.tenants.find((x) => x.slug?.startsWith('lakshmi')) ?? db.tenants[0];
-    return { ...out, match: true, kind: 'evidence_file', evidence_pack_id: db.evidencePacks.find((p) => p.tenant_id === t?.id)?.id ?? null, sealed_at: DEMO_SEALED_AT, issuer_masked: tenantName(t?.id) };
+    return { ...out, match: true, kind: 'evidence_file', evidence_pack_id: db.evidencePacks.find((p) => p.tenant_id === t?.id)?.id ?? null, sealed_at: DEMO_SEALED_AT, issuer_masked: tenantName(t?.id), custody: packCustody(DEMO_SEALED_AT) };
   }
   const pack = db.evidencePacks.find((p) => p.status === 'sealed' && (p.manifest_sha256 === sha || p.pdf_sha256 === sha));
-  if (pack) return { ...out, match: true, kind: 'evidence_file', evidence_pack_id: pack.id ?? null, sealed_at: pack.sealed_at ?? null, issuer_masked: tenantName(pack.tenant_id) };
+  if (pack) return { ...out, match: true, kind: 'evidence_file', evidence_pack_id: pack.id ?? null, sealed_at: pack.sealed_at ?? null, issuer_masked: tenantName(pack.tenant_id), custody: pack.sealed_at ? packCustody(pack.sealed_at) : [] };
   const clip = db.clips.find((c) => c.sha256 === sha);
   if (clip) {
     const c = clip as { ready_at?: string | null; created_at?: string | null };
-    return { ...out, match: true, kind: 'evidence_file', sealed_at: c.ready_at ?? c.created_at ?? null, issuer_masked: tenantName(clip.tenant_id) };
+    const ready = c.ready_at ?? c.created_at ?? null;
+    return { ...out, match: true, kind: 'evidence_file', sealed_at: ready, issuer_masked: tenantName(clip.tenant_id), custody: ready ? [{ at: ready, action: 'clip.requested', actor_role: 'site_manager' }, { at: at(ready, 3), action: 'legal_hold.create', actor_role: 'tenant_owner' }] : [] };
   }
   return out;
 }
@@ -118,6 +134,14 @@ function proof(db: MockDb, token: string): PublicProof | { gone: 'expired' | 'no
       clip_url: null,
       stills: [1, 2, 3, 4].map((n) => still(s?.id ?? 'demo-proof', n)),
       expires_at: iso(now + 6 * 86_400_000),
+      seal_number: 'KL-SEAL-0047113',
+      sealed_at: '2026-12-02T09:51:00Z',
+      shared_by_masked: 'Mu****',
+      custody: [
+        { at: '2026-12-02T09:52:00Z', action: 'shipment.share', actor_role: 'site_manager' },
+        { at: '2026-12-02T09:52:30Z', action: 'shipment.share_whatsapp', actor_role: 'site_manager' },
+        { at: '2026-12-02T11:05:00Z', action: 'shipment.proof_opened', actor_role: 'system' },
+      ],
     };
   }
   for (const t of db.tenants) {
@@ -137,6 +161,13 @@ function proof(db: MockDb, token: string): PublicProof | { gone: 'expired' | 'no
         clip_url: s.summary_clip_id ? `https://files.mock.watchman.in/clips/${s.summary_clip_id}.mp4?token=mock` : null,
         stills: Array.from({ length: Math.min(s.stills, 6) }, (_, i) => still(s.id, i + 1)),
         expires_at: share.expires_at,
+        seal_number: s.direction === 'load' && s.ended_at ? `SEAL-${s.id.slice(0, 6).toUpperCase()}` : null,
+        sealed_at: s.direction === 'load' ? (s.ended_at ?? null) : null,
+        shared_by_masked: 'Mu****',
+        custody: [
+          { at: share.created_at ?? new Date().toISOString(), action: 'shipment.share', actor_role: 'site_manager' },
+          { at: share.opened_at ?? new Date().toISOString(), action: 'shipment.proof_opened', actor_role: 'system' },
+        ],
       };
     }
   }
@@ -156,8 +187,8 @@ function privacy(db: MockDb, body: Record<string, unknown>): Response {
   const errs: string[] = [];
   if (code.length < 4 || code.length > 64) errs.push('code');
   if (!name || name.length > 120) errs.push('name');
-  if (!['access', 'erasure', 'correction', 'grievance'].includes(type)) errs.push('request_type');
-  if (!['visitor', 'staff', 'customer'].includes(subject)) errs.push('subject_type');
+  if (!['access', 'erasure', 'correction', 'grievance', 'withdraw_consent'].includes(type)) errs.push('request_type');
+  if (!['visitor', 'customer', 'staff', 'vendor', 'other'].includes(subject)) errs.push('subject_type');
   if (phone && !/^\+[1-9][0-9]{7,14}$/.test(phone)) errs.push('phone');
   if (details.length > 2000) errs.push('details');
   if (errs.length) return problem(422, 'validation_failed', `Invalid: ${errs.join(', ')}`, 'validation');
@@ -171,7 +202,7 @@ function privacy(db: MockDb, body: Record<string, unknown>): Response {
   }
   // The intake code decides the tenant; revoked notices are not found (same as the gateway).
   const sign = signageFixture(code);
-  if (!sign || sign.revoked) return problem(404, 'not_found', 'privacy notice not found');
+  if (!sign || sign.status === 'revoked') return problem(404, 'not_found', 'privacy notice not found', sign ? 'privacy_notice.revoked' : undefined);
   st.privacySubmits.push(now);
   st.privacySeq += 1;
   const receipt: PublicPrivacyReceipt = { reference: `DR-${(0x2612a000 + st.privacySeq).toString(16).toUpperCase()}`, status: 'received', due_at: iso(now + 30 * 86_400_000) };
@@ -200,6 +231,16 @@ export function createPublicHandlers(getDb: () => MockDb) {
       const out = proof(getDb(), String(params.token ?? ''));
       if ('gone' in out) return tagged(gone('proof link', `proof.${out.gone}`), r);
       return tagged(HttpResponse.json(out), r);
+    }),
+    http.get('*/public/signage/:code', ({ params }) => {
+      const r = route('get', '/public/signage/{code}');
+      const sign = signageFixture(String(params.code ?? '').trim());
+      return tagged(sign ? HttpResponse.json(sign) : gone('privacy notice', 'privacy_notice.not_found'), r);
+    }),
+    http.get('*/public/invitations/:token', ({ params }) => {
+      const r = route('get', '/public/invitations/{token}');
+      const inv = invitationFixture(String(params.token ?? ''));
+      return tagged(inv ? HttpResponse.json(inv) : gone('invitation', 'invitation.not_found'), r);
     }),
     http.post('*/public/privacy-requests', async ({ request }) => {
       const r = route('post', '/public/privacy-requests');

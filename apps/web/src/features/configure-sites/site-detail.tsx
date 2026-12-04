@@ -8,7 +8,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useTranslations, useLocale } from 'next-intl';
+import { useTranslations, useLocale, useFormatter } from 'next-intl';
 import {
   Activity, BellRing, Camera, CalendarClock, ChevronRight, CircleCheck, Clock, Gauge, HardDrive, LayoutGrid, Map as MapIcon, Pencil, Phone, Plus, Route, ScanLine, ShieldCheck, Trash2, TriangleAlert, Users, Vault, Wifi, WifiOff,
 } from 'lucide-react';
@@ -38,6 +38,7 @@ import { addressLine, openNow, readContacts, readHours, writeHours, type Arming,
 const TABS = ['overview', 'cameras', 'recorders', 'health', 'hours', 'contacts'] as const;
 
 export function SiteDetail({ id }: { id: string }) {
+  const fmtDate = useFormatter();
   const t = useTranslations('siteSetup');
   const q = useSite(id);
   const now = useNowMs();
@@ -66,7 +67,7 @@ export function SiteDetail({ id }: { id: string }) {
             <StatusBadge status={site.status} label={t(`statuses.${site.status ?? 'active'}`)} size="sm" />
             {health.data ? <StatusBadge status={health.data.status} label={t(`health.${health.data.status}`)} size="sm" /> : null}
             <Badge tone={isOpen ? 'success' : 'neutral'} size="sm">{isOpen ? t('openNow') : t('closedNow')}</Badge>
-            {site.shadow_mode_until && Date.parse(site.shadow_mode_until) > now ? <Badge tone="info" size="sm">{t('shadowUntil', { date: new Date(site.shadow_mode_until).toLocaleDateString() })}</Badge> : null}
+            {site.shadow_mode_until && Date.parse(site.shadow_mode_until) > now ? <Badge tone="info" size="sm">{t('shadowUntil', { date: fmtDate.dateTime(new Date(site.shadow_mode_until), { day: 'numeric', month: 'short', year: 'numeric' }) })}</Badge> : null}
           </div>
         }
         actions={<LinkButton href={`/sites/${id}/edit`} data-testid="edit-site"><Pencil aria-hidden />{t('editSite')}</LinkButton>}

@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ds/badge';
 import { Button } from '@/components/ds/button';
 import { Skeleton } from '@/components/ds/states';
+import { HlsVideo } from '@/components/wm/hls-video';
 import { SimScene } from '@/components/wm/sim-scene';
 import { clock, useCountdown } from '@/features/auth-shared-kit/utils';
 import { FormAlert } from '@/features/auth-shared-kit/widgets';
@@ -84,7 +85,22 @@ export function ShareView({ token }: { token: string }) {
               // eslint-disable-next-line @next/next/no-img-element -- signed, short-lived snapshot URL from the gateway
               <img src={c.url} alt="" className="aspect-video w-full object-cover" draggable={false} />
             ) : (
-              <video src={c.url} autoPlay muted playsInline disablePictureInPicture controlsList="nodownload noremoteplayback" className="aspect-video w-full object-cover" aria-label={c.name} />
+              <HlsVideo
+                src={c.url}
+                live
+                autoPlay
+                muted
+                playsInline
+                disablePictureInPicture
+                controlsList="nodownload noremoteplayback"
+                className="aspect-video w-full object-cover"
+                aria-label={c.name}
+                fallback={
+                  <div className="grid aspect-video w-full place-items-center px-6 text-center text-sm text-white/70" role="status" data-testid="share-stream-unavailable">
+                    {t('streamUnavailable')}
+                  </div>
+                }
+              />
             )}
             <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-2 bg-gradient-to-b from-black/70 to-transparent px-3 py-2 text-white">
               <span className="text-xs font-medium">{c.name}</span>

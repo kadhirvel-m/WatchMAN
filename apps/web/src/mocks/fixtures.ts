@@ -81,6 +81,9 @@ export function gatewayPermissionsForRole(role: BuiltinRole): string[] {
   if (role === 'ops_engineer') ['maintenance:write', 'emergency:trigger', 'emergency:read'].forEach((g) => out.add(g));
   if (role === 'dealer_admin' || role === 'dealer_agent') ['dealer:read', 'tenant:read', 'tenant:create'].forEach((g) => out.add(g));
   if (role === 'tenant_owner' || role === 'tenant_admin' || role === 'ops_engineer') out.add('camera:manage');
+  // Maintenance windows (N06): every tenant role can see them; managers and technicians schedule them (gateway seeds).
+  if (['tenant_owner', 'tenant_admin', 'site_manager', 'viewer', 'technician'].includes(role)) out.add('maintenance:read');
+  if (['tenant_owner', 'tenant_admin', 'site_manager', 'technician'].includes(role)) out.add('maintenance:write');
   return [...out].sort();
 }
 
