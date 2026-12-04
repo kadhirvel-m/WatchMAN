@@ -274,6 +274,15 @@ export const seed: AreaSeed = (db, ctx) => {
   });
   const support = id(9, 2);
   const ops = id(9, 3);
+  // platform-default retention policies (tenant_id null); customer rows in core fixtures override these
+  const defaults: [string, number, string, boolean][] = [
+    ['events', 90, 'delete', true], ['clips', 30, 'delete', true], ['alerts', 365, 'delete', true], ['chat_messages', 180, 'delete', true],
+    ['conversations', 90, 'delete', true], ['attendance', 730, 'anonymise', true], ['camera_status_changes', 180, 'delete', true], ['ai_usage', 400, 'delete', true],
+    ['vehicles_seen', 90, 'anonymise', true], ['notifications', 180, 'delete', true], ['integration_runs', 90, 'delete', true], ['former_staff', 180, 'anonymise', true],
+    ['audit_logs', 1095, 'delete', true], ['config_versions', 365, 'delete', false],
+  ];
+  defaults.forEach(([cls, days, action, enabled], i) =>
+    db.retentionPolicies.push({ id: id(517, i + 1), tenant_id: null, data_class: cls, retention_days: days, action, enabled, updated_by: id(9, 1), created_at: iso(now - 120 * DAY), updated_at: iso(now - (10 + i * 3) * DAY) }));
   db.tickets.push(
     ticket(1, 1046, T_('ganesh'), 'Counter 2 overhead camera blurry after rain', 'camera', 'p3', 'open', 6, 18, support),
     ticket(2, 1047, T_('kovai'), 'Gate ANPR missing plates on lane 2 since morning', 'alerts', 'p2', 'pending_internal', 9, -1, ops, 'phone'),

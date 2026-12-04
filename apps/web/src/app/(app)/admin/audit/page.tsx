@@ -1,13 +1,10 @@
-import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
+import { screenMetadata } from '@/components/common/screen-placeholder';
 import { requirePermission } from '@/lib/auth/session';
-import { AuditView } from '@/features/audit/audit-view';
+import { AuditView } from '@/features/admin-audit/audit-view';
 
-export async function generateMetadata(): Promise<Metadata> {
-  return { title: (await getTranslations('nav.items'))('auditExplorer') };
-}
+export const generateMetadata = () => screenMetadata('platformAudit');
 
 export default async function Page() {
   await requirePermission('admin:audit');
-  return <AuditView admin />;
+  return <AuditView />;
 }

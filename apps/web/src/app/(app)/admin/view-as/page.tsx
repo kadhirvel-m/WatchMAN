@@ -1,14 +1,11 @@
-import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import { getTranslations } from 'next-intl/server';
+import { screenMetadata } from '@/components/common/screen-placeholder';
 import { requirePermission } from '@/lib/auth/session';
-import { ViewAsAdmin } from '@/features/admin/ops';
+import { ViewAsView } from '@/features/admin-support/view-as-view';
 
-export async function generateMetadata(): Promise<Metadata> {
-  return { title: (await getTranslations('nav.items'))('viewAs') };
-}
+export const generateMetadata = () => screenMetadata('viewAs');
 
 export default async function Page() {
   await requirePermission('admin:impersonate');
-  return <Suspense><ViewAsAdmin /></Suspense>;
+  return <Suspense><ViewAsView /></Suspense>;
 }

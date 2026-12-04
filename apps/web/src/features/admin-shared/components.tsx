@@ -18,7 +18,7 @@ import { Time } from '@/components/common/time';
 // ---------------------------------------------------------------------------------------------------------------
 // Native select (keyboard + mobile friendly; keeps `selectOption` working in tests)
 // ---------------------------------------------------------------------------------------------------------------
-export const NativeSelect = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement> & { size?: 'sm' | 'md' }>(function NativeSelect({ className, size = 'md', children, ...props }, ref) {
+export const NativeSelect = forwardRef<HTMLSelectElement, Omit<SelectHTMLAttributes<HTMLSelectElement>, 'size'> & { size?: 'sm' | 'md' }>(function NativeSelect({ className, size = 'md', children, ...props }, ref) {
   return (
     <span className={cn('relative inline-flex min-w-0', className)}>
       <select
@@ -381,6 +381,46 @@ export function LabeledControl({ label, children, className, htmlFor }: { label:
     <div className={cn('grid min-w-0 gap-1', className)}>
       <Label htmlFor={htmlFor}>{label}</Label>
       {children}
+    </div>
+  );
+}
+
+/** navigator.onLine with live updates (writes are disabled while offline). */
+export function useOnline(): boolean {
+  const [online, setOnline] = useState(true);
+  useEffect(() => {
+    const sync = () => setOnline(navigator.onLine);
+    sync();
+    window.addEventListener('online', sync);
+    window.addEventListener('offline', sync);
+    return () => {
+      window.removeEventListener('online', sync);
+      window.removeEventListener('offline', sync);
+    };
+  }, []);
+  return online;
+}
+
+/** Inline offline / read-only notice shown above a form or toolbar. */
+export function WriteGuard({ canWrite, className }: { canWrite: boolean; className?: string }) {
+  const t = useTranslations('adminKit');
+  const online = useOnline();
+  if (online && canWrite) return null;
+  return (
+    <p role="status" className={cn('flex items-center gap-2 rounded-lg border border-border bg-surface-2 px-3 py-2 text-xs text-muted-foreground', className)}>
+      <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
+      {!online ? t('offline') : t('readOnlyRole')}
+    </p>
+  );
+}
+
+/** Explains an operation the API contract does not offer yet (degrades instead of mocking outside the spec). */
+export function NotInApi({ className, children }: { className?: string; children?: ReactNode }) {
+  const t = useTranslations('adminKit');
+  return (
+    <div className={cn('rounded-lg border border-dashed border-border-strong bg-surface-2/50 px-3 py-2.5 text-xs text-muted-foreground', className)} data-testid="not-in-api">
+      <p className="font-medium text-foreground">{t('notInApi')}</p>
+      <p className="mt-0.5">{children ?? t('notInApiHint')}</p>
     </div>
   );
 }

@@ -13,18 +13,13 @@ import type { MockDb } from '../fixtures';
 import { adminStore } from './admin.fixtures';
 
 
-/** Row version for If-Match: bumps on every write, starts at 1. */
-function version(db: MockDb, key: string): number {
-  const v = adminStore(db).versions;
-  return v[key] ?? 1;
-}
-function bump(db: MockDb, key: string) {
-  const v = adminStore(db).versions;
-  v[key] = (v[key] ?? 1) + 1;
-}
-function ifMatchFails(db: MockDb, request: Request, key: string): boolean {
+/**
+ * Optimistic concurrency: the client sends the row's `updated_at` it last read as `If-Match` (a weak ETag);
+ * a different value means someone else wrote in between (412).
+ */
+function ifMatchFails(request: Request, row: { updated_at?: string | null }): boolean {
   const h = request.headers.get('if-match');
-  return h !== null && h !== '' && h !== String(version(db, key));
+  return h !== null && h !== '' && h !== (row.updated_at ?? '');
 }
 const conflict = () => problem(412, 'version_conflict', 'This record was changed by someone else. Reload and try again.');
 
@@ -33,7 +28,7 @@ export const handlers: RouteDef[] = [
   mockRoute('patch', '/plans/{id}', 'plan:manage', async ({ ctx, db, params, request, body, reply }) => {
     const p = db.plans.find((x) => x.id === params.id);
     if (!p) return notFound();
-    if (ifMatchFails(db, request, `plan:${p.id}`)) return conflict();
+    if (ifMatchFails(request, p)) return conflict();
     const b = await body();
     if (b.price_paise !== undefined) {
       if (!Number.isInteger(b.price_paise) || b.price_paise < 0) return invalid('price_paise must be a non-negative integer');
@@ -50,7 +45,6 @@ export const handlers: RouteDef[] = [
       p.retention_days = b.retention_days;
     }
     p.updated_at = nowIso();
-    bump(db, `plan:${p.id}`);
     audit(db, ctx, 'plan.update', 'plans', p.id ?? null, { price_paise: p.price_paise, active: p.active, effective: 'next cycle' });
     return reply(p);
   }, { override: true }),
@@ -92,7 +86,7 @@ export const handlers: RouteDef[] = [
   mockRoute('patch', '/feature-flags/{id}', 'feature_flag:manage', async ({ ctx, db, params, request, body, reply }) => {
     const f = db.flags.find((x) => x.id === params.id);
     if (!f) return notFound();
-    if (ifMatchFails(db, request, `flag:${f.id}`)) return conflict();
+    if (ifMatchFails(request, f)) return conflict();
     const b = await body();
     if (b.rollout_percent !== undefined && (!Number.isInteger(b.rollout_percent) || b.rollout_percent < 0 || b.rollout_percent > 100)) return invalid('rollout_percent must be 0–100');
     if (b.enabled !== undefined) f.enabled = b.enabled;
@@ -102,7 +96,6 @@ export const handlers: RouteDef[] = [
     if (b.is_kill_switch !== undefined) f.is_kill_switch = b.is_kill_switch;
     f.updated_at = nowIso();
     f.updated_by = ctx.user.id;
-    bump(db, `flag:${f.id}`);
     audit(db, ctx, 'feature_flag.update', 'feature_flags', f.id ?? null, { key: f.key, enabled: f.enabled, rollout: f.rollout_percent, tenant_id: f.tenant_id });
     return reply(f);
   }, { override: true }),

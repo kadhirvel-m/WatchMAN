@@ -23,9 +23,9 @@ Read with [BUILDER-GUIDE.md](./BUILDER-GUIDE.md) (how to build a screen) and [PL
 | `monitor` | Customer monitoring: dashboard, live, alerts, incidents, search, clips, evidence, operations analytics | 46 | 3 | 4 | 39 |
 | `configure` | Customer configuration: sites, recorders, cameras, zones, rules, schedules, escalation, notifications, integrations | 50 | 0 | 10 | 40 |
 | `org` | Customer organisation: users, roles, staff, billing, retention, privacy, audit, support | 30 | 0 | 5 | 25 |
-| `admin` | Super-admin console (WatchMAN staff) | 40 | 0 | 14 | 26 |
+| `admin` | Super-admin console (WatchMAN staff) | 40 | 40 | 0 | 0 |
 | `dealer-tech` | Dealer portal and technician app | 22 | 0 | 6 | 16 |
-| **Total** | | **210** | 3 | 41 | 166 |
+| **Total** | | **210** | 43 | 27 | 140 |
 
 Status: `v2` = rebuilt on the design system in the sample (refine, do not rewrite); `v1` = thin pre-v2 page (rebuild in
 place, keep its tests' intent); `placeholder` = `<ScreenPlaceholder>` that already enforces the permission (replace its body).
@@ -97,7 +97,7 @@ in two files, on en/ta drift and on missing keys). Add new namespaces to your ow
 | `monitor.json` | `monitor` | `alertInbox`, `incidentCases`, `eventSearch`, `clipLibrary`, `evidencePacks`, `vehicleLog`, `attendance`, `footfall`, `timeline`, `monitorReports` |
 | `configure.json` | `configure` | `siteSetup`, `recorders`, `cameraSetup`, `diagnostics`, `zoneEditor`, `rulePacks`, `schedules`, `escalation`, `quietHours`, `recipients`, `notifySettings`, `connectors`, `apiKeys`, `webhooks`, `tenantEmergency` |
 | `org.json` | `org` | `members`, `roles`, `staffV2`, `consent`, `faceEnrolment`, `billingV2`, `invoices`, `payments`, `planChange`, `retention`, `dataRequests`, `legalHolds`, `auditLog`, `supportTickets` |
-| `admin.json` | `admin` | `adminOverview`, `customers`, `onboardingPipeline`, `dealersAdmin`, `plansAdmin`, `invoicing`, `dunning`, `aiProviders`, `aiCost`, `models`, `flags`, `globalEmergency`, `platformIncidents`, `dlq`, `capacity`, `streamFleet`, `waTemplates`, `platformAudit`, `viewAs`, `maintenanceAdmin`, `supportDesk`, `systemHealth` |
+| `admin.json` | `admin` | `adminKit`, `adminOverview`, `customers`, `onboardingPipeline`, `dealersAdmin`, `commissionsAdmin`, `plansAdmin`, `invoicing`, `dunning`, `aiProviders`, `aiCost`, `models`, `flags`, `ruleCatalogAdmin`, `globalEmergency`, `platformIncidents`, `dlq`, `capacity`, `streamFleet`, `waTemplates`, `platformAudit`, `retentionAdmin`, `viewAs`, `maintenanceAdmin`, `supportDesk`, `systemHealth`, `operatorConsole`, `crimeModeration` |
 | `dealer-tech.json` | `dealer-tech` | `dealerPortal`, `leads`, `onboardCustomer`, `dealerCustomers`, `commissions`, `payouts`, `inventory`, `dealerSupport`, `training`, `dealerProfile`, `techJobs`, `survey`, `installChecklist`, `commissioning`, `offlineQueue`, `parts`, `techProfile` |
 
 Existing v1 namespaces in core.json (`alerts`, `cameras`, `rules` …) may be *read* by any area. To change their strings,
@@ -310,46 +310,46 @@ Super-admin console (WatchMAN staff).
 
 | Route | Screen | Perm | Status | Operations | Edge cases | BL |
 |---|---|---|---|---|---|---|
-| `/admin` | **Platform overview**<br>`adminOverview` | `admin:overview` | v1 | `GET /admin/overview`<br>`GET /admin/system/capacity` | each panel degrades independently<br>MFA (aal2) required | — |
-| `/admin/tenants` | **Customers**<br>`customers` | `admin:tenants` | v1 | `GET /tenants`<br>`PATCH /tenants/{id}/status` | grace / read-only / suspended filters<br>shadow-mode tenants | — |
-| `/admin/tenants/new` | **Create customer**<br>`customerNew` | `admin:tenants` | placeholder | `POST /tenants`<br>`GET /plans`<br>`GET /dealers` | slug uniqueness<br>owner invite | — |
-| `/admin/tenants/[id]` | **Customer 360**<br>`customer360` | `admin:tenants` | placeholder | `GET /tenants/{id}`<br>`GET /sites`<br>`GET /cameras`<br>`GET /alerts`<br>`GET /subscriptions`<br>`GET /invoices`<br>`GET /support-tickets`<br>`GET /ai-usage`<br>`PATCH /tenants/{id}/status`<br>`POST /admin/impersonations` | status change with reason + typed confirm<br>start view-as (read-only)<br>tabs: health, billing, AI cost, tickets, audit | — |
-| `/admin/onboarding` | **Onboarding pipeline**<br>`onboardingPipeline` | `admin:tenants` | placeholder | `GET /tenants`<br>`GET /site-surveys`<br>`GET /sites` | kanban with keyboard moves<br>stalled > 7 days<br>shadow-mode end date | — |
-| `/admin/dealers` | **Dealers**<br>`dealersAdmin` | `admin:dealers` | v1 | `GET /dealers` | inactive dealers | — |
-| `/admin/dealers/new` | **Add dealer**<br>`dealerNew` | `admin:dealers` | placeholder | `POST /dealers` | GSTIN validation<br>commission bps range | — |
-| `/admin/dealers/[id]` | **Dealer**<br>`dealerDetailAdmin` | `admin:dealers` | placeholder | `PATCH /dealers/{id}`<br>`GET /dealers/{id}/commissions`<br>`POST /dealers/{id}/tenants`<br>`GET /tenants` | link / unlink tenants<br>412 conflict | — |
-| `/admin/commissions` | **Dealer commissions**<br>`commissionsAdmin` | `admin:billing` | placeholder | `GET /dealers`<br>`GET /dealers/{id}/commissions` | approve / pay batch (commission manage, platform-only) | — |
-| `/admin/plans` | **Plans**<br>`plansAdmin` | `admin:plans` | v1 | `GET /plans`<br>`PATCH /plans/{id}` | price change affects next cycle only | — |
-| `/admin/plans/new` | **New plan**<br>`planNew` | `admin:plans` | placeholder | `POST /plans` | SAC / GST rate<br>retention 30/90/365 | — |
-| `/admin/plans/[id]` | **Plan**<br>`planDetail` | `admin:plans` | placeholder | `GET /plans/{id}`<br>`PATCH /plans/{id}` | 412 conflict<br>deactivate plan in use | — |
-| `/admin/invoices` | **Invoicing**<br>`invoicing` | `admin:billing` | v1 | `GET /invoices`<br>`POST /invoices`<br>`POST /invoices/{id}/issue`<br>`POST /admin/sweeps/billing` | draft vs issued<br>IRN / e-invoice | — |
-| `/admin/invoices/[id]` | **Invoice (admin)**<br>`invoiceAdmin` | `admin:billing` | placeholder | `GET /invoices/{id}`<br>`GET /invoice-lines`<br>`POST /invoices/{id}/payments`<br>`GET /invoices/{id}/pdf` | no overpayment<br>duplicate method+reference (409) | — |
-| `/admin/dunning` | **Dunning**<br>`dunning` | `admin:billing` | placeholder | `GET /invoices`<br>`GET /tenants`<br>`PATCH /tenants/{id}/status`<br>`POST /admin/sweeps/billing` | grace countdown (P11: 7 days → read-only → paused)<br>never delete data<br>notice history | — |
-| `/admin/ai` | **AI providers**<br>`aiProviders` | `admin:ai` | v1 | `GET /ai-provider-configs`<br>`PATCH /ai-provider-configs/{id}`<br>`POST /admin/ai-providers/{provider}/test` | fallback chain order (A01)<br>circuit open<br>test failure detail | — |
-| `/admin/ai/cost` | **AI cost**<br>`aiCost` | `admin:ai` | placeholder | `GET /ai-usage` | per-tenant budget 80% warning (A02)<br>provider / task breakdown | — |
-| `/admin/models` | **Model registry**<br>`modelRegistry` | `admin:ai` | placeholder | `GET /admin/models` | stage badges<br>eval metric deltas<br>backend 501 until implemented | — |
-| `/admin/models/[id]` | **Model rollout & canary**<br>`modelCanary` | `admin:ai` | placeholder | `GET /admin/models`<br>`POST /admin/models/{id}/rollout` | one-click rollback with reason (A08)<br>tenant cohort picker<br>canary percent 1–99 | — |
-| `/admin/flags` | **Feature flags**<br>`featureFlags` | `admin:flags` | v1 | `GET /feature-flags`<br>`PATCH /feature-flags/{id}` | kill switches typed confirm<br>tenant overrides | — |
-| `/admin/flags/[id]` | **Feature flag**<br>`featureFlagDetail` | `admin:flags` | placeholder | `GET /feature-flags/{id}`<br>`PATCH /feature-flags/{id}`<br>`DELETE /feature-flags/{id}` | rollout percent slider<br>412 conflict | — |
-| `/admin/rule-catalog` | **Rule catalog**<br>`ruleCatalog` | `admin:flags` | placeholder | `GET /rule-definitions`<br>`PATCH /rule-definitions/{id}` | internal rules<br>schema edits validated | — |
-| `/admin/emergency` | **Global emergencies**<br>`globalEmergency` | `admin:emergency` | v1 | `GET /emergency`<br>`POST /emergency`<br>`DELETE /emergency/{id}` | global scope typed confirm<br>auto-expiry | — |
-| `/admin/incidents` | **Platform incidents**<br>`platformIncidents` | `admin:incidents` | v1 | `GET /incidents` | CERT-In reportable flag<br>affected tenants | — |
-| `/admin/incidents/new` | **Declare incident**<br>`platformIncidentNew` | `admin:incidents` | placeholder | `POST /incidents`<br>`GET /tenants` | status page publication | — |
-| `/admin/incidents/[id]` | **Incident & post-mortem**<br>`platformIncident` | `admin:incidents` | placeholder | `GET /incidents/{id}`<br>`PATCH /incidents/{id}`<br>`GET /incident-timeline`<br>`POST /incident-timeline` | post-mortem template<br>CERT-In 6-hour deadline timer<br>412 conflict | — |
-| `/admin/dlq` | **DLQ replay**<br>`dlqReplay` | `admin:health` | placeholder | `GET /admin/dlq`<br>`POST /admin/dlq/replay` | dry run first<br>typed confirm for replay<br>redacted previews | — |
-| `/admin/capacity` | **Capacity**<br>`capacity` | `admin:health` | placeholder | `GET /admin/system/capacity` | Prometheus unavailable per panel<br>GPU > 90% warning | — |
-| `/admin/stream-fleet` | **Stream fleet**<br>`streamFleet` | `admin:health` | placeholder | `GET /admin/stream-fleet`<br>`GET /camera-health` | shard down<br>spool growing (P04)<br>backend 501 until implemented | — |
-| `/admin/whatsapp` | **WhatsApp template health**<br>`whatsappHealth` | `admin:health` | placeholder | `GET /admin/whatsapp/templates` | quality YELLOW/RED (number ban risk)<br>paused / rejected templates with reason | — |
-| `/admin/audit` | **Platform audit**<br>`platformAudit` | `admin:audit` | v1 | `GET /audit-logs` | cross-tenant filter<br>impersonation sessions | — |
-| `/admin/retention` | **Retention policies**<br>`retentionPolicies` | `admin:retention` | placeholder | `GET /retention-policies`<br>`POST /retention-policies`<br>`PATCH /retention-policies/{id}`<br>`DELETE /retention-policies/{id}` | lowering retention typed confirm<br>legal holds exempt | — |
-| `/admin/view-as` | **View as customer**<br>`viewAs` | `admin:impersonate` | v1 | `POST /admin/impersonations`<br>`DELETE /admin/impersonations/{id}`<br>`GET /tenants`<br>`GET /members` | reason required, audited<br>read-only banner everywhere<br>expiry | — |
-| `/admin/maintenance` | **Maintenance windows**<br>`maintenanceAdmin` | `admin:maintenance` | v1 | `GET /maintenance-windows`<br>`PATCH /maintenance-windows/{id}` | overlapping windows<br>critical allowed toggle (N06) | — |
-| `/admin/maintenance/new` | **Schedule maintenance**<br>`maintenanceNew` | `admin:maintenance` | placeholder | `POST /maintenance-windows`<br>`GET /tenants`<br>`GET /sites` | start in the past<br>customer notice | — |
-| `/admin/support` | **Support desk**<br>`supportDesk` | `admin:support` | v1 | `GET /support-tickets`<br>`PATCH /support-tickets/{id}` | SLA breach<br>assignment | — |
-| `/admin/support/[id]` | **Support ticket (desk)**<br>`supportDeskTicket` | `admin:support` | placeholder | `GET /support-tickets/{id}`<br>`PATCH /support-tickets/{id}`<br>`GET /support-ticket-comments`<br>`POST /support-ticket-comments`<br>`POST /admin/impersonations` | internal notes<br>view-as from ticket | — |
-| `/admin/health` | **System health**<br>`systemHealth` | `admin:health` | v1 | `GET /admin/health` | stale service reports<br>NATS disconnected | — |
-| `/admin/operator-console` | **Operator console**<br>`operatorConsole` | `admin:support` | placeholder | `GET /admin/operator/queue`<br>`POST /admin/operator/queue/{id}/disposition`<br>`POST /cameras/{id}/live-sessions`<br>`POST /deterrence/outputs/{id}/trigger` | SLA countdown per item<br>per-site SOP card<br>call recording consent<br>dispositions audited | BL-42 |
-| `/admin/crime-network` | **Crime-alert moderation**<br>`crimeModeration` | `admin:emergency` | placeholder | `GET /admin/crime-alerts`<br>`PATCH /admin/crime-alerts/{id}` | faces must be blurred before publish<br>30-day auto-expiry<br>reject with note | BL-43 |
+| `/admin` | **Platform overview**<br>`adminOverview` | `admin:overview` | v2 | `GET /admin/overview`<br>`GET /admin/system/capacity` | each panel degrades independently<br>MFA (aal2) required | — |
+| `/admin/tenants` | **Customers**<br>`customers` | `admin:tenants` | v2 | `GET /tenants`<br>`PATCH /tenants/{id}/status` | grace / read-only / suspended filters<br>shadow-mode tenants | — |
+| `/admin/tenants/new` | **Create customer**<br>`customerNew` | `admin:tenants` | v2 | `POST /tenants`<br>`GET /plans`<br>`GET /dealers` | slug uniqueness<br>owner invite | — |
+| `/admin/tenants/[id]` | **Customer 360**<br>`customer360` | `admin:tenants` | v2 | `GET /tenants/{id}`<br>`GET /sites`<br>`GET /cameras`<br>`GET /alerts`<br>`GET /subscriptions`<br>`GET /invoices`<br>`GET /support-tickets`<br>`GET /ai-usage`<br>`PATCH /tenants/{id}/status`<br>`POST /admin/impersonations` | status change with reason + typed confirm<br>start view-as (read-only)<br>tabs: health, billing, AI cost, tickets, audit | — |
+| `/admin/onboarding` | **Onboarding pipeline**<br>`onboardingPipeline` | `admin:tenants` | v2 | `GET /tenants`<br>`GET /site-surveys`<br>`GET /sites` | kanban with keyboard moves<br>stalled > 7 days<br>shadow-mode end date | — |
+| `/admin/dealers` | **Dealers**<br>`dealersAdmin` | `admin:dealers` | v2 | `GET /dealers` | inactive dealers | — |
+| `/admin/dealers/new` | **Add dealer**<br>`dealerNew` | `admin:dealers` | v2 | `POST /dealers` | GSTIN validation<br>commission bps range | — |
+| `/admin/dealers/[id]` | **Dealer**<br>`dealerDetailAdmin` | `admin:dealers` | v2 | `PATCH /dealers/{id}`<br>`GET /dealers/{id}/commissions`<br>`POST /dealers/{id}/tenants`<br>`GET /tenants` | link / unlink tenants<br>412 conflict | — |
+| `/admin/commissions` | **Dealer commissions**<br>`commissionsAdmin` | `admin:billing` | v2 | `GET /dealers`<br>`GET /dealers/{id}/commissions` | approve / pay batch (commission manage, platform-only) | — |
+| `/admin/plans` | **Plans**<br>`plansAdmin` | `admin:plans` | v2 | `GET /plans`<br>`PATCH /plans/{id}` | price change affects next cycle only | — |
+| `/admin/plans/new` | **New plan**<br>`planNew` | `admin:plans` | v2 | `POST /plans` | SAC / GST rate<br>retention 30/90/365 | — |
+| `/admin/plans/[id]` | **Plan**<br>`planDetail` | `admin:plans` | v2 | `GET /plans/{id}`<br>`PATCH /plans/{id}` | 412 conflict<br>deactivate plan in use | — |
+| `/admin/invoices` | **Invoicing**<br>`invoicing` | `admin:billing` | v2 | `GET /invoices`<br>`POST /invoices`<br>`POST /invoices/{id}/issue`<br>`POST /admin/sweeps/billing` | draft vs issued<br>IRN / e-invoice | — |
+| `/admin/invoices/[id]` | **Invoice (admin)**<br>`invoiceAdmin` | `admin:billing` | v2 | `GET /invoices/{id}`<br>`GET /invoice-lines`<br>`POST /invoices/{id}/payments`<br>`GET /invoices/{id}/pdf` | no overpayment<br>duplicate method+reference (409) | — |
+| `/admin/dunning` | **Dunning**<br>`dunning` | `admin:billing` | v2 | `GET /invoices`<br>`GET /tenants`<br>`PATCH /tenants/{id}/status`<br>`POST /admin/sweeps/billing` | grace countdown (P11: 7 days → read-only → paused)<br>never delete data<br>notice history | — |
+| `/admin/ai` | **AI providers**<br>`aiProviders` | `admin:ai` | v2 | `GET /ai-provider-configs`<br>`PATCH /ai-provider-configs/{id}`<br>`POST /admin/ai-providers/{provider}/test` | fallback chain order (A01)<br>circuit open<br>test failure detail | — |
+| `/admin/ai/cost` | **AI cost**<br>`aiCost` | `admin:ai` | v2 | `GET /ai-usage` | per-tenant budget 80% warning (A02)<br>provider / task breakdown | — |
+| `/admin/models` | **Model registry**<br>`modelRegistry` | `admin:ai` | v2 | `GET /admin/models` | stage badges<br>eval metric deltas<br>backend 501 until implemented | — |
+| `/admin/models/[id]` | **Model rollout & canary**<br>`modelCanary` | `admin:ai` | v2 | `GET /admin/models`<br>`POST /admin/models/{id}/rollout` | one-click rollback with reason (A08)<br>tenant cohort picker<br>canary percent 1–99 | — |
+| `/admin/flags` | **Feature flags**<br>`featureFlags` | `admin:flags` | v2 | `GET /feature-flags`<br>`PATCH /feature-flags/{id}` | kill switches typed confirm<br>tenant overrides | — |
+| `/admin/flags/[id]` | **Feature flag**<br>`featureFlagDetail` | `admin:flags` | v2 | `GET /feature-flags/{id}`<br>`PATCH /feature-flags/{id}`<br>`DELETE /feature-flags/{id}` | rollout percent slider<br>412 conflict | — |
+| `/admin/rule-catalog` | **Rule catalog**<br>`ruleCatalog` | `admin:flags` | v2 | `GET /rule-definitions`<br>`PATCH /rule-definitions/{id}` | internal rules<br>schema edits validated | — |
+| `/admin/emergency` | **Global emergencies**<br>`globalEmergency` | `admin:emergency` | v2 | `GET /emergency`<br>`POST /emergency`<br>`DELETE /emergency/{id}` | global scope typed confirm<br>auto-expiry | — |
+| `/admin/incidents` | **Platform incidents**<br>`platformIncidents` | `admin:incidents` | v2 | `GET /incidents` | CERT-In reportable flag<br>affected tenants | — |
+| `/admin/incidents/new` | **Declare incident**<br>`platformIncidentNew` | `admin:incidents` | v2 | `POST /incidents`<br>`GET /tenants` | status page publication | — |
+| `/admin/incidents/[id]` | **Incident & post-mortem**<br>`platformIncident` | `admin:incidents` | v2 | `GET /incidents/{id}`<br>`PATCH /incidents/{id}`<br>`GET /incident-timeline`<br>`POST /incident-timeline` | post-mortem template<br>CERT-In 6-hour deadline timer<br>412 conflict | — |
+| `/admin/dlq` | **DLQ replay**<br>`dlqReplay` | `admin:health` | v2 | `GET /admin/dlq`<br>`POST /admin/dlq/replay` | dry run first<br>typed confirm for replay<br>redacted previews | — |
+| `/admin/capacity` | **Capacity**<br>`capacity` | `admin:health` | v2 | `GET /admin/system/capacity` | Prometheus unavailable per panel<br>GPU > 90% warning | — |
+| `/admin/stream-fleet` | **Stream fleet**<br>`streamFleet` | `admin:health` | v2 | `GET /admin/stream-fleet`<br>`GET /camera-health` | shard down<br>spool growing (P04)<br>backend 501 until implemented | — |
+| `/admin/whatsapp` | **WhatsApp template health**<br>`whatsappHealth` | `admin:health` | v2 | `GET /admin/whatsapp/templates` | quality YELLOW/RED (number ban risk)<br>paused / rejected templates with reason | — |
+| `/admin/audit` | **Platform audit**<br>`platformAudit` | `admin:audit` | v2 | `GET /audit-logs` | cross-tenant filter<br>impersonation sessions | — |
+| `/admin/retention` | **Retention policies**<br>`retentionPolicies` | `admin:retention` | v2 | `GET /retention-policies`<br>`POST /retention-policies`<br>`PATCH /retention-policies/{id}`<br>`DELETE /retention-policies/{id}` | lowering retention typed confirm<br>legal holds exempt | — |
+| `/admin/view-as` | **View as customer**<br>`viewAs` | `admin:impersonate` | v2 | `POST /admin/impersonations`<br>`DELETE /admin/impersonations/{id}`<br>`GET /tenants`<br>`GET /members` | reason required, audited<br>read-only banner everywhere<br>expiry | — |
+| `/admin/maintenance` | **Maintenance windows**<br>`maintenanceAdmin` | `admin:maintenance` | v2 | `GET /maintenance-windows`<br>`PATCH /maintenance-windows/{id}` | overlapping windows<br>critical allowed toggle (N06) | — |
+| `/admin/maintenance/new` | **Schedule maintenance**<br>`maintenanceNew` | `admin:maintenance` | v2 | `POST /maintenance-windows`<br>`GET /tenants`<br>`GET /sites` | start in the past<br>customer notice | — |
+| `/admin/support` | **Support desk**<br>`supportDesk` | `admin:support` | v2 | `GET /support-tickets`<br>`PATCH /support-tickets/{id}` | SLA breach<br>assignment | — |
+| `/admin/support/[id]` | **Support ticket (desk)**<br>`supportDeskTicket` | `admin:support` | v2 | `GET /support-tickets/{id}`<br>`PATCH /support-tickets/{id}`<br>`GET /support-ticket-comments`<br>`POST /support-ticket-comments`<br>`POST /admin/impersonations` | internal notes<br>view-as from ticket | — |
+| `/admin/health` | **System health**<br>`systemHealth` | `admin:health` | v2 | `GET /admin/health` | stale service reports<br>NATS disconnected | — |
+| `/admin/operator-console` | **Operator console**<br>`operatorConsole` | `admin:support` | v2 | `GET /admin/operator/queue`<br>`POST /admin/operator/queue/{id}/disposition`<br>`POST /cameras/{id}/live-sessions`<br>`POST /deterrence/outputs/{id}/trigger` | SLA countdown per item<br>per-site SOP card<br>call recording consent<br>dispositions audited | BL-42 |
+| `/admin/crime-network` | **Crime-alert moderation**<br>`crimeModeration` | `admin:emergency` | v2 | `GET /admin/crime-alerts`<br>`PATCH /admin/crime-alerts/{id}` | faces must be blurred before publish<br>30-day auto-expiry<br>reject with note | BL-43 |
 
 ### dealer-tech (22)
 
