@@ -17,7 +17,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math/big"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -70,9 +69,9 @@ func ParseVAPIDKey(privateKey, publicKey string) (*VAPIDKey, error) {
 		return nil, fmt.Errorf("vapid private key: %w", err)
 	}
 	pub := ek.PublicKey().Bytes() // 0x04 || X || Y
-	priv := &ecdsa.PrivateKey{
-		PublicKey: ecdsa.PublicKey{Curve: elliptic.P256(), X: new(big.Int).SetBytes(pub[1:33]), Y: new(big.Int).SetBytes(pub[33:])},
-		D:         new(big.Int).SetBytes(raw),
+	priv, err := ecdsa.ParseRawPrivateKey(elliptic.P256(), raw)
+	if err != nil {
+		return nil, fmt.Errorf("vapid private key: %w", err)
 	}
 	k := &VAPIDKey{priv: priv, publicB64: base64.RawURLEncoding.EncodeToString(pub)}
 	if publicKey != "" {

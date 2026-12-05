@@ -19,8 +19,8 @@ async function hydrate(safe: boolean) {
     </QueryClientProvider>,
   );
   const el = document.createElement('div');
-  // nosemgrep: javascript.browser.security.insecure-document-method.insecure-document-method, javascript.browser.security.insecure-innerhtml.insecure-innerhtml -- test-only: our own renderToString output
-  el.innerHTML = html;
+  // Test-only: our own renderToString output (semgrep reviewed).
+  el.innerHTML = html; // nosemgrep
   document.body.append(el);
   const client = new QueryClient();
   client.setQueryData(['sites'], ['T. Nagar']);

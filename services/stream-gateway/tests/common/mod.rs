@@ -180,7 +180,10 @@ pub async fn fake_storage() -> (String, Arc<FakeStorageState>) {
         let mut cur = st.fail_first.load(Ordering::SeqCst);
         let mut fail_now = false;
         while cur > 0 {
-            match st.fail_first.compare_exchange(cur, cur - 1, Ordering::SeqCst, Ordering::SeqCst) {
+            match st
+                .fail_first
+                .compare_exchange(cur, cur - 1, Ordering::SeqCst, Ordering::SeqCst)
+            {
                 Ok(_) => {
                     fail_now = true;
                     break;

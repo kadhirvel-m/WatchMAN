@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 # Build: docker build -t watchman/gateway .
-FROM golang:1.24-bookworm AS build
+FROM golang:1.26-bookworm AS build
 WORKDIR /src
 ENV CGO_ENABLED=0 GOTOOLCHAIN=local GOFLAGS=-trimpath
 COPY go.mod go.sum ./

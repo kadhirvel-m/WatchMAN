@@ -55,9 +55,11 @@ jobs:
       - name: pytest
         run: pytest -q --maxfail=1 --cov --cov-report=xml
       - name: pip-audit
+        # Audit a frozen list: --strict otherwise fails on the service's own editable install.
         run: |
+          pip freeze --exclude-editable > "$RUNNER_TEMP/requirements.txt"
           pip install pip-audit==2.7.3
-          pip-audit --strict --progress-spinner off --skip-editable
+          pip-audit --strict --progress-spinner off --no-deps --disable-pip -r "$RUNNER_TEMP/requirements.txt"
       - name: Licence policy (no GPL/AGPL/non-commercial)
         run: |
           pip install pip-licenses==5.0.0

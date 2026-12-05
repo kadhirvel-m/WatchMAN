@@ -44,7 +44,7 @@ jobs:
           output: trivy-fs.sarif
           skip-dirs: "**/node_modules,**/target,**/.venv"
           trivyignores: .github/policies/.trivyignore
-      - uses: github/codeql-action/upload-sarif@f09c1c0a94de965c15400f5634aa42fac8fb8f88 # v3.27.5
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         if: always()
         with:
           sarif_file: trivy-fs.sarif
@@ -78,7 +78,7 @@ jobs:
             --config p/dockerfile --config p/kubernetes --config p/terraform \
             --sarif --output semgrep.sarif --error --severity ERROR \
             --exclude node_modules --exclude target --exclude '*.min.js'
-      - uses: github/codeql-action/upload-sarif@f09c1c0a94de965c15400f5634aa42fac8fb8f88 # v3.27.5
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         if: always()
         with:
           sarif_file: semgrep.sarif

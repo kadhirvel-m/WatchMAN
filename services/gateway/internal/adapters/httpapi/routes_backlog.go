@@ -65,7 +65,7 @@ var (
 	reqSnooze = schema.Obj(schema.S{"scope": schema.Enum("camera", "rule", "camera_rule"), "camera_id": schema.UUID(), "rule_id": schema.StrMin(1, 200), "alert_id": schema.UUID(),
 		"minutes": schema.Int(5, 10080), "until": schema.Time(), "reason": schema.Str(500), "channel": schema.Enum("web", "mobile")}, "scope")
 	respSnoozeCreated = obj(S{"snooze_id": tUUID, "snooze_ids": arr(tUUID), "until": tTime, "refused_rule_ids": arr(tStr)}, "snooze_id", "snooze_ids", "until", "refused_rule_ids")
-	respSnoozes = items(obj(S{"id": tUUID, "tenant_id": tUUID, "camera_id": tUUIDN, "rule_id": tStrN, "scope": enumOf("camera", "rule", "camera_rule"),
+	respSnoozes       = items(obj(S{"id": tUUID, "tenant_id": tUUID, "camera_id": tUUIDN, "rule_id": tStrN, "scope": enumOf("camera", "rule", "camera_rule"),
 		"set_by": tUUIDN, "set_by_name": tStrN, "channel": enumOf("whatsapp", "web", "mobile"), "created_at": tTime, "expires_at": tTime},
 		"id", "tenant_id", "scope", "channel", "created_at", "expires_at"))
 
