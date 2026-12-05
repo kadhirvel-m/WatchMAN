@@ -9,3 +9,8 @@
 8c8288f2fd373817c5d45d4c70f0208227ef3d2d:services/ai-brain/tests/test_api.py:generic-api-key:27
 8c8288f2fd373817c5d45d4c70f0208227ef3d2d:services/ai-brain/tests/test_api.py:generic-api-key:215
 8c8288f2fd373817c5d45d4c70f0208227ef3d2d:services/ai-brain/tests/conftest.py:generic-api-key:22
+# UI v2 rebuild: fake demo invite codes in web sign-in tests/fixtures (now also marked gitleaks:allow inline).
+ed019d5aaabc2ec8fb5352ee91b879f595ecb92c:apps/web/src/features/auth-shared-signin/signin.test.tsx:generic-api-key:128
+ed019d5aaabc2ec8fb5352ee91b879f595ecb92c:apps/web/src/features/auth-shared-signin/signin.test.tsx:generic-api-key:135
+5859b1b4f2d7b44b314831de564c81d7a6519a54:apps/web/src/features/auth-signin/invite-fixtures.ts:generic-api-key:24
+5859b1b4f2d7b44b314831de564c81d7a6519a54:apps/web/src/features/auth-signin/invite-fixtures.ts:generic-api-key:26
