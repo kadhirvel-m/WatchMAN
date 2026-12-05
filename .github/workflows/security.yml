@@ -76,7 +76,7 @@ jobs:
           semgrep scan --config p/default --config p/owasp-top-ten --config p/secrets \
             --config p/golang --config p/python --config p/typescript --config p/rust \
             --config p/dockerfile --config p/kubernetes --config p/terraform \
-            --sarif --output semgrep.sarif --error --severity ERROR \
+            --text --sarif-output=semgrep.sarif --error --severity ERROR \
             --exclude node_modules --exclude target --exclude '*.min.js'
       - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         if: always()
