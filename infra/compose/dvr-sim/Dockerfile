@@ -1,5 +1,5 @@
 # Fake XMEye / Dahua DVR RTSP front-end for dev/test (see dvr_sim.py).
-FROM python:3.12.8-alpine3.20
+FROM python:3.13.3-alpine3.20
 RUN adduser -D -u 10001 dvr
 WORKDIR /app
 COPY dvr_sim.py .
