@@ -53,6 +53,12 @@ jobs:
           POSTGRES_PASSWORD: postgres
           PGPASSWORD: postgres
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f infra/compose/supabase/watchman.sql
+      - name: Emulate storage-api schema (bare image has only storage bootstrap tables)
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "alter table storage.buckets
+            add column if not exists public boolean default false,
+            add column if not exists file_size_limit bigint,
+            add column if not exists allowed_mime_types text[];"
       - name: Apply migrations (twice, to prove idempotent tracking)
         run: |
           MIGRATIONS_DIR=supabase/migrations sh infra/compose/supabase/migrate.sh

@@ -89,10 +89,11 @@ describe('PanicScreen', () => {
     await fireEvent(hold, 'pressIn');
 
     expect(await screen.findByTestId('panic-active', {}, { timeout: 3000 })).toBeOnTheScreen();
-    expect(screen.getAllByText('Calling your contacts…').length).toBeGreaterThan(0);
-    expect(screen.getByText('Owner (Lakshmi)')).toBeOnTheScreen();
+    // The contact list renders once the emergency response arrives, which can lag the active view on slow runners.
+    expect((await screen.findAllByText('Calling your contacts…', {}, { timeout: 3000 })).length).toBeGreaterThan(0);
+    expect(await screen.findByText('Owner (Lakshmi)', {}, { timeout: 3000 })).toBeOnTheScreen();
     expect(screen.getByText('Manager (Senthil)')).toBeOnTheScreen();
-    expect(screen.getByText('Saving clips from 8 cameras')).toBeOnTheScreen();
+    expect(await screen.findByText('Saving clips from 8 cameras', {}, { timeout: 3000 })).toBeOnTheScreen();
     expect([...mockState.emergencies.values()].filter((e) => e.action === 'panic')).toHaveLength(1);
   });
 

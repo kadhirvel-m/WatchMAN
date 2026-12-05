@@ -251,7 +251,7 @@ export const ActiveEmergency = z.preprocess(
     scope: z.union([z.string(), z.object({ type: z.string(), site_id: Uuid.nullable().optional() }).passthrough()]).nullable().optional(),
     site_id: Uuid.nullable().optional(),
     until: Timestamp.nullable().optional(),
-  }),
+  }).passthrough(), // keep panic fields (status, callees, clips_requested) so polling doesn't drop them
 );
 export type ActiveEmergency = z.infer<typeof ActiveEmergency>;
 export const ActiveEmergencies = z.preprocess((v) => (Array.isArray(v) ? { items: v } : v), z.object({ items: z.array(ActiveEmergency) }));

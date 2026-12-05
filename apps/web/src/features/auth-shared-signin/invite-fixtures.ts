@@ -22,10 +22,10 @@ export interface MockInvite {
 }
 
 export const MOCK_INVITES: MockInvite[] = [
-  { token: 'lj-manager-7Q2K', state: 'valid', tenantName: 'Lakshmi Jewellers', vertical: 'jewellery', tenantStatus: 'active', roleKey: 'site_manager', scopeName: 'Mylapore Branch', invitedBy: 'Lakshmi Narayanan', expiresInH: 118, demoEmail: 'manager@lakshmijewellers.in', locale: 'ta' },
-  { token: 'kv-owner-3TXA', state: 'valid', tenantName: 'Kaveri Logistics', vertical: 'logistics', tenantStatus: 'active', roleKey: 'tenant_owner', scopeName: null, invitedBy: 'Murali Kaveri', expiresInH: 30, demoEmail: 'owner@kaveri-logistics.in', locale: 'en' },
+  { token: 'lj-manager-7Q2K', state: 'valid', tenantName: 'Lakshmi Jewellers', vertical: 'jewellery', tenantStatus: 'active', roleKey: 'site_manager', scopeName: 'Mylapore Branch', invitedBy: 'Lakshmi Narayanan', expiresInH: 118, demoEmail: 'manager@lakshmijewellers.in', locale: 'ta' }, // gitleaks:allow -- fake demo invite code
+  { token: 'kv-owner-3TXA', state: 'valid', tenantName: 'Kaveri Logistics', vertical: 'logistics', tenantStatus: 'active', roleKey: 'tenant_owner', scopeName: null, invitedBy: 'Murali Kaveri', expiresInH: 30, demoEmail: 'owner@kaveri-logistics.in', locale: 'en' }, // gitleaks:allow -- fake demo invite code
   // Billing on hold (P11): the owner can still join to settle the bill. Demo stand-in account: Lakshmi's owner.
-  { token: 'sm-owner-9PLD', state: 'valid', tenantName: 'Sri Murugan Gold House', vertical: 'jewellery', tenantStatus: 'suspended', roleKey: 'tenant_owner', scopeName: null, invitedBy: 'Ganesh SecureTech', expiresInH: 70, demoEmail: 'owner@lakshmijewellers.in', locale: 'ta' },
+  { token: 'sm-owner-9PLD', state: 'valid', tenantName: 'Sri Murugan Gold House', vertical: 'jewellery', tenantStatus: 'suspended', roleKey: 'tenant_owner', scopeName: null, invitedBy: 'Ganesh SecureTech', expiresInH: 70, demoEmail: 'owner@lakshmijewellers.in', locale: 'ta' }, // gitleaks:allow -- fake demo invite code
   { token: 'expired-demo', state: 'expired', tenantName: 'Lakshmi Jewellers', vertical: 'jewellery', tenantStatus: 'active', roleKey: 'viewer', scopeName: 'T. Nagar Showroom', invitedBy: 'Senthil M', expiresInH: -26, demoEmail: 'viewer@lakshmijewellers.in', locale: 'ta' },
   { token: 'revoked-demo', state: 'revoked', tenantName: 'Kaveri Logistics', vertical: 'logistics', tenantStatus: 'active', roleKey: 'site_manager', scopeName: 'Peelamedu Hub', invitedBy: 'Murali Kaveri', expiresInH: 40, demoEmail: 'owner@kaveri-logistics.in', locale: 'en' },
 ];

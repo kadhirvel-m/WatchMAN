@@ -56,10 +56,10 @@ describe('utils', () => {
     expect(groupSecret('JBSWY3DPEHPK3PXP')).toBe('JBSW Y3DP EHPK 3PXP');
   });
   it('enforces the password policy', () => {
-    expect(passwordAcceptable(checkPassword('lakshmi123!A'))).toBe(false);
-    expect(passwordAcceptable(checkPassword('Tq7#vRm2!pLx9zW'))).toBe(true);
-    expect(checkPassword('Senthil#2026x', ['Senthil']).personal).toBe(false);
-    expect(passwordScore(checkPassword('Tq7#vRm2!pLx9zW'))).toBe(4);
+    expect(passwordAcceptable(checkPassword('lakshmi123!A'))).toBe(false); // ggignore gitleaks:allow -- fake password for policy test
+    expect(passwordAcceptable(checkPassword('Tq7#vRm2!pLx9zW'))).toBe(true); // ggignore gitleaks:allow -- fake password for policy test
+    expect(checkPassword('Senthil#2026x', ['Senthil']).personal).toBe(false); // ggignore gitleaks:allow -- fake password for policy test
+    expect(passwordScore(checkPassword('Tq7#vRm2!pLx9zW'))).toBe(4); // ggignore gitleaks:allow -- fake password for policy test
   });
   it('maps in-app paths to registry permissions and rejects external links', () => {
     expect(permissionForPath('/users')).toBeTruthy();

@@ -6,7 +6,7 @@ mirror lets the gateway enforce identical defaults when roles are resolved
 from the system role key (tests, bootstrap) and lets RBAC matrix tests run
 without a database.
 """
-import glob, os, re, sys
+import glob, os, re, subprocess, sys
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 mig = sys.argv[1] if len(sys.argv) > 1 else os.path.join(root, "..", "..", "supabase", "migrations")
 src = ""
@@ -36,5 +36,5 @@ for r in sorted(roles):
 out.append("}")
 p = os.path.join(root, "internal", "domain", "permissions_gen.go")
 open(p, "w").write("\n".join(out) + "\n")
-os.system(f"gofmt -w {p}")
+subprocess.run(["gofmt", "-w", p], check=True)
 print(f"{len(catalog)} permissions, {len(roles)} roles")

@@ -177,11 +177,18 @@ pub async fn fake_storage() -> (String, Arc<FakeStorageState>) {
         if auth != format!("Bearer {SERVICE_KEY}") || headers.get("apikey").is_none() {
             return StatusCode::UNAUTHORIZED;
         }
-        if st
-            .fail_first
-            .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
-            .is_ok()
-        {
+        let mut cur = st.fail_first.load(Ordering::SeqCst);
+        let mut fail_now = false;
+        while cur > 0 {
+            match st.fail_first.compare_exchange(cur, cur - 1, Ordering::SeqCst, Ordering::SeqCst) {
+                Ok(_) => {
+                    fail_now = true;
+                    break;
+                }
+                Err(actual) => cur = actual,
+            }
+        }
+        if fail_now {
             return StatusCode::SERVICE_UNAVAILABLE;
         }
         let ct = headers

@@ -69,7 +69,11 @@ export function usePanic(reason?: string) {
     mutationFn: () => getApi().cancelPanic(panicId!, 'user_cancelled'),
     onSuccess: (p) => qc.setQueryData(['panic', p.panic_id], p),
   });
-  return { trigger, panic: status.data ?? trigger.data, cancel };
+  // A poll that omits callees (older gateways) must not blank the list the trigger response already gave us.
+  const polled = status.data;
+  const first = trigger.data;
+  const panic = polled ? { ...polled, callees: polled.callees.length ? polled.callees : (first?.callees ?? []), clips_requested: polled.clips_requested || (first?.clips_requested ?? 0) } : first;
+  return { trigger, panic, cancel };
 }
 
 export function SosScreen({ holdMs = 3000 }: { holdMs?: number }) {

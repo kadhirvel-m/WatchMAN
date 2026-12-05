@@ -5,7 +5,7 @@ Keeps the gateway's repository layer aligned with the real table and column
 names (run `make gen-tables` after migrations change). Only `public.*` tables
 are emitted; columns of unsupported types (pgvector) are skipped.
 """
-import glob, os, re, sys
+import glob, os, re, subprocess, sys
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 mig = sys.argv[1] if len(sys.argv) > 1 else os.path.join(root, "..", "..", "supabase", "migrations")
@@ -175,5 +175,5 @@ for n in sorted(gen):
         lines.append(f"\t\"{n}\": {{" + ", ".join(f'"{c}"' for c in gen[n]) + "},")
 lines.append("}")
 open(out, "w").write("\n".join(lines) + "\n")
-os.system(f"gofmt -w {out}")
+subprocess.run(["gofmt", "-w", out], check=True)
 print(f"wrote {len(tables)} tables to {out}")

@@ -48,7 +48,7 @@ jobs:
         if: steps.exists.outputs.ok == 'true'
         uses: golangci/golangci-lint-action@971e284b6050e8a5849b72094c50ab08da042db8 # v6.1.1
         with:
-          version: v1.62.2
+          version: v1.64.8
           working-directory: services/${{ matrix.service }}
           args: --timeout=5m
       - name: govulncheck

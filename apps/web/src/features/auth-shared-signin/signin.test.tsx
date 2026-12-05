@@ -112,7 +112,7 @@ describe('/invite/[token]', () => {
   it('renders the masked preview of GET /public/invitations/{token}', () => {
     const p = toInvitePreview('lj-manager-7Q2K', invitationFixture('lj-manager-7Q2K')!);
     expect(p).toMatchObject({ state: 'valid', tenantName: 'La***** Je******', scopeName: 'My****** Br****', invitedBy: 'Lakshmi', roleKey: 'site_manager' });
-    renderWithProviders(<InviteView token="lj-manager-7Q2K" preview={p} signedInAs={null} />);
+    renderWithProviders(<InviteView token="lj-manager-7Q2K" preview={p} signedInAs={null} />); // gitleaks:allow -- fake demo invite code
     expect(screen.getByText(p.tenantName)).toBeInTheDocument();
     expect(screen.getByTestId('invite-masked')).toBeInTheDocument();
     expect(screen.queryByText(/Lakshmi Jewellers/)).toBeNull();
@@ -125,14 +125,14 @@ describe('/invite/[token]', () => {
       unmount();
     }
     const acc = { ...toInvitePreview('kv-owner-3TXA', invitationFixture('kv-owner-3TXA')!), state: 'accepted' as const };
-    const r = renderWithProviders(<InviteView token="kv-owner-3TXA" preview={acc} signedInAs={null} />);
+    const r = renderWithProviders(<InviteView token="kv-owner-3TXA" preview={acc} signedInAs={null} />); // gitleaks:allow -- fake demo invite code
     expect(screen.getByTestId('invite-already-accepted')).toBeInTheDocument();
     r.unmount();
     renderWithProviders(<InviteView token="nope" preview={unknownInvitePreview('nope')} signedInAs={null} />);
     expect(screen.getByTestId('invite-expired')).toBeInTheDocument();
   });
   it('shows the billing-hold note for a suspended business', () => {
-    renderWithProviders(<InviteView token="sm-owner-9PLD" preview={toInvitePreview('sm-owner-9PLD', invitationFixture('sm-owner-9PLD')!)} signedInAs={null} />);
+    renderWithProviders(<InviteView token="sm-owner-9PLD" preview={toInvitePreview('sm-owner-9PLD', invitationFixture('sm-owner-9PLD')!)} signedInAs={null} />); // gitleaks:allow -- fake demo invite code
     expect(screen.getByTestId('invite-suspended')).toBeInTheDocument();
   });
 });
