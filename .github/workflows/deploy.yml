@@ -153,8 +153,9 @@ jobs:
           kubectl -n watchman rollout status deploy/notifier --timeout 10m
           kubectl -n watchman rollout status deploy/web --timeout 10m
           kubectl -n watchman rollout status sts/stream-gateway --timeout 20m
+      # Semgrep reviewed: curl output goes to jq, never to a shell.
       - name: Post-deploy smoke (canary-watch)
-        run: | # nosemgrep (curl output goes to jq, never a shell)
+        run: | # nosemgrep
           set -euo pipefail
           for url in "http://gateway.watchman.svc.cluster.local:8080/readyz" "http://web.watchman.svc.cluster.local:3000/healthz" \
                      "http://notifier.watchman.svc.cluster.local:8081/readyz" "http://ai-brain.watchman.svc.cluster.local:8070/readyz"; do

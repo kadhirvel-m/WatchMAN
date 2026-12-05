@@ -68,7 +68,8 @@ def main() -> int:
     cmd += [f"--{k}={v}" for k, v in shapes.items()]
     if args.fp16:
         cmd.append("--fp16")
-    subprocess.run(cmd, check=True)  # noqa: S603  # nosemgrep (fixed argv, no shell)
+    # Fixed argv, no shell (ruff S603 and semgrep reviewed).
+    subprocess.run(cmd, check=True)  # noqa: S603 # nosemgrep
     print(f"engine: {engine} sha256={hashlib.sha256(engine.read_bytes()).hexdigest()}")
     return 0
 

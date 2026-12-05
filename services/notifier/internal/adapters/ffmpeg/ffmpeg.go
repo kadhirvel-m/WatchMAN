@@ -68,8 +68,9 @@ func (t *Transcoder) Transcode(ctx context.Context, data []byte, _ string, maxBy
 	}
 	ctx, cancel := context.WithTimeout(ctx, to)
 	defer cancel()
-	// Binary path is operator config; args are our own temp files (gosec, semgrep reviewed).
-	cmd := exec.CommandContext(ctx, path, Args(in, out, secs, Bitrate(maxBytes, secs))...) //nolint:gosec // nosemgrep
+	// Binary path is operator config; args are our own temp files (gosec and semgrep reviewed).
+	//nolint:gosec // fixed binary from config, file args from our temp dir
+	cmd := exec.CommandContext(ctx, path, Args(in, out, secs, Bitrate(maxBytes, secs))...) // nosemgrep
 	if msg, err := cmd.CombinedOutput(); err != nil {
 		if len(msg) > 300 {
 			msg = msg[:300]

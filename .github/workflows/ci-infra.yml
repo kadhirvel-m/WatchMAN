@@ -17,7 +17,7 @@ env:
   PROM_VERSION: 2.55.1
   AM_VERSION: 0.27.0
   ACTIONLINT_VERSION: 1.7.4
-  NATS_SERVER_VERSION: v2.10.22
+  NATS_SERVER_VERSION: v2.10.29
 jobs:
   lint-and-validate:
     runs-on: ubuntu-24.04
