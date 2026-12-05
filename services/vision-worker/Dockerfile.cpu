@@ -5,7 +5,7 @@
 # verified (a mismatch fails the build), baked read-only into /app/models. Separate stage so the
 # 38 MB layer is cached independently of code changes. Air-gapped builds: --build-arg
 # WM_MODELS_MIRROR=https://artifacts.internal/watchman-models (files at <mirror>/<registry file path>).
-FROM python:3.12-slim-bookworm AS models
+FROM python:3.15-slim-bookworm AS models
 ENV PIP_NO_CACHE_DIR=1 PYTHONDONTWRITEBYTECODE=1
 ARG WM_MODELS_MIRROR=
 RUN pip install "pyyaml==6.0.4"
@@ -16,7 +16,7 @@ RUN --mount=type=cache,target=/root/.cache/watchman/model-blobs \
     python /src/ml/scripts/fetch_models.py --dest /app/models ${WM_MODELS_MIRROR:+--mirror "$WM_MODELS_MIRROR"} \
     && python /src/ml/scripts/fetch_models.py --dest /app/models --verify-only
 
-FROM python:3.12-slim-bookworm AS build
+FROM python:3.15-slim-bookworm AS build
 ENV PIP_NO_CACHE_DIR=1 PYTHONDONTWRITEBYTECODE=1
 RUN python -m venv /opt/venv
 ENV PATH=/opt/venv/bin:$PATH
@@ -26,7 +26,7 @@ COPY services/vision-worker/pyproject.toml services/vision-worker/README.md /src
 COPY services/vision-worker/src /src/src
 RUN pip install --no-deps /src
 
-FROM python:3.12-slim-bookworm AS runtime
+FROM python:3.15-slim-bookworm AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 tzdata \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system --gid 10001 vw && useradd --system --uid 10001 --gid vw --home /var/lib/vision-worker vw \

@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 # WatchMAN ai-brain - multi-stage, non-root, no build tools in the runtime image.
-FROM python:3.12-slim-bookworm AS build
+FROM python:3.15-slim-bookworm AS build
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /src
 COPY pyproject.toml README.md ./
@@ -9,7 +9,7 @@ RUN python -m venv /opt/venv \
  && /opt/venv/bin/pip install --upgrade pip \
  && /opt/venv/bin/pip install .
 
-FROM python:3.12-slim-bookworm AS runtime
+FROM python:3.15-slim-bookworm AS runtime
 LABEL org.opencontainers.image.title="watchman-ai-brain" \
       org.opencontainers.image.description="WatchMAN AI router, verifier, RAG, WhatsApp agent and MCP server"
 ENV PATH=/opt/venv/bin:$PATH \

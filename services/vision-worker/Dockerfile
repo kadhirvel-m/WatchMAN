@@ -9,7 +9,7 @@ ARG CUDA_IMAGE=nvidia/cuda:12.6.3-cudnn-runtime-ubuntu24.04
 # verified (a mismatch fails the build), baked read-only into /app/models. Separate stage so the
 # 38 MB layer is cached independently of code changes. Air-gapped builds: --build-arg
 # WM_MODELS_MIRROR=https://artifacts.internal/watchman-models (files at <mirror>/<registry file path>).
-FROM python:3.12-slim-bookworm AS models
+FROM python:3.15-slim-bookworm AS models
 ENV PIP_NO_CACHE_DIR=1 PYTHONDONTWRITEBYTECODE=1
 ARG WM_MODELS_MIRROR=
 RUN pip install "pyyaml==6.0.4"
