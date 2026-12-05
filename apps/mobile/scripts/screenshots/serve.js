@@ -10,8 +10,12 @@ http.createServer((req, res) => {
   }
   // Resolve inside root and refuse anything that escapes it (../, absolute paths, sibling-prefix dirs).
   let f = path.resolve(root, '.' + path.sep + p);
-  const inside = f === root || f.startsWith(root + path.sep);
-  if (!inside || !fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(root, 'index.html');
+  if (f !== root && !f.startsWith(root + path.sep)) {
+    res.writeHead(403);
+    res.end();
+    return;
+  }
+  if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(root, 'index.html');
   res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' });
   fs.createReadStream(f).pipe(res);
 }).listen(port, () => console.log('listening', port));
