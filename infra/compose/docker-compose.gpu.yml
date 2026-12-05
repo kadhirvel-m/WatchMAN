@@ -17,7 +17,7 @@ services:
               capabilities: [gpu, video]
 
   dcgm-exporter:
-    image: nvcr.io/nvidia/k8s/dcgm-exporter:3.3.9-3.6.1-ubuntu22.04
+    image: nvcr.io/nvidia/k8s/dcgm-exporter:4.5.2-4.8.1-ubuntu22.04
     restart: unless-stopped
     cap_add: [SYS_ADMIN]
     deploy:

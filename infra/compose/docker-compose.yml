@@ -42,7 +42,7 @@ services:
   # ------------------------------------------------------------------ event bus
   nats:
     <<: *hardening
-    image: nats:2.10.29-alpine
+    image: nats:2.15.3-alpine
     command: ["-c", "/etc/nats/nats.conf"]
     environment:
       NATS_SERVER_NAME: wm-dev-nats
@@ -65,7 +65,7 @@ services:
       retries: 20
 
   nats-bootstrap:
-    image: natsio/nats-box:0.14.5
+    image: natsio/nats-box:0.20.2
     restart: "no"
     logging: *logging
     entrypoint: ["/bin/sh", "/bootstrap/bootstrap.sh"]
@@ -84,14 +84,14 @@ services:
 
   nats-exporter:
     <<: *hardening
-    image: natsio/prometheus-nats-exporter:0.15.0
+    image: natsio/prometheus-nats-exporter:0.20.3
     command: ["-varz", "-connz", "-jsz=all", "-healthz", "-port", "7777", "http://nats:8222"]
     depends_on: [nats]
 
   # ------------------------------------------------------------- Supabase (minimal self-hosted set)
   db:
     <<: *hardening
-    image: supabase/postgres:15.8.1.020
+    image: supabase/postgres:17.12.0.006
     command:
       - postgres
       - -c
@@ -125,7 +125,7 @@ services:
       retries: 30
 
   db-migrate:
-    image: supabase/postgres:15.8.1.020
+    image: supabase/postgres:17.12.0.006
     restart: "no"
     logging: *logging
     entrypoint: ["/bin/sh", "/scripts/migrate.sh"]
@@ -141,7 +141,7 @@ services:
 
   auth:
     <<: *hardening
-    image: supabase/gotrue:v2.164.0
+    image: supabase/gotrue:v2.199.0
     depends_on:
       db: { condition: service_healthy }
     environment:
@@ -184,7 +184,7 @@ services:
 
   rest:
     <<: *hardening
-    image: postgrest/postgrest:v12.2.3
+    image: postgrest/postgrest:v16.6
     depends_on:
       db: { condition: service_healthy }
     environment:
@@ -200,7 +200,7 @@ services:
 
   realtime:
     <<: *hardening
-    image: supabase/realtime:v2.33.58
+    image: supabase/realtime:v2.182.1
     depends_on:
       db: { condition: service_healthy }
     networks:
@@ -226,7 +226,7 @@ services:
 
   storage:
     <<: *hardening
-    image: supabase/storage-api:v1.11.13
+    image: supabase/storage-api:v1.104.1
     depends_on:
       db: { condition: service_healthy }
       rest: { condition: service_started }
@@ -253,7 +253,7 @@ services:
 
   meta:
     <<: *hardening
-    image: supabase/postgres-meta:v0.84.2
+    image: supabase/postgres-meta:v1.1.0
     depends_on:
       db: { condition: service_healthy }
     environment:
@@ -282,7 +282,7 @@ services:
 
   kong:
     <<: *hardening
-    image: kong:2.8.1
+    image: kong:3.9.5
     depends_on: [auth, rest, storage, meta]
     entrypoint: >
       bash -c 'eval "echo \"$$(cat /home/kong/temp.yml)\"" > /home/kong/kong.yml && /docker-entrypoint.sh kong docker-start'
@@ -303,7 +303,7 @@ services:
 
   mailpit:
     <<: *hardening
-    image: axllent/mailpit:v1.21.5
+    image: axllent/mailpit:v1.34.1
     ports: ["127.0.0.1:8025:8025"]
 
   minio:
@@ -319,7 +319,7 @@ services:
 
   postgres-exporter:
     <<: *hardening
-    image: quay.io/prometheuscommunity/postgres-exporter:v0.16.0
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.21.1
     environment:
       DATA_SOURCE_NAME: postgresql://wm_metrics:${WM_METRICS_PASSWORD}@db:5432/postgres?sslmode=disable
     depends_on:
@@ -328,7 +328,7 @@ services:
   # ------------------------------------------------------------------ fake cameras / DVRs
   mediamtx:
     <<: *hardening
-    image: bluenviron/mediamtx:1.9.3-ffmpeg
+    image: bluenviron/mediamtx:1.22.0-ffmpeg
     volumes:
       - ./mediamtx/mediamtx.yml:/mediamtx.yml:ro
       - ./mediamtx/fakecam.sh:/scripts/fakecam.sh:ro
@@ -509,7 +509,7 @@ services:
   # ------------------------------------------------------------------ observability
   prometheus:
     <<: *hardening
-    image: prom/prometheus:v2.55.1
+    image: prom/prometheus:v3.16.0
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.retention.time=15d
@@ -523,7 +523,7 @@ services:
 
   alertmanager:
     <<: *hardening
-    image: prom/alertmanager:v0.27.0
+    image: prom/alertmanager:v0.35.1
     command: ["--config.file=/etc/alertmanager/alertmanager.yml", "--storage.path=/alertmanager"]
     # Webhook receiver oncall-page -> notifier POST /internal/v1/ops-alerts with
     # Authorization: Bearer $WM_INTERNAL_API_TOKEN (credentials_file written at start, tmpfs).
@@ -542,7 +542,7 @@ services:
 
   loki:
     <<: *hardening
-    image: grafana/loki:3.3.0
+    image: grafana/loki:3.7.11
     command: ["-config.file=/etc/loki/loki.yml"]
     volumes:
       - ../observability/loki/loki.yml:/etc/loki/loki.yml:ro
@@ -550,7 +550,7 @@ services:
 
   alloy:
     <<: *hardening
-    image: grafana/alloy:v1.5.0
+    image: grafana/alloy:v1.22.0
     command: ["run", "--server.http.listen-addr=0.0.0.0:12345", "--storage.path=/var/lib/alloy/data", "/etc/alloy/config.alloy"]
     volumes:
       - ../observability/alloy/config.alloy:/etc/alloy/config.alloy:ro
@@ -559,7 +559,7 @@ services:
 
   tempo:
     <<: *hardening
-    image: grafana/tempo:2.6.1
+    image: grafana/tempo:3.1.1
     command: ["-config.file=/etc/tempo/tempo.yml"]
     volumes:
       - ../observability/tempo/tempo.yml:/etc/tempo/tempo.yml:ro
@@ -567,7 +567,7 @@ services:
 
   otel-collector:
     <<: *hardening
-    image: otel/opentelemetry-collector-contrib:0.114.0
+    image: otel/opentelemetry-collector-contrib:0.166.0
     command: ["--config=/etc/otelcol/config.yml"]
     volumes:
       - ../observability/otel/collector.yml:/etc/otelcol/config.yml:ro
@@ -575,7 +575,7 @@ services:
 
   grafana:
     <<: *hardening
-    image: grafana/grafana-oss:11.3.1
+    image: grafana/grafana-oss:13.0.2
     environment:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
