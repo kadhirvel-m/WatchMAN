@@ -273,3 +273,35 @@ async def test_R4_interactive_reply_and_voice_tts_audio_part(
     assert audio[0]["storage_key"].startswith(f"{fx.TENANT_A}/assistant/")
     assert any(k.startswith("assistant/") for k in storage.objects)
     assert not validate("chat.outbound", out[0])
+
+
+async def test_v121_platform_config_changed_invalidates_every_tenant_policy(svc: Services) -> None:
+    from ai_brain.app import PLATFORM_TENANT_ID, start_consumers
+
+    calls: list[str | None] = []
+    real = svc.policies.invalidate
+
+    def spy(tenant_id: str | None = None) -> None:
+        calls.append(tenant_id)
+        real(tenant_id)
+
+    svc.policies.invalidate = spy  # type: ignore[method-assign]
+    bus = InMemoryBus()
+    svc.bus = bus
+    svc.clips.bus = bus
+    await start_consumers(svc)
+    base = {"schema_version": 1, "op": "upsert", "at": "2026-12-04T10:00:00Z"}
+    await bus.publish(
+        "wm.cmd.config.changed.global",
+        {**base, "tenant_id": PLATFORM_TENANT_ID, "scope": "platform", "kind": "models"},
+    )
+    assert calls == [None]
+    tenant = fx.uid("tenant-a")
+    await bus.publish(f"wm.cmd.config.changed.{tenant}", {**base, "tenant_id": tenant, "kind": "ai_policy"})
+    assert calls == [None, tenant]
+    # unrelated platform kinds are ignored, and the nil tenant is never cached as a tenant
+    await bus.publish(
+        "wm.cmd.config.changed.global",
+        {**base, "tenant_id": PLATFORM_TENANT_ID, "scope": "platform", "kind": "camera"},
+    )
+    assert calls == [None, tenant]

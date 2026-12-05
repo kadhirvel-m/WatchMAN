@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { login, resetMock, USERS } from './helpers';
+import { login, resetMock, USERS, baseUrl } from './helpers';
 
 const AXE = readFileSync(join(process.cwd(), 'node_modules', 'axe-core', 'axe.min.js'), 'utf8');
 
@@ -13,14 +13,14 @@ test.describe('@mobile responsive layout at 360px', () => {
       await page.setViewportSize({ width: 360, height: 740 });
       await login(page, USERS.owner);
       await page.goto(path);
-      await expect(page.locator('h1')).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow).toBeLessThanOrEqual(0);
     });
   }
 
   test('@mobile Tamil text does not overflow at 360px', async ({ page, context }) => {
-    await context.addCookies([{ name: 'NEXT_LOCALE', value: 'ta', url: process.env.E2E_BASE_URL ?? 'http://127.0.0.1:3100' }]);
+    await context.addCookies([{ name: 'NEXT_LOCALE', value: 'ta', url: baseUrl() }]);
     await page.setViewportSize({ width: 360, height: 740 });
     await page.goto('/login');
     await page.getByRole('textbox', { name: 'மின்னஞ்சல்' }).fill(USERS.manager);
@@ -29,7 +29,7 @@ test.describe('@mobile responsive layout at 360px', () => {
     await page.waitForURL(/\/dashboard/);
     for (const path of ['/dashboard', '/alerts', '/emergency', '/notifications']) {
       await page.goto(path);
-      await expect(page.locator('h1')).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow, path).toBeLessThanOrEqual(0);
     }
@@ -54,7 +54,7 @@ test.describe('accessibility (axe-core, WCAG 2.2 AA)', () => {
     test(`no serious/critical violations on ${path}`, async ({ page }) => {
       if (path !== '/login') await login(page, USERS.owner);
       await page.goto(path);
-      await expect(page.locator('h1')).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       await page.waitForLoadState('networkidle');
       await page.evaluate(AXE);
       const violations = await page.evaluate(async () => {

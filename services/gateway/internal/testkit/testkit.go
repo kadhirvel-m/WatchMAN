@@ -217,6 +217,14 @@ func (w *World) seed() {
 	for _, r := range []string{domain.RuleSiteOffline, domain.RuleCameraOffline, domain.RuleAuthFailed, domain.RuleTamper, domain.RuleAlertStorm, domain.RulePanic, domain.RuleDegraded, domain.RuleFrozen} {
 		rule(r, "high", true, map[string]any{"type": "object"}, map[string]any{}, nil)
 	}
+	// v1.2.1 recorder / quality / drill rules (migration 20261205000100)
+	for _, r := range []string{app.RuleHDDError, app.RuleRecordingStopped, app.RuleRecordingGap, app.RuleClockDrift, app.RuleRecorderUnreach, app.RuleRecorderAuth, app.RuleImageQuality, app.RuleDrill} {
+		sev := "high"
+		if r == app.RuleImageQuality || r == app.RuleClockDrift {
+			sev = "low"
+		}
+		rule(r, sev, true, map[string]any{"type": "object"}, map[string]any{}, nil)
+	}
 }
 
 // validateMessages checks every published payload against its contract schema.

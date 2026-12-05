@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react-native';
 
 import Index from '../app/index';
 import { hasPermission, selectMode } from '@/auth/roles';
+import { useSettings } from '@/settings/store';
 
 import { fakeBackend, renderWithProviders } from '../test/utils';
 
@@ -37,27 +38,36 @@ describe('role-based mode selection', () => {
   });
 
   it('uses server permissions when present, role defaults otherwise', () => {
-    expect(hasPermission({ roles: ['viewer'], permissions: [] }, 'alerts:ack')).toBe(false);
-    expect(hasPermission({ roles: ['viewer'], permissions: [] }, 'emergency:panic')).toBe(true);
-    expect(hasPermission({ roles: ['tenant_owner'], permissions: [] }, 'emergency:lockdown')).toBe(true);
-    expect(hasPermission({ roles: ['site_manager'], permissions: [] }, 'emergency:lockdown')).toBe(false);
+    expect(hasPermission({ roles: ['viewer'], permissions: [] }, 'alert:ack')).toBe(true);
+    expect(hasPermission({ roles: ['viewer'], permissions: [] }, 'emergency:trigger')).toBe(false);
+    expect(hasPermission({ roles: ['viewer'], permissions: [] }, 'schedule:write')).toBe(false);
+    expect(hasPermission({ roles: ['tenant_owner'], permissions: [] }, 'emergency:trigger')).toBe(true);
+    expect(hasPermission({ roles: ['site_manager'], permissions: [] }, 'emergency:trigger')).toBe(false);
     // Server-granted permissions are authoritative even for a "lower" role.
-    expect(hasPermission({ roles: ['viewer'], permissions: ['alerts:ack'] }, 'alerts:ack')).toBe(true);
-    expect(hasPermission(null, 'alerts:ack')).toBe(false);
+    expect(hasPermission({ roles: ['viewer'], permissions: ['emergency:trigger'] }, 'emergency:trigger')).toBe(true);
+    expect(hasPermission({ roles: ['tenant_owner'], permissions: ['alert:read'] }, 'alert:ack')).toBe(false);
+    expect(hasPermission(null, 'alert:ack')).toBe(false);
   });
 
   it.each([
-    ['tenant_owner', '/alerts'],
-    ['viewer', '/alerts'],
+    ['tenant_owner', '/home'],
+    ['viewer', '/home'],
     ['technician', '/jobs'],
     ['super_admin', '/unsupported'],
   ] as const)('entry route sends %s to %s', async (role, href) => {
+    useSettings.setState({ onboarded: true });
     await renderWithProviders(<Index />, { role });
     expect(await screen.findByTestId('redirect')).toHaveTextContent(href);
   });
 
-  it('sends signed-out users to login', async () => {
+  it('sends a first-time customer to onboarding', async () => {
+    useSettings.setState({ onboarded: false });
+    await renderWithProviders(<Index />, { role: 'tenant_owner' });
+    expect(await screen.findByTestId('redirect')).toHaveTextContent('/onboarding');
+  });
+
+  it('sends signed-out users to sign-in', async () => {
     await renderWithProviders(<Index />, { backend: fakeBackend(null) });
-    expect(await screen.findByTestId('redirect')).toHaveTextContent('/login');
+    expect(await screen.findByTestId('redirect')).toHaveTextContent('/sign-in');
   });
 });

@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.watchman.in/v1/event.deterrence.result.json",
+  "title": "EventDeterrenceResult",
+  "description": "Subject wm.event.deterrence.<tenant_id> (stream WM_EVENTS, contract v1.2.1, BL-13). Producer stream-gateway (deterrence output driver) after executing a wm.cmd.deterrence command. Consumer gateway (durable gateway-deterrence-result): sets deterrence_triggers.exec_status / executed_at / exec_result / exec_error, deterrence_outputs.status (ok|offline|unknown) and audits deterrence.executed. Msg-Id deter-result:<trigger_id>. Unknown properties MUST be ignored.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "trigger_id",
+    "tenant_id",
+    "site_id",
+    "output_id",
+    "status",
+    "at"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "trigger_id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "site_id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "output_id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "status": {
+      "enum": [
+        "ok",
+        "partial",
+        "failed",
+        "unsupported"
+      ],
+      "description": "ok: every requested action succeeded; partial: alarm fired but audio failed (or vice versa); failed: nothing fired; unsupported: the device has no supported API for the output kind"
+    },
+    "api": {
+      "enum": [
+        "hikvision_isapi",
+        "dahua_cgi",
+        "onvif",
+        "none"
+      ]
+    },
+    "actions": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "required": [
+          "action",
+          "ok"
+        ],
+        "properties": {
+          "action": {
+            "enum": [
+              "alarm_on",
+              "alarm_off",
+              "audio"
+            ]
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "http_status": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "detail": {
+            "type": "string",
+            "maxLength": 300
+          }
+        }
+      }
+    },
+    "audio_played": {
+      "type": "boolean"
+    },
+    "duration_ms": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "shard": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "error": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 500
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "trace_id": {
+      "type": "string",
+      "maxLength": 128
+    }
+  },
+  "additionalProperties": true
+}

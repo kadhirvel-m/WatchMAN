@@ -27,4 +27,7 @@ export function createQueryClient(): QueryClient {
 export const queryPersister = createAsyncStoragePersister({ storage: AsyncStorage, key: 'wm.query.cache.v1', throttleTime: 2000 });
 
 /** Query keys that are safe and useful to persist. */
-export const PERSISTED_ROOTS = new Set(['alerts', 'alert', 'cameras', 'siteHealth', 'summary', 'jobs', 'job', 'emergencyState', 'prefs']);
+export const PERSISTED_ROOTS = new Set([
+  'dashboard', 'timeseries', 'alerts', 'alert', 'event', 'deliveries', 'policies', 'threads', 'thread', 'cameras', 'sites', 'siteHealth', 'recorders', 'recorderHealth',
+  'escrow', 'quality', 'bandwidth', 'arm', 'schedules', 'snoozes', 'checklist', 'checklistRuns', 'clips', 'evidence', 'inbox', 'summary', 'prefs', 'jobs', 'job', 'parts', 'emergencyConfig', 'emergencies',
+]);

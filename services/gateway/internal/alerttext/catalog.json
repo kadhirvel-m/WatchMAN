@@ -79,6 +79,19 @@
         "summary"
       ],
       "buttons": []
+    },
+    "shipment_proof": {
+      "name": "wm_shipment_proof_v1",
+      "category": "UTILITY",
+      "header": "none",
+      "body_params": [
+        "contact",
+        "reference",
+        "site",
+        "link",
+        "expires"
+      ],
+      "buttons": []
     }
   },
   "rules": {
@@ -680,6 +693,126 @@
       "body": {
         "en": "Vehicle {{plate}} {{direction}} at {{camera}}, {{site}} ({{time}}).",
         "ta": "வாகனம் {{plate}} {{time}} மணிக்கு {{site}}, {{camera}} இல் {{direction}}."
+      }
+    },
+    "platform.health.hdd_error": {
+      "default_severity": "high",
+      "emits_alert": true,
+      "title": {
+        "en": "DVR hard disk failure",
+        "ta": "DVR ஹார்ட் டிஸ்க் பழுது"
+      },
+      "body": {
+        "en": "The DVR at {{site}} reports a disk problem ({{detail}}). Recording may have stopped. Check or replace the hard disk.",
+        "ta": "{{site}} DVR-இல் வட்டு பிரச்சினை ({{detail}}). பதிவு நின்றிருக்கலாம். ஹார்ட் டிஸ்க்கைச் சரிபார்க்கவும்."
+      }
+    },
+    "platform.health.recording_stopped": {
+      "default_severity": "high",
+      "emits_alert": true,
+      "title": {
+        "en": "DVR is not recording",
+        "ta": "DVR பதிவு செய்யவில்லை"
+      },
+      "body": {
+        "en": "{{camera}} at {{site}} is not being recorded on the DVR ({{detail}}). Check the DVR recording schedule.",
+        "ta": "{{site}} இல் {{camera}} DVR-இல் பதிவாகவில்லை ({{detail}}). DVR பதிவு அட்டவணையைச் சரிபார்க்கவும்."
+      }
+    },
+    "platform.health.recording_gap": {
+      "default_severity": "medium",
+      "emits_alert": true,
+      "title": {
+        "en": "Gaps in DVR recording",
+        "ta": "DVR பதிவில் இடைவெளிகள்"
+      },
+      "body": {
+        "en": "{{camera}} at {{site}}: {{detail}}. Some footage is missing.",
+        "ta": "{{site}} இல் {{camera}}: {{detail}}. சில பதிவுகள் இல்லை."
+      }
+    },
+    "platform.health.clock_drift": {
+      "default_severity": "medium",
+      "emits_alert": true,
+      "title": {
+        "en": "DVR clock is wrong",
+        "ta": "DVR நேரம் தவறாக உள்ளது"
+      },
+      "body": {
+        "en": "The DVR clock at {{site}} is off ({{detail}}). Footage times will be wrong; enable NTP on the DVR.",
+        "ta": "{{site}} DVR நேரம் தவறு ({{detail}}). DVR-இல் NTP-ஐ இயக்கவும்."
+      }
+    },
+    "platform.health.recorder_unreachable": {
+      "default_severity": "medium",
+      "emits_alert": true,
+      "title": {
+        "en": "DVR management unreachable",
+        "ta": "DVR மேலாண்மை இணைப்பு இல்லை"
+      },
+      "body": {
+        "en": "WatchMAN cannot check the DVR at {{site}} ({{detail}}).",
+        "ta": "{{site}} DVR-ஐச் சரிபார்க்க முடியவில்லை ({{detail}})."
+      }
+    },
+    "platform.health.recorder_auth_failed": {
+      "default_severity": "high",
+      "emits_alert": true,
+      "title": {
+        "en": "DVR API password rejected",
+        "ta": "DVR API கடவுச்சொல் நிராகரிக்கப்பட்டது"
+      },
+      "body": {
+        "en": "The DVR at {{site}} rejected the health-check login ({{detail}}). Checks are paused to avoid lock-out.",
+        "ta": "{{site}} DVR நிலை சோதனை உள்நுழைவை நிராகரித்தது ({{detail}}). சோதனை நிறுத்தப்பட்டது."
+      }
+    },
+    "platform.health.recorder_unsupported": {
+      "default_severity": "info",
+      "emits_alert": false,
+      "title": {
+        "en": "DVR health API not supported",
+        "ta": "DVR நிலை API ஆதரிக்கப்படவில்லை"
+      },
+      "body": {
+        "en": "Only stream liveness can be checked for the DVR at {{site}}.",
+        "ta": "{{site}} DVR-க்கு வீடியோ இணைப்பு மட்டுமே சோதிக்கப்படும்."
+      }
+    },
+    "platform.health.recorder_offline_armed": {
+      "default_severity": "critical",
+      "emits_alert": true,
+      "title": {
+        "en": "DVR went offline while armed",
+        "ta": "பூட்டிய நேரத்தில் DVR இணைப்பு துண்டிப்பு"
+      },
+      "body": {
+        "en": "All cameras of the DVR at {{site}} went offline while the shop is armed at {{time}}. Possible sabotage: check now.",
+        "ta": "{{time}} மணிக்கு கடை பூட்டியிருக்கும்போது {{site}} DVR இணைப்பு போனது. நாசவேலை சாத்தியம்: உடனே சரிபார்க்கவும்."
+      }
+    },
+    "platform.health.image_quality": {
+      "default_severity": "low",
+      "emits_alert": true,
+      "title": {
+        "en": "Poor camera image quality",
+        "ta": "கேமரா படத் தரம் குறைவு"
+      },
+      "body": {
+        "en": "{{camera}} at {{site}} has a poor picture ({{detail}}). Clean the lens or check the IR lights.",
+        "ta": "{{site}} இல் {{camera}} படம் தெளிவாக இல்லை ({{detail}}). லென்ஸைச் சுத்தம் செய்யவும் / IR விளக்குகளைச் சரிபார்க்கவும்."
+      }
+    },
+    "platform.emergency.drill": {
+      "default_severity": "high",
+      "emits_alert": true,
+      "title": {
+        "en": "DRILL: panic-chain test",
+        "ta": "பயிற்சி: அவசர அழைப்பு சோதனை"
+      },
+      "body": {
+        "en": "DRILL at {{site}} ({{time}}). This is a test of the panic call chain - no real emergency. Please tap Acknowledge.",
+        "ta": "{{site}} இல் பயிற்சி ({{time}}). இது அவசர அழைப்பு சோதனை மட்டுமே - உண்மையான அவசரம் இல்லை. ஒப்புக்கொள் என்பதை அழுத்தவும்."
       }
     }
   }

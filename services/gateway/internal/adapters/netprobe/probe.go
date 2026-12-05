@@ -65,7 +65,7 @@ func (p *Prober) Probe(ctx context.Context, host string, port int, path, usernam
 		}
 		return res
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	res.Reachable, res.LatencyMS = true, time.Since(start).Milliseconds()
 	if path == "" {
 		path = "/"

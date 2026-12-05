@@ -211,7 +211,7 @@ func TestR1_StreamLayoutAndConsumerConfig(t *testing.T) {
 	}
 	ctrl, _ := bus.JS.Stream(ctx, "WM_CTRL")
 	ti, _ := ctrl.Info(ctx)
-	if ti.Config.Retention != jetstream.LimitsPolicy || ti.Config.MaxAge != 24*time.Hour || len(ti.Config.Subjects) != 3 {
+	if ti.Config.Retention != jetstream.LimitsPolicy || ti.Config.MaxAge != 24*time.Hour || len(ti.Config.Subjects) != 4 {
 		t.Fatalf("WM_CTRL config: %+v", ti.Config)
 	}
 	c := natsbus.ConsumerConfig("gateway-clip-ready", "wm.cmd.clip.ready.>")

@@ -11,7 +11,8 @@ base/                     production-shaped manifests (3 namespaces)
   gateway/, ai-brain/     Argo Rollouts canaries (10→25→50→100%) + HPA + PDB
   notifier/, web/         Deployments + HPA + PDB
   stream-gateway/         StatefulSet, ordinal sharding, segment-buffer PVC, headless svc
-  vision-worker/          GPU StatefulSet (nvidia runtime, nvidia.com/gpu: 1), ordinal sharding, spool PVC, partition canary
+  vision-worker/          GPU StatefulSet (nvidia runtime, nvidia.com/gpu: 1), ordinal sharding, spool PVC, partition canary;
+                          face weights baked in the image (/app/models, sha256-verified), models PVC for own models
   cloudflared/            remotely-managed tunnel (2 replicas, PDB)
   rollouts/               AnalysisTemplates: wm-error-rate, wm-latency-p95, wm-vision-canary
   database/               Supabase Postgres StatefulSet + WAL-G sidecar, postgres-exporter

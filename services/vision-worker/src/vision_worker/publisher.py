@@ -9,6 +9,7 @@ import json
 import os
 import time
 import uuid
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
@@ -211,6 +212,37 @@ class SnapshotStore:
                 raise ValueError("path separator in storage key component")
         d = ts.astimezone(UTC)
         return f"{tenant_id}/{site_id}/{camera_id}/{d:%Y/%m/%d}/{event_id}.jpg"
+
+    async def download(
+        self, key: str, bucket: str | None = None, max_bytes: int = 256 * 1024 * 1024
+    ) -> bytes:
+        """Read an object (suppression exemplar snapshot, rule-test clip). Service-role only."""
+        if ".." in key or key.startswith("/"):
+            raise ValueError("invalid storage key")
+        url = f"{self._base}/storage/v1/object/{bucket or self.bucket}/{key}"
+        async with self._client.stream(
+            "GET", url, headers={"Authorization": f"Bearer {self._key}", "apikey": self._key}
+        ) as r:
+            r.raise_for_status()
+            buf = bytearray()
+            async for chunk in r.aiter_bytes():
+                buf += chunk
+                if len(buf) > max_bytes:
+                    raise ValueError("object too large")
+        return bytes(buf)
+
+    async def delete(self, keys: Sequence[str], bucket: str | None = None) -> None:
+        """Delete objects (face enrolment photos after processing). Missing objects are not an error."""
+        for k in keys:
+            if ".." in k or k.startswith("/"):
+                raise ValueError("invalid storage key")
+        r = await self._client.request(
+            "DELETE",
+            f"{self._base}/storage/v1/object/{bucket or self.bucket}",
+            json={"prefixes": list(keys)},
+            headers={"Authorization": f"Bearer {self._key}", "apikey": self._key},
+        )
+        r.raise_for_status()
 
     async def upload(self, key: str, jpeg: bytes) -> None:
         url = f"{self._base}/storage/v1/object/{self.bucket}/{key}"

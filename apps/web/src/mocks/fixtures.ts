@@ -9,8 +9,11 @@ import type * as T from '@/lib/api/types';
 import { toJson } from '@/lib/api/json';
 import { BUILTIN_ROLE_PERMISSIONS, type BuiltinRole } from '@/lib/rbac/permissions';
 import { GATEWAY_PERMISSION_MAP } from '@/lib/rbac/gateway-adapter';
+import { enrichDemoData } from './demo-data';
+import { seedAreas } from './areas/fixtures';
+import { mockId } from './areas/store';
 
-export const id = (group: number, n: number) => `00000000-0000-4000-8${String(group).padStart(3, '0')}-${String(n).padStart(12, '0')}`;
+export const id = mockId;
 
 export const MOCK_PASSWORD = 'WatchMAN@demo1';
 export const MOCK_OTP = '123456';
@@ -70,7 +73,7 @@ export const PERMISSION_CATALOG: T.PermissionInfo[] = [
 export function gatewayPermissionsForRole(role: BuiltinRole): string[] {
   const out = new Set<string>();
   for (const p of BUILTIN_ROLE_PERMISSIONS[role]) for (const g of GATEWAY_PERMISSION_MAP[p]) out.add(g);
-  if (role === 'tenant_owner' || role === 'tenant_admin') ['config:read', 'config:rollback', 'schedule:read', 'evidence:read', 'tenant:read', 'role:read', 'vehicle:read', 'attendance:read', 'legal_hold:read', 'integration:run', 'staff_consent:read', 'face_template:delete', 'face_template:write'].forEach((g) => out.add(g));
+  if (role === 'tenant_owner' || role === 'tenant_admin') ['config:read', 'config:rollback', 'schedule:read', 'evidence:read', 'tenant:read', 'role:read', 'vehicle:read', 'attendance:read', 'legal_hold:read', 'integration:run', 'staff_consent:read', 'face_template:delete', 'face_template:write', 'connector:read'].forEach((g) => out.add(g));
   if (role === 'site_manager') ['config:read', 'config:rollback', 'schedule:read', 'evidence:read', 'vehicle:read', 'attendance:read'].forEach((g) => out.add(g));
   if (role === 'viewer' || role === 'auditor') ['config:read', 'vehicle:read'].forEach((g) => out.add(g));
   if (role === 'super_admin') PERMISSION_CATALOG.forEach((p) => out.add(p.Key));
@@ -78,6 +81,9 @@ export function gatewayPermissionsForRole(role: BuiltinRole): string[] {
   if (role === 'ops_engineer') ['maintenance:write', 'emergency:trigger', 'emergency:read'].forEach((g) => out.add(g));
   if (role === 'dealer_admin' || role === 'dealer_agent') ['dealer:read', 'tenant:read', 'tenant:create'].forEach((g) => out.add(g));
   if (role === 'tenant_owner' || role === 'tenant_admin' || role === 'ops_engineer') out.add('camera:manage');
+  // Maintenance windows (N06): every tenant role can see them; managers and technicians schedule them (gateway seeds).
+  if (['tenant_owner', 'tenant_admin', 'site_manager', 'viewer', 'technician'].includes(role)) out.add('maintenance:read');
+  if (['tenant_owner', 'tenant_admin', 'site_manager', 'technician'].includes(role)) out.add('maintenance:write');
   return [...out].sort();
 }
 
@@ -267,6 +273,11 @@ export interface MockDb {
   reconnects: Record<string, number>;
   /** id → technician_id (site_surveys.technician_id). */
   dlq: { subject: string; count: number }[];
+  /**
+   * Per-area mock tables (UI v2). Area fixture files (src/mocks/areas/<area>.fixtures.ts) keep their own
+   * rows here through `areaStore(db, '<area>', init)` instead of adding fields to this interface.
+   */
+  ext: Record<string, unknown>;
 }
 
 export function createMockDb(now = Date.now()): MockDb {
@@ -574,7 +585,14 @@ export function createMockDb(now = Date.now()): MockDb {
       checklist: checklist([item('locker', 'checklist', 'Re-mount locker camera (tamper)', 'லாக்கர் கேமராவை மீண்டும் பொருத்தவும் (சேதம்)', false)]) },
   ];
 
-  return {
+  const demoInbox: T.InboxItem[] = [];
+  enrichDemoData({
+    now, id, tenants: { lakshmi: TENANT_LAKSHMI, kaveri: TENANT_KAVERI }, users: { owner: id(9, 4), manager: id(9, 5), viewer: id(9, 6), kaveriOwner: id(9, 8) },
+    siteIds: { tnagar: SITE_TNAGAR, mylapore: SITE_MYLAPORE, peelamedu: SITE_PEELAMEDU },
+    sites, recorders, cameras, cameraHealth, alerts, events, alertDeliveries, alertAcks, vehicles, audit, escalationPolicies, inbox: demoInbox,
+  });
+
+  const db: MockDb = {
     now, seq: 1000,
     users: MOCK_USERS.map((u) => ({ ...u })),
     memberships,
@@ -617,7 +635,7 @@ export function createMockDb(now = Date.now()): MockDb {
     audit, flags, aiConfigs, aiUsage, incidents, incidentTimeline, tickets,
     maintenance: [{ id: id(24, 1), tenant_id: TENANT_LAKSHMI, site_id: SITE_MYLAPORE, camera_id: null, starts_at: minutesAhead(now, 60 * 20), ends_at: minutesAhead(now, 60 * 23), reason: 'DVR firmware upgrade', allow_critical: true, created_by: id(9, 3), cancelled_at: null, created_at: created, updated_at: created }],
     surveys,
-    inbox: [{ id: id(41, 1), tenant_id: TENANT_LAKSHMI, user_id: id(9, 4), kind: 'digest', title: L('Daily summary ready', 'தினசரி சுருக்கம் தயார்'), body: L('5 open alerts, 1 camera offline.', '5 திறந்த எச்சரிக்கைகள், 1 கேமரா இணைப்பில் இல்லை.'), link: '/dashboard', alert_id: null, read_at: null, created_at: minutesAgo(now, 60 * 3) }],
+    inbox: [...demoInbox, { id: id(41, 1), tenant_id: TENANT_LAKSHMI, user_id: id(9, 4), kind: 'digest', title: L('Daily summary ready', 'தினசரி சுருக்கம் தயார்'), body: L('5 open alerts, 1 camera offline.', '5 திறந்த எச்சரிக்கைகள், 1 கேமரா இணைப்பில் இல்லை.'), link: '/dashboard', alert_id: null, read_at: null, created_at: minutesAgo(now, 60 * 3) }],
     dlq: [{ subject: 'wm.dlq.wm.alert.raise', count: 2 }],
     conversations: [
       { id: id(15, 1), tenant_id: TENANT_LAKSHMI, user_id: id(9, 4), channel: 'web', locale: 'en', status: 'open', summary: null, started_at: minutesAgo(now, 60 * 26), last_message_at: minutesAgo(now, 60 * 24), own: true },
@@ -635,5 +653,9 @@ export function createMockDb(now = Date.now()): MockDb {
     ],
     payments: [],
     reconnects: {},
+    ext: {},
   };
+  // UI v2 area fixtures (src/mocks/areas/<area>.fixtures.ts) append rows / fill their own stores.
+  seedAreas(db, { now, id, tenants: { lakshmi: TENANT_LAKSHMI, kaveri: TENANT_KAVERI, murugan: TENANT_MURUGAN, freight: TENANT_FREIGHT }, dealer: DEALER_SECURETECH, sites: { tnagar: SITE_TNAGAR, mylapore: SITE_MYLAPORE, peelamedu: SITE_PEELAMEDU, hosur: SITE_HOSUR } });
+  return db;
 }

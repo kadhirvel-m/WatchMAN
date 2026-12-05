@@ -24,8 +24,8 @@ fail=0
 check() { if "$@"; then echo "ok   - $DESC"; else echo "FAIL - $DESC"; fail=1; fi; }
 
 BOOT="NATS_URL=$URL NATS_USER=admin NATS_PASSWORD=adm WM_STREAM_GATEWAY_SHARDS=3 $HERE/bootstrap.sh"
-DESC="bootstrap creates 7 streams + 4 KV buckets + 11 static durables + 3 shard durables"
-check bash -c "$BOOT | grep -c created | grep -qx 25"
+DESC="bootstrap creates 7 streams + 4 KV buckets + 26 static durables + 3 shard durables"
+check bash -c "$BOOT | grep -c created | grep -qx 40"
 DESC="bootstrap is idempotent (second run creates nothing)"
 check bash -c "! ($BOOT | grep -q created)"
 DESC="bootstrap rejects a non-numeric shard count"
@@ -37,10 +37,10 @@ check bash -c "! NATS_URL=$URL NATS_USER=admin NATS_PASSWORD=adm WM_NOTIFIER_LEA
 adm() { timeout 5 nats -s "nats://admin:adm@127.0.0.1:$PORT" "$@"; }
 # shellcheck disable=SC2317  # invoked via declare -f
 jq_py() { python3 -c "import json,sys;d=json.load(sys.stdin);print($1)"; }
-DESC="R1: WM_CMD is a work-queue limited to wm.cmd.clip.request.>"
-check bash -c "[ \"\$($(declare -f adm jq_py); PORT=$PORT; adm stream info WM_CMD --json | jq_py 'd[\"config\"][\"retention\"]+\" \"+\",\".join(d[\"config\"][\"subjects\"])')\" = 'workqueue wm.cmd.clip.request.>' ]"
-DESC="R1: WM_CTRL is limits retention, 24h, config/emergency/clip.ready"
-check bash -c "[ \"\$($(declare -f adm jq_py); PORT=$PORT; adm stream info WM_CTRL --json | jq_py 'd[\"config\"][\"retention\"]+\" \"+str(d[\"config\"][\"max_age\"])+\" \"+\",\".join(sorted(d[\"config\"][\"subjects\"]))')\" = 'limits 86400000000000 wm.cmd.clip.ready.>,wm.cmd.config.changed.>,wm.cmd.emergency.>' ]"
+DESC="R1/v1.2: WM_CMD is a work-queue for clip requests, escrow keyframes, deterrence and face enrolment"
+check bash -c "[ \"\$($(declare -f adm jq_py); PORT=$PORT; adm stream info WM_CMD --json | jq_py 'd[\"config\"][\"retention\"]+\" \"+\",\".join(d[\"config\"][\"subjects\"])')\" = 'workqueue wm.cmd.clip.request.>,wm.cmd.escrow.keyframe.>,wm.cmd.deterrence.>,wm.cmd.face.enrol.>' ]"
+DESC="R1/v1.2: WM_CTRL is limits retention, 24h, config/emergency/clip.ready/suppression"
+check bash -c "[ \"\$($(declare -f adm jq_py); PORT=$PORT; adm stream info WM_CTRL --json | jq_py 'd[\"config\"][\"retention\"]+\" \"+str(d[\"config\"][\"max_age\"])+\" \"+\",\".join(sorted(d[\"config\"][\"subjects\"]))')\" = 'limits 86400000000000 wm.cmd.clip.ready.>,wm.cmd.config.changed.>,wm.cmd.emergency.>,wm.cmd.suppression.>' ]"
 DESC="R1: durables use max_deliver 8 and backoff 5s..600s"
 check bash -c "[ \"\$($(declare -f adm jq_py); PORT=$PORT; adm consumer info WM_EVENTS gateway-events --json | jq_py 'str(d[\"config\"][\"max_deliver\"])+\" \"+\",\".join(str(b//10**9) for b in d[\"config\"][\"backoff\"])')\" = '8 5,15,30,60,120,300,600' ]"
 DESC="R1: gateway-clip-ready durable lives on WM_CTRL"
@@ -98,7 +98,6 @@ check bash -c "! timeout 5 nats -s nats://ops:op@127.0.0.1:$PORT stream rm WM_DL
 DESC="ops can NOT read notifier KV state"
 check bash -c "! timeout 5 nats -s nats://ops:op@127.0.0.1:$PORT kv get WM_NOTIFIER_STATE probe --raw >/dev/null 2>&1"
 DESC="stream-gateway may NOT publish wm.cmd.emergency.*"; check bash -c "! $(declare -f pub); PORT=$PORT; pub stream-gateway:sg wm.cmd.emergency.t1"
-
 # R9: the stream subject transform partitions by fnv1a32(camera_id) % shards, matching
 # the stream-gateway/vision-worker ownership function. Each camera lands on exactly one shard durable.
 fnv() { python3 -c "import sys
@@ -124,4 +123,32 @@ check bash -c "timeout 5 nats -s nats://gateway:gw@127.0.0.1:$PORT consumer next
 DESC="duplicate Nats-Msg-Id is de-duplicated (A06)"
 check bash -c "for i in 1 2; do timeout 5 nats -s nats://vision-worker:vw@127.0.0.1:$PORT req wm.event.detected.t2 '{}' -H Nats-Msg-Id:dup-1 >/dev/null 2>&1; done; \
   [ \$(timeout 5 nats -s nats://admin:adm@127.0.0.1:$PORT stream subjects WM_EVENTS 'wm.event.detected.t2' --json 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin)[\"wm.event.detected.t2\"])') = 1 ]"
+# contract v1.2 producers
+DESC="v1.2: stream-gateway may publish wm.health.recorder / bandwidth, wm.event.escrow / detected"
+check bash -c "$(declare -f pub); PORT=$PORT; pub stream-gateway:sg wm.health.recorder.t1 && pub stream-gateway:sg wm.health.bandwidth.t1 && pub stream-gateway:sg wm.event.escrow.t1 && pub stream-gateway:sg wm.event.detected.t1"
+DESC="v1.2: vision-worker may publish heatmap / appearance / suppression / rule_test.result / health.quality / escrow keyframes"
+check bash -c "$(declare -f pub); PORT=$PORT; pub vision-worker:vw wm.event.heatmap.t1 && pub vision-worker:vw wm.event.appearance.t1 && pub vision-worker:vw wm.event.suppression_hits.t1 && pub vision-worker:vw wm.event.suppression_proposed.t1 && pub vision-worker:vw wm.event.rule_test.result.t1 && pub vision-worker:vw wm.health.quality.t1 && pub vision-worker:vw wm.cmd.escrow.keyframe.t1.cam-a"
+DESC="v1.2: vision-worker may NOT publish wm.cmd.suppression.* (gateway only)"; check bash -c "! $(declare -f pub); PORT=$PORT; pub vision-worker:vw wm.cmd.suppression.t1"
+DESC="v1.2: notifier may publish wm.alert.incident.* and wm.event.feedback.*"
+check bash -c "$(declare -f pub); PORT=$PORT; pub notifier:nt wm.alert.incident.t1 && pub notifier:nt wm.event.feedback.t1"
+DESC="v1.2: ai-brain may publish wm.event.feedback.*"; check pub ai-brain:ai wm.event.feedback.t1
+DESC="v1.2: gateway may publish wm.cmd.suppression / deterrence / face.enrol"
+check bash -c "$(declare -f pub); PORT=$PORT; pub gateway:gw wm.cmd.suppression.t1 && pub gateway:gw wm.cmd.deterrence.t1 && pub gateway:gw wm.cmd.face.enrol.t1"
+DESC="v1.2: gateway may publish core wm.cmd.rule_test.request.* (no stream)"
+check bash -c "timeout 5 nats -s nats://gateway:gw@127.0.0.1:$PORT pub wm.cmd.rule_test.request.t1 '{}' >/dev/null 2>&1"
+DESC="v1.2: gateway may NOT publish wm.alert.incident.* (notifier only)"; check bash -c "! $(declare -f pub); PORT=$PORT; pub gateway:gw wm.alert.incident.t1"
+DESC="v1.2: gateway-escrow-keyframe durable lives on WM_CMD"
+check bash -c "$(declare -f adm); PORT=$PORT; adm consumer info WM_CMD gateway-escrow-keyframe >/dev/null 2>&1"
+
+DESC="v1.2.1: stream-gateway may publish wm.event.deterrence.* (output results)"; check pub stream-gateway:sg wm.event.deterrence.t1
+DESC="v1.2.1: vision-worker may NOT publish wm.event.deterrence.*"; check bash -c "! $(declare -f pub); PORT=$PORT; pub vision-worker:vw wm.event.deterrence.t1"
+DESC="v1.2.1: gateway may publish platform-wide wm.cmd.config.changed.global"; check pub gateway:gw wm.cmd.config.changed.global
+DESC="v1.2.1: stream-gateway-deterrence durable on WM_CMD delivers wm.cmd.deterrence to stream-gateway (work-queue)"
+check bash -c "$(declare -f pub); PORT=$PORT; pub gateway:gw wm.cmd.deterrence.t9 && timeout 5 nats -s nats://stream-gateway:sg@127.0.0.1:$PORT consumer next WM_CMD stream-gateway-deterrence --count 2 >/dev/null 2>&1"
+DESC="v1.2.1: vision-worker-face-enrol durable on WM_CMD delivers wm.cmd.face.enrol to vision-worker"
+check bash -c "$(declare -f pub); PORT=$PORT; pub gateway:gw wm.cmd.face.enrol.t9 && timeout 5 nats -s nats://vision-worker:vw@127.0.0.1:$PORT consumer next WM_CMD vision-worker-face-enrol --count 1 >/dev/null 2>&1"
+DESC="v1.2.1: gateway-deterrence-result durable on WM_EVENTS delivers wm.event.deterrence to the gateway"
+check bash -c "$(declare -f pub); PORT=$PORT; pub stream-gateway:sg wm.event.deterrence.t9 && timeout 5 nats -s nats://gateway:gw@127.0.0.1:$PORT consumer next WM_EVENTS gateway-deterrence-result --count 1 >/dev/null 2>&1"
+DESC="v1.2.1: acked deterrence commands leave no pending / ack-pending work on WM_CMD"
+check bash -c "timeout 5 nats -s nats://admin:adm@127.0.0.1:$PORT consumer info WM_CMD stream-gateway-deterrence --json 2>/dev/null | python3 -c 'import json,sys;d=json.load(sys.stdin);sys.exit(0 if d[\"num_pending\"]==0 and d[\"num_ack_pending\"]==0 else 1)'"
 exit $fail

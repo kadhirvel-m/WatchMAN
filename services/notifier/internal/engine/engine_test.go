@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -581,14 +582,18 @@ func TestMinPushSeverity(t *testing.T) {
 // failingState fails AddDigest after the first n calls (KV outage mid-run).
 type failingState struct {
 	*memory.State
+	mu    sync.Mutex // Tick runs jobs concurrently
 	allow int
 }
 
 func (f *failingState) AddDigest(ctx context.Context, userID string, it ports.DigestItem) (int, error) {
+	f.mu.Lock()
 	if f.allow <= 0 {
+		f.mu.Unlock()
 		return 0, errors.New("kv unavailable")
 	}
 	f.allow--
+	f.mu.Unlock()
 	return f.State.AddDigest(ctx, userID, it)
 }
 

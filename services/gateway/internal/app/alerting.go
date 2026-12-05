@@ -4,11 +4,13 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/watchman/gateway/internal/alerttext"
 	"github.com/watchman/gateway/internal/domain"
 	"github.com/watchman/gateway/internal/platform/ids"
+	"github.com/watchman/gateway/internal/platform/logx"
 	"github.com/watchman/gateway/internal/platform/telemetry"
 	"github.com/watchman/gateway/internal/ports"
 	"github.com/watchman/gateway/internal/tables"
@@ -40,6 +42,7 @@ type AlertSpec struct {
 	SuppressedReason           string // persist as suppressed (no publish)
 	ParentAlertID              string
 	TemplateKey                string // catalog key overriding RuleID for text
+	Drill                      bool   // v1.2.1 emergency drill (flags.drill; never pages support unless WM_DRILL_PAGE_SUPPORT)
 }
 
 // Recipient is one alert.raise recipient.
@@ -49,7 +52,7 @@ type Recipient struct {
 	Channel         string `json:"channel"`
 	Locale          string `json:"locale"`
 	EscalationLevel int    `json:"escalation_level"`
-	Support         bool   `json:"-"`
+	Support         bool   `json:"support,omitempty"`
 }
 
 // EscalationLevel is the inline policy snapshot sent to the notifier.
@@ -364,7 +367,7 @@ func (a *App) RaiseAlert(ctx context.Context, spec AlertSpec) (ports.Row, func(c
 	var ruleName *alerttext.I18n
 	def, derr := a.ruleDefinition(ctx, spec.RuleID)
 	if derr != nil {
-		a.Log.WarnContext(ctx, "rule definition lookup failed; alert text falls back to the rule id", "rule_id", spec.RuleID, "err", derr)
+		a.Log.WarnContext(ctx, "rule definition lookup failed; alert text falls back to the rule id", "rule_id", logx.Safe(spec.RuleID), "err", logx.SafeErr(derr))
 	}
 	if def != nil {
 		if n := def.Map("name"); n != nil {
@@ -378,6 +381,18 @@ func (a *App) RaiseAlert(ctx context.Context, spec AlertSpec) (ports.Row, func(c
 	title, body := a.Text.Render(textKey, ruleName, vars)
 	if spec.Unverified {
 		title.En, title.Ta = UnverifiedPrefixEn+title.En, UnverifiedPrefixTa+title.Ta
+	}
+	if spec.Drill && !strings.HasPrefix(title.En, DrillPrefixEn) {
+		title.En, title.Ta = DrillPrefixEn+title.En, DrillPrefixTa+title.Ta
+	}
+	// BL-04: an active camera/rule snooze suppresses the alert (never life-safety,
+	// panic, lockdown or force-escalate; contract v1.2 exempt_safety).
+	if spec.SuppressedReason == "" && !spec.Resolved && !spec.Panic && !spec.Lockdown && !spec.ForceEscalate && !domain.IsSafetyCritical(spec.RuleID, spec.Severity) {
+		if snoozed, err := a.activeSnooze(ctx, spec.TenantID, spec.CameraID, spec.RuleID); err != nil {
+			return nil, nil, a.StoreErr(err, "snoozes")
+		} else if snoozed {
+			spec.SuppressedReason = "snoozed"
+		}
 	}
 	alertID := ids.NewV7At(a.Now())
 	now := a.Now()
@@ -421,6 +436,9 @@ func (a *App) RaiseAlert(ctx context.Context, spec AlertSpec) (ports.Row, func(c
 		if err != nil {
 			return nil, nil, a.StoreErr(err, "recipients")
 		}
+		if spec.Drill {
+			recips, levels = a.drillRecipients(recips, levels)
+		}
 		if policyID != "" {
 			row["escalation_policy_id"] = policyID
 		}
@@ -452,8 +470,8 @@ func (a *App) RaiseAlert(ctx context.Context, spec AlertSpec) (ports.Row, func(c
 			return err
 		}
 		a.Metrics.AlertsRaised.WithLabelValues(spec.Severity).Inc()
-		a.Log.InfoContext(ctx, "alert raised", "tenant_id", spec.TenantID, "site_id", spec.SiteID, "camera_id", spec.CameraID,
-			"alert_id", alertID, "rule_id", spec.RuleID, "severity", spec.Severity, "recipients", len(recips))
+		a.Log.InfoContext(ctx, "alert raised", "tenant_id", logx.Safe(spec.TenantID), "site_id", logx.Safe(spec.SiteID), "camera_id", logx.Safe(spec.CameraID),
+			"alert_id", logx.Safe(alertID), "rule_id", logx.Safe(spec.RuleID), "severity", logx.Safe(spec.Severity), "recipients", len(recips))
 		return nil
 	}
 	return saved, publish, nil
@@ -477,7 +495,7 @@ func (a *App) alertRaisePayload(ctx context.Context, alert ports.Row, recips []R
 		"dedupe_key": spec.DedupeKey, "created_at": alert.Time("created_at").UTC().Format(time.RFC3339Nano),
 		"escalation_policy": map[string]any{"levels": levels}, "trace_id": telemetry.TraceID(ctx),
 		"flags": map[string]any{"unverified": spec.Unverified, "storm_summary": spec.StormSummary, "collapsed_count": spec.CollapsedCount,
-			"lockdown": spec.Lockdown, "panic": spec.Panic, "force_escalate": spec.ForceEscalate, "shadow_mode": spec.Shadow, "resolved": spec.Resolved},
+			"lockdown": spec.Lockdown, "panic": spec.Panic, "force_escalate": spec.ForceEscalate, "shadow_mode": spec.Shadow, "resolved": spec.Resolved, "drill": spec.Drill},
 	}
 	if spec.EventID != "" {
 		p["event_id"] = spec.EventID
@@ -493,6 +511,9 @@ func (a *App) alertRaisePayload(ctx context.Context, alert ports.Row, recips []R
 		p["escalation_policy_id"] = pid
 	} else {
 		p["escalation_policy_id"] = nil
+	}
+	if d := a.deterrenceFor(ctx, spec); d != nil {
+		p["deterrence"] = d // BL-13 (notifier.md §4)
 	}
 	if site != nil {
 		p["site_name"] = site.Str("name")
@@ -542,6 +563,8 @@ func (a *App) openAlerts(ctx context.Context, tenantID, siteID, cameraID, ruleID
 // Title prefixes for alerts raised on unverified events (contract v1.1 R3:
 // all verifiers failed and severity >= high).
 const (
+	DrillPrefixEn      = "DRILL: "
+	DrillPrefixTa      = "பயிற்சி: "
 	UnverifiedPrefixEn = "Unverified: "
 	UnverifiedPrefixTa = "சரிபார்க்கப்படவில்லை: "
 )

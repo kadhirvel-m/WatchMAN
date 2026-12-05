@@ -33,6 +33,19 @@ pub trait ObjectStore: Send + Sync {
         path: &Path,
         content_type: &str,
     ) -> Result<(), StorageError>;
+
+    /// Write-once upload for evidence (BL-01): never overwrites an existing
+    /// object; "already exists" counts as success (idempotent retries).
+    async fn put_file_once(
+        &self,
+        bucket: &str,
+        key: &str,
+        path: &Path,
+        content_type: &str,
+    ) -> Result<(), StorageError> {
+        self.put_file(bucket, key, path, content_type).await
+    }
+
     fn name(&self) -> &'static str;
 }
 
@@ -93,6 +106,7 @@ impl SupabaseStorage {
         key: &str,
         path: &Path,
         content_type: &str,
+        upsert: bool,
     ) -> Result<(), StorageError> {
         let file = tokio::fs::File::open(path).await?;
         let len = file.metadata().await?.len();
@@ -105,7 +119,7 @@ impl SupabaseStorage {
             .header("apikey", self.key.expose())
             .header("content-type", content_type)
             .header("content-length", len)
-            .header("x-upsert", "true")
+            .header("x-upsert", if upsert { "true" } else { "false" })
             .header("cache-control", "max-age=3600")
             .body(body)
             .send()
@@ -115,6 +129,10 @@ impl SupabaseStorage {
         if status.is_success() {
             return Ok(());
         }
+        // Write-once: Supabase answers 409 (or 400 "Duplicate") when the key exists.
+        if !upsert && status.as_u16() == 409 {
+            return Ok(());
+        }
         let text: String = resp
             .text()
             .await
@@ -122,6 +140,9 @@ impl SupabaseStorage {
             .chars()
             .take(300)
             .collect();
+        if !upsert && status.as_u16() == 400 && text.contains("Duplicate") {
+            return Ok(());
+        }
         if status.is_server_error() || status.as_u16() == 429 || status.as_u16() == 408 {
             Err(StorageError::Transient(format!("HTTP {status}: {text}")))
         } else {
@@ -139,6 +160,33 @@ impl ObjectStore for SupabaseStorage {
         path: &Path,
         content_type: &str,
     ) -> Result<(), StorageError> {
+        self.put_with(bucket, key, path, content_type, true).await
+    }
+
+    async fn put_file_once(
+        &self,
+        bucket: &str,
+        key: &str,
+        path: &Path,
+        content_type: &str,
+    ) -> Result<(), StorageError> {
+        self.put_with(bucket, key, path, content_type, false).await
+    }
+
+    fn name(&self) -> &'static str {
+        "supabase"
+    }
+}
+
+impl SupabaseStorage {
+    async fn put_with(
+        &self,
+        bucket: &str,
+        key: &str,
+        path: &Path,
+        content_type: &str,
+        upsert: bool,
+    ) -> Result<(), StorageError> {
         if !validate_key(key) || !validate_key(bucket) {
             return Err(StorageError::Permanent("invalid object key".into()));
         }
@@ -152,7 +200,7 @@ impl ObjectStore for SupabaseStorage {
         }
         let mut last = StorageError::Transient("no attempt".into());
         for attempt in 0..self.attempts {
-            match self.put_once(bucket, key, path, content_type).await {
+            match self.put_once(bucket, key, path, content_type, upsert).await {
                 Ok(()) => {
                     if let Ok(mut b) = self.breaker.lock() {
                         b.on_success();
@@ -179,10 +227,6 @@ impl ObjectStore for SupabaseStorage {
             b.on_failure();
         }
         Err(last)
-    }
-
-    fn name(&self) -> &'static str {
-        "supabase"
     }
 }
 
@@ -215,6 +259,23 @@ impl ObjectStore for LocalStore {
         }
         tokio::fs::copy(path, &dest).await?;
         Ok(())
+    }
+    async fn put_file_once(
+        &self,
+        bucket: &str,
+        key: &str,
+        path: &Path,
+        ct: &str,
+    ) -> Result<(), StorageError> {
+        if validate_key(key)
+            && validate_key(bucket)
+            && tokio::fs::metadata(self.root.join(bucket).join(key))
+                .await
+                .is_ok()
+        {
+            return Ok(());
+        }
+        self.put_file(bucket, key, path, ct).await
     }
     fn name(&self) -> &'static str {
         "local"

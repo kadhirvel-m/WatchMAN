@@ -1,0 +1,36 @@
+'use client';
+import { SCREENS } from '@/lib/screens';
+import type { PermissionRequirement } from '@/lib/rbac/check';
+
+/** Browser connectivity (promoted to components/common/use-online). */
+export { useOnline } from '@/components/common/use-online';
+const ROUTES = SCREENS.map((s) => ({ re: new RegExp(`^${s.route.replace(/\[[^\]]+\]/g, '[^/]+')}/?$`), perm: s.perm, specificity: s.route.split('/').length - (s.route.match(/\[/g) ?? []).length * 0.5 })).sort((a, b) => b.specificity - a.specificity);
+
+/** Permission the screen behind an in-app path needs (null = any signed-in user, undefined = unknown path). */
+export function permissionForPath(path: string): PermissionRequirement | null | undefined {
+  const clean = path.split(/[?#]/)[0] ?? path;
+  return ROUTES.find((r) => r.re.test(clean))?.perm;
+}
+
+/** Same-origin absolute path or null (never follows protocol-relative or external links). */
+export function safePath(link: string | null | undefined): string | null {
+  return link && link.startsWith('/') && !link.startsWith('//') ? link : null;
+}
+
+/** Local storage helpers that never throw (private windows, blocked storage). */
+export const store = {
+  get(key: string): string | null {
+    try {
+      return window.localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  set(key: string, value: string) {
+    try {
+      window.localStorage.setItem(key, value);
+    } catch {
+      /* storage blocked: preference lasts for this page only */
+    }
+  },
+};

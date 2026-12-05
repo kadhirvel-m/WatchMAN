@@ -48,7 +48,7 @@ func postForm(ctx context.Context, c *http.Client, provider, u, user, pass strin
 	if err != nil {
 		return nil, &ports.ProviderError{Provider: provider, Code: "network", Message: err.Error()}
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if resp.StatusCode >= 300 {
 		return nil, classify(provider, resp, b)

@@ -24,21 +24,30 @@ export function selectMode(roles: readonly Role[], preferred: AppMode | null = n
   return { kind: 'mode', mode, available };
 }
 
+/**
+ * Gateway permission keys the app gates on (services/gateway/internal/domain/permissions_gen.go — the same
+ * keys /me returns). Emergency controls, SOS and deterrence all need emergency:trigger server-side.
+ */
 export type Permission =
-  | 'alerts:ack'
-  | 'emergency:panic'
-  | 'emergency:mute'
-  | 'emergency:pause'
-  | 'emergency:lockdown'
+  | 'alert:read'
+  | 'alert:ack'
+  | 'emergency:trigger'
   | 'assistant:use'
-  | 'cameras:read';
+  | 'camera:read'
+  | 'camera:live_view'
+  | 'clip:export'
+  | 'evidence:create'
+  | 'schedule:write'
+  | 'alert_policy:write'
+  | 'staff:read'
+  | 'face_template:write';
 
-/** Role defaults used only when the server did not send explicit permissions. Server-side RBAC is authoritative. */
+/** Role defaults used only when the server did not send explicit permissions (mirrors the gateway role seeds). Server-side RBAC is authoritative. */
 const ROLE_DEFAULTS: Partial<Record<Role, readonly Permission[]>> = {
-  tenant_owner: ['alerts:ack', 'emergency:panic', 'emergency:mute', 'emergency:pause', 'emergency:lockdown', 'assistant:use', 'cameras:read'],
-  tenant_admin: ['alerts:ack', 'emergency:panic', 'emergency:mute', 'emergency:pause', 'assistant:use', 'cameras:read'],
-  site_manager: ['alerts:ack', 'emergency:panic', 'emergency:mute', 'assistant:use', 'cameras:read'],
-  viewer: ['emergency:panic', 'cameras:read'],
+  tenant_owner: ['alert:read', 'alert:ack', 'emergency:trigger', 'assistant:use', 'camera:read', 'camera:live_view', 'clip:export', 'evidence:create', 'schedule:write', 'alert_policy:write', 'staff:read', 'face_template:write'],
+  tenant_admin: ['alert:read', 'alert:ack', 'assistant:use', 'camera:read', 'camera:live_view', 'clip:export', 'evidence:create', 'schedule:write', 'alert_policy:write', 'staff:read', 'face_template:write'],
+  site_manager: ['alert:read', 'alert:ack', 'assistant:use', 'camera:read', 'camera:live_view', 'clip:export', 'evidence:create', 'schedule:write', 'staff:read', 'face_template:write'],
+  viewer: ['alert:read', 'alert:ack', 'assistant:use', 'camera:read', 'camera:live_view'],
 };
 
 export function hasPermission(me: Pick<Me, 'roles' | 'permissions'> | null | undefined, p: Permission): boolean {

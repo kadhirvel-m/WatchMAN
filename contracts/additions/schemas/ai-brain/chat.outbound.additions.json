@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.watchman.in/v1/additions/ai-brain/chat.outbound.additions.json",
+  "title": "ChatOutboundAdditions",
+  "description": "Optional fields added to wm.chat.outbound.<tenant> (contracts/schemas/chat.outbound.json allows additional properties). Producers: ai-brain. Consumer: notifier (interactive reply buttons inside the 24 h window; `kind` selects the approved template outside it, N02; `context_wa_message_id` threads the reply).",
+  "type": "object",
+  "properties": {
+    "buttons": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "assistant",
+        "report",
+        "confirmation",
+        "duty_check",
+        "duty_missed",
+        "closing_checklist",
+        "control_result"
+      ]
+    },
+    "context_wa_message_id": {
+      "type": "string",
+      "maxLength": 256
+    },
+    "template_params": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "string",
+        "maxLength": 1024
+      }
+    }
+  },
+  "additionalProperties": true
+}

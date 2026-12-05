@@ -3,7 +3,8 @@
   "subjects": [
     "wm.cmd.config.changed.>",
     "wm.cmd.emergency.>",
-    "wm.cmd.clip.ready.>"
+    "wm.cmd.clip.ready.>",
+    "wm.cmd.suppression.>"
   ],
   "retention": "limits",
   "max_consumers": -1,

@@ -8,6 +8,11 @@
 # partition(fnv1a(camera_id) % WM_STREAM_GATEWAY_SHARDS) and one durable per
 # stream-gateway shard (stream-gateway-clip-request-<n>) filters its partition.
 # WM_CTRL (limits, 24h) fans out config.changed / emergency / clip.ready.
+# Contract v1.2: WM_CMD also carries wm.cmd.escrow.keyframe.> (durable
+# gateway-escrow-keyframe: the gateway bridges hints to the owning shard's
+# POST /v1/cameras/{id}/escrow/hints), wm.cmd.deterrence.> and wm.cmd.face.enrol.>;
+# WM_CTRL also fans out wm.cmd.suppression.> to vision-worker replicas.
+# wm.cmd.rule_test.request.<tenant> is core NATS (queue group vision-worker-rule-test).
 #
 # KV buckets (contracts §1): WM_NOTIFIER_JOBS, WM_NOTIFIER_LEASES (TTL = notifier
 # WM_JOB_LEASE_TTL), WM_NOTIFIER_STATE (TTL 8 d) are provisioned here from kv/*.json as their

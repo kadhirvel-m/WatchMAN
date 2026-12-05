@@ -475,9 +475,7 @@ func (a *App) DiscoverRecorders(ctx context.Context, raw []byte) (map[string]any
 			}
 		}
 	}
-	for _, h := range toStrings(body["hosts"]) {
-		hosts = append(hosts, h)
-	}
+	hosts = append(hosts, toStrings(body["hosts"])...)
 	if len(hosts) == 0 {
 		return nil, problem.Validation("recorder.targets", "cidr or hosts is required")
 	}
@@ -705,7 +703,7 @@ func (a *App) UpdateNotificationSettings(ctx context.Context, tenantHint string,
 	}
 	set := ports.Row{}
 	for _, f := range policyFields {
-		if v, ok := body[f]; ok && !(f == "locale" && scope == "me") {
+		if v, ok := body[f]; ok && (f != "locale" || scope != "me") {
 			set[f] = v
 		}
 	}

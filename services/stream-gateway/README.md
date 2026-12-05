@@ -59,6 +59,22 @@ The optional `X-WM-Tenant-Id: <uuid>` header scopes a request to one tenant. A c
 | `GET /v1/emergency` | Active emergency commands seen on `WM_CTRL` (R2), with this replica's shard index/count; `X-WM-Tenant-Id` limits it to global + that tenant |
 | `GET /healthz` · `GET /readyz` · `GET /metrics` | Liveness, readiness, and Prometheus metrics, including `wm_stream_gateway_http_requests_total{route,method,status}` and `wm_stream_gateway_http_request_duration_seconds` (R8) (`/metrics` needs no auth unless `WM_METRICS_REQUIRE_AUTH=true`) |
 
+### Live video, playback, recorder health, escrow, bandwidth (BL-01, BL-02, BL-21)
+
+Full contract: `contracts/additions/stream-gateway.md` (schemas in `contracts/additions/schemas/stream-gateway/`).
+
+| Route | Notes |
+|---|---|
+| `POST/GET /v1/cameras/{id}/live-sessions`, `GET/DELETE …/{sid}`, `POST …/{sid}/renew` | Live sessions (HLS fMP4 / MJPEG / snapshot) with signed short-lived media URLs. Viewer limits per camera, per tenant and per shard; idle teardown. No extra DVR session (V03) |
+| `GET /v1/cameras/{id}/recordings?from&to&source=` | Buffer + DVR (ISAPI / Dahua CGI / ONVIF Profile G) segments and gaps, corrected for clock skew (V07) |
+| `POST /v1/cameras/{id}/playback`, `GET/DELETE …/{pid}` | HLS VOD/EVENT or MP4 from the ring buffer or the DVR archive (vendor RTSP playback URL) |
+| `PUT/GET /v1/sites/{site}/arm-state`, `POST /v1/cameras/{id}/escrow/hints` | Evidence escrow: keyframe trail to `evidence`, plus the offline-while-armed alarm |
+| `PUT/GET /v1/sites/{site}/bandwidth-budget`, `GET /v1/bandwidth` | Uplink meter and auto-degrade (low fps → keyframes → snapshot polling) |
+| `GET /v1/recorders`, `GET /v1/recorders/{id}/health` | Recorder health (HDD, recording, gaps, clock, firmware); V02-safe polling |
+| `GET /v1/media/{camera}/{token}/…` | **No bearer.** `index.m3u8`, `live/{q}.m3u8[?_HLS_msn]`, `live/{q}/{init-sig.mp4\|seq.m4s}`, `mjpeg`, `snapshot.jpg`, `vod.m3u8`, `pb/…`, `playback.mp4`. Authorised by the HMAC token; a closed session returns 410 |
+
+New publishers: `wm.health.recorder.<tenant>`, `wm.health.bandwidth.<tenant>`, `wm.event.escrow.<tenant>`, and `wm.event.detected.<tenant>` (rule `platform.health.recorder_offline_armed`). These need the NATS publish permissions listed in the contract doc. The new `WM_*` variables (live, playback, recorder, escrow, bandwidth) are documented in §8 of the contract doc.
+
 **Deployment security:** run only behind a NetworkPolicy that allows the vision-worker, gateway, ai-brain and Prometheus pods, or behind an mTLS mesh such as Linkerd or Istio. The service binds plain HTTP inside the pod. The bearer token is the second layer of defence.
 
 ## NATS
@@ -70,6 +86,8 @@ The optional `X-WM-Tenant-Id: <uuid>` header scopes a request to one tenant. A c
 | `wm.cmd.clip.request.<tenant>.<camera>` | consume | `WM_CMD` is a work-queue (R1). The stream's subject transform appends `fnv1a32(camera_id) % WM_STREAM_GATEWAY_SHARDS`, and each replica pulls only from its own bootstrap-created durable `stream-gateway-clip-request-<WM_WORKER_INDEX>` (filter `wm.cmd.clip.request.*.*.<n>`). Explicit ack, `max_deliver=8`, NAK delays 5/15/30/60/120/300/600 s, `+WPI` progress acks every 2 s (the server normalises `ack_wait` to `backoff[0]` = 5 s). Each delivery is checked: subject tenant/camera must equal the payload (else DLQ + term, tenant isolation) and the camera must be owned by this shard (else NAK; DLQ on the last delivery). `panic`/`evidence` clips and clips for cameras under an active panic/lockdown use a separate priority lane. Malformed messages go to `wm.dlq.wm.cmd.clip.request.<tenant>.<camera>` |
 | `wm.cmd.clip.ready.<tenant>` | publish | Status `ok`, `partial` or `failed`. `Nats-Msg-Id = clip-ready-<request_id>`, which makes it idempotent |
 | `wm.cmd.config.changed.<tenant>` | `WM_CTRL` ordered consumer | Per-replica ephemeral ordered consumer (DeliverNew, R1). Kinds `camera`, `subscription` and `flags` trigger a debounced (500 ms) reload of that tenant |
+| `wm.cmd.deterrence.<tenant>` | consume (v1.2.1) | Durable `stream-gateway-deterrence` on `WM_CMD`, shared by every shard. Drives DVR alarm outputs (Hikvision ISAPI, Dahua CGI, ONVIF relay) for `duration_s`, plays talk-down audio (Hikvision TwoWayAudio, Dahua `audio.cgi`; ffmpeg µ-law), and keeps a per-output minimum gap. Malformed or cross-tenant messages are terminated; a target that is not loaded yet is naked with backoff (`src/deterrence.rs`) |
+| `wm.event.deterrence.<tenant>` | publish (v1.2.1) | One result per trigger (`event.deterrence.result.json`, `Nats-Msg-Id = deter-result:<trigger_id>`), consumed by the gateway |
 | `wm.cmd.emergency.<tenant\|global>` | `WM_CTRL` ordered consumer | R2 payload (legacy `{type,id}` / `"type:id"` scopes tolerated). A tenant subject can never carry a global or foreign-tenant scope. Recording and frame fan-out never stop; active panic/lockdown raises clip priority. Gauge `wm_sg_emergency_active{action}` |
 
 Sharding (R9): this replica supervises only cameras with `fnv1a32(camera_id) % WM_WORKER_COUNT == WM_WORKER_INDEX` (canonical lowercase UUID bytes, identical to the NATS `partition()` transform and to vision-worker's addressing of `stream-gateway-<n>.stream-gateway-headless:8090`). Streams and durables are defined only by `infra/nats` (dev: `WM_NATS_AUTO_CREATE=true` creates the identical definitions).
@@ -84,6 +102,8 @@ Sharding (R9): this replica supervises only cameras with `fnv1a32(camera_id) % W
 | `WM_DEST_DENY_CIDRS` | `10.42.0.0/16,10.43.0.0/16,10.10.10.0/24,10.10.30.0/24,10.10.99.0/24,10.199.0.0/16` | SSRF guard: camera/recorder destinations in these ranges (k3s pods/services, office server/staff/mgmt VLANs, WireGuard tunnel /32s) are refused. Loopback, link-local/metadata (`169.254.0.0/16`, `fe80::/10`, `fd00:ec2::254`), unspecified, multicast and broadcast are always refused. Every resolved address must pass; plain `rtsp://` is pinned to the checked IP (anti DNS-rebinding). Refusals count in `wm_sg_dest_blocked_total` |
 | `WM_DEST_ALLOW_CIDRS` | `10.200.0.0/16` | Overrides the deny list (WireGuard per-site routed ranges); never overrides the always-refused set |
 | `WM_NATS_AUTO_CREATE` | `false` | Dev only: create `WM_CMD`/`WM_CTRL` and the shard durable if missing |
+| `WM_DETERRENCE_ENABLED`, `WM_NATS_DETERRENCE_CONSUMER`, `WM_DETERRENCE_MIN_GAP_SECS` | `true`, `stream-gateway-deterrence`, `10` | v1.2.1 deterrence consumer |
+| `WM_GATEWAY_INTERNAL_URL` | – | v1.2.1: on start, pull arm overrides and bandwidth budgets from `GET /internal/v1/stream-state` (internal bearer, backoff 2–60 s) instead of waiting for the 5-min resync (`src/stream_state.rs`) |
 | `WM_HTTP_ADDR` | `0.0.0.0:8090` | |
 | `WM_CAMERA_SOURCE` | `postgres` | `postgres` or `file` |
 | `WM_DATABASE_URL` | required for postgres | Service role. Reads `public.cameras/recorders/sites/tenants` and calls `wm.get_camera_credentials()` |
@@ -168,7 +188,8 @@ All Rust dependencies use permissive licences: MIT, Apache-2.0, BSD, ISC, Zlib, 
 
 - **Resharding:** changing the replica count requires re-running the NATS bootstrap with the same `WM_STREAM_GATEWAY_SHARDS` (new per-shard durables, new partition count). Requests already partitioned for the old count are NAKed by non-owners and dead-lettered after 8 deliveries; ring buffers of moved cameras start empty on the new owner.
 - **Emergency effects:** stream-gateway only prioritises clips during panic/lockdown; it does not cut clips on its own (the gateway owns the panic flow and requests clips).
-- **DVR clock offset:** the service does not read the DVR's wall clock. Only PTS-versus-gateway drift is measured (`pts_drift_ms` in status and health). Persisting it to `recorders.clock_offset_ms` is up to the gateway.
+- **DVR clock offset:** recorder health polls measure the DVR wall clock (`clock.offset_ms` in `wm.health.recorder`). Persisting it to `recorders.clock_offset_ms` is up to the gateway; it is used as the fallback when a poll is unavailable.
+- **Live/playback:** no LL-HLS partial segments and no WebRTC. Sessions are in memory per shard. XMEye RTSP playback is unverified (off by default).
 - **Clip trim accuracy:** the start of a clip is aligned to the keyframe before `from`, because there is no re-encode. The cut can start up to one GOP early. `duration_s` is measured with ffprobe.
 - **Bandwidth adaptation:** RTSP cannot ask a DVR to lower its bitrate. V09 stops the main stream and reduces decode work, but the substream bitrate is set on the DVR.
 - **Audio:** audio is not recorded, by design (privacy, and G.711 does not fit in MP4).

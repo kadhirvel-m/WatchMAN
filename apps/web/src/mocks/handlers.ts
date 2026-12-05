@@ -9,207 +9,19 @@
  * Authorization mirrors the gateway: gateway permission keys per active tenant (`X-WM-Tenant-Id`),
  * tenant isolation on every row, and read-only support view-as (`X-WM-View-As` token).
  */
-import { http, HttpResponse, delay } from 'msw';
+import { createPublicHandlers } from './public';
+import { http, delay } from 'msw';
 import type * as T from '@/lib/api/types';
-import type { BodyOf, Method, ResponseOf, RoutesWith } from '@/lib/api/types';
+import type { Method, ResponseOf, RoutesWith } from '@/lib/api/types';
 import { asArray, asNumber, asRecord, asString, toJson } from '@/lib/api/json';
-import { adaptGatewayMe } from '@/lib/rbac/gateway-adapter';
-import { createMockDb, gatewayPermissionsForRole, id as mkId, PERMISSION_CATALOG, type MockDb, type MockImpersonation, type MockUser, type SurveyItem } from './fixtures';
+import { createMockDb, PERMISSION_CATALOG, type MockDb, type MockImpersonation, type MockUser, type SurveyItem } from './fixtures';
+import {
+  audit, buildHandler, byQuery, findScoped, invalid, isUuid, mockPdf, mockRoute, newest, nextId, notFound, nowIso, paginate, PLATFORM_ROLES, PREFIX, problem, recordVersion,
+  scope, snapshotSvg, specificity, tagged, type Args, type Ctx, type MockRoute, type Perm, type RouteDef,
+} from './kit';
+import { AREA_ROUTES } from './areas';
 
-export const MOCK_HEADERS = {
-  /** Mock stand-in for the Supabase JWT subject (the BFF sets it from the mock session cookie). */
-  user: 'x-wm-mock-user',
-  tenant: 'x-wm-tenant-id',
-  viewAs: 'x-wm-view-as',
-} as const;
-
-const PREFIX = '*/api/v1';
-const PLATFORM_ROLES = new Set(['super_admin', 'support_agent', 'ops_engineer']);
-
-function problem(status: number, title: string, detail?: string, code?: string) {
-  return HttpResponse.json(
-    { type: status === 422 ? 'https://watchman.in/problems/validation' : 'about:blank', title, status, ...(detail ? { detail } : {}), ...(code ? { code } : {}) },
-    { status, headers: { 'Content-Type': 'application/problem+json' } },
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Principal (GET /me) — the same computation backs request authorization
-// ---------------------------------------------------------------------------
-function rolePermissions(db: MockDb, roleKey: string, tenantId: string | null): string[] {
-  const custom = db.roles.find((r) => r.key === roleKey && (r.tenant_id === tenantId || r.tenant_id === null));
-  if (custom?.permissions) return custom.permissions;
-  return gatewayPermissionsForRole(roleKey as Parameters<typeof gatewayPermissionsForRole>[0]);
-}
-
-function activeImpersonation(db: MockDb, token: string | null): MockImpersonation | null {
-  if (!token) return null;
-  const imp = db.impersonations.find((i) => i.token === token);
-  return imp && !imp.ended && new Date(imp.expires_at).getTime() > Date.now() ? imp : null;
-}
-
-export function gatewayMeFor(db: MockDb, userId: string | null, tenantHeader: string | null, viewAsToken: string | null): T.GatewayMe | null {
-  const actor = db.users.find((u) => u.id === userId);
-  if (!actor) return null;
-  const imp = activeImpersonation(db, viewAsToken);
-  const canImpersonate = rolePermissions(db, actor.role, null).includes('platform:impersonate');
-  const principal = imp && canImpersonate && imp.actor_id === actor.id ? db.users.find((u) => u.id === imp.user_id) ?? actor : actor;
-  const viewing = principal !== actor;
-  const now = Date.now();
-  const memberships = db.memberships.filter((m) => m.user_id === principal.id && (!m.expires_at || new Date(m.expires_at).getTime() > now) && (!viewing || m.tenant_id === imp!.tenant_id));
-  const grants: T.GatewayMe['grants'] = memberships.map((m) => ({
-    role: m.role_key,
-    scope_type: m.scope_type,
-    ...(m.tenant_id ? { tenant_id: m.tenant_id } : {}),
-    ...(m.site_id ? { site_id: m.site_id } : {}),
-    ...(m.dealer_id ? { dealer_id: m.dealer_id } : {}),
-    expires_at: m.expires_at,
-    permissions: rolePermissions(db, m.role_key, m.tenant_id),
-  }));
-  const tenantIds = [...new Set(memberships.map((m) => m.tenant_id).filter((x): x is string => !!x))];
-  const tenants = tenantIds.flatMap((tid) => {
-    const t = db.tenants.find((x) => x.id === tid);
-    if (!t) return [];
-    const tg = grants.filter((g) => g.tenant_id === tid);
-    return [{ id: tid, tenant_id: tid, name: t.name ?? '', slug: t.slug ?? null, status: t.status ?? 'active', vertical: t.vertical ?? 'jewellery', roles: [...new Set(tg.map((g) => g.role))], permissions: [...new Set(tg.flatMap((g) => g.permissions))].sort() }];
-  });
-  const active = viewing ? imp!.tenant_id : tenantIds.includes(tenantHeader ?? '') ? tenantHeader : (tenantIds[0] ?? null);
-  const globalPerms = grants.filter((g) => g.scope_type === 'global' || g.scope_type === 'dealer').flatMap((g) => g.permissions);
-  const permissions = [...new Set([...(tenants.find((t) => t.id === active)?.permissions ?? []), ...globalPerms])].sort();
-  return {
-    user_id: principal.id,
-    auth_method: 'jwt',
-    display_name: principal.full_name,
-    locale: principal.locale,
-    phone_last4: principal.phone.slice(-4),
-    grants,
-    permissions,
-    roles: [...new Set(grants.map((g) => g.role))],
-    tenants,
-    sites: db.sites.filter((s) => tenantIds.includes(s.tenant_id ?? '')).map((s) => ({ site_id: s.id ?? '', tenant_id: s.tenant_id ?? '', name: s.name ?? '', timezone: s.timezone ?? 'Asia/Kolkata' })),
-    verticals: [...new Set(tenants.map((t) => t.vertical))],
-    tenant_id: active,
-    default_tenant_id: tenantIds[0] ?? null,
-    is_platform_staff: PLATFORM_ROLES.has(principal.role),
-    mfa_verified: true,
-    read_only: viewing,
-    impersonated_by: viewing ? actor.id : null,
-    profile: { email: principal.email, full_name: principal.full_name, phone_e164: principal.phone, locale: principal.locale, timezone: 'Asia/Kolkata', mfa_required: null, whatsapp_opted_out: false },
-  };
-}
-
-/** Web `Me` for a mock user — the same adapter as real mode (src/lib/rbac/gateway-adapter.ts). */
-export function computeMe(db: MockDb, userId: string | null, tenantId: string | null, viewAsToken: string | null): T.Me | null {
-  const raw = gatewayMeFor(db, userId, tenantId, viewAsToken);
-  return raw ? adaptGatewayMe(raw, { tenantId }) : null;
-}
-
-interface Ctx {
-  actor: MockUser;
-  user: MockUser;
-  me: T.GatewayMe;
-  tenantId: string | null;
-  perms: Set<string>;
-  readOnly: boolean;
-  platform: boolean;
-}
-
-function ctxOf(db: MockDb, request: Request): Ctx | null {
-  const userId = request.headers.get(MOCK_HEADERS.user);
-  const me = gatewayMeFor(db, userId, request.headers.get(MOCK_HEADERS.tenant), request.headers.get(MOCK_HEADERS.viewAs));
-  const actor = db.users.find((u) => u.id === userId);
-  const user = db.users.find((u) => u.id === me?.user_id);
-  if (!me || !actor || !user) return null;
-  return { actor, user, me, tenantId: me.tenant_id ?? null, perms: new Set(me.permissions), readOnly: Boolean(me.read_only), platform: Boolean(me.is_platform_staff) };
-}
-
-// ---------------------------------------------------------------------------
-// Route registry
-// ---------------------------------------------------------------------------
-export interface MockRoute {
-  method: Method;
-  path: string;
-}
-
-interface Args<R extends RoutesWith<M>, M extends Method> {
-  request: Request;
-  params: Record<string, string>;
-  query: URLSearchParams;
-  ctx: Ctx;
-  db: MockDb;
-  /** JSON body (typed from the contract; validated by the resolver). */
-  body: () => Promise<Partial<BodyOf<R, M>> & Record<string, unknown>>;
-  reply: (data: ResponseOf<R, M>, status?: number) => Response;
-}
-
-type Perm = string | string[] | null;
-
-function audit(db: MockDb, ctx: Ctx, action: string, resourceType: string, resourceId: string | null, details: Record<string, unknown> = {}) {
-  db.audit.unshift({
-    id: mkId(20, ++db.seq), tenant_id: ctx.tenantId, occurred_at: new Date().toISOString(), actor_id: ctx.actor.id, actor_type: 'user', action, resource_type: resourceType,
-    resource_id: resourceId, actor_ip: '127.0.0.1', details: toJson({ ...details, ...(ctx.readOnly ? { impersonated_by: ctx.actor.id } : {}) }),
-  });
-}
-
-function paginate<X>(items: X[], query: URLSearchParams, defaultLimit = 50): T.Page<X> {
-  const start = Number.parseInt(query.get('cursor') ?? '0', 10) || 0;
-  const limit = Math.min(Math.max(Number.parseInt(query.get('limit') ?? String(defaultLimit), 10) || defaultLimit, 1), 500);
-  const slice = items.slice(start, start + limit);
-  return start + limit < items.length ? { items: slice, next_cursor: String(start + limit) } : { items: slice };
-}
-
-/** Response header naming the contract route that produced a mocked response (used by the contract tests). */
-export const MOCK_ROUTE_HEADER = 'x-wm-mock-route';
-function tagged(res: Response, route: string): Response {
-  res.headers.set(MOCK_ROUTE_HEADER, route);
-  return res;
-}
-
-const nowIso = () => new Date().toISOString();
-const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-
-function snapshotSvg(cam: T.Camera | undefined, label?: string): string {
-  const time = new Date().toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour12: false });
-  const name = (label ?? cam?.name ?? 'Camera').replace(/[<>&"']/g, '');
-  const dark = cam?.status === 'tampered' || cam?.status === 'offline';
-  const seed = cam?.channel ?? 1;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
-<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${dark ? '#111' : '#3b4a54'}"/><stop offset="1" stop-color="${dark ? '#000' : '#1d262c'}"/></linearGradient></defs>
-<rect width="640" height="360" fill="url(#g)"/>
-${dark ? '' : `<rect x="${60 + seed * 8}" y="200" width="520" height="90" fill="#6b5a3e" opacity="0.85"/>
-<rect x="${120 + seed * 5}" y="210" width="120" height="40" rx="4" fill="#c9a227" opacity="0.9"/>
-<circle cx="${300 + seed * 10}" cy="120" r="26" fill="#9aa5ad"/><rect x="${280 + seed * 10}" y="146" width="40" height="70" rx="10" fill="#9aa5ad"/>`}
-<rect x="0" y="0" width="640" height="26" fill="#000" opacity="0.55"/>
-<text x="10" y="18" font-family="monospace" font-size="14" fill="#e5e7eb">CH${String(seed).padStart(2, '0')} ${name}</text>
-<text x="630" y="18" font-family="monospace" font-size="14" fill="#e5e7eb" text-anchor="end">${time} IST</text>
-${dark ? '<text x="320" y="190" font-family="sans-serif" font-size="22" fill="#ef4444" text-anchor="middle">NO VIDEO</text>' : ''}
-</svg>`;
-}
-
-/** Minimal valid PDF (Helvetica, one page) for mock-mode downloads. */
-export function mockPdf(lines: string[]): Uint8Array<ArrayBuffer> {
-  const esc = (x: string) => x.replace(/[^\x20-\x7e]/g, '?').replace(/([()\\])/g, '\\$1');
-  const content = `BT /F1 12 Tf 50 790 Td 16 TL ${lines.map((l) => `(${esc(l)}) Tj T*`).join(' ')} ET`;
-  const objs = [
-    '<< /Type /Catalog /Pages 2 0 R >>',
-    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
-    `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
-  ];
-  let out = '%PDF-1.4\n';
-  const offsets: number[] = [];
-  objs.forEach((o, i) => {
-    offsets.push(out.length);
-    out += `${i + 1} 0 obj\n${o}\nendobj\n`;
-  });
-  const xref = out.length;
-  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
-  const bytes = new TextEncoder().encode(out);
-  const copy = new Uint8Array(new ArrayBuffer(bytes.length));
-  copy.set(bytes);
-  return copy;
-}
+export { MOCK_HEADERS, MOCK_ROUTE_HEADER, computeMe, gatewayMeFor, mockPdf, type MockRoute, type RouteDef } from './kit';
 
 const ASSISTANT_ANSWERS: { match: RegExp; en: string; ta: string }[] = [
   { match: /offline|இணைப்பில்|camera|கேமரா/i, en: 'Two cameras need attention: Mylapore "Back office" has been offline for 9 minutes and "Locker" reports a blocked view (tamper). All 6 cameras at T. Nagar are online.', ta: 'இரண்டு கேமராக்களுக்கு கவனம் தேவை: மயிலாப்பூர் "Back office" 9 நிமிடங்களாக இணைப்பில் இல்லை, "Locker" காட்சி மறைக்கப்பட்டுள்ளது. தி. நகரில் உள்ள 6 கேமராக்களும் இயங்குகின்றன.' },
@@ -217,56 +29,11 @@ const ASSISTANT_ANSWERS: { match: RegExp; en: string; ta: string }[] = [
 ];
 
 export function createHandlers(getDb: () => MockDb) {
-  const handlers: ReturnType<typeof http.get>[] = [];
-  const registered: (MockRoute & { specificity: number; handler: ReturnType<typeof http.get> })[] = [];
-
+  const defs: RouteDef[] = [];
+  /** Core route: typed against the contract exactly like `mockRoute()` in area files. */
   function route<M extends Method, R extends RoutesWith<M>>(method: M, path: R, perm: Perm, fn: (a: Args<R, M>) => Response | Promise<Response>) {
-    const pattern = `${PREFIX}${path.replace(/\{([^}]+)\}/g, ':$1')}`;
-    const handler = http[method](pattern, async ({ request, params }) => {
-      const db = getDb();
-      const ctx = ctxOf(db, request);
-      const route = `${method} ${path}`;
-      if (!ctx) return tagged(problem(401, 'unauthenticated'), route);
-      if (ctx.readOnly && method !== 'get') return tagged(problem(403, 'read_only_impersonation', 'View-as sessions are read-only', 'impersonation.read_only'), route);
-      const needed = perm === null ? [] : Array.isArray(perm) ? perm : [perm];
-      if (needed.length && !needed.some((p) => ctx.perms.has(p))) return tagged(problem(403, 'forbidden', `Missing permission ${needed.join(' | ')}`), route);
-      const query = new URL(request.url).searchParams;
-      const tq = query.get('tenant_id');
-      if (tq && ctx.tenantId && !ctx.platform && tq !== ctx.tenantId) return tagged(problem(422, 'tenant_conflict', 'tenant_id conflicts with X-WM-Tenant-Id'), route);
-      const p: Record<string, string> = {};
-      for (const [k, v] of Object.entries(params)) p[k] = Array.isArray(v) ? String(v[0] ?? '') : String(v ?? '');
-      const res = await fn({
-        request, params: p, query, ctx, db,
-        body: async () => asRecord(await request.clone().json().catch(() => ({}))) as Partial<BodyOf<R, M>> & Record<string, unknown>,
-        reply: (data, status = 200) => (status === 204 ? new HttpResponse(null, { status }) : HttpResponse.json(data as unknown as object, { status })),
-      });
-      return tagged(res, `${method} ${path}`);
-    });
-    registered.push({ method, path, specificity: (path.match(/\{/g) ?? []).length, handler });
+    defs.push({ ...mockRoute(method, path, perm, fn), area: 'core' });
   }
-
-  /** Rows of the active tenant (platform staff may pass ?tenant_id= or see all on platform lists). */
-  const scope = <X extends { tenant_id?: string | null }>(rows: X[], ctx: Ctx, query?: URLSearchParams, platformAll = false): X[] => {
-    const tq = query?.get('tenant_id');
-    if (ctx.platform && !ctx.readOnly) return tq ? rows.filter((r) => r.tenant_id === tq) : platformAll ? rows : rows.filter((r) => !ctx.tenantId || r.tenant_id === ctx.tenantId);
-    return rows.filter((r) => r.tenant_id === ctx.tenantId);
-  };
-  const byQuery = <X extends Record<string, unknown>>(rows: X[], query: URLSearchParams, keys: string[]) =>
-    rows.filter((r) => keys.every((k) => {
-      const v = query.get(k);
-      if (v === null || v === '') return true;
-      const field = r[k];
-      if (Array.isArray(field)) return field.includes(v);
-      return String(field) === v;
-    }));
-  const newest = <X extends Record<string, unknown>>(rows: X[], key: string) => [...rows].sort((a, b) => String(b[key] ?? '').localeCompare(String(a[key] ?? '')));
-  const notFound = () => problem(404, 'not_found');
-  const invalid = (detail: string) => problem(422, 'validation_failed', detail, 'validation');
-  const nextId = (db: MockDb, group: number) => mkId(group, ++db.seq);
-  const findScoped = <X extends { id?: string | null; tenant_id?: string | null }>(rows: X[], ctx: Ctx, rid: string) => scope(rows, ctx, undefined, true).find((r) => r.id === rid);
-  const recordVersion = (db: MockDb, ctx: Ctx, entityType: string, row: { id?: string | null; site_id?: string | null }, op: string) => {
-    db.configVersions.push({ id: ++db.seq, tenant_id: ctx.tenantId, site_id: row.site_id ?? null, entity_type: entityType, entity_id: row.id ?? null, operation: op, changed_by: ctx.user.id, created_at: nowIso(), snapshot: toJson(structuredClone(row)) });
-  };
 
   // ---------------- identity ----------------
   route('get', '/me', null, ({ ctx, reply }) => reply(ctx.me));
@@ -627,6 +394,8 @@ export function createHandlers(getDb: () => MockDb) {
       if (!a) return notFound();
       const b = await body();
       if (b.note !== undefined && (typeof b.note !== 'string' || b.note.length > 2000)) return invalid('note must be a string ≤ 2000 chars');
+      // Edit conflict: a teammate already gave this exact response (the UI rolls back its optimistic update and reloads).
+      if (a.status === status && a.acknowledged_by && a.acknowledged_by !== ctx.user.id) return problem(409, 'alert_already_handled', 'This alert was already handled by someone else. Reload to see the latest.');
       a.status = status;
       a.updated_at = nowIso();
       if (action === 'resolve') {
@@ -1530,7 +1299,9 @@ export function createHandlers(getDb: () => MockDb) {
     const own = bucket === 'exports' && seg[1] === ctx.user.id;
     if (!own && (!perm || !ctx.perms.has(perm) || (!ctx.platform && seg[0] !== ctx.tenantId))) return problem(403, 'forbidden', 'no access to this object');
     audit(db, ctx, 'storage.signed_url', 'storage_objects', null, { bucket, storage_key: key });
-    return reply(signed(bucket, key, `data:image/svg+xml;charset=utf-8,${encodeURIComponent(snapshotSvg(undefined, key.split('/').pop()))}`));
+    // Keys are <tenant>/<site>/<camera>/…: label the placeholder with the camera, not the file name.
+    const cam = db.cameras.find((c) => c.id === seg[2]);
+    return reply(signed(bucket, key, `data:image/svg+xml;charset=utf-8,${encodeURIComponent(cam ? snapshotSvg(cam) : snapshotSvg(undefined, 'Snapshot'))}`));
   });
   route('get', '/alerts/{id}/snapshot-url', 'alert:read', ({ ctx, db, params, reply }) => {
     const a = findScoped(db.alerts, ctx, params.id!);
@@ -1733,17 +1504,35 @@ export function createHandlers(getDb: () => MockDb) {
       dlq: { status: 'ok', messages: 2 },
     }));
 
+  // UI v2 area files (src/mocks/areas/<area>.ts) join the same registry. A (method, path) may be defined
+  // once; an area definition marked `override` deliberately replaces the core one.
+  const all = mergeRouteDefs(defs, AREA_ROUTES);
   // Literal segments before `{param}` ones (e.g. /recorders/test before /recorders/{id}).
-  registered.sort((a, b) => a.specificity - b.specificity);
-  handlers.push(...registered.map((r) => r.handler));
-  MOCK_ROUTES.splice(0, MOCK_ROUTES.length, ...registered.map(({ method, path }) => ({ method, path })));
+  all.sort((a, b) => specificity(a.path) - specificity(b.path));
+  const handlers = all.map((d) => buildHandler(d, getDb));
+  MOCK_ROUTES.splice(0, MOCK_ROUTES.length, ...all.map(({ method, path, area }) => ({ method, path, area })));
+  // Root no-login operations (/public/*): served for the /api/public proxy and the public pages' tests.
+  handlers.push(...createPublicHandlers(getDb));
   // Anything else under /api/v1 is a contract gap in the web app: fail loudly.
   handlers.push(http.all(`${PREFIX}/*`, ({ request }) => tagged(problem(404, 'no_mock_route', `No mock handler for ${request.method} ${new URL(request.url).pathname}`), 'none')));
   return handlers;
 }
 
+/** Core definitions + area definitions; duplicates throw unless the area definition is an explicit override. */
+export function mergeRouteDefs(core: RouteDef[], areas: RouteDef[]): RouteDef[] {
+  const byKey = new Map<string, RouteDef>();
+  for (const d of core) byKey.set(`${d.method} ${d.path}`, d);
+  for (const d of areas) {
+    const key = `${d.method} ${d.path}`;
+    const prev = byKey.get(key);
+    if (prev && !(d.override && prev.area === 'core')) throw new Error(`mock route ${key} is defined by both "${prev.area}" and "${d.area}" (mark the area definition { override: true } to replace a core handler)`);
+    byKey.set(key, d);
+  }
+  return [...byKey.values()];
+}
+
 /** Every (method, contract path) the mock gateway implements — filled by createHandlers(). */
-export const MOCK_ROUTES: MockRoute[] = [];
+export const MOCK_ROUTES: (MockRoute & { area: string })[] = [];
 
 // Process-wide singleton DB for the mock BFF (dev / e2e). Tests create their own.
 const store = globalThis as unknown as { __wmMockDb?: MockDb };

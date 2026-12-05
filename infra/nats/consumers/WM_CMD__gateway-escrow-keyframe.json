@@ -1,0 +1,22 @@
+{
+  "durable_name": "gateway-escrow-keyframe",
+  "description": "gateway-escrow-keyframe on wm.cmd.escrow.keyframe.>",
+  "filter_subject": "wm.cmd.escrow.keyframe.>",
+  "deliver_policy": "all",
+  "ack_policy": "explicit",
+  "ack_wait": 30000000000,
+  "max_deliver": 8,
+  "backoff": [
+    5000000000,
+    15000000000,
+    30000000000,
+    60000000000,
+    120000000000,
+    300000000000,
+    600000000000
+  ],
+  "replay_policy": "instant",
+  "max_ack_pending": 1000,
+  "max_waiting": 512,
+  "num_replicas": 0
+}

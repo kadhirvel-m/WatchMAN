@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from '@/platform/secureStore';
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 

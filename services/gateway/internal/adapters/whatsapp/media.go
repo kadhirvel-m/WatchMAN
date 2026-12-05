@@ -67,7 +67,7 @@ func (c *MediaClient) FetchMedia(ctx context.Context, mediaID string) (io.ReadCl
 	if err != nil {
 		return nil, "", 0, fmt.Errorf("media lookup: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	switch {
 	case resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusBadRequest:
 		return nil, "", 0, ErrMediaNotFound
@@ -107,11 +107,11 @@ func (c *MediaClient) FetchMedia(ctx context.Context, mediaID string) (io.ReadCl
 		return nil, "", 0, fmt.Errorf("media download: %w", err)
 	}
 	if dresp.StatusCode != http.StatusOK {
-		dresp.Body.Close()
+		_ = dresp.Body.Close()
 		return nil, "", 0, fmt.Errorf("media download: status %d", dresp.StatusCode)
 	}
 	if dresp.ContentLength > max {
-		dresp.Body.Close()
+		_ = dresp.Body.Close()
 		return nil, "", 0, ErrMediaTooLarge
 	}
 	mime := meta.MimeType

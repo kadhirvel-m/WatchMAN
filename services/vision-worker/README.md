@@ -99,6 +99,30 @@ survivors.
 | `platform.health.camera_tamper` | high | V05 black / covered / blurred / moved, persistence + re-arm; added to every camera |
 | `platform.health.alert_storm` | medium / info | A05 summary emitted by the suppressor |
 
+### Backlog rules and features (contract: `contracts/additions/vision-worker.md`)
+
+| rule_id / feature | sev | BL | notes |
+|---|---|---|---|
+| `platform.security.loitering` | info open / high armed | BL-12 | dwell, repeat passes (appearance re-visits, no face), vehicle dwell |
+| `platform.security.object_left` / `object_removed` | medium / high | BL-28, BL-44 | unattended bag/parcel; display ROI background change |
+| `platform.safety.man_down` | critical, never suppressible | BL-17 | pose keypoints or bbox-aspect fallback |
+| `platform.safety.fight` / `crowding` | high / medium | BL-18 | fight is VLM-verified |
+| `platform.ops.queue_length` (+ `queue_summary`), `zone_headcount` | medium / info | BL-26 | `queue` zones |
+| `platform.security.guard_post_empty` / `guard_inactive` / `patrol_missed` (+ `patrol_round`) | medium | BL-22 | `guard` / `checkpoint` zones |
+| `platform.health.image_quality` | low / medium | BL-20 | added to every camera; reports on `wm.health.quality.<t>` |
+| `jewellery.security.shutter_state` / `shutter_left_open` / `shutter_opened_while_armed` / `closing_checklist` / `two_person_rule` | info..critical | BL-07 | `shutter` ROI (classifier or heuristic), auto-arm hint, armed state from `cmd.emergency arm` |
+| `jewellery.sales.customer_unattended` (+ `time_to_greet`) | medium | BL-19 | |
+| `logistics.safety.smoking` | high | BL-27 | classifier and/or hand-to-mouth pose + cigarette |
+| `logistics.dock.door_open_no_truck` / `activity_segment` | medium / info | BL-24, BL-30 | shipment / LR ref from `dock_assignments`, proof frames |
+| `logistics.gate.photo_set` (+ `seal_mismatch`) | info / medium | BL-23 | multi-frame + seal crop + seal OCR vs ERP |
+| `custom.<family>.<key>` | spec | BL-11 | prompt / ai-brain compiled rules, VLM question, per-tenant daily VLM cap, shadow mode |
+| Learned suppression | — | BL-05 | `wm.cmd.suppression`, `wm.event.feedback` → proposals, masks + exemplars, decay, caps, hit audit; never life safety |
+| Heat map / entry-exit / conversion proxy | — | BL-19 | `cameras.heatmap.enabled`, hourly, k-anonymous |
+| Appearance descriptors | — | BL-15 | opt-in flag `appearance_search`, head stripped, pgvector 256-d |
+| Escrow keyframes | — | BL-01 | `wm.cmd.escrow.keyframe.<t>.<cam>` while armed + critical events |
+| Rule test-on-clip | — | BL-11 | core NATS queue group `vision-worker-rule-test` on `wm.cmd.rule_test.request.<t>` |
+| Privacy masks | — | BL-09 | `privacy_mask` zones blacked out before any analysis |
+
 Every rule supports zones (normalised polygons, `group` ties counter/staff/customer zones),
 schedule mode (`always` / `during` / `outside` business hours in the tenant TZ), cooldown,
 severity override, per-profile (day/night) thresholds, and verification policy
@@ -116,7 +140,9 @@ severity override, per-profile (day/night) thresholds, and verification policy
 | `WM_STREAM_GATEWAY_SHARDS` / `WM_STREAM_GATEWAY_HEADLESS` / `WM_STREAM_GATEWAY_PORT` | `1` / unset / `8090` | R9 per-camera stream-gateway addressing |
 | `WM_AI_BRAIN_URL` | `http://ai-brain:8070` | verifier |
 | `WM_INTERNAL_API_TOKEN` (or `WM_INTERNAL_TOKEN`) | required in staging/prod | R5 bearer sent to stream-gateway and ai-brain `/v1/verify` |
-| `WM_FACE_TEMPLATE_KEYS` | unset | JSON `{key_id: base64 32-byte key}` to decrypt AES-256-GCM staff face templates (P10/R6) |
+| `WM_FACE_TEMPLATE_KEYS` | unset | JSON `{key_id: base64 32-byte key}` to decrypt AES-256-GCM staff face templates (P10/R6) and to encrypt newly enrolled ones |
+| `WM_FACE_TEMPLATE_ACTIVE_KEY_ID` | unset (= the only key) | v1.2.1: key id used to encrypt new templates; required when the ring holds several keys |
+| `WM_FACE_ENROL_ENABLED` / `WM_FACE_ENROL_MAX_ATTEMPTS` | `true` / `5` | v1.2.1 `wm.cmd.face.enrol` consumer (durable `vision-worker-face-enrol`; needs Supabase URL + service key) |
 | `WM_SUPABASE_URL`, `WM_SUPABASE_SERVICE_ROLE_KEY` | – | config (PostgREST) + snapshot storage |
 | `WM_OTEL_EXPORTER_OTLP_ENDPOINT` | – | OTLP gRPC traces |
 | `WM_METRICS_PORT` / `WM_HTTP_HOST` | `9100` / `0.0.0.0` | health + metrics |
@@ -127,6 +153,11 @@ severity override, per-profile (day/night) thresholds, and verification policy
 | `WM_TENANT_IDS` | all active | restrict tenants |
 | `WM_CONFIG_REFRESH_S` | `300` | periodic reload (in addition to `config.changed`) |
 | `WM_MODELS_FILE` / `WM_MODELS_DIR` | `/app/ml/models.yaml` / `/models` | registry + weights volume |
+| `WM_MODELS_EXTRA_DIRS` | unset (image: `/app/models`) | CSV of extra weight roots searched after `WM_MODELS_DIR`; the images bake the sha256-verified face weights into `/app/models` |
+| `WM_FACE_DNN_TARGET` | `cpu` | `cpu`, `cuda` or `cuda_fp16` for YuNet/SFace (OpenCV DNN). CUDA needs a CUDA OpenCV build and a visible device, otherwise it falls back to CPU with a warning. The pip wheels are CPU-only |
+| `WM_FACE_MATCH_THRESHOLD` | unset (= registry `cosine_match` 0.45) | service-wide SFace cosine threshold. Per tenant: feature flag `face_match_threshold` (`{"value": 0.5}`). Both are clamped to [0.363, 0.8] |
+| `WM_FACE_MODELS_REQUIRED` | `false` | `true`: `/readyz` fails while the face models are missing or unverified (attendance sites) |
+| `WM_FACE_MODEL_RETRY_S` | `300` | after a failed face model load, wait this long before re-reading and re-hashing (recovers without restart) |
 | `WM_MODEL_PINS` | `{}` | JSON `{name: version}` global pins (A08 rollback) |
 | `WM_INFERENCE_BACKEND` | `onnx` | `onnx` or `fake` |
 | `WM_ONNX_PROVIDERS` | `Tensorrt…,CUDA…,CPU…` | provider preference |
@@ -149,13 +180,22 @@ severity override, per-profile (day/night) thresholds, and verification policy
 | `WM_FACE_TEMPLATE_TTL_S` | `3600` | consent refresh (P10 ≤ 24 h) |
 | `WM_SHUTDOWN_GRACE_S` | `20` | drain in-flight events on SIGTERM |
 | `WM_FEATURE_FLAGS` | `{}` | process-level flags (tenant flags come from DB) |
+| `WM_QUALITY_ENABLED` / `WM_QUALITY_INTERVAL_S` | `true` / `300` | BL-20 quality reports |
+| `WM_LEARNED_SUPPRESSION_ENABLED` / `WM_SUPPRESSION_HITS_FLUSH_S` | `true` / `60` | BL-05 |
+| `WM_CUSTOM_RULE_VLM_CAP_PAISE` / `WM_CUSTOM_RULE_VLM_EST_PAISE` | `5000` / `10` | BL-11 daily VLM budget default / reservation |
+| `WM_POSE_INTERVAL_S` | `0.5` | body-pose cadence per person |
+| `WM_RULE_TEST_ENABLED` / `WM_RULE_TEST_TIMEOUT_S` | `true` / `300` | BL-11 test-on-clip |
+| `WM_RULE_TEST_MAX_INLINE_FRAMES` / `WM_RULE_TEST_MAX_CLIP_BYTES` | `120` / 200 MiB | limits |
+| `WM_CLIP_BUCKET` | `clips` | bucket for rule-test clip sources |
 
 ## Run / test
 
 ```bash
 cd services/vision-worker
 uv venv .venv && uv pip install -e '.[dev]'          # or: pip install -r requirements.lock -e '.[dev]'
-.venv/bin/pytest -q                                   # 243 tests, CPU only, no weights, no Docker
+.venv/bin/pytest -q                                   # ~450 tests, CPU only, no Docker
+python ../../ml/scripts/fetch_models.py --dest ~/.cache/watchman/models   # YuNet + SFace (sha256-verified)
+.venv/bin/pytest -q -m real_models                     # real-weight face tests (skipped without the fetch)
 NATS_SERVER_BIN=/path/to/nats-server .venv/bin/pytest tests/integration/test_nats_ctrl_real.py  # R1 WM_CTRL fan-out (skipped without the binary)
 .venv/bin/ruff check src tests && .venv/bin/ruff format --check src tests
 .venv/bin/mypy src                                     # strict
@@ -201,18 +241,46 @@ liveness `/healthz`, readiness `/readyz`, `terminationGracePeriodSeconds` ≥ 30
   against that tenant's templates; embeddings are never logged, stored or published.
 - Logs: JSON, secrets redacted by key, phone numbers masked to last 4 digits.
 - Models: only registry entries with permissive licences and matching sha256 are loaded; model
-  paths cannot escape `WM_MODELS_DIR`.
+  paths cannot escape `WM_MODELS_DIR` / `WM_MODELS_EXTRA_DIRS`. Face models are read once and their
+  size + sha256 checked on exactly the bytes OpenCV then parses (no swap between check and load).
 - Service-role key is used only cluster-internally (config read + snapshot upload).
 
 ## Known limitations / needs real hardware or credentials
 
-- No trained weights are in the repo: `ml/models.yaml` entries have `sha256: TBD` until exported
-  with `ml/export/export_onnx.py --write-registry`; real accuracy needs labelled site data.
+- No trained weights are in the repo: our own `ml/models.yaml` entries have `sha256: TBD` until
+  exported with `ml/export/export_onnx.py --write-registry`. Real accuracy needs labelled site data.
+  The exception is the third-party face models (YuNet 2023mar MIT, SFace 2021dec Apache-2.0). They
+  are pinned by sha256 and fetched at image build (`ml/scripts/fetch_models.py`, see
+  `ml/README.md`).
 - DB names follow R6: `public.vision_staff_face_templates(p_tenant_id)` (service role) returns base64
   AES-256-GCM ciphertext + `key_id`/`nonce`/`algo`; vision-worker decrypts with
   `WM_FACE_TEMPLATE_KEYS` (plaintext = float32 LE vector, empty AAD) and skips any row that fails to
   authenticate (`wm_vw_face_templates_rejected_total`). `xchacha20-poly1305` rows are rejected
   (not supported). Model pins are `feature_flags` rows `model_pin:<name>` with `value={"version": …}`.
+- Face enrolment (v1.2.1, `face_enrol.py`) consumes `wm.cmd.face.enrol.<t>` through the durable pull consumer `vision-worker-face-enrol`.
+  - Flow: claim with RPC `vision_start_face_enrolment` (consent active?), download the photos from `imports/<tenant>/face-enrolment/<job>/`, run YuNet + SFace (exactly one face ≥ 80 px, score ≥ 0.9, sharp), seal with AES-256-GCM, then `vision_complete_face_enrolment` (consent re-checked under lock). Photos are deleted whatever the outcome.
+  - No embedding is logged or published.
+  - Without verified YuNet/SFace weights (missing or tampered), jobs are retried and then fail with
+    `face_models_unavailable`. The startup check logs the reason, counts it in
+    `wm_vw_model_integrity_failures_total{name,reason}`, sets `wm_vw_face_models_ready` and shows it
+    under `face_models` in `/readyz`.
+- Faces in detail (`models/faces.py`):
+  - YuNet finds the face and its 5 landmarks (enrolment: the whole photo, downscaled to at most
+    1280 px; cameras: the top 45 % of each person box).
+  - `FaceRecognizerSF.alignCrop` warps the face to 112x112, and SFace returns a 128-d feature that
+    is L2-normalised.
+  - Matching is by cosine: default 0.45, with OpenCV's 0.363 as the floor for tenant overrides. A
+    match must beat the next *different* staff member by 0.05.
+  - Camera faces under 36 px are skipped.
+  - Enrolment quality gates are unchanged: exactly one face, ≥ 80 px, score ≥ 0.9, Laplacian
+    sharpness ≥ 40.
+  - `tests/integration/test_face_models_real.py` runs the real weights on public-domain portraits:
+    detection, enrolment, same-person match, impostor rejection, no-face and multi-face rejection,
+    the full enrol → encrypt → decrypt → camera match → `face_attendance` record path, and tamper
+    refusal.
+  - There is no presentation-attack (liveness) model. Spoofing with a printed photo is mitigated
+    only by the enrolment gates, the camera placement and the ambiguity margin.
+- `wm.cmd.config.changed.global` (nil tenant, `scope: platform`, v1.2.1) reloads every served tenant.
 - Events are validated against `contracts/schemas/event.detected.json` before publish.
 - Walk-out / conversion analytics need the ERP join in gateway/ai-brain (worker emits sessions).
 - Monocular forklift distance is approximate (person-height units); needs per-camera calibration.

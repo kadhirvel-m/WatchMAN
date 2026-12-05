@@ -187,3 +187,16 @@ class Metrics:
         )
         self.captions = Counter("wm_captions_total", "Event captions written", ["outcome"], registry=r)
         self.reports = Counter("wm_reports_total", "Scheduled reports sent", ["kind", "outcome"], registry=r)
+        self.control_actions = Counter(
+            "wm_control_actions_total", "WhatsApp control actions (BL-04)", ["kind", "status"], registry=r
+        )
+        self.feedback = Counter("wm_feedback_total", "False-alarm feedback published", ["label"], registry=r)
+        self.rule_compiles = Counter(
+            "wm_rule_compiles_total", "Prompt-rule compilations (BL-11)", ["outcome"], registry=r
+        )
+        self.talkdown = Counter(
+            "wm_talkdown_clips_total", "Talk-down clips rendered", ["outcome"], registry=r
+        )
+        self.duty_prompts = Counter(
+            "wm_duty_prompts_total", "Watchman / closing-checklist prompts", ["kind", "outcome"], registry=r
+        )

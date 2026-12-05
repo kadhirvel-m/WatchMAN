@@ -70,7 +70,7 @@ func (v *JWTVerifier) refresh(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("jwks fetch: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("jwks fetch: status %d", resp.StatusCode)
 	}
@@ -98,10 +98,18 @@ func (v *JWTVerifier) refresh(ctx context.Context) error {
 			}
 			x, err1 := b64(k.X)
 			y, err2 := b64(k.Y)
-			if err1 != nil || err2 != nil {
+			if err1 != nil || err2 != nil || len(x) > 32 || len(y) > 32 {
 				continue
 			}
-			keys[k.Kid] = &ecdsa.PublicKey{Curve: elliptic.P256(), X: new(big.Int).SetBytes(x), Y: new(big.Int).SetBytes(y)}
+			pt := make([]byte, 65) // 0x04 || X || Y, each left-padded to 32 bytes
+			pt[0] = 4
+			copy(pt[33-len(x):33], x)
+			copy(pt[65-len(y):], y)
+			pk, err := ecdsa.ParseUncompressedPublicKey(elliptic.P256(), pt)
+			if err != nil {
+				continue // not a point on P-256
+			}
+			keys[k.Kid] = pk
 		}
 	}
 	v.mu.Lock()

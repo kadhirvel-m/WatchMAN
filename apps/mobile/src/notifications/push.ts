@@ -7,7 +7,7 @@ import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance, AndroidNotificationVisibility } from 'expo-notifications';
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from '@/platform/secureStore';
 import { Platform } from 'react-native';
 import { z } from 'zod';
 
@@ -100,6 +100,35 @@ export async function unregisterPush(api: Api): Promise<void> {
 }
 
 const PushData = z.object({ alert_id: z.string().regex(/^[0-9A-Za-z-]{1,64}$/) });
+
+/** Rich notification actions (iOS category / Android action buttons). Text comes from i18n. */
+export const ALERT_CATEGORY = 'wm-alert';
+export type PushAction = 'ack' | 'false_alarm' | 'escalate';
+export async function ensureAlertCategory(labels: Record<PushAction, string>): Promise<void> {
+  try {
+    await Notifications.setNotificationCategoryAsync(ALERT_CATEGORY, [
+      { identifier: 'ack', buttonTitle: labels.ack, options: { opensAppToForeground: false } },
+      { identifier: 'false_alarm', buttonTitle: labels.false_alarm, options: { opensAppToForeground: false } },
+      { identifier: 'escalate', buttonTitle: labels.escalate, options: { opensAppToForeground: true, isDestructive: true } },
+    ]);
+  } catch (e) {
+    reportError(e, { where: 'push.category' });
+  }
+}
+
+/** Taps and action buttons: calls back with a validated alert id and the chosen action (if any). */
+export function subscribeToNotificationOpens(cb: (alertId: string, action: PushAction | null) => void): () => void {
+  const handle = (r: Notifications.NotificationResponse | null) => {
+    if (!r) return;
+    const id = alertIdFromNotification(r.notification.request.content.data);
+    if (!id) return;
+    const a = r.actionIdentifier;
+    cb(id, a === 'ack' || a === 'false_alarm' || a === 'escalate' ? a : null);
+  };
+  handle(Notifications.getLastNotificationResponse?.() ?? null);
+  const sub = Notifications.addNotificationResponseReceivedListener(handle);
+  return () => sub.remove();
+}
 
 /** Extracts a safe alert id from a notification payload, or null. */
 export function alertIdFromNotification(data: unknown): string | null {

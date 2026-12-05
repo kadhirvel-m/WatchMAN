@@ -12,7 +12,9 @@ import { unregisterPush } from '@/notifications/push';
 import { createQueryClient, PERSISTED_ROOTS, queryPersister } from '@/offline/queryClient';
 import { useSettings } from '@/settings/store';
 import { installGlobalHandler } from '@/telemetry/errorReporter';
-import { ThemeProvider } from '@/theme';
+import { DemoBridge } from '@/demo/DemoBridge';
+import { ToastProvider } from '@/ds/Toast';
+import { ThemeProvider } from '@/ds/theme';
 
 initI18n();
 wireOnlineManager();
@@ -40,7 +42,7 @@ export function Providers({ children }: { children: ReactNode }) {
             persistOptions={{
               persister: queryPersister,
               maxAge: 24 * 3600_000,
-              buster: 'v1',
+              buster: 'v2',
               dehydrateOptions: {
                 shouldDehydrateQuery: (q) => q.state.status === 'success' && PERSISTED_ROOTS.has(String(q.queryKey[0])),
               },
@@ -48,9 +50,17 @@ export function Providers({ children }: { children: ReactNode }) {
           >
             <ThemeProvider>
               <LanguageSync />
-              <AuthProvider beforeSignOut={() => unregisterPush(getApi())} onSignedOut={async () => {
-                  await queryPersister.removeClient();
-                }}>{children}</AuthProvider>
+              <ToastProvider>
+                <AuthProvider
+                  beforeSignOut={() => unregisterPush(getApi())}
+                  onSignedOut={async () => {
+                    await queryPersister.removeClient();
+                  }}
+                >
+                  <DemoBridge />
+                  {children}
+                </AuthProvider>
+              </ToastProvider>
             </ThemeProvider>
           </PersistQueryClientProvider>
         </I18nextProvider>

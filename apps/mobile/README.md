@@ -1,42 +1,41 @@
 # WatchMAN mobile (`apps/mobile`)
 
-Expo (SDK 58, React Native 0.88, React 19.3, TypeScript strict, expo-router) app with two modes in one binary, selected by the signed-in user's roles:
+Expo SDK 58 (React Native 0.88, React 19.3, TypeScript strict, expo-router) app with two modes in one binary, picked from the signed-in user's roles. Visual language: dark-first security operations (deep teal + gold, Inter + Noto Sans Tamil), full light theme, English and தமிழ்.
 
-| Mode | Roles | Features |
+| Mode | Roles | Screens |
 |---|---|---|
-| **Customer** | `tenant_owner`, `tenant_admin`, `site_manager`, `viewer` | Alerts inbox (Supabase Realtime + push), alert detail with clip (expo-video) and snapshot, Ack / Real incident / False alarm, **SOS hold-to-confirm** (calls chain + who's being called + 112 fallback), cameras with live snapshot refresh, site health, AI assistant (text + voice notes, image/clip parts), daily summary, emergency controls (mute / pause analysis / lockdown, by permission), settings (English/தமிழ், theme, biometric lock, push, quiet hours) |
-| **Technician** | `technician` | Assigned jobs, site survey (DVR details, live DVR test, upload speed test, photos, camera checklist with placement guide, connector status), WireGuard connector install steps (enrollment code), **offline-first upload queue** with retry |
+| **Customer** | `tenant_owner`, `tenant_admin`, `site_manager`, `viewer` | Home (arm state hero, needs-you-now, KPIs, live peek, digest), Alerts (swipe ack / long-press sheet / screen-reader actions, undo, severity filters, incidents), Alert detail (clip with event markers, AI verification, escalation chain, actions), Incidents + incident detail, Live wall (single/grid, paging), Camera live (talk-down, snapshot, PiP, fullscreen), Playback (24 h timeline, gaps, events), Clips + clip detail, Evidence pack builder, Search (natural language + voice, similar appearance), SOS hold-to-confirm, Robbery mode, Emergency controls (mute / pause AI / lockdown / drills), Arm and schedule, Closing checklist, Snoozes, Sites + site detail, Recorder health, Image quality, Reports + daily digest, Inbox, Share live view, Assistant, Profile, Settings (appearance, language, notifications, quiet hours, recipients, sessions), Help, About |
+| **Technician** | `technician` | Jobs (list + schematic map), Job detail (step runner), Site survey, Bandwidth test, Install checklist, Commission list + per-camera commissioning (stream test, zone sketch, placement score, override), Recorder check, Parts used, Customer sign-off (signature), Connector enrolment, Field guide, Upload/sync queue, Profile |
 
-Users with both role families default to Customer mode (alerts first) and can switch in Settings. Other roles (super admin, dealer, auditor) are sent to the web panel.
+Shared: sign-in (phone OTP / email), MFA, biometric lock, onboarding, unsupported-role screen. Every data screen handles loading (skeletons), empty, error + retry, offline (queued actions with undo), stale data, permission denied, read-only tenant, maintenance window and active emergency, and supports long Tamil strings, large text, screen readers, haptics and reduced motion.
+
+Users with both role families default to Customer mode and can switch in Settings. Other roles (super admin, dealer, auditor) are sent to the web panel.
 
 ## Architecture
 
 ```
-app/                      expo-router routes (thin: validate params with zod, render a feature)
-  _layout.tsx             providers + Stack.Protected guards by auth status and mode
-  (customer)/             tabs: alerts (stack), cameras, sos, assistant, more (stack)
-  (technician)/           stack: jobs, jobs/[id] (survey), connector/[id], guide, queue, settings
+app/                      expo-router routes (one-line re-exports of screens)
+  _layout.tsx             providers + Stack.Protected guards by auth status, mode and onboarding
+  (auth)/ lock onboarding unsupported
+  (customer)/(tabs)/      home, alerts, live, sos, more  (+ ~35 stacked routes)
+  (technician)/(tabs)/    jobs, sync, tech-profile       (+ job/survey/bandwidth/install/commission/...)
 src/
-  api/                    typed gateway client — REGENERABLE boundary
-    types.ts              zod schemas (+ inferred types) for every response; accept gateway DB-row shapes
-    client.ts             fetch wrapper: host allow-list, timeouts, retries/backoff, Idempotency-Key,
-                          401 refresh-once, RFC 9457 → ApiError, X-WM-Tenant-Id
-    endpoints.ts          every path used by the app (single place to diff against openapi.yaml)
-    mock/                 fixtures + in-process fake gateway used by mock mode and tests
-  auth/                   Supabase Auth (phone OTP, email/password), SecureStore chunked session storage,
-                          biometric lock, role → mode selection, permission checks
-  realtime/               Supabase Realtime postgres_changes on `alerts` (signal-only → refetch via gateway)
-  notifications/          expo-notifications: Android channels, token registration, safe deep links
-  offline/                NetInfo ↔ React Query online manager, persisted query cache (AsyncStorage)
-  technician/             SubmissionQueue (offline-first), photo store, speed test
-  telemetry/              Sentry-compatible envelope reporter (no native SDK; disabled without DSN)
-  i18n/                   i18next, en.json + ta.json (parity-tested)
-  features/ components/ theme/ settings/ providers/
-plugins/                  config plugin: SPKI certificate pinning (Android NSC + iOS NSPinnedDomains)
+  api/                    typed gateway client (zod schemas, endpoints.ts = every path) + mock gateway
+  ds/                     design system: tokens, theme (dark/light, reduce motion), Text, Button, Card,
+                          Banner, controls, charts, states (skeleton/empty/error/denied), icons
+  wm/                     WatchMAN components: Screen (banner stack), alerts, media (live/clip players,
+                          SimScene "Demo footage"), draw (zone sketch, signature), TabBar
+  screens/customer|tech|auth/   feature screens
+  data/                   React Query hooks, app status (offline/maintenance/emergency/read-only/stale)
+  offline/                outbox (undo window, Idempotency-Key = item id), persisted query cache
+  technician/             submission queue, job progress store, job completion runner, photo store
+  demo/                   scenario store + DemoBridge (URL params on web, mock mode only)
+  lib/                    time (IST), hooks (useNow, useLatest, usePanResponder), masking
+  i18n/                   en.json + ta.json (parity-tested)
+  platform/ auth/ notifications/ realtime/ telemetry/ settings/ providers/
 ```
 
-State: server data in TanStack Query (persisted for offline), client prefs in a small zustand store
-(AsyncStorage, non-secret), tokens/DVR passwords only in `expo-secure-store`.
+Platform fallbacks are real `.web.ts` modules (secure store → sessionStorage, biometrics, push, photo store), never node_modules patches.
 
 ## Run
 
@@ -52,6 +51,19 @@ a role (`technician@demo.in`, `viewer@demo.in`, `site_manager@demo.in`; anything
 Against a real gateway: copy `.env.example` → `.env.local` and fill in the values. Native modules
 (secure store, biometrics, notifications, video, audio) need a development build:
 `eas build --profile development` (Expo Go works for most screens in mock mode).
+
+### Demo mode (web) and screenshots
+
+```bash
+EXPO_PUBLIC_WM_MOCK=1 npx expo export --platform web     # → dist/ (serve with an SPA fallback)
+```
+
+Mock data: **Lakshmi Jewellers** (3 Chennai showrooms, 16 cameras) and **Kaveri Logistics** (3 warehouses). Simulated camera scenes are always labelled "Demo footage". In mock mode on web, URL parameters drive every state:
+
+`?as=owner|kaveri|viewer|manager|admin|technician` (auto sign-in) `&theme=dark|light` `&lang=en|ta` `&motion=reduce`
+`&demo=offline,readOnly,maintenance,emergency,failLists,empty,slow,stale` `&onboarding=1`
+
+Screenshots (390x844 @2x, dark / light / Tamil, all states, technician flow) live in `docs/ui-rebuild/mobile/`.
 
 ## Configuration
 
@@ -92,19 +104,12 @@ Native builds were **not** run in this environment.
 
 ```bash
 npm run typecheck     # tsc --noEmit (strict, noUncheckedIndexedAccess)
-npm run lint          # eslint (expo flat config + react-hooks compiler rules), 0 warnings
+npm run lint          # eslint (expo flat config + React Compiler hook rules), 0 warnings
 npm test              # jest-expo + @testing-library/react-native v14
-npm run test:ci       # with coverage
+npm run i18n:check    # en/ta parity, placeholders, plurals, every t() key, enum coverage
 ```
 
-Suites: API client error handling/retries/allow-list, contract alignment, config, role/mode selection
-(incl. entry-route redirects), alerts inbox (realtime, filters, Tamil, error+retry), ack actions
-(optimistic + rollback, viewer read-only), PANIC hold-to-confirm (touch hold, screen-reader two-step,
-idempotent retry, 112 fallback, cancel), technician offline queue (backoff, Retry-After, restart
-recovery, no double send, password never persisted unencrypted, recorder created once), survey form,
-upload queue screen, emergency controls by role, assistant (text + voice), login, cameras, settings,
-i18n parity (keys, placeholders, plurals, every `t()` key exists, enum coverage), telemetry/PII
-scrubbing, certificate-pinning config.
+Suites (14): API client, contract alignment, config, roles/entry redirects, auth screens, every customer screen rendered against the mock gateway plus shared states (loading, empty, error/retry, offline, read-only, maintenance, emergency, permission denied), alerts (screen-reader actions, undo, long-press sheet, offline queue, snooze), PANIC hold-to-confirm, outbox, technician screens (jobs, steps, survey, bandwidth, checklist, commissioning, parts, signature, offline completion and sync), i18n, telemetry, pinning.
 
 ## Security
 
@@ -136,21 +141,24 @@ scrubbing, certificate-pinning config.
 
 ## Contract alignment
 
-Aligned with `contracts/openapi.yaml` + `RESOLUTIONS-v1.1.md` (R6/R7): `/me`, `/alerts`,
-`/alerts/{id}/ack|false-alarm|real-incident|escalate`, `/clips/{id}/url`, `/cameras`, `/emergency`
-(GET/POST, DELETE `/{id}`), `/reports/summary`, `/recorders` (POST, write-only credentials),
-`/site-surveys` (POST, spec fields only), `/assistant/query`, `/push/subscriptions` (POST/DELETE),
-`/notification-settings`, `/recorders/test`, `/alerts/{id}/snapshot-url` (v1.2: the alert detail signs the
-stored `snapshot_key` on demand, 5-minute URL, audited), header `X-WM-Tenant-Id`. Schemas accept the gateway's
-DB-row shapes (`id`, `acknowledged_at`, jsonb strings). Endpoints the app still needs that are not in
-the spec are listed in `src/api/endpoints.ts` (snapshot, site health, technician jobs, survey photo
-upload, speed test, connector enrollment, voice multipart on `/assistant/query`).
+Every path the app calls is in `src/api/endpoints.ts` and is checked against `contracts/openapi.yaml` (v1.2.2, `/api/v1` prefix) by `__tests__/contractPaths.test.ts`: each client function is invoked against a capturing fetch, and the test fails if a call is not a contract operation, or if a JSON body uses an undeclared property, an invalid enum value or misses a required field. Schemas accept the gateway's DB-row shapes.
+
+Aligned with v1.2.2:
+
+- **Arm state** — `GET/PUT /sites/{id}/arm-state`: `state` is `armed | disarmed | schedule`, PUT sends `{ action: arm | disarm | extend | schedule, reason?, until?, source: "mobile" }`. Arm changes queued by older app versions (`state`) are still replayed as actions.
+- **/me banners** — `billing_state` (grace / read_only / paused, with `grace_until`), `active_maintenance` and `active_emergencies` (with the drill flag) drive the same banner stack as the web shell.
+- **Permissions** — the app gates on the gateway's permission keys (`alert:ack`, `emergency:trigger`, `face_template:write`, …), the same keys `/me` returns.
+- **Face enrolment** — More → Staff face enrolment: `GET /staff`, `POST /staff/{id}/face-templates` (multipart), then `GET /staff/{id}/face-templates/jobs/{job_id}` until done. Each rejected photo shows the reason from `contracts/schemas/face.enrol.result.json` in English or Tamil.
+- **Snoozes** — `POST /snoozes` (`create_snooze`, v1.2.2) with `channel: "mobile"`.
+- **Job completion** — jobs are site surveys, so the signed report is merged into the survey checklist and sent with `PATCH /site-surveys/{id}` (`status: submitted`, parts, signature path in the web viewBox).
+- **Shipment proof shares** are a web/console feature (`POST /shipments/{id}/share`, `channel: link | whatsapp`); the mobile app has no shipment screens.
 
 ## Known limitations
 
-- Native iOS/Android builds and device testing not performed here (Metro `expo export` bundle succeeds).
+- Native iOS/Android builds and device testing not performed here; the web export and jest cover the UI.
 - No app icon/splash artwork yet (Expo defaults).
-- Android runtime permission dialogs are system-localized; app-side rationale strings and iOS
-  `Info.plist` prompts are localized en/ta. Tamil copy should get a native-speaker review.
-- Supabase Realtime is used as a change signal only; the 60 s refetch is the safety net if it drops.
+- Real video uses expo-video for gateway HLS URLs; mock/demo mode only shows simulated scenes labelled "Demo footage".
+- Voice search/assistant voice notes have no speech-to-text in mock mode (an example query is filled).
+- Tamil copy should get a native-speaker review.
+- Supabase Realtime is a change signal only; the 60 s refetch is the safety net if it drops.
 - Certificate pinning only applies when `WM_CERT_PINS` is provided at build time.

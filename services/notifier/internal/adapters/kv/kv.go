@@ -303,3 +303,37 @@ func (s *Store) TakeDigest(ctx context.Context, userID string) ([]ports.DigestIt
 	}
 	return items, nil
 }
+
+// GetJSON implements ports.JSONState.
+func (s *Store) GetJSON(ctx context.Context, k string, v any) (uint64, bool, error) {
+	e, err := s.state.Get(ctx, "doc."+key(k))
+	if errors.Is(err, jetstream.ErrKeyNotFound) {
+		return 0, false, nil
+	}
+	if err != nil {
+		return 0, false, err
+	}
+	return e.Revision(), true, json.Unmarshal(e.Value(), v)
+}
+
+// PutJSON implements ports.JSONState (KV create/update with revision CAS).
+func (s *Store) PutJSON(ctx context.Context, k string, v any, rev uint64) (uint64, error) {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return 0, err
+	}
+	var nrev uint64
+	if rev == 0 {
+		nrev, err = s.state.Create(ctx, "doc."+key(k), b)
+		if errors.Is(err, jetstream.ErrKeyExists) {
+			return 0, ports.ErrConflict
+		}
+	} else {
+		nrev, err = s.state.Update(ctx, "doc."+key(k), b, rev)
+		var apiErr *jetstream.APIError
+		if errors.Is(err, jetstream.ErrKeyExists) || (errors.As(err, &apiErr) && apiErr.ErrorCode == jetstream.JSErrCodeStreamWrongLastSequence) {
+			return 0, ports.ErrConflict
+		}
+	}
+	return nrev, err
+}

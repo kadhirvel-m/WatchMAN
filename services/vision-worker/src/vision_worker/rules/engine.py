@@ -6,15 +6,23 @@ from collections.abc import Callable
 
 import structlog
 
-from vision_worker.domain import FrameObservation
-from vision_worker.rules.base import RULE_ALIASES, RULES, CameraContext, Rule, RuleConfig, RuleConfigError
-from vision_worker.rules.platform import CameraTamper
+from vision_worker.domain import Candidate, FrameObservation
+from vision_worker.geometry import Zone
+from vision_worker.rules.base import (
+    RULE_ALIASES,
+    CameraContext,
+    Rule,
+    RuleConfig,
+    RuleConfigError,
+    resolve_rule,
+)
+from vision_worker.rules.platform import CameraTamper, ImageQuality
 from vision_worker.suppression import Decision, SuppressionConfig, Suppressor
 
 log = structlog.get_logger(__name__)
 
 # Rules every camera gets unless explicitly disabled (platform pack applies to all sites).
-DEFAULT_RULES = (CameraTamper.rule_id,)
+DEFAULT_RULES = (CameraTamper.rule_id, ImageQuality.rule_id)
 
 
 def build_rules(ctx: CameraContext, configs: list[RuleConfig]) -> list[Rule]:
@@ -33,7 +41,7 @@ def build_rules(ctx: CameraContext, configs: list[RuleConfig]) -> list[Rule]:
     for rid, cfg in by_id.items():
         if not cfg.enabled:
             continue
-        cls = RULES.get(rid)
+        cls = resolve_rule(rid)
         if cls is None:
             errors.append(f"unknown rule id {rid!r}")
             continue
@@ -72,13 +80,29 @@ class CameraRuleEngine:
         out: set[str] = set()
         for r in self.rules:
             if r.is_active_flagged(self.ctx):
-                out |= r.needs
+                out |= r.capabilities()
         return frozenset(out)
 
     def rule_config(self, rule_id: str) -> RuleConfig | None:
         return self.configs.get(rule_id)
 
-    def evaluate(self, obs: FrameObservation) -> Decision:
+    def zones_needing(self, capability: str) -> list[Zone]:
+        """Zones referenced by active rules that need a camera-level signal (``roi_change``...)."""
+        seen: dict[str, Zone] = {}
+        for r in self.rules:
+            if capability in r.capabilities() and r.is_active_flagged(self.ctx):
+                for zn in r.zones(self.ctx):
+                    seen[zn.id] = zn
+        return list(seen.values())
+
+    def evaluate(
+        self,
+        obs: FrameObservation,
+        pre_filter: Callable[[list[Candidate]], tuple[list[Candidate], list[tuple[Candidate, str]]]]
+        | None = None,
+    ) -> Decision:
+        """Run every rule; ``pre_filter`` (learned suppression, BL-05) removes candidates *before*
+        A05 cooldown so a suppressed false alarm never starts a cooldown or counts towards a storm."""
         cands = []
         for rule in self.rules:
             try:
@@ -87,4 +111,9 @@ class CameraRuleEngine:
                 log.exception("rule_failed", rule_id=rule.rule_id, camera_id=obs.camera_id)
                 if self._on_rule_error:
                     self._on_rule_error(rule.rule_id, e)
-        return self.suppressor.process(cands, obs.t)
+        pre_dropped: list[tuple[Candidate, str]] = []
+        if pre_filter is not None and cands:
+            cands, pre_dropped = pre_filter(cands)
+        decision = self.suppressor.process(cands, obs.t)
+        decision.suppressed[:0] = pre_dropped
+        return decision

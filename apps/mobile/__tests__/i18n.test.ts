@@ -5,7 +5,10 @@
 import fs from 'fs';
 import path from 'path';
 
-import { ACK_ACTIONS, ALERT_STATUSES, CAMERA_STATUSES, DVR_BRANDS, EMERGENCY_ACTIONS, SEVERITIES } from '@/api/types';
+import { ACK_ACTIONS, ALERT_STATUSES, CAMERA_STATUSES, DVR_BRANDS, EMERGENCY_ACTIONS, ROLES, SEVERITIES } from '@/api/types';
+import { SCENARIO_KEYS } from '@/demo/scenario';
+import { INSTALL_ITEMS } from '@/screens/tech/FieldScreens';
+import { STEP_KEYS } from '@/technician/jobStore';
 import en from '@/i18n/locales/en.json';
 import ta from '@/i18n/locales/ta.json';
 import { initI18n, i18n } from '@/i18n';
@@ -81,6 +84,21 @@ describe('i18n key parity (en ↔ ta)', () => {
       ['cameraStatus', CAMERA_STATUSES],
       ['alerts.action', ACK_ACTIONS],
       ['survey.brand', DVR_BRANDS],
+      ['banners.emergency', EMERGENCY_ACTIONS],
+      ['alerts.done', ACK_ACTIONS],
+      ['roles', ROLES],
+      ['demo', SCENARIO_KEYS],
+      ['recorder.health', ['ok', 'warning', 'critical', 'unknown']],
+      ['escrow.status', ['ok', 'degraded', 'recorder_offline', 'disabled']],
+      ['placement', ['pass', 'warn', 'fail']],
+      ['verification', ['verified', 'rejected', 'skipped', 'pending', 'unverified']],
+      ['live.fallback', ['browser_unsupported', 'bandwidth', 'camera_offline', 'max_viewers']],
+      ['camera.statusTitle', CAMERA_STATUSES],
+      ['tech.kind', ['survey', 'install', 'maintenance']],
+      ['tech.status', ['assigned', 'in_progress', 'submitted', 'completed', 'cancelled']],
+      ['install.item', INSTALL_ITEMS],
+      ['install.hint', INSTALL_ITEMS],
+      ...STEP_KEYS.map((k): [string, readonly string[]] => [`tech.step.${k}`, ['title', 'body']]),
     ];
     const missing = groups.flatMap(([prefix, values]) => values.filter((v) => EN[`${prefix}.${v}`] === undefined).map((v) => `${prefix}.${v}`));
     expect(missing).toEqual([]);

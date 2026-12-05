@@ -116,7 +116,7 @@ func (a *App) HandleWhatsAppInbound(ctx context.Context, msgs []whatsapp.Message
 		}
 		if s == nil || s.TenantID == "" {
 			res.Outcome = "unknown_sender"
-			log.InfoContext(ctx, "whatsapp message from unknown sender", "phone", logx.MaskPhone(m.FromE164))
+			log.InfoContext(ctx, "whatsapp message from unknown sender", "phone", logx.MaskPhone(logx.Safe(m.FromE164)))
 			out = append(out, res)
 			continue
 		}

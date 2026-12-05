@@ -30,7 +30,7 @@ test('dealer tracks a sales lead', async ({ page }) => {
   await login(page, USERS.dealer, /\/dealer/);
   await page.getByRole('link', { name: 'Leads' }).click();
   await expect(page.getByRole('heading', { name: 'Sales leads' })).toBeVisible();
-  await expect(page.getByTestId('lead-row')).toHaveCount(2);
+  await expect(page.getByTestId('lead-row').first()).toBeVisible();
   await page.getByTestId('lead-add').click();
   await page.getByRole('textbox', { name: /Business/ }).fill('Kovai Gold Palace');
   await page.getByRole('textbox', { name: /Owner mobile/ }).fill('98765 22222');

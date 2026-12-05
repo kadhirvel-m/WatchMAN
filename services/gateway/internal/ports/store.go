@@ -432,3 +432,79 @@ type MetricsQuerier interface {
 type ObjectDownloader interface {
 	Download(ctx context.Context, bucket, key string, maxBytes int64) ([]byte, error)
 }
+
+// MediaGateway is the stream-gateway media/control API (contract v1.2 §4.7):
+// live sessions, recordings, playback, site arm state, bandwidth budget,
+// recorder health and fleet status. Every call carries the internal bearer
+// and X-WM-Tenant-Id (stream-gateway answers 404 for another tenant's camera).
+// Bodies and answers are the stream-gateway JSON documents.
+type MediaGateway interface {
+	CreateLiveSession(ctx context.Context, tenantID, cameraID string, body map[string]any) (map[string]any, error)
+	CloseLiveSession(ctx context.Context, tenantID, cameraID, sessionID string) error
+	Recordings(ctx context.Context, tenantID, cameraID string, from, to time.Time) (map[string]any, error)
+	CreatePlayback(ctx context.Context, tenantID, cameraID string, body map[string]any) (map[string]any, error)
+	// SetArmState / SetBandwidthBudget fan out to every shard (site cameras may span shards).
+	SetArmState(ctx context.Context, tenantID, siteID string, body map[string]any) (int, error)
+	SetBandwidthBudget(ctx context.Context, tenantID, siteID string, body map[string]any) (int, error)
+	RecorderHealth(ctx context.Context, tenantID, recorderID string) (map[string]any, error)
+	// EscrowHint asks the owning shard for a keyframe trail / clip (BL-01).
+	EscrowHint(ctx context.Context, tenantID, cameraID string, body map[string]any) (map[string]any, error)
+	Fleet(ctx context.Context) ([]map[string]any, error)
+	// MediaUpstream is the base URL of the shard owning cameraID (media proxy).
+	MediaUpstream(cameraID string) string
+	InternalToken() string
+}
+
+// ErrUpstreamNotFound is returned when stream-gateway answers 404.
+var ErrUpstreamNotFound = errors.New("upstream: not found")
+
+// AIFeatures are the ai-brain feature endpoints (contracts/additions/ai-brain.md):
+// prompt-rule compile (BL-11), evidence narrative / FIR draft, hybrid search.
+// status is the upstream HTTP status (422 = rejected with a reason in body).
+type AIFeatures interface {
+	CompileRule(ctx context.Context, body map[string]any) (status int, out map[string]any, err error)
+	EvidenceNarrative(ctx context.Context, body map[string]any) (status int, out map[string]any, err error)
+	Search(ctx context.Context, body map[string]any) (status int, out map[string]any, err error)
+}
+
+// PaymentLinker creates hosted payment links (Razorpay Payment Links).
+type PaymentLinker interface {
+	CreatePaymentLink(ctx context.Context, invoiceID, tenantID string, amountPaise int64, description string, expiresAt time.Time) (linkID, url string, err error)
+}
+
+// ShipmentProofMessage is a WhatsApp shipment-proof share (template
+// shipment_proof: contact, reference, site, link, expiry).
+type ShipmentProofMessage struct {
+	TenantID, ShareID, Phone, ContactName, Locale, Reference, SiteName, URL string
+	ExpiresAt                                                               time.Time
+}
+
+// ShareSender sends shipment proofs over WhatsApp (the notifier's
+// POST /internal/v1/shares/whatsapp). Returns the provider message id.
+type ShareSender interface {
+	SendShipmentProof(ctx context.Context, m ShipmentProofMessage) (messageID string, err error)
+}
+
+// DLQSample is one redacted dead-lettered message.
+type DLQSample struct {
+	Seq        uint64
+	ReceivedAt time.Time
+	Attempts   int64
+	Error      string
+	TenantID   string
+	Preview    string
+}
+
+// DLQSubject groups dead letters by origin subject pattern (tenant token wildcarded).
+type DLQSubject struct {
+	Subject, Origin    string
+	Count              int64
+	OldestAt, NewestAt *time.Time
+	LastError          string
+	Samples            []DLQSample
+}
+
+// DLQInspector summarises the WM_DLQ stream for the super-admin console.
+type DLQInspector interface {
+	InspectDLQ(ctx context.Context, samplesPerSubject int) ([]DLQSubject, int64, error)
+}

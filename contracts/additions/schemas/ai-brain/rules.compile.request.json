@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.watchman.in/v1/additions/ai-brain/rules.compile.request.json",
+  "title": "RulesCompileRequest",
+  "description": "POST /v1/rules/compile (ai-brain, internal bearer). Called by gateway POST /rules/compile after authenticating the user. Requires rule:write.",
+  "type": "object",
+  "required": [
+    "tenant_id",
+    "user_id"
+  ],
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "user_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "prompt": {
+      "type": "string",
+      "minLength": 5,
+      "maxLength": 1000
+    },
+    "audio_storage_key": {
+      "type": "string",
+      "maxLength": 512,
+      "description": "voice note in the assistant bucket, <tenant_id>/..."
+    },
+    "audio_mime": {
+      "type": "string"
+    },
+    "audio_duration_s": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 600
+    },
+    "language": {
+      "type": "string",
+      "enum": [
+        "en",
+        "ta",
+        "auto"
+      ]
+    },
+    "site_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "camera_ids": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      }
+    },
+    "committed_daily_cost_paise": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "anyOf": [
+    {
+      "required": [
+        "prompt"
+      ]
+    },
+    {
+      "required": [
+        "audio_storage_key"
+      ]
+    }
+  ],
+  "additionalProperties": false
+}

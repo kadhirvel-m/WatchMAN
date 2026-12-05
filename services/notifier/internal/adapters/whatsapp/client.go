@@ -82,7 +82,7 @@ func (c *Client) post(ctx context.Context, path string, body io.Reader, ctype st
 	if err != nil {
 		return nil, &ports.ProviderError{Provider: "whatsapp", Code: "network", Message: err.Error()}
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if resp.StatusCode >= 300 {
 		var ae apiError
@@ -120,6 +120,10 @@ func (c *Client) send(ctx context.Context, payload map[string]any) (string, erro
 
 // SendTemplate implements ports.WhatsApp.
 func (c *Client) SendTemplate(ctx context.Context, m ports.TemplateMessage) (string, error) {
+	return c.send(ctx, templatePayload(m))
+}
+
+func templatePayload(m ports.TemplateMessage) map[string]any {
 	var comps []any
 	if m.HeaderType != "" && m.HeaderMediaID != "" {
 		comps = append(comps, map[string]any{"type": "header", "parameters": []any{map[string]any{"type": m.HeaderType, m.HeaderType: map[string]any{"id": m.HeaderMediaID}}}})
@@ -138,7 +142,7 @@ func (c *Client) SendTemplate(ctx context.Context, m ports.TemplateMessage) (str
 	if len(comps) > 0 {
 		tpl["components"] = comps
 	}
-	return c.send(ctx, map[string]any{"to": to(m.To), "type": "template", "template": tpl})
+	return map[string]any{"to": to(m.To), "type": "template", "template": tpl}
 }
 
 // sanitizeParam: template parameters may not contain newlines/tabs or 4+ spaces.
@@ -236,7 +240,7 @@ func (c *Client) QualityRating(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("quality rating: status %d", resp.StatusCode)
 	}
@@ -260,4 +264,80 @@ func QualityValue(r string) float64 {
 		return 0
 	}
 	return -1
+}
+
+// withContext threads a message under replyTo (WhatsApp "context").
+func withContext(payload map[string]any, replyTo string) map[string]any {
+	if replyTo != "" {
+		payload["context"] = map[string]any{"message_id": replyTo}
+	}
+	return payload
+}
+
+// SendInteractive implements ports.WhatsAppRich: reply buttons (<= 3) or a
+// list (<= 10 rows), optional image/video/text header and reply context.
+func (c *Client) SendInteractive(ctx context.Context, m ports.InteractiveMessage) (string, error) {
+	in := map[string]any{"body": map[string]any{"text": trunc(m.Body, 1024)}}
+	if len(m.ListRows) > 0 {
+		rows := []any{}
+		for i, r := range m.ListRows {
+			if i == 10 {
+				break
+			}
+			row := map[string]any{"id": trunc(r.ID, 200), "title": trunc(r.Title, 24)}
+			if r.Description != "" {
+				row["description"] = trunc(r.Description, 72)
+			}
+			rows = append(rows, row)
+		}
+		label := m.ListButton
+		if label == "" {
+			label = "Actions"
+		}
+		in["type"] = "list"
+		in["action"] = map[string]any{"button": trunc(label, 20), "sections": []any{map[string]any{"title": trunc(label, 24), "rows": rows}}}
+	} else {
+		bs := []any{}
+		for i, b := range m.Buttons {
+			if i == 3 {
+				break
+			}
+			bs = append(bs, map[string]any{"type": "reply", "reply": map[string]any{"id": trunc(b.ID, 256), "title": trunc(b.Title, 20)}})
+		}
+		in["type"] = "button"
+		in["action"] = map[string]any{"buttons": bs}
+	}
+	if m.Footer != "" {
+		in["footer"] = map[string]any{"text": trunc(m.Footer, 60)}
+	}
+	switch m.HeaderType {
+	case "image", "video":
+		if m.HeaderMediaID != "" && len(m.ListRows) == 0 { // list headers are text-only
+			in["header"] = map[string]any{"type": m.HeaderType, m.HeaderType: map[string]any{"id": m.HeaderMediaID}}
+		}
+	case "text":
+		if m.HeaderText != "" {
+			in["header"] = map[string]any{"type": "text", "text": trunc(m.HeaderText, 60)}
+		}
+	}
+	return c.send(ctx, withContext(map[string]any{"to": to(m.To), "type": "interactive", "interactive": in}, m.ReplyTo))
+}
+
+// SendTextReply implements ports.WhatsAppRich.
+func (c *Client) SendTextReply(ctx context.Context, toPhone, text, replyTo string) (string, error) {
+	return c.send(ctx, withContext(map[string]any{"to": to(toPhone), "type": "text", "text": map[string]any{"body": text, "preview_url": strings.Contains(text, "https://")}}, replyTo))
+}
+
+// SendMediaReply implements ports.WhatsAppRich.
+func (c *Client) SendMediaReply(ctx context.Context, toPhone, kind, mediaID, caption, replyTo string) (string, error) {
+	obj := map[string]any{"id": mediaID}
+	if caption != "" && kind != "audio" {
+		obj["caption"] = trunc(caption, 1024)
+	}
+	return c.send(ctx, withContext(map[string]any{"to": to(toPhone), "type": kind, kind: obj}, replyTo))
+}
+
+// SendTemplateReply implements ports.WhatsAppRich (template with reply context).
+func (c *Client) SendTemplateReply(ctx context.Context, m ports.TemplateMessage, replyTo string) (string, error) {
+	return c.send(ctx, withContext(templatePayload(m), replyTo))
 }

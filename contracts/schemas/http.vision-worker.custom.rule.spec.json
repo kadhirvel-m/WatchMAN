@@ -1,0 +1,226 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.watchman.in/v1/http.vision-worker.custom.rule.spec.json",
+  "title": "CustomRuleSpec",
+  "description": "rule_configs.thresholds.spec for rule_id custom.<family>.<key> (pattern ^custom\\.[a-z0-9_]+\\.[a-z0-9_]{1,48}$), BL-11. Zones, schedule, cooldown and severity overrides stay in the ordinary rule_configs columns. ai-brain's rules.compile 'rule' object (contracts/additions/schemas/ai-brain/rules.compile.response.json) is also accepted verbatim in thresholds.spec and converted by vision-worker (trigger.classes/condition/min_duration_s/zone_kind, vlm_question.en).",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "name",
+        "classes"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "prompt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1000
+        },
+        "language": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 8
+        },
+        "classes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "type": "string"
+          }
+        },
+        "condition": {
+          "enum": [
+            "present",
+            "absent",
+            "count_at_most",
+            "dwell",
+            "stationary",
+            "enter",
+            "cross_line"
+          ]
+        },
+        "min_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "max_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 100
+        },
+        "duration_s": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 86400
+        },
+        "anchor": {
+          "enum": [
+            "foot",
+            "centre",
+            "bbox"
+          ]
+        },
+        "direction": {
+          "enum": [
+            "any",
+            "in",
+            "out"
+          ]
+        },
+        "max_speed": {
+          "type": "number",
+          "minimum": 0
+        },
+        "min_score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "attribute_filters": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "gte": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "lte": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "severity": {
+          "type": "string",
+          "enum": [
+            "info",
+            "low",
+            "medium",
+            "high",
+            "critical"
+          ]
+        },
+        "vlm": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "question"
+              ],
+              "properties": {
+                "question": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 500
+                },
+                "confirm_answer": {
+                  "enum": [
+                    "yes",
+                    "no"
+                  ]
+                },
+                "min_interval_s": {
+                  "type": "number",
+                  "minimum": 10,
+                  "maximum": 3600
+                },
+                "daily_cost_cap_paise": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "shadow_until": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "compiled_by": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "zone_kind": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "used when the rule config names no zone_ids; no such zone on the camera = rule inactive"
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "condition": {
+                "const": "count_at_most"
+              }
+            },
+            "required": [
+              "condition"
+            ]
+          },
+          "then": {
+            "required": [
+              "max_count"
+            ],
+            "properties": {
+              "max_count": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "required": [
+        "trigger"
+      ],
+      "description": "ai-brain compiled rule (see rules.compile.response.json#rule)"
+    }
+  ]
+}

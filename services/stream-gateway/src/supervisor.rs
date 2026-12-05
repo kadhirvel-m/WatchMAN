@@ -38,6 +38,34 @@ pub trait InputFactory: Send + Sync {
     fn dials_network(&self) -> bool {
         false
     }
+
+    /// Input for recorded playback of `[from, to)` from the recorder archive.
+    /// `Ok(None)`: the vendor has no known playback URL. The default builds
+    /// the vendor RTSP playback URL (`recorder::playback_url`).
+    fn playback_input(
+        &self,
+        cam: &CameraConfig,
+        q: StreamQuality,
+        from: chrono::DateTime<chrono::Utc>,
+        to: chrono::DateTime<chrono::Utc>,
+        clock: &crate::recorder::DvrClock,
+        cfg: &Config,
+    ) -> Result<Option<InputSource>, String> {
+        Ok(crate::recorder::playback_url(
+            cam,
+            q,
+            from,
+            to,
+            clock,
+            cfg.playback.xmeye_playback,
+            cfg.playback.hikvision_times_are_local,
+        )
+        .map(|url| InputSource::Rtsp {
+            url,
+            transport: cam.transport,
+            timeout: cfg.rtsp_timeout,
+        }))
+    }
 }
 
 pub struct RtspInputFactory;
@@ -177,6 +205,8 @@ enum AttemptOutcome {
     },
     /// Restart without counting a failure (degrade level / media change).
     Restart(String),
+    /// BL-21 snapshot poll finished (budget level 3): one frame was fetched.
+    Polled,
 }
 
 struct Supervisor {
@@ -190,13 +220,23 @@ struct Supervisor {
 }
 
 impl Supervisor {
+    /// V09 adaptive level raised to the BL-21 budget floor.
+    fn effective_level(&self) -> u8 {
+        self.degrade.level().max(self.rt.budget_level().min(2))
+    }
+
     fn sync_status(&self) -> bool {
+        let level = if self.rt.budget_level() >= 3 {
+            3
+        } else {
+            self.effective_level()
+        };
         self.rt.update_status(
             &self.cfg.name,
             self.sm.state(),
             self.sm.reason(),
             self.sm.consecutive_failures(),
-            self.degrade.level(),
+            level,
             self.sm.substream_only(),
         )
     }
@@ -256,9 +296,12 @@ impl Supervisor {
                     None => std::future::pending::<()>().await,
                 }
             };
+            let polling_level = self.rt.budget_level();
+            let budget_change = wait_budget_change(&self.rt, polling_level);
             tokio::select! {
                 () = self.cancel.cancelled() => return,
                 () = sleep => {}
+                () = budget_change, if polling_level >= 3 && wait.is_some() => {}
                 cmd = cmd_rx.recv() => {
                     let Some(cmd) = cmd else { return };
                     match self.on_command(&cmd) {
@@ -279,7 +322,11 @@ impl Supervisor {
 
             // ---- attempt ----
             self.apply(Event::ConnectStarted).await;
-            let outcome = self.attempt(&mut cmd_rx).await;
+            let outcome = if self.rt.budget_level() >= 3 {
+                self.snapshot_poll(&mut cmd_rx).await
+            } else {
+                self.attempt(&mut cmd_rx).await
+            };
             self.rt.set_main_active(false);
             match outcome {
                 AttemptOutcome::Cancelled => return,
@@ -290,6 +337,12 @@ impl Supervisor {
                 AttemptOutcome::Restart(reason) => {
                     tracing::info!(%reason, "restarting pipeline");
                     wait = Some(Duration::from_millis(200));
+                }
+                AttemptOutcome::Polled => {
+                    self.apply(Event::StreamUp).await;
+                    self.apply(Event::Degraded("bandwidth_budget: snapshot polling".into()))
+                        .await;
+                    wait = Some(self.ctx.cfg.bandwidth.snapshot_interval);
                 }
                 AttemptOutcome::Failed {
                     kind,
@@ -356,7 +409,7 @@ impl Supervisor {
         // If this task panics or is dropped, unwinding cancels the token so
         // ffmpeg children never outlive their supervisor (V03: one session).
         let _token_guard = token.clone().drop_guard();
-        let level = self.degrade.level();
+        let level = self.effective_level();
         let sub_spec = PipelineSpec {
             input: sub_input,
             record: Some(RecordSpec {
@@ -485,6 +538,15 @@ impl Supervisor {
                         stop(&token);
                         break AttemptOutcome::Restart(format!("degrade level {new_level}"));
                     }
+                    if self.rt.budget_level() >= 3 || self.effective_level() != level {
+                        let budget = self.rt.budget_level();
+                        tracing::info!(budget_level = budget, "bandwidth budget level changed (BL-21)");
+                        if budget > 0 {
+                            self.apply(Event::Degraded(format!("bandwidth_budget_level_{budget}"))).await;
+                        }
+                        stop(&token);
+                        break AttemptOutcome::Restart(format!("budget level {budget}"));
+                    }
                     if up && last_degrade_reported > 0 && self.degrade.level() == 0 {
                         last_degrade_reported = 0;
                         self.apply(Event::Recovered).await;
@@ -543,6 +605,118 @@ impl Supervisor {
         drop(sub_permit);
         drop(main_permit);
         outcome
+    }
+}
+
+impl Supervisor {
+    /// BL-21 level 3: connect, fetch one keyframe, disconnect. The DVR is not
+    /// streamed between polls, which is the only mode that really saves the
+    /// site's uplink. Auth failures still go through the V02 state machine.
+    async fn snapshot_poll(
+        &mut self,
+        cmd_rx: &mut tokio::sync::MutexGuard<'_, mpsc::Receiver<Command>>,
+    ) -> AttemptOutcome {
+        let cfg = self.cfg.clone();
+        let app = self.ctx.cfg.clone();
+        let input = match self.ctx.guarded_input(&cfg, StreamQuality::Sub, &app).await {
+            Ok(i) => i,
+            Err(e) => {
+                return AttemptOutcome::Failed {
+                    kind: FailureKind::Internal,
+                    detail: format!("invalid stream config: {e}"),
+                    uptime: Duration::ZERO,
+                };
+            }
+        };
+        let Ok(permit) = self.ctx.sessions.try_acquire(&cfg) else {
+            return AttemptOutcome::Failed {
+                kind: FailureKind::Overloaded,
+                detail: "recorder session budget exhausted".into(),
+                uptime: Duration::ZERO,
+            };
+        };
+        self.rt.begin_attempt();
+        let token = self.cancel.child_token();
+        let _token_guard = token.clone().drop_guard();
+        let before = self.rt.frames.latest().map(|f| f.seq);
+        let spec = PipelineSpec {
+            input,
+            record: None,
+            decode: Some(DecodeSpec {
+                fps: 1,
+                max_width: app.frame_max_width,
+                jpeg_qscale: app.jpeg_quality,
+                keyframes_only: true,
+            }),
+            stats_period: Duration::from_secs(2),
+        };
+        let mut task = spawn_pipeline(
+            &app,
+            spec,
+            self.rt.clone(),
+            StreamQuality::Sub,
+            token.clone(),
+        );
+        let mut done = false;
+        let deadline = Instant::now() + app.rtsp_timeout + Duration::from_secs(10);
+        let got_frame = |rt: &CameraRuntime| rt.frames.latest().map(|f| f.seq) != before;
+        let outcome = loop {
+            tokio::select! {
+                res = &mut task => {
+                    done = true;
+                    if self.cancel.is_cancelled() {
+                        break AttemptOutcome::Cancelled;
+                    }
+                    if got_frame(&self.rt) {
+                        break AttemptOutcome::Polled;
+                    }
+                    let exit = res.unwrap_or_else(|e| PipelineExit {
+                        kind: FailureKind::Internal,
+                        detail: format!("pipeline task failed: {e}"),
+                        cancelled: false,
+                    });
+                    break AttemptOutcome::Failed { kind: exit.kind, detail: exit.detail, uptime: Duration::ZERO };
+                }
+                cmd = cmd_rx.recv() => {
+                    token.cancel();
+                    break match cmd {
+                        Some(c) => AttemptOutcome::Command(c),
+                        None => AttemptOutcome::Cancelled,
+                    };
+                }
+                () = self.cancel.cancelled() => {
+                    token.cancel();
+                    break AttemptOutcome::Cancelled;
+                }
+                () = tokio::time::sleep(Duration::from_millis(200)) => {
+                    if got_frame(&self.rt) {
+                        break AttemptOutcome::Polled;
+                    }
+                    if Instant::now() > deadline {
+                        break AttemptOutcome::Failed {
+                            kind: FailureKind::Stalled,
+                            detail: "snapshot poll: no frame".into(),
+                            uptime: Duration::ZERO,
+                        };
+                    }
+                }
+            }
+        };
+        token.cancel();
+        if !done {
+            let _ = tokio::time::timeout(Duration::from_secs(8), &mut task).await;
+        }
+        drop(permit);
+        outcome
+    }
+}
+
+async fn wait_budget_change(rt: &CameraRuntime, from: u8) {
+    loop {
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        if rt.budget_level() != from {
+            return;
+        }
     }
 }
 

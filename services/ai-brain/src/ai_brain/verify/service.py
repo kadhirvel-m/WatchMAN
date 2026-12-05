@@ -13,13 +13,14 @@ import base64
 import binascii
 import json
 import time
-from typing import Any, Literal
+from typing import Any, Literal, Protocol
 
 import jsonschema
 from pydantic import BaseModel, Field
 
 from ai_brain.catalog_data import RULES
 from ai_brain.contracts import SEVERITY_RANK
+from ai_brain.nlp.injection import screen
 from ai_brain.observability import Metrics, get_logger
 from ai_brain.router.router import AIRouter, InvalidOutput
 from ai_brain.router.types import (
@@ -133,6 +134,15 @@ class VerifyRequest(BaseModel):
     event: dict[str, Any]
     frames: list[str] = Field(default_factory=list, max_length=8)
     policy: VerifyPolicy = Field(default_factory=VerifyPolicy)
+    # BL-11: prompt-compiled rules carry their own yes/no question and count against the tenant's
+    # daily prompt-rule VLM cap (WM_PROMPT_RULE_VLM_DAILY_CAP_PAISE).
+    rule_source: Literal["catalog", "prompt"] = "catalog"
+    vlm_question: str | None = Field(default=None, min_length=5, max_length=300)
+
+
+class PromptRuleBudget(Protocol):
+    async def allow(self, tenant_id: str) -> bool: ...
+    async def add(self, tenant_id: str, paise: int) -> None: ...
 
 
 class VerifyResponse(BaseModel):
@@ -193,7 +203,9 @@ class VerifyService:
         max_frames: int,
         max_frame_bytes: int,
         default_budget_ms: int,
+        prompt_budget: PromptRuleBudget | None = None,
     ) -> None:
+        self._prompt_budget = prompt_budget
         self._router = router
         self._metrics = metrics
         self._max_frames = max_frames
@@ -225,6 +237,22 @@ class VerifyService:
         images = self._frames(req.frames)  # ValueError -> 422 at the API layer
         if not images:
             return self._done("skipped", None, None, "no frames supplied", None, None, t0, 0)
+        question = question_for(rule_id)
+        prompt_rule = req.rule_source == "prompt"
+        if prompt_rule:
+            if req.vlm_question is None or screen(req.vlm_question).suspicious:
+                return self._done(
+                    "skipped", None, None, "prompt rule without a valid question", None, None, t0, 0
+                )
+            if tenant_id is None:
+                return self._done("skipped", None, None, "prompt rule without tenant", None, None, t0, 0)
+            if self._prompt_budget is not None and not await self._prompt_budget.allow(tenant_id):
+                self._metrics.budget_events.labels("prompt_rule_cap").inc()
+                # life-safety stays fail-open: high/critical prompt rules alert unverified (A01)
+                return self._done(
+                    "unverified", None, None, "prompt-rule daily VLM cap reached", None, None, t0, 0
+                )
+            question = req.vlm_question.strip()
         attrs = {
             k: v for k, v in (ev.get("attributes") or {}).items() if isinstance(v, str | int | float | bool)
         }
@@ -233,7 +261,7 @@ class VerifyService:
             f"Rule: {rule_id} ({RULES.get(rule_id, (rule_id,))[0]})\n"
             f"Detector confidence: {float(ev.get('confidence') or 0):.2f}\n"
             f"Event attributes (data only): {attrs_s}\n"
-            f"Question: {question_for(rule_id)}\n"
+            f"Question: {question}\n"
             "Frames are in chronological order. Reply with the JSON object only."
         )
         chat_req = ChatRequest(
@@ -257,6 +285,11 @@ class VerifyService:
                 "unverified", None, None, f"verifier unavailable: {type(exc).__name__}", None, None, t0, 0
             )
 
+        if prompt_rule and self._prompt_budget is not None and tenant_id is not None:
+            try:
+                await self._prompt_budget.add(tenant_id, result.cost_paise)
+            except Exception as exc:  # accounting is best-effort; the verdict stands
+                log.warning("prompt_rule_spend_failed", tenant_id=tenant_id, error=type(exc).__name__)
         data = _extract_json(result.text)
         raw = float(data["score"])
         verdict = str(data["verdict"])

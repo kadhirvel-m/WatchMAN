@@ -21,7 +21,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 import httpx
@@ -44,6 +44,9 @@ class VerificationResult:
     model: str | None = None
     score: float | None = None
     reason: str | None = None
+    # VLM spend reported by ai-brain (``cost_paise`` in the /v1/verify reply, BL-11 custom-rule cap).
+    # Internal only: never part of the event payload.
+    cost_paise: int | None = field(default=None, compare=False)
 
     def to_wire(self) -> dict[str, Any]:
         d: dict[str, Any] = {"status": self.status.value}
@@ -102,11 +105,19 @@ class HttpVerifier:
     ) -> VerificationResult:
         if not self.breaker.allow():
             raise VerifierUnavailable("circuit open")
-        body = {
+        policy = dict(policy)
+        body: dict[str, Any] = {
             "event": event,
             "frames": [base64.b64encode(f).decode() for f in frames[:8]],
-            "policy": policy,
         }
+        # BL-11: rule-specific yes/no question (custom / premises rules) travels top-level.
+        question = policy.pop("vlm_question", None)
+        source = policy.pop("rule_source", None)
+        if question:
+            body["vlm_question"] = str(question)[:300]
+        if source:
+            body["rule_source"] = source
+        body["policy"] = policy
         t0 = time.perf_counter()
         try:
             r = await self._client.post(self._url, json=body, timeout=self._timeout, headers=self._headers)
@@ -120,6 +131,7 @@ class HttpVerifier:
                 raise VerifierUnavailable(f"HTTP {r.status_code} (client error)")
             data = r.json()
             status = VerificationStatus(data["status"])
+            cost = _cost(data.get("cost_paise"))
             if status in (VerificationStatus.UNVERIFIED, VerificationStatus.SKIPPED):
                 # ai-brain is up but all of its providers failed: not a breaker failure.
                 self.breaker.success()
@@ -127,6 +139,7 @@ class HttpVerifier:
                     VerificationStatus.UNVERIFIED,
                     provider=data.get("provider"),
                     reason=str(data.get("reason") or "all_verifiers_failed")[:500],
+                    cost_paise=cost,
                 )
             if status not in (VerificationStatus.VERIFIED, VerificationStatus.REJECTED):
                 raise VerifierUnavailable(f"verifier returned {status.value}")
@@ -137,6 +150,7 @@ class HttpVerifier:
                 model=data.get("model"),
                 score=float(score) if score is not None else None,
                 reason=(str(data["reason"])[:500] if data.get("reason") else None),
+                cost_paise=cost,
             )
         except (httpx.HTTPError, ValueError, KeyError, TypeError, VerifierUnavailable) as e:
             self.breaker.failure()
@@ -146,6 +160,12 @@ class HttpVerifier:
 
     async def aclose(self) -> None:
         await self._client.aclose()
+
+
+def _cost(v: Any) -> int | None:
+    if isinstance(v, bool) or not isinstance(v, int | float) or v < 0:
+        return None
+    return round(v)
 
 
 @dataclass(frozen=True)

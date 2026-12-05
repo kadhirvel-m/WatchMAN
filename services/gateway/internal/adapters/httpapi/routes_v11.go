@@ -4,6 +4,7 @@ package httpapi
 
 import (
 	"crypto/rand"
+	"crypto/subtle"
 	"errors"
 	"io"
 	"mime"
@@ -36,7 +37,7 @@ func readPart(r *http.Request, field string, max int64) ([]byte, string, error) 
 	if err != nil {
 		return nil, "", problem.Validation("multipart."+field, field+" file is required")
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	b, err := io.ReadAll(io.LimitReader(f, max+1))
 	if err != nil {
 		return nil, "", problem.Validation("multipart."+field, "could not read "+field)
@@ -307,7 +308,35 @@ func (s *Server) connectorEnroll(w http.ResponseWriter, r *http.Request) {
 func (s *Server) InternalRoutes() []Route {
 	return []Route{{Method: "GET", Path: "/internal/v1/whatsapp/media/{media_id}", OpID: "internal_whatsapp_media",
 		Summary: "Stream inbound WhatsApp media to ai-brain (Bearer WM_MEDIA_FETCH_TOKEN or WM_INTERNAL_API_TOKEN; X-WM-Tenant-Id)", Tag: "internal",
-		Internal: true, Binary: "application/octet-stream", h: s.internalMedia}}
+		Internal: true, Binary: "application/octet-stream", h: s.internalMedia},
+		{Method: "POST", Path: "/internal/v1/actions", OpID: "internal_action", Tag: "internal", Internal: true, Request: reqGatewayAction, Resp: respGatewayAction,
+			Summary: "Control action from ai-brain / notifier (Bearer WM_INTERNAL_API_TOKEN; X-WM-Tenant-Id = tenant_id; Idempotency-Key = action_id). " +
+				"The actor is re-authorised for the kind's permission at the site; exactly-once per action_id (contracts/schemas/gateway.action.request.json)",
+			h: s.internalActions},
+		{Method: "GET", Path: "/internal/v1/stream-state", OpID: "internal_stream_state", Tag: "internal", Internal: true, Resp: respStreamState,
+			Summary: "Arm overrides and bandwidth budgets of every site, as stream-gateway PUT bodies; pulled by each shard on start (Bearer WM_INTERNAL_API_TOKEN)",
+			h:       s.internalStreamState}}
+}
+
+var respStreamState = obj(S{
+	"arm_states": arr(obj(S{"site_id": tUUID, "tenant_id": tUUID, "armed": tBoolN, "until": tTimeN, "reason": tStr, "actor": tStr}, "site_id", "tenant_id", "armed", "until", "reason", "actor")),
+	"bandwidth_budgets": arr(obj(S{"site_id": tUUID, "tenant_id": tUUID, "mode": enumOf("auto", "normal", "saver", "event_only"), "monthly_mb": tInt, "total_cameras": tInt},
+		"site_id", "tenant_id", "mode", "total_cameras")),
+	"generated_at": tTime}, "arm_states", "bandwidth_budgets", "generated_at")
+
+func (s *Server) internalStreamState(w http.ResponseWriter, r *http.Request) {
+	tok, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if s.Opt.InternalToken == "" || subtle.ConstantTimeCompare([]byte(strings.TrimSpace(tok)), []byte(s.Opt.InternalToken)) != 1 {
+		s.App.Metrics.AuthFailures.WithLabelValues("internal_stream_state_token").Inc()
+		s.fail(w, r, problem.Forbidden("stream state needs WM_INTERNAL_API_TOKEN"))
+		return
+	}
+	out, err := s.App.StreamState(r.Context())
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (s *Server) internalMedia(w http.ResponseWriter, r *http.Request) {
@@ -321,7 +350,7 @@ func (s *Server) internalMedia(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	defer mc.Body.Close()
+	defer func() { _ = mc.Body.Close() }()
 	ct := mc.Mime
 	if ct == "" || strings.ContainsAny(ct, "\r\n") {
 		ct = "application/octet-stream"

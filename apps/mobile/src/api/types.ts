@@ -62,6 +62,31 @@ export type Role = z.infer<typeof Role>;
 export const SiteRef = z.object({ site_id: Uuid, name: z.string(), timezone: z.string().default('Asia/Kolkata') });
 export type SiteRef = z.infer<typeof SiteRef>;
 
+export const BILLING_STATES = ['active', 'grace', 'read_only', 'paused'] as const;
+export const BillingState = z.enum(BILLING_STATES).catch('active');
+export type BillingState = z.infer<typeof BillingState>;
+export const MeMaintenance = z.object({
+  id: z.string(),
+  tenant_id: z.string().optional(),
+  site_id: z.string().nullable().optional(),
+  camera_id: z.string().nullable().optional(),
+  starts_at: z.string(),
+  ends_at: z.string(),
+  scope: z.string(),
+  reason: z.string().nullable().optional(),
+});
+export const MeEmergency = z.object({
+  id: z.string(),
+  tenant_id: z.string().optional(),
+  scope: z.string(),
+  action: z.string(),
+  site_id: z.string().nullable().optional(),
+  camera_id: z.string().nullable().optional(),
+  started_at: z.string(),
+  expires_at: z.string().nullable().optional(),
+  is_drill: z.boolean().default(false),
+});
+
 export const Me = z.preprocess(renameKeys({ id: 'user_id', name: 'display_name', full_name: 'display_name' }), z.object({
   user_id: Uuid,
   tenant_id: Uuid.nullable(),
@@ -72,7 +97,33 @@ export const Me = z.preprocess(renameKeys({ id: 'user_id', name: 'display_name',
   roles: z.array(z.string()).transform((rs) => rs.filter((r): r is Role => (ROLES as readonly string[]).includes(r))),
   permissions: z.array(z.string()).default([]),
   sites: z.array(z.preprocess(renameKeys({ id: 'site_id' }), SiteRef)).default([]),
-  tenants: z.array(z.object({ tenant_id: Uuid, name: z.string(), vertical: z.string().optional() })).default([]),
+  tenants: z
+    .array(
+      z.object({
+        tenant_id: Uuid,
+        name: z.string(),
+        vertical: z.string().optional(),
+        status: z.string().optional(),
+        billing_state: BillingState.optional(),
+        grace_until: z.string().nullable().optional(),
+        read_only_since: z.string().nullable().optional(),
+        paused_since: z.string().nullable().optional(),
+      }),
+    )
+    .default([]),
+  /** Non-payment state of the active tenant (contract v1.2.2 /me): grace → read_only → paused. */
+  billing_state: BillingState.optional(),
+  /** Maintenance windows in force now for the caller's tenant / sites (banner). */
+  active_maintenance: z.array(MeMaintenance).default([]),
+  /** Emergency controls in force now, incl. drills — visible to every role (banner). */
+  active_emergencies: z.array(MeEmergency).default([]),
+  /** Non-payment: tenant is read-only (P11). Writes are rejected server-side; the app explains why. */
+  read_only: z.boolean().nullable().optional().transform((v) => v ?? false),
+  mfa_verified: z.boolean().nullable().optional().transform((v) => v ?? true),
+  profile: z
+    .object({ email: z.string().nullable().optional(), phone_e164: z.string().nullable().optional(), mfa_required: z.boolean().nullable().optional(), whatsapp_opted_out: z.boolean().optional() })
+    .nullable()
+    .optional(),
 }));
 export type Me = z.infer<typeof Me>;
 
@@ -104,6 +155,15 @@ export const Alert = z.preprocess(renameKeys({ id: 'alert_id', acknowledged_at: 
   created_at: Timestamp,
   acked_by_name: z.string().nullable().optional(),
   acked_at: Timestamp.nullable().optional(),
+  unverified: z.boolean().nullable().optional(),
+  escalation_level: z.number().int().nullable().optional(),
+  next_escalation_at: Timestamp.nullable().optional(),
+  escalation_policy_id: Uuid.nullable().optional(),
+  event_started_at: Timestamp.nullable().optional(),
+  collapsed_count: z.number().int().nullable().optional(),
+  legal_hold: z.boolean().nullable().optional(),
+  /** BL-06: incident thread this alert belongs to (from /alert-threads alert_ids). */
+  thread_id: Uuid.nullable().optional(),
 }));
 export type Alert = z.infer<typeof Alert>;
 
@@ -136,6 +196,11 @@ export const Camera = z.preprocess(renameKeys({ id: 'camera_id', status_reason: 
   last_frame_at: Timestamp.nullable().optional(),
   fps_in: z.number().nullable().optional(),
   analysed: z.boolean().nullable().optional().transform((v) => v ?? true),
+  kind: z.string().nullable().optional(),
+  channel: z.number().int().nullable().optional(),
+  recorder_id: Uuid.nullable().optional(),
+  resolution: z.string().nullable().optional(),
+  codec: z.string().nullable().optional(),
 }));
 export type Camera = z.infer<typeof Camera>;
 export const CameraList = z.object({ items: z.array(Camera) });
@@ -168,7 +233,12 @@ export const DailySummary = z.object({
     false_alarms: z.number().int().default(0),
     camera_uptime_pct: z.number().nullable().optional(),
   }),
-  highlights: z.array(z.object({ alert_id: Uuid, title: Localized, at: Timestamp })).default([]),
+  highlights: z.array(z.object({ alert_id: Uuid, title: Localized.optional(), at: Timestamp, severity: Severity.optional() })).default([]),
+  alerts: z
+    .object({ by_severity: z.record(z.string(), z.number()).default({}), by_rule: z.record(z.string(), z.number()).default({}), false_alarm_rate: z.number().optional(), median_ack_seconds: z.number().optional(), total: z.number().optional() })
+    .optional(),
+  footfall: z.object({ in: z.number(), out: z.number() }).nullable().optional(),
+  vehicles: z.object({ total: z.number(), unexpected: z.number(), avg_dwell_seconds: z.number() }).nullable().optional(),
 });
 export type DailySummary = z.infer<typeof DailySummary>;
 
@@ -181,7 +251,7 @@ export const ActiveEmergency = z.preprocess(
     scope: z.union([z.string(), z.object({ type: z.string(), site_id: Uuid.nullable().optional() }).passthrough()]).nullable().optional(),
     site_id: Uuid.nullable().optional(),
     until: Timestamp.nullable().optional(),
-  }),
+  }).passthrough(), // keep panic fields (status, callees, clips_requested) so polling doesn't drop them
 );
 export type ActiveEmergency = z.infer<typeof ActiveEmergency>;
 export const ActiveEmergencies = z.preprocess((v) => (Array.isArray(v) ? { items: v } : v), z.object({ items: z.array(ActiveEmergency) }));
@@ -293,6 +363,11 @@ export const Job = z.object({
   scheduled_for: Timestamp.nullable().optional(),
   notes: z.string().optional(),
   vertical: z.enum(['jewellery', 'logistics']).default('jewellery'),
+  latitude: z.number().nullable().optional(),
+  longitude: z.number().nullable().optional(),
+  priority: z.enum(['normal', 'urgent']).nullable().optional(),
+  cameras_planned: z.number().int().nullable().optional(),
+  distance_km: z.number().nullable().optional(),
 });
 export type Job = z.infer<typeof Job>;
 export const JobList = z.object({ items: z.array(Job) });

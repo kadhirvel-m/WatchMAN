@@ -58,6 +58,7 @@ alert is logged + counted (`wm_notify_dlq_total`). Each attempt publishes `wm.al
 
 Push honours `notification_policies.min_push_severity`: push jobs below it are dropped with a `suppressed` receipt (`below_min_push_severity`); other channels are unaffected; panic/lockdown bypass it.
 | `WM_TICK_INTERVAL`, `WM_JOB_LEASE_TTL`, `WM_WORKERS` | 1s, 60s, 16 | |
+| `WM_DRILL_PAGE_SUPPORT` | `false` | v1.2.1: drill alerts (`flags.drill`) also go to WatchMAN support recipients |
 | `WM_OTEL_EXPORTER_OTLP_ENDPOINT`, `WM_TRACE_SAMPLE_RATIO`, `WM_SHUTDOWN_TIMEOUT` | –, 0.1, 25s | |
 
 ## Run / test
@@ -87,6 +88,19 @@ make docker                      # distroless, non-root
 * Fan-out via ephemeral ordered consumers: chat.inbound session window, config.changed (policy cache invalidation).
 * R8 metrics: `wm_notify_messages_total{channel,status}`, `wm_notify_dlq_total`, `wm_notify_escalations_total{level}`, `wm_whatsapp_quality_rating`, `wm_notifier_http_requests_total`, `wm_notifier_http_request_duration_seconds` (`TestR5_OpsAlertsRequireInternalTokenAndR8Metrics`).
 * `POST /internal/v1/ops-alerts` (`TestOpsAlert*`).
+
+## Backlog features (contracts/additions/notifier.md)
+
+- **BL-06 incidents:** alerts of one site within `WM_INCIDENT_WINDOW` (3m) that share a rule family or a camera form one incident. The incident gets one WhatsApp thread with rate-limited updates and escalates once. One ack acknowledges all its alerts. The notifier publishes `wm.alert.incident.<tenant>`.
+- **BL-03 clips:** `wm.cmd.clip.ready` → the clip is sent as a WhatsApp video (ffmpeg transcode when `WM_FFMPEG_PATH` is set, 16 MB cap). It falls back to the snapshot image, then a 24 h link. Outside the session it uses `wm_clip_v1` or `wm_clip_link_v1`.
+- **BL-04:** in session, a "More actions" list follows the alert (snooze 30m/2h/today, call, speaker). Outside the session, `WM_WHATSAPP_TEMPLATES_V2` enables the 7-button `wm_alert_v2`. Life-safety rules are never snoozable and always pass quiet hours. `chat.outbound` gains `buttons`, `kind` (selects a template outside the session) and `context_wa_message_id`.
+- **BL-05:** `false_alarm` and `real_incident` acks publish `wm.event.feedback.<tenant>` for vision-worker.
+- **BL-13:** `alert.raise.deterrence.auto` triggers gateway `deterrence.trigger` (`POST /internal/v1/actions`) for verified high/critical alerts, with a per-site cooldown.
+
+- **v1.2.1 drills:** `flags.drill` alerts get a `DRILL:` / `பயிற்சி:` title. They have no voice calls, no incident grouping and no auto-deterrence, and support is not paged unless `WM_DRILL_PAGE_SUPPORT=true` (`internal/engine/drill.go`).
+- **v1.2.1 shipment proof:** `POST /internal/v1/shares/whatsapp` (internal bearer, `Idempotency-Key: share:<id>`) sends template `shipment_proof` (`wm_shipment_proof_v1`). A repeated share id answers `duplicate`. Errors: 400 invalid, 502 provider error, 503 when WhatsApp is not configured (`internal/engine/share.go`).
+
+New templates (en/ta, UTILITY) live in `templates/whatsapp_v2.json`. `templates/catalog.json` is unchanged.
 
 ## Known limitations
 

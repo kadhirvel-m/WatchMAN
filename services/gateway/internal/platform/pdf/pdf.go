@@ -3,13 +3,15 @@
 // certificates).
 //
 // Design choices:
-//   - Only the 14 standard fonts (Helvetica, Helvetica-Bold, Courier) with
-//     WinAnsiEncoding: no font files are embedded, so output is small and the
-//     licence question does not arise.
-//   - Unicode-safe fallback: characters outside WinAnsi (e.g. Tamil script) are
-//     rendered as "?" in the page content, while the complete UTF-8 text of the
-//     title/subject/keywords is kept in the document information dictionary as
-//     UTF-16BE, so nothing is lost for search or archival tools.
+//   - Latin text uses the standard fonts (Helvetica, Helvetica-Bold, Courier)
+//     with WinAnsiEncoding: nothing is embedded for English-only documents.
+//   - Tamil text is shaped with HarfBuzz (go-text/typesetting) and drawn with
+//     an embedded Noto Sans Tamil face (SIL OFL 1.1, see fonts/OFL.txt), with
+//     ActualText spans and a ToUnicode CMap so it extracts as logical Unicode
+//     (see tamil.go). The font is embedded only when a document uses it.
+//   - Other characters outside WinAnsi are rendered as "?" in the page
+//     content; the complete UTF-8 title/subject/keywords are kept in the
+//     document information dictionary as UTF-16BE.
 //   - Deterministic: the same input (including Meta.Created) produces byte-
 //     identical output, which lets callers store documents content-addressed
 //     and retry uploads idempotently.
@@ -28,6 +30,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf16"
+
+	"github.com/go-text/typesetting/font"
 )
 
 // Page size (A4) in points.
@@ -73,6 +77,8 @@ type Doc struct {
 	meta  Meta
 	pages []*bytes.Buffer
 	cur   *bytes.Buffer
+	// tamilUsed records the Tamil glyphs used per face (0 regular, 1 bold).
+	tamilUsed [2]map[font.GID]usedGlyph
 }
 
 // New starts a document with one empty page.
@@ -105,7 +111,18 @@ func (d *Doc) Text(x, y, size float64, f Font, s string) {
 	if s == "" {
 		return
 	}
-	fmt.Fprintf(d.cur, "BT /%s %s Tf %s %s Td (%s) Tj ET\n", f.resource(), num(size), num(x), num(PageHeight-y), escape(Encode(s)))
+	if !hasTamil(s) {
+		fmt.Fprintf(d.cur, "BT /%s %s Tf %s %s Td (%s) Tj ET\n", f.resource(), num(size), num(x), num(PageHeight-y), escape(Encode(s)))
+		return
+	}
+	for _, r := range splitRuns(s) {
+		if r.tamil {
+			x += d.drawTamil(x, PageHeight-y, size, f, r.text)
+			continue
+		}
+		fmt.Fprintf(d.cur, "BT /%s %s Tf %s %s Td (%s) Tj ET\n", f.resource(), num(size), num(x), num(PageHeight-y), escape(Encode(r.text)))
+		x += latinWidth(r.text, size, f)
+	}
 }
 
 // TextRight draws s right-aligned so that it ends at x.
@@ -183,6 +200,21 @@ func escape(b []byte) string {
 // Width returns the rendered width of s in points (AFM metrics for ASCII,
 // an average glyph width otherwise).
 func Width(s string, size float64, f Font) float64 {
+	if !hasTamil(s) {
+		return latinWidth(s, size, f)
+	}
+	var w float64
+	for _, r := range splitRuns(s) {
+		if r.tamil {
+			w += tamilWidth(r.text, size, f)
+		} else {
+			w += latinWidth(r.text, size, f)
+		}
+	}
+	return w
+}
+
+func latinWidth(s string, size float64, f Font) float64 {
 	var units int
 	for _, c := range Encode(s) {
 		units += glyphWidth(c, f)
@@ -195,6 +227,16 @@ func glyphWidth(c byte, f Font) int {
 		return 600
 	}
 	if c < 32 || c > 126 {
+		switch c {
+		case 0x97, 0x85, 0x89: // em dash, ellipsis, per mille
+			return 1000
+		case 0x95: // bullet
+			return 350
+		case 0x91, 0x92, 0x82: // single quotes
+			return 222
+		case 0x93, 0x94, 0x84: // double quotes
+			return 333
+		}
 		return 556
 	}
 	if f == Bold {
@@ -285,8 +327,23 @@ func (d *Doc) Bytes() ([]byte, error) {
 	var buf bytes.Buffer
 	buf.WriteString("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n")
 	n := len(d.pages)
-	// object numbers: 1 catalog, 2 pages, 3-5 fonts, 6 info, then page/content pairs
+	// object numbers: 1 catalog, 2 pages, 3-5 fonts, 6 info, then page/content
+	// pairs, then 5 objects per embedded Tamil face
 	total := 6 + 2*n
+	tamilRes := ""
+	var extra []pdfObject
+	for idx, used := range d.tamilUsed {
+		if len(used) == 0 {
+			continue
+		}
+		objs, err := tamilObjects(idx, used, total+1)
+		if err != nil {
+			return nil, err
+		}
+		tamilRes += fmt.Sprintf(" /T%d %d 0 R", idx+1, total+1)
+		total += len(objs)
+		extra = append(extra, objs...)
+	}
 	offsets := make([]int, total+1)
 	obj := func(id int, body string) {
 		offsets[id] = buf.Len()
@@ -311,8 +368,8 @@ func (d *Doc) Bytes() ([]byte, error) {
 	obj(6, info)
 	for i, p := range d.pages {
 		pageID, contentID := 7+2*i, 8+2*i
-		obj(pageID, fmt.Sprintf("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %s %s] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents %d 0 R >>",
-			num(PageWidth), num(PageHeight), contentID))
+		obj(pageID, fmt.Sprintf("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %s %s] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R%s >> >> /Contents %d 0 R >>",
+			num(PageWidth), num(PageHeight), tamilRes, contentID))
 		var z bytes.Buffer
 		zw, err := zlib.NewWriterLevel(&z, zlib.BestCompression)
 		if err != nil {
@@ -327,6 +384,20 @@ func (d *Doc) Bytes() ([]byte, error) {
 		offsets[contentID] = buf.Len()
 		fmt.Fprintf(&buf, "%d 0 obj\n<< /Length %d /Filter /FlateDecode >>\nstream\n", contentID, z.Len())
 		buf.Write(z.Bytes())
+		buf.WriteString("\nendstream\nendobj\n")
+	}
+	for _, o := range extra {
+		if o.stream == nil {
+			obj(o.id, o.body)
+			continue
+		}
+		offsets[o.id] = buf.Len()
+		fmt.Fprintf(&buf, "%d 0 obj\n<< /Length %d /Filter /FlateDecode", o.id, len(o.stream))
+		if o.dict != "" {
+			buf.WriteString(" " + o.dict)
+		}
+		buf.WriteString(" >>\nstream\n")
+		buf.Write(o.stream)
 		buf.WriteString("\nendstream\nendobj\n")
 	}
 	xref := buf.Len()

@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.watchman.in/v1/additions/ai-brain/search.request.json",
+  "title": "EventSearchRequest",
+  "description": "POST /v1/search (internal bearer; requires event:read). Hybrid ranking: structured + pgvector + keyword (RRF), filtered by appearance attributes (event.attributes.appearance, written by vision-worker) parsed from the query and/or given explicitly.",
+  "type": "object",
+  "required": [
+    "tenant_id",
+    "user_id"
+  ],
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "user_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "query": {
+      "type": "string",
+      "maxLength": 300
+    },
+    "site_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "camera_ids": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      }
+    },
+    "from": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "to": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "appearance": {
+      "type": "object",
+      "properties": {
+        "upper_color": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "lower_color": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "carrying": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "headwear": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "vehicle_type": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "vehicle_color": {
+          "type": "string",
+          "maxLength": 20
+        }
+      },
+      "additionalProperties": false
+    },
+    "rule_prefixes": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "string"
+      }
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50
+    }
+  },
+  "additionalProperties": false
+}

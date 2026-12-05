@@ -1,13 +1,10 @@
-import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
+import { screenMetadata } from '@/components/common/screen-placeholder';
 import { requirePermission } from '@/lib/auth/session';
-import { PrivacyView } from '@/features/privacy/privacy-view';
+import { PrivacyRequestsView } from '@/features/org-privacy/requests-view';
 
-export async function generateMetadata(): Promise<Metadata> {
-  return { title: (await getTranslations('nav.items'))('privacy') };
-}
+export const generateMetadata = () => screenMetadata('privacyRequests');
 
 export default async function Page() {
   await requirePermission('privacy:read');
-  return <PrivacyView />;
+  return <PrivacyRequestsView />;
 }

@@ -49,7 +49,7 @@ func (c *Client) do(ctx context.Context, method, path string, body any, out any)
 	if err != nil {
 		return 0, err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if resp.StatusCode >= 300 {
 		return resp.StatusCode, fmt.Errorf("supabase %s %s: status %d", method, path, resp.StatusCode)
@@ -60,6 +60,12 @@ func (c *Client) do(ctx context.Context, method, path string, body any, out any)
 		}
 	}
 	return resp.StatusCode, nil
+}
+
+// isRelativePath reports whether s is a path-absolute reference ("/x") and not
+// a network-path reference ("//host", "/\\host") that would change the host.
+func isRelativePath(s string) bool {
+	return strings.HasPrefix(s, "/") && !strings.HasPrefix(s, "//") && !strings.HasPrefix(s, "/\\")
 }
 
 func escapeKey(key string) string {
@@ -84,10 +90,14 @@ func (c *Client) SignedURL(ctx context.Context, bucket, key string, ttl time.Dur
 	if out.SignedURL == "" {
 		return "", errors.New("supabase returned no signed url")
 	}
-	if strings.HasPrefix(out.SignedURL, "/") {
+	if isRelativePath(out.SignedURL) {
 		return c.BaseURL + "/storage/v1" + out.SignedURL, nil
 	}
-	return out.SignedURL, nil
+	if u, err := url.Parse(out.SignedURL); err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != "" {
+		return out.SignedURL, nil
+	}
+	// anything else, e.g. a "//host" or "/\host" network-path reference, is rejected
+	return "", errors.New("supabase returned an invalid signed url")
 }
 
 // InviteUser implements ports.IdentityProvider: email → /auth/v1/invite,
@@ -154,7 +164,7 @@ func (c *Client) Upload(ctx context.Context, bucket, key, contentType string, da
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	rb, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
 	if resp.StatusCode == http.StatusConflict || (resp.StatusCode == http.StatusBadRequest && (bytes.Contains(rb, []byte(`"409"`)) || bytes.Contains(rb, []byte("Duplicate")))) {
 		return ports.ErrObjectExists
@@ -185,7 +195,7 @@ func (c *Client) Download(ctx context.Context, bucket, key string, maxBytes int6
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusBadRequest {
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
 		return nil, ports.ErrNotFound

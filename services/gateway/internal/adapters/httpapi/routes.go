@@ -2,7 +2,9 @@ package httpapi
 
 import (
 	"context"
+	"html"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -39,7 +41,10 @@ type Route struct {
 	Binary string
 	// Internal marks service-to-service routes under /internal (bearer token).
 	Internal bool
-	h        http.HandlerFunc
+	// Stub marks a contract-first operation whose handler enforces auth, permission and
+	// tenant scope and then answers 501 until the backend implements it.
+	Stub bool
+	h    http.HandlerFunc
 }
 
 func (s *Server) h(f func(w http.ResponseWriter, r *http.Request) (any, error), status int) http.HandlerFunc {
@@ -510,6 +515,8 @@ func (s *Server) CustomRoutes() []Route {
 	})
 	routes = append(routes, s.V11Routes()...)
 	routes = append(routes, s.PanelRoutes()...)
+	routes = append(routes, s.UI2Routes()...)
+	routes = append(routes, s.BacklogRoutes()...)
 	return routes
 }
 
@@ -525,6 +532,7 @@ func (s *Server) PublicRoutes() []Route {
 	var routes []Route
 	routes = append(routes, Route{Method: "GET", Path: "/webhooks/whatsapp", OpID: "whatsapp_verify", Summary: "WhatsApp webhook verification (hub.challenge)", Tag: "webhooks", Public: true,
 		Query: []string{"hub.mode", "hub.verify_token", "hub.challenge"}, h: s.whatsappVerify})
+	routes = append(routes, s.BacklogPublicRoutes()...)
 	routes = append(routes, Route{Method: "POST", Path: "/webhooks/whatsapp", OpID: "whatsapp_inbound", Resp: RespProcessed, Summary: "WhatsApp inbound messages and statuses (X-Hub-Signature-256)", Tag: "webhooks", Public: true, h: s.whatsappInbound})
 	routes = append(routes, Route{Method: "POST", Path: "/webhooks/razorpay", OpID: "razorpay_webhook", Resp: RespOK, Summary: "Razorpay payment webhook (X-Razorpay-Signature)", Tag: "webhooks", Public: true, h: s.razorpayWebhook})
 	routes = append(routes, Route{Method: "POST", Path: "/webhooks/integrations/{id}", OpID: "integration_webhook", Resp: RespImport, Summary: "ERP push webhook (X-WM-Signature: sha256=HMAC)", Tag: "webhooks", Public: true, h: s.integrationWebhook})
@@ -533,6 +541,10 @@ func (s *Server) PublicRoutes() []Route {
 	routes = append(routes, Route{Method: "GET", Path: "/c/{token}", OpID: "open_clip_link", Resp: RespClipPend, Summary: "Expiring signed clip link from WhatsApp alerts", Tag: "webhooks", Public: true, h: s.clipLink})
 	return routes
 }
+
+// hubChallengeRe is the shape of Meta's hub.challenge (an opaque integer
+// token); anything else is rejected rather than echoed.
+var hubChallengeRe = regexp.MustCompile(`^[A-Za-z0-9_.-]*$`)
 
 func (s *Server) whatsappVerify(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
@@ -545,9 +557,15 @@ func (s *Server) whatsappVerify(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, problem.Validation("challenge", "challenge too long"))
 		return
 	}
+	if !hubChallengeRe.MatchString(ch) {
+		s.fail(w, r, problem.Validation("challenge", "challenge must be alphanumeric"))
+		return
+	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write([]byte(ch))
+	// the allow-list above already excludes HTML metacharacters; escaping keeps
+	// the echo inert even if the response passes through a wrapping writer
+	_, _ = w.Write([]byte(html.EscapeString(ch)))
 }
 
 func (s *Server) whatsappInbound(w http.ResponseWriter, r *http.Request) {
@@ -660,6 +678,9 @@ func (s *Server) routes() chi.Router {
 			pr.Method(rt.Method, rt.Path, rt.h)
 		}
 	})
+	// live / playback media proxy (signed stream-gateway token in the path; no
+	// request timeout so MJPEG / blocking HLS reloads can stream)
+	r.Get("/media/{camera_id}/{token}/*", s.mediaProxy)
 	r.Group(func(ir chi.Router) {
 		ir.Use(s.ipRateLimit(s.webLim, "internal"), s.timeout, s.internalAuth(s.Opt.InternalToken, s.Opt.MediaFetchToken))
 		for _, rt := range s.InternalRoutes() {

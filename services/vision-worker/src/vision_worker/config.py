@@ -86,6 +86,8 @@ class Settings(BaseSettings):
     # --- models ----------------------------------------------------------------------------
     models_file: Path = Path("/app/ml/models.yaml")
     models_dir: Path = Path("/models")
+    # searched after models_dir; the image bakes the fetched third-party face weights into /app/models
+    models_extra_dirs: Annotated[list[Path], NoDecode] = Field(default_factory=list)
     model_pins: dict[str, str] = Field(default_factory=dict)
     inference_backend: InferenceBackend = InferenceBackend.ONNX
     onnx_providers: Annotated[list[str], NoDecode] = Field(
@@ -139,11 +141,37 @@ class Settings(BaseSettings):
     face_template_ttl_s: float = Field(default=3600.0, ge=60, le=86400)
     # JSON map {key_id: base64(32-byte AES-256 key)} for app-encrypted staff face templates.
     face_template_keys: SecretStr | None = None
+    # key id new enrolment templates are encrypted with (default: the only key in the ring)
+    face_template_active_key_id: str | None = None
+    face_enrol_enabled: bool = True  # wm.cmd.face.enrol consumer (durable vision-worker-face-enrol)
+    face_enrol_max_attempts: int = Field(default=5, ge=1, le=8)
+    # Consented staff face models (YuNet + SFace, ml/models.yaml). CPU by default; "cuda"/"cuda_fp16"
+    # need an OpenCV build with CUDA and fall back to CPU (warning) when no CUDA device is visible.
+    face_dnn_target: str = Field(default="cpu", pattern=r"^(cpu|cuda|cuda_fp16)$")
+    # global cosine threshold; None = the registry's face-sface thresholds.cosine_match (0.45)
+    face_match_threshold: float | None = Field(default=None, ge=0.3, le=0.95)
+    # when true, /readyz fails while the face models are missing or unverified (attendance sites)
+    face_models_required: bool = False
+    face_model_retry_s: float = Field(default=300.0, ge=5, le=86400)
     default_timezone: str = "Asia/Kolkata"
     shutdown_grace_s: float = Field(default=20.0, gt=0)
     feature_flags: dict[str, bool] = Field(default_factory=dict)
 
-    @field_validator("nats_url", "tenant_ids", "onnx_providers", mode="before")
+    # --- competitor backlog (contracts/additions/vision-worker.md §6) ---------------------
+    quality_enabled: bool = True  # BL-20 image-quality health
+    quality_interval_s: float = Field(default=300.0, ge=10, le=86400)
+    suppression_hits_flush_s: float = Field(default=60.0, ge=5, le=3600)  # BL-05 audit counters
+    learned_suppression_enabled: bool = True  # BL-05 (wm.cmd.suppression / wm.event.feedback)
+    custom_rule_vlm_cap_paise: int = Field(default=5000, ge=0)  # BL-11 per-tenant daily default
+    custom_rule_vlm_est_paise: int = Field(default=10, ge=1)  # reserved per call until settled
+    pose_interval_s: float = Field(default=0.5, gt=0, le=10)  # body pose cadence per person
+    rule_test_enabled: bool = True  # BL-11 test-on-clip worker (core NATS queue group)
+    rule_test_timeout_s: float = Field(default=300.0, ge=10, le=1800)
+    rule_test_max_inline_frames: int = Field(default=120, ge=1, le=600)
+    rule_test_max_clip_bytes: int = Field(default=200 * 1024 * 1024, ge=1024 * 1024)
+    clip_bucket: str = "clips"
+
+    @field_validator("nats_url", "tenant_ids", "onnx_providers", "models_extra_dirs", mode="before")
     @classmethod
     def _csv(cls, v: Any) -> Any:
         return _split_csv(v)

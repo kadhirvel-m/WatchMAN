@@ -4,10 +4,12 @@ Canonical payload: ``{schema_version, emergency_id, tenant_id|null, scope:{type,
 camera_id?}, action, reason, actor_id, source, until?, at}``. The legacy scope shapes ``{type, id}`` and
 ``"type:id"`` are tolerated.
 
-vision-worker acts on ``pause_analysis``/``resume_analysis`` and ``lockdown``/``lift_lockdown``
-(after-hours rules active now). ``panic``/``end_panic`` is treated as a lockdown of its scope (all
-intrusion rules armed while the gateway runs the call chain). ``mute``/``force_escalate`` are
-notifier/gateway concerns and are ignored here. Every action auto-expires at ``until`` (if given).
+vision-worker acts on ``pause_analysis``/``resume_analysis``, ``lockdown``/``lift_lockdown``
+(after-hours rules active now) and ``arm``/``disarm`` (site armed state used by the shutter,
+loitering, escrow and closing-checklist features; contracts/additions/vision-worker.md §3.2).
+``panic``/``end_panic`` is treated as a lockdown of its scope (all intrusion rules armed while
+the gateway runs the call chain). ``mute``/``force_escalate`` are notifier/gateway concerns
+and are ignored here. Every action auto-expires at ``until`` (if given).
 """
 
 from __future__ import annotations
@@ -92,11 +94,13 @@ class EmergencyState:
         action = _ALIASES.get(action, action)
         until = _parse_until(payload.get("until"))
         reason = str(payload.get("reason", ""))[:200]
-        if action in ("pause_analysis", "lockdown"):
+        if action in ("pause_analysis", "lockdown", "arm"):
             self._entries = [e for e in self._entries if not (e.action == action and e.scope == scope)]
             self._entries.append(_Entry(action, scope, owner, until, reason))
-        elif action in ("resume_analysis", "lift_lockdown"):
-            target = "pause_analysis" if action == "resume_analysis" else "lockdown"
+        elif action in ("resume_analysis", "lift_lockdown", "disarm"):
+            target = {"resume_analysis": "pause_analysis", "lift_lockdown": "lockdown", "disarm": "arm"}[
+                action
+            ]
             self._entries = [e for e in self._entries if not (e.action == target and e.scope == scope)]
         else:
             return False
@@ -118,6 +122,13 @@ class EmergencyState:
     def is_lockdown(self, tenant_id: str, site_id: str, camera_id: str, now: float | None = None) -> bool:
         return any(
             e.action == "lockdown" and e.scope.covers(tenant_id, site_id, camera_id, e.owner_tenant)
+            for e in self._active(now)
+        )
+
+    def is_armed(self, tenant_id: str, site_id: str, camera_id: str, now: float | None = None) -> bool:
+        """Explicit site arm (BL-04 WhatsApp arm / BL-07 shutter auto-arm confirmed by the owner)."""
+        return any(
+            e.action == "arm" and e.scope.covers(tenant_id, site_id, camera_id, e.owner_tenant)
             for e in self._active(now)
         )
 

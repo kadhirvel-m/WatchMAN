@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -34,8 +35,8 @@ var Streams = []jetstream.StreamConfig{
 	stream("WM_EVENTS", []string{"wm.event.>"}, jetstream.LimitsPolicy, 20<<30, 7*24*time.Hour),
 	stream("WM_ALERTS", []string{"wm.alert.>"}, jetstream.LimitsPolicy, 5<<30, 7*24*time.Hour),
 	stream("WM_HEALTH", []string{"wm.health.>"}, jetstream.LimitsPolicy, 5<<30, 2*24*time.Hour),
-	stream("WM_CMD", []string{"wm.cmd.clip.request.>"}, jetstream.WorkQueuePolicy, 2<<30, 7*24*time.Hour),
-	stream("WM_CTRL", []string{"wm.cmd.config.changed.>", "wm.cmd.emergency.>", "wm.cmd.clip.ready.>"}, jetstream.LimitsPolicy, 1<<30, 24*time.Hour),
+	stream("WM_CMD", []string{"wm.cmd.clip.request.>", "wm.cmd.escrow.keyframe.>", "wm.cmd.deterrence.>", "wm.cmd.face.enrol.>"}, jetstream.WorkQueuePolicy, 2<<30, 7*24*time.Hour),
+	stream("WM_CTRL", []string{"wm.cmd.config.changed.>", "wm.cmd.emergency.>", "wm.cmd.clip.ready.>", "wm.cmd.suppression.>"}, jetstream.LimitsPolicy, 1<<30, 24*time.Hour),
 	stream("WM_CHAT", []string{"wm.chat.>"}, jetstream.LimitsPolicy, 2<<30, 3*24*time.Hour),
 	stream("WM_DLQ", []string{"wm.dlq.>"}, jetstream.LimitsPolicy, 5<<30, 30*24*time.Hour),
 }
@@ -162,6 +163,14 @@ func (b *Bus) Publish(ctx context.Context, subject, msgID string, payload any) e
 	msg.Data = data
 	msg.Header.Set("Content-Type", "application/json")
 	otel.GetTextMapPropagator().Inject(ctx, propagation.HeaderCarrier(msg.Header))
+	if isCoreSubject(subject) {
+		// core NATS request subjects (no stream; queue-group consumers, e.g.
+		// wm.cmd.rule_test.request.<tenant> -> vision-worker-rule-test).
+		if msgID != "" {
+			msg.Header.Set(nats.MsgIdHdr, msgID)
+		}
+		return b.NC.PublishMsg(msg)
+	}
 	opts := []jetstream.PublishOpt{}
 	if msgID != "" {
 		opts = append(opts, jetstream.WithMsgID(msgID))
@@ -170,6 +179,18 @@ func (b *Bus) Publish(ctx context.Context, subject, msgID string, payload any) e
 	defer cancel()
 	_, err = b.JS.PublishMsg(pctx, msg, opts...)
 	return err
+}
+
+// CoreSubjects are published on core NATS (not captured by any stream).
+var CoreSubjects = []string{"wm.cmd.rule_test.request."}
+
+func isCoreSubject(subject string) bool {
+	for _, p := range CoreSubjects {
+		if strings.HasPrefix(subject, p) {
+			return true
+		}
+	}
+	return false
 }
 
 // Handler processes one message payload; subjectTail is the last subject token.
@@ -454,4 +475,93 @@ func (b *Bus) ReplayDLQ(ctx context.Context, originPrefix string, fromSeq uint64
 		}
 	}
 	return res, nil
+}
+
+var (
+	dlqUUID  = regexp.MustCompile(`[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}`)
+	dlqPhone = regexp.MustCompile(`\+?[0-9]{10,15}`)
+	dlqKeyV  = regexp.MustCompile(`(?i)"(token|secret|password|authorization|api_key|phone_e164|phone|email|rtsp_url[a-z_]*)"\s*:\s*"[^"]*"`)
+)
+
+// redactPreview truncates a payload and masks secrets, phones and credentials.
+func redactPreview(b []byte) string {
+	s := string(b)
+	if len(s) > 600 {
+		s = s[:600]
+	}
+	s = dlqKeyV.ReplaceAllString(s, `"$1":"[redacted]"`)
+	s = dlqPhone.ReplaceAllString(s, "[number]")
+	if len(s) > 300 {
+		s = s[:300] + "…"
+	}
+	return s
+}
+
+// InspectDLQ scans the newest WM_DLQ messages (≤ 2000) and groups them by
+// origin subject with the tenant token wildcarded; previews are redacted.
+func (b *Bus) InspectDLQ(ctx context.Context, samplesPerSubject int) ([]ports.DLQSubject, int64, error) {
+	stream, err := b.JS.Stream(ctx, "WM_DLQ")
+	if err != nil {
+		return nil, 0, err
+	}
+	info, err := stream.Info(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
+	total := int64(info.State.Msgs)
+	first := info.State.FirstSeq
+	if info.State.LastSeq > 2000 && info.State.LastSeq-2000 > first {
+		first = info.State.LastSeq - 2000
+	}
+	groups := map[string]*ports.DLQSubject{}
+	var order []string
+	for seq := info.State.LastSeq; seq >= first && seq > 0; seq-- {
+		if err := ctx.Err(); err != nil {
+			return nil, 0, err
+		}
+		m, err := stream.GetMsg(ctx, seq)
+		if errors.Is(err, jetstream.ErrMsgNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, 0, err
+		}
+		var d struct {
+			Origin   string          `json:"origin_subject"`
+			Error    string          `json:"error"`
+			Attempts int64           `json:"attempts"`
+			Payload  json.RawMessage `json:"payload"`
+		}
+		_ = json.Unmarshal(m.Data, &d)
+		toks := strings.Split(d.Origin, ".")
+		tenant := ""
+		if n := len(toks); n > 0 && dlqUUID.MatchString(toks[n-1]) {
+			tenant, toks[n-1] = toks[n-1], "*"
+		}
+		pattern := strings.Join(toks, ".")
+		g := groups[pattern]
+		if g == nil {
+			g = &ports.DLQSubject{Subject: "wm.dlq." + pattern, Origin: pattern, LastError: d.Error}
+			groups[pattern] = g
+			order = append(order, pattern)
+		}
+		g.Count++
+		t := m.Time
+		if g.NewestAt == nil {
+			g.NewestAt = &t
+		}
+		g.OldestAt = &t
+		if len(g.Samples) < samplesPerSubject {
+			e := d.Error
+			if len(e) > 300 {
+				e = e[:300]
+			}
+			g.Samples = append(g.Samples, ports.DLQSample{Seq: seq, ReceivedAt: t, Attempts: d.Attempts, Error: dlqPhone.ReplaceAllString(e, "[number]"), TenantID: tenant, Preview: redactPreview(d.Payload)})
+		}
+	}
+	out := make([]ports.DLQSubject, 0, len(order))
+	for _, k := range order {
+		out = append(out, *groups[k])
+	}
+	return out, total, nil
 }

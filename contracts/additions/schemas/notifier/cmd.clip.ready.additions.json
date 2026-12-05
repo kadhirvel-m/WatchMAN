@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.watchman.in/v1/additions/notifier/cmd.clip.ready.additions.json",
+  "title": "ClipReadyAdditions",
+  "description": "Optional properties the notifier reads from wm.cmd.clip.ready.<tenant> (additionalProperties is already true). Without alert_id the notifier maps event_id to the alert it delivered (state key event.<event_id>). Clips for unknown alerts (assistant/manual clips) are ignored by the notifier.",
+  "type": "object",
+  "properties": {
+    "alert_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    }
+  }
+}

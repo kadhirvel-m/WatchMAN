@@ -204,6 +204,12 @@ func Build() m {
 		if rt.Method == "PATCH" {
 			resps["412"] = errResp("Version mismatch (If-Match)")
 		}
+		if rt.Stub {
+			resps["501"] = errResp("Not implemented yet (contract-first; the gateway enforces auth, permission and tenant scope, then answers 501)")
+			op["x-implementation"] = "stub"
+			d, _ := op["description"].(string)
+			op["description"] = strings.TrimSpace(d + " Contract-first: specified for UI v2, backend pending (answers 501 after authorisation).")
+		}
 		if rt.Method != "GET" {
 			resps["402"] = errResp("Tenant is read-only/paused for non-payment (P11)")
 		}

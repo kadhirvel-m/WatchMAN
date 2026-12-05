@@ -3,15 +3,16 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from './client';
 import { asRecord, asString } from './json';
+import { useHydrationSafe } from './hydration-safe';
 import type { Camera, Site } from './types';
 
-/** Shared reference lists (cached under stable keys so every page reuses them). */
+/** Shared reference lists (cached under stable keys so every page reuses them; hydration-safe, see hydration-safe.ts). */
 export function useSites(enabled = true) {
-  return useQuery({ enabled, queryKey: ['sites'], queryFn: () => api.sites(), select: (p) => p.items, staleTime: 60_000 });
+  return useHydrationSafe(useQuery({ enabled, queryKey: ['sites'], queryFn: () => api.sites(), select: (p) => p.items, staleTime: 60_000 }));
 }
 
 export function useCameras(siteId?: string, enabled = true) {
-  return useQuery({ enabled, queryKey: ['cameras', { site: siteId ?? '' }], queryFn: () => api.cameras(siteId ? { site_id: siteId } : {}), select: (p) => p.items, staleTime: 30_000 });
+  return useHydrationSafe(useQuery({ enabled, queryKey: ['cameras', { site: siteId ?? '' }], queryFn: () => api.cameras(siteId ? { site_id: siteId } : {}), select: (p) => p.items, staleTime: 30_000 }));
 }
 
 /** id → display name for sites and cameras (the contract returns ids on alerts/events). */

@@ -1,6 +1,7 @@
 import { getRequestConfig } from 'next-intl/server';
 import { cookies, headers } from 'next/headers';
 import { COOKIES } from '@/lib/cookies';
+import { messagesFor } from '@/messages';
 import { isLocale, negotiateLocale, TIME_ZONE, type AppLocale } from './config';
 
 export default getRequestConfig(async () => {
@@ -10,7 +11,7 @@ export default getRequestConfig(async () => {
   return {
     locale,
     timeZone: TIME_ZONE,
-    messages: (await import(`../messages/${locale}.json`)).default,
+    messages: messagesFor(locale),
     formats: {
       dateTime: {
         short: { dateStyle: 'medium', timeStyle: 'short' },

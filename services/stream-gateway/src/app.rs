@@ -86,6 +86,7 @@ pub struct Running {
     pub publisher: Arc<Publisher>,
     pub metrics: Arc<Metrics>,
     pub emergency: Arc<EmergencyState>,
+    pub media: Arc<crate::media_http::MediaServices>,
     cancel: CancellationToken,
     shutting_down: Arc<AtomicBool>,
     tasks: JoinSet<()>,
@@ -209,6 +210,86 @@ pub async fn start(cfg: Config, deps: Deps) -> anyhow::Result<Running> {
         ));
     }
 
+    // --- live / playback / recorder health / escrow / bandwidth -------------
+    let cache = Arc::new(crate::hls::FragmentCache::new(cfg.live.cache_bytes));
+    let live = Arc::new(crate::live::LiveManager::new(
+        cfg.clone(),
+        registry.clone(),
+        metrics.clone(),
+        emergency.clone(),
+        cache.clone(),
+    ));
+    let recorders = Arc::new(crate::recorder::health::RecorderHub::new(
+        cfg.clone(),
+        registry.clone(),
+        publisher.clone(),
+        metrics.clone(),
+        deps.inputs.dials_network(),
+    ));
+    let bandwidth = Arc::new(crate::bandwidth::BandwidthManager::new(
+        cfg.clone(),
+        registry.clone(),
+        publisher.clone(),
+        metrics.clone(),
+        emergency.clone(),
+    ));
+    let playback = Arc::new(crate::playback::PlaybackManager::new(
+        cfg.clone(),
+        registry.clone(),
+        recorders.clone(),
+        metrics.clone(),
+        cache.clone(),
+        deps.inputs.clone(),
+        Some(bandwidth.clone()),
+    ));
+    let escrow = Arc::new(crate::escrow::EscrowManager::new(
+        cfg.clone(),
+        registry.clone(),
+        deps.store.clone(),
+        publisher.clone(),
+        metrics.clone(),
+        emergency.clone(),
+        clips.clone(),
+    ));
+    // v1.2.1: deterrence driver (WM_CMD durable stream-gateway-deterrence)
+    if let Some(client) = deps.nats.clone() {
+        let driver = Arc::new(crate::deterrence::DeterrenceDriver::new(
+            cfg.clone(),
+            recorders.clone(),
+            publisher.clone(),
+            metrics.clone(),
+        ));
+        tasks.spawn(crate::deterrence::run_consumer(
+            client,
+            cfg.clone(),
+            driver,
+            cancel.clone(),
+        ));
+    }
+    // v1.2.1: pull arm overrides and bandwidth budgets from the gateway on start
+    if let Some(base) = cfg.gateway_internal_url.clone() {
+        tasks.spawn(crate::stream_state::sync_on_start(
+            base,
+            cfg.internal_token.expose().to_owned(),
+            escrow.clone(),
+            bandwidth.clone(),
+            cancel.clone(),
+        ));
+    }
+    tasks.spawn(live.clone().run_reaper(cancel.clone()));
+    tasks.spawn(playback.clone().run_reaper(cancel.clone()));
+    tasks.spawn(recorders.clone().run(cancel.clone()));
+    tasks.spawn(bandwidth.clone().run(cancel.clone()));
+    tasks.spawn(escrow.clone().run(cancel.clone()));
+    let media = Arc::new(crate::media_http::MediaServices {
+        live,
+        playback,
+        recorders,
+        escrow: escrow.clone(),
+        bandwidth: bandwidth.clone(),
+        cache,
+    });
+
     let shutting_down = Arc::new(AtomicBool::new(false));
     let state = AppState {
         cfg: cfg.clone(),
@@ -219,6 +300,7 @@ pub async fn start(cfg: Config, deps: Deps) -> anyhow::Result<Running> {
         mjpeg_total: Arc::new(Semaphore::new(cfg.mjpeg_max_clients_total)),
         emergency: emergency.clone(),
         shutting_down: shutting_down.clone(),
+        media: media.clone(),
     };
     let listener = tokio::net::TcpListener::bind(cfg.http_addr)
         .await
@@ -244,6 +326,7 @@ pub async fn start(cfg: Config, deps: Deps) -> anyhow::Result<Running> {
         publisher,
         metrics,
         emergency,
+        media,
         cancel,
         shutting_down,
         tasks,

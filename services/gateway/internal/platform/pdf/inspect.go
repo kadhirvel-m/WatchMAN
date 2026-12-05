@@ -104,6 +104,9 @@ func Inspect(b []byte) (*Inspection, error) {
 			return nil, fmt.Errorf("pdf: stream %d /Length overruns object", id)
 		}
 		data := body[start : start+n]
+		if bytes.Contains(body[:si], []byte("/Length1")) {
+			continue // embedded font program
+		}
 		if bytes.Contains(body[:si], []byte("/FlateDecode")) {
 			zr, err := zlib.NewReader(bytes.NewReader(data))
 			if err != nil {
@@ -113,6 +116,9 @@ func Inspect(b []byte) (*Inspection, error) {
 				return nil, fmt.Errorf("pdf: stream %d: %w", id, err)
 			}
 		}
+		if bytes.Contains(data, []byte("begincmap")) {
+			continue // ToUnicode CMap
+		}
 		out.Text += extractText(data)
 	}
 	if out.Pages == 0 {
@@ -121,10 +127,20 @@ func Inspect(b []byte) (*Inspection, error) {
 	return out, nil
 }
 
-// extractText returns the strings shown with Tj, one line per operator.
+// extractText returns the strings shown with Tj, one line per operator, and
+// the ActualText of marked-content spans (shaped Tamil runs), one line each.
 func extractText(content []byte) string {
 	var sb strings.Builder
 	for i := 0; i < len(content); i++ {
+		if bytes.HasPrefix(content[i:], []byte("/ActualText <")) {
+			end := bytes.IndexByte(content[i+13:], '>')
+			if end >= 0 {
+				sb.WriteString(decodeInfoString(string(content[i+12 : i+13+end+1])))
+				sb.WriteByte('\n')
+				i += 13 + end
+			}
+			continue
+		}
 		if content[i] != '(' {
 			continue
 		}

@@ -36,7 +36,7 @@ func do(ctx context.Context, c *http.Client, provider, method, u, bearer string,
 	if err != nil {
 		return nil, &ports.ProviderError{Provider: provider, Code: "network", Message: err.Error()}
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	out, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if resp.StatusCode >= 300 {
 		pe := &ports.ProviderError{Provider: provider, Code: strconv.Itoa(resp.StatusCode), Message: string(out)}
@@ -140,7 +140,7 @@ func (f *FCM) accessToken(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	var r struct {
 		AccessToken string `json:"access_token"`
 		ExpiresIn   int    `json:"expires_in"`

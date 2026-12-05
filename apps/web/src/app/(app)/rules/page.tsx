@@ -1,13 +1,10 @@
-import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
 import { requirePermission } from '@/lib/auth/session';
-import { RulesView } from '@/features/rules/rules-view';
+import { screenMetadata } from '@/components/common/screen-placeholder';
+import { RulePacksV2 } from '@/features/configure-rules/rules';
 
-export async function generateMetadata(): Promise<Metadata> {
-  return { title: (await getTranslations('nav.items'))('rules') };
-}
+export const generateMetadata = () => screenMetadata('rulePacks');
 
 export default async function Page() {
   await requirePermission('rules:read');
-  return <RulesView />;
+  return <RulePacksV2 />;
 }

@@ -88,6 +88,7 @@ def test_verify_requires_internal_token(env: tuple[TestClient, Services, InMemor
         "/v1/verify", json={**body, "frames": ["abc"]}, headers={"authorization": f"Bearer {INTERNAL}"}
     )
     assert bad.status_code == 422 and bad.headers["content-type"].startswith("application/problem+json")
+    assert "base64" not in bad.json()["title"] and "frame 0" not in bad.json()["detail"]  # no exception text
 
 
 def test_body_size_limit(env: tuple[TestClient, Services, InMemoryStore]) -> None:

@@ -18,6 +18,7 @@ config:
     # include the generated accounts block (users + permissions) from the Secret below
     include: /etc/nats-auth/auth.conf
 container:
+  image: { repository: nats, tag: 2.10.29-alpine }   # >= 2.10.27 for CVE-2025-30215
   env:
     GOMEMLIMIT: 1800MiB
   merge:

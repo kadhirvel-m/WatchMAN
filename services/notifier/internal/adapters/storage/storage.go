@@ -61,7 +61,7 @@ func (c *Client) Fetch(ctx context.Context, raw string, maxBytes int64) ([]byte,
 	if err != nil {
 		return nil, "", err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		return nil, "", fmt.Errorf("media fetch: status %d", resp.StatusCode)
 	}
@@ -100,7 +100,7 @@ func (c *Client) SignedURL(ctx context.Context, bucket, key string, ttl time.Dur
 	if err != nil {
 		return "", err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode >= 300 {
 		return "", fmt.Errorf("sign: status %d", resp.StatusCode)
 	}
@@ -110,8 +110,18 @@ func (c *Client) SignedURL(ctx context.Context, bucket, key string, ttl time.Dur
 	if err := json.NewDecoder(resp.Body).Decode(&r); err != nil || r.SignedURL == "" {
 		return "", errors.New("sign: no url")
 	}
-	if strings.HasPrefix(r.SignedURL, "/") {
+	if isRelativePath(r.SignedURL) {
 		return c.SupabaseURL + "/storage/v1" + r.SignedURL, nil
 	}
-	return r.SignedURL, nil
+	if u, err := url.Parse(r.SignedURL); err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != "" {
+		return r.SignedURL, nil
+	}
+	// anything else, e.g. a "//host" or "/\host" network-path reference, is rejected
+	return "", errors.New("sign: invalid url")
+}
+
+// isRelativePath reports whether s is a path-absolute reference ("/x") and not
+// a network-path reference ("//host", "/\host") that would change the host.
+func isRelativePath(s string) bool {
+	return strings.HasPrefix(s, "/") && !strings.HasPrefix(s, "//") && !strings.HasPrefix(s, "/\\")
 }

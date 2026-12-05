@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.watchman.in/v1/event.appearance.json",
+  "title": "AppearanceRecord",
+  "description": "Subject wm.event.appearance.<tenant_id> (stream WM_EVENTS). Producer: vision-worker, only for tenants with feature flag appearance_search = true (BL-15, opt-in, DPDP notice required). One record per finished person / vehicle track. The embedding describes clothing / body shape or vehicle appearance with the head region removed before inference; it is NOT a face template and must never be joined with staff_face_templates. Msg-Id app:<appearance_id>. Consumer: api-gateway -> appearance_embeddings (pgvector, retention <= 30 days, deleted with the tenant); ai-brain search reads that table.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "tenant_id",
+    "site_id",
+    "camera_id",
+    "appearance_id",
+    "object_class",
+    "first_seen_at",
+    "last_seen_at",
+    "track_ref",
+    "embedding",
+    "embedding_model",
+    "embedding_dim"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "tenant_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "site_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "camera_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "appearance_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "object_class": {
+      "enum": [
+        "person",
+        "car",
+        "truck",
+        "bus",
+        "motorcycle",
+        "van",
+        "tempo",
+        "auto_rickshaw"
+      ]
+    },
+    "first_seen_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$"
+    },
+    "last_seen_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$"
+    },
+    "track_ref": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{16}$",
+      "description": "sha256(camera:track:day)[:16]; cannot be chained across days"
+    },
+    "embedding": {
+      "type": "array",
+      "minItems": 256,
+      "maxItems": 256,
+      "items": {
+        "type": "number",
+        "minimum": -1,
+        "maximum": 1
+      }
+    },
+    "embedding_model": {
+      "type": "string",
+      "maxLength": 64,
+      "description": "e.g. hsv-parts-v1@1.0.0 (CPU) or reid-appearance@1.0.0; only vectors of the same model are comparable"
+    },
+    "embedding_dim": {
+      "const": 256
+    },
+    "attributes": {
+      "type": "object",
+      "properties": {
+        "upper_color": {
+          "type": "string"
+        },
+        "lower_color": {
+          "type": "string"
+        },
+        "carrying": {
+          "type": "string"
+        },
+        "headwear": {
+          "type": "string"
+        },
+        "vehicle_type": {
+          "type": "string"
+        },
+        "vehicle_color": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "samples": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "thumbnail_key": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 1024,
+      "description": "snapshots bucket key <tenant>/<site>/<camera>/<yyyy>/<mm>/<dd>/appearance/<appearance_id>.jpg; person thumbnails have the head region blurred"
+    }
+  },
+  "additionalProperties": false
+}

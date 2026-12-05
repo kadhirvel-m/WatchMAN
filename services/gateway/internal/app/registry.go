@@ -10,7 +10,7 @@ import (
 	"github.com/watchman/gateway/internal/domain"
 	"github.com/watchman/gateway/internal/platform/problem"
 	"github.com/watchman/gateway/internal/ports"
-	. "github.com/watchman/gateway/internal/schema" //nolint:revive // schema DSL reads best unqualified
+	. "github.com/watchman/gateway/internal/schema" //nolint:revive,staticcheck // ST1001: the schema DSL reads best unqualified
 	"github.com/watchman/gateway/internal/tables"
 )
 
@@ -136,7 +136,7 @@ func NewRegistry() *Registry {
 		CreateSchema: Obj(np), UpdateSchema: Partial(Obj(without(np, "tenant_id", "site_id", "user_id"))), Delete: DeleteSoft, ConfigKind: "notify_policy",
 		Parents: []ParentRef{{Col: "site_id", Table: tables.Sites}}, Filters: map[string]FilterParam{"site_id": uuidFilter("site_id"), "user_id": uuidFilter("user_id")}})
 
-	ruleCfg := S{"tenant_id": UUID(), "site_id": Nullable(UUID()), "camera_id": Nullable(UUID()), "rule_id": Pattern(`^(jewellery|logistics|platform)\.[a-z_]+\.[a-z0-9_]+$`),
+	ruleCfg := S{"tenant_id": UUID(), "site_id": Nullable(UUID()), "camera_id": Nullable(UUID()), "rule_id": Pattern(`^((jewellery|logistics|platform)\.[a-z_]+\.[a-z0-9_]+|custom\.[a-z0-9_]+\.[a-z0-9_]{1,48})$`),
 		"enabled": Bool(), "shadow": Bool(), "severity": Nullable(Enum(severities...)), "thresholds": OpenObj(), "zone_ids": Arr(UUID(), 32),
 		"schedule_id": Nullable(UUID()), "cooldown_s": Nullable(Int(0, 86400)), "verification_policy": Nullable(Obj(S{"mode": Enum("none", "classifier", "vlm"), "min_score": Num(0, 1), "frames": Int(1, 8)})),
 		"escalation_policy_id": Nullable(UUID()), "notification_policy_id": Nullable(UUID())}
@@ -150,7 +150,11 @@ func NewRegistry() *Registry {
 	reg.add(&Resource{Name: "rule-definitions", Table: tables.RuleDefinitions, ReadPerm: domain.PermRulesRead, WritePerm: domain.PermRuleCatalogWrite, Global: true, PublicRead: true,
 		UpdateSchema: Partial(Obj(S{"enabled": Bool(), "default_thresholds": OpenObj(), "threshold_schema": OpenObj(), "default_cooldown_s": Int(0, 86400), "default_severity": Enum(severities...)})),
 		Filters:      map[string]FilterParam{"pack": {Col: "pack", Op: ports.OpEq}, "vertical": enumFilter("vertical", "jewellery", "logistics", "platform"), "phase": enumFilter("phase", "v1", "v1.5", "v2")},
-		OrderCol:     "id"})
+		// v1.2.1: tenant-owned custom.* prompt rules never appear in the shared catalogue.
+		Scope: func(_ context.Context, q *ports.Query) {
+			q.Filters = append(q.Filters, ports.Filter{Col: "custom_tenant_id", Op: ports.OpIsNull})
+		},
+		OrderCol: "id"})
 
 	staff := S{"tenant_id": UUID(), "site_id": Nullable(UUID()), "profile_id": Nullable(UUID()), "employee_code": Str(64), "full_name": StrMin(1, 200),
 		"phone_e164": Nullable(Phone()), "designation": Str(100), "erp_salesperson_ref": Str(100), "attendance_mode": Enum("face", "manual", "pin"),
@@ -327,7 +331,7 @@ func NewRegistry() *Registry {
 	reg.add(&Resource{Name: "data-requests", Table: tables.DataRequests, ReadPerm: domain.PermDataRequestsRead, WritePerm: domain.PermDataRequestsExec,
 		UpdateSchema: Partial(Obj(S{"status": Enum("verifying", "on_hold_legal", "completed", "cancelled"), "description": Str(5000), "result": OpenObj()})),
 		Filters: map[string]FilterParam{"status": enumFilter("status", "received", "verifying", "in_progress", "on_hold_legal", "completed", "rejected", "cancelled"),
-			"request_type": enumFilter("request_type", "access", "export", "correction", "erasure", "nomination", "grievance")},
+			"request_type": enumFilter("request_type", "access", "export", "correction", "erasure", "nomination", "grievance", "withdraw_consent")},
 		Validate: func(ctx context.Context, a *App, op Op, tenantID string, body, existing ports.Row) error {
 			if s := body.Str("status"); s == "completed" {
 				if existing["verified_at"] == nil {
@@ -444,15 +448,6 @@ func storeCredentials(ctx context.Context, a *App, body, existing ports.Row, nam
 	}
 	body["credential_secret_id"] = id
 	return nil
-}
-
-func firstNonEmpty(xs ...string) string {
-	for _, x := range xs {
-		if x != "" {
-			return x
-		}
-	}
-	return ""
 }
 
 func validateCredentials(ctx context.Context, a *App, op Op, tenantID string, body, existing ports.Row) error {

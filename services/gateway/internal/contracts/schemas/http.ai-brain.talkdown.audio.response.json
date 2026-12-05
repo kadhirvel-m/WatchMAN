@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.watchman.in/v1/http.ai-brain.talkdown.audio.response.json",
+  "title": "TalkdownAudioResponse",
+  "description": "Stored clip in the assistant bucket: <tenant>/assistant/talkdown/<sha16>[-g711u].wav. 422 rejected custom text (injection|abusive|personal_data|missing_language), 429 budget, 503 TTS/storage unavailable.",
+  "type": "object",
+  "required": [
+    "storage_bucket",
+    "storage_key",
+    "mime",
+    "sha256",
+    "languages",
+    "text",
+    "cached"
+  ],
+  "properties": {
+    "storage_bucket": {
+      "const": "assistant"
+    },
+    "storage_key": {
+      "type": "string"
+    },
+    "mime": {
+      "type": "string"
+    },
+    "duration_s": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "languages": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "en",
+          "ta"
+        ]
+      }
+    },
+    "text": {
+      "type": "object"
+    },
+    "cached": {
+      "type": "boolean"
+    },
+    "cost_paise": {
+      "type": "integer"
+    }
+  }
+}

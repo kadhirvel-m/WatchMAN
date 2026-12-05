@@ -5,12 +5,13 @@ import { CAMERA_STATUSES, SEVERITIES, type AlertStatus, type CameraStatus, type 
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 
+/** Solid tinted tokens (not alpha over the page) so text keeps AA contrast on every surface in both themes. */
 const SEV_CLASS: Record<Severity, string> = {
-  info: 'bg-sev-info/10 text-sev-info',
-  low: 'bg-sev-low/10 text-sev-low',
-  medium: 'bg-sev-medium/12 text-sev-medium',
-  high: 'bg-sev-high/12 text-sev-high',
-  critical: 'bg-sev-critical/12 text-sev-critical',
+  info: 'bg-sev-info-bg text-sev-info ring-1 ring-inset ring-sev-info/25',
+  low: 'bg-sev-low-bg text-sev-low ring-1 ring-inset ring-sev-low/25',
+  medium: 'bg-sev-medium-bg text-sev-medium ring-1 ring-inset ring-sev-medium/25',
+  high: 'bg-sev-high-bg text-sev-high ring-1 ring-inset ring-sev-high/25',
+  critical: 'bg-sev-critical-bg text-sev-critical ring-1 ring-inset ring-sev-critical/25',
 };
 const SEV_ICON: Record<Severity, typeof Info> = { info: Info, low: CircleDot, medium: AlertTriangle, high: AlertTriangle, critical: AlertOctagon };
 

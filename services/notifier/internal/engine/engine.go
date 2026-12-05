@@ -36,6 +36,16 @@ type Config struct {
 	Workers       int
 	MaxMediaBytes int64
 	DedupeTTL     time.Duration
+	// Backlog additions (contracts/additions/notifier.md).
+	IncidentWindow     time.Duration // BL-06 grouping window per site; 0 disables grouping
+	UpdateMinGap       time.Duration // BL-06 min gap between threaded updates per user (life-safety exempt)
+	MoreActions        bool          // BL-04 "More actions" list after in-session alerts
+	TemplatesV2        bool          // BL-04 7-button wm_alert_v2 templates outside the 24 h window
+	MaxClipBytes       int64         // BL-03 WhatsApp video cap (16 MB)
+	DeterrenceCooldown time.Duration // BL-13 per-site cooldown for automatic deterrence
+	// DrillPageSupport lets drills (flags.drill) reach the WatchMAN support
+	// desk (WM_DRILL_PAGE_SUPPORT, default false).
+	DrillPageSupport bool
 }
 
 // Engine wires ports together.
@@ -56,6 +66,10 @@ type Engine struct {
 	Metrics *telemetry.Metrics
 	Cat     *templates.Catalog
 	Cfg     Config
+	// Backlog ports (optional).
+	Transcoder ports.Transcoder // BL-03 makes clips WhatsApp-compatible
+	Cmd        ports.Commands   // BL-13 gateway control actions
+	V2         *templates.V2    // backlog templates (whatsapp_v2.json)
 
 	rt *runtime
 }
@@ -89,6 +103,18 @@ func New(e Engine) *Engine { //nolint:gocritic // configuration struct passed by
 	}
 	if e.Cat == nil {
 		e.Cat = templates.MustLoad()
+	}
+	if e.V2 == nil {
+		e.V2 = templates.MustLoadV2()
+	}
+	if e.Cfg.UpdateMinGap <= 0 {
+		e.Cfg.UpdateMinGap = 60 * time.Second
+	}
+	if e.Cfg.MaxClipBytes <= 0 {
+		e.Cfg.MaxClipBytes = 16 << 20
+	}
+	if e.Cfg.DeterrenceCooldown <= 0 {
+		e.Cfg.DeterrenceCooldown = 120 * time.Second
 	}
 	if e.Metrics == nil {
 		e.Metrics = telemetry.NewMetrics("wm_notifier")
@@ -131,7 +157,52 @@ func (e *Engine) HandleRaise(ctx context.Context, raw []byte) error {
 			}
 		}
 	}
+	if a.Flags.Drill {
+		prepareDrill(&a, e.Cfg.DrillPageSupport)
+	}
+	inc, joined, upgrade, err := e.groupIncident(ctx, &a)
+	if a.Flags.Drill {
+		inc, joined, upgrade, err = nil, false, false, nil // a drill never joins a real incident
+	}
+	if err != nil {
+		// grouping is a convenience: deliver the alert on its own
+		e.Log.WarnContext(ctx, "incident grouping unavailable; delivering alone", "alert_id", a.AlertID, "err", err)
+		inc, joined, upgrade = nil, false, false
+	}
+	incID := ""
+	if inc != nil {
+		incID = inc.ID
+	}
+	e.saveAlertMeta(ctx, &a, incID)
+	if !a.Flags.Drill { // a drill never sounds a real siren
+		if err := e.planDeterrence(ctx, &a); err != nil {
+			return err
+		}
+	}
+	if joined && !upgrade {
+		// BL-06: one threaded, rate-limited update instead of a new alert;
+		// the incident's primary alert keeps escalating until one ack.
+		if err := e.planIncidentUpdates(ctx, &a, inc); err != nil {
+			return err
+		}
+		e.publishIncident(ctx, inc, "updated", a.AlertID)
+		logx.From(ctx).InfoContext(ctx, "alert grouped into incident", "tenant_id", a.TenantID, "alert_id", a.AlertID, "incident_id", inc.ID)
+		return nil
+	}
 	jobs := domain.PlanAlert(&a, e.now())
+	for i := range jobs {
+		jobs[i].IncidentID = incID
+		if a.Flags.Drill {
+			jobs[i].Fallback = withoutVoice(jobs[i].Fallback)
+		}
+	}
+	if inc != nil {
+		status := "opened"
+		if joined {
+			status = "updated"
+		}
+		e.publishIncident(ctx, inc, status, a.AlertID)
+	}
 	for _, j := range jobs {
 		if err := e.Jobs.Put(ctx, j); err != nil {
 			return err
@@ -188,14 +259,19 @@ func (e *Engine) HandleAck(ctx context.Context, raw []byte) error {
 	}
 	cancelled := 0
 	for _, j := range jobs {
-		if j.AlertID == a.AlertID && j.Kind == ports.KindAlert {
+		if j.AlertID == a.AlertID && (j.Kind == ports.KindAlert || (j.Kind == ports.KindDeterrence && a.Action == "false_alarm")) {
 			if err := e.Jobs.Delete(ctx, j.ID); err != nil {
 				return err
 			}
 			cancelled++
 		}
 	}
-	logx.From(ctx).InfoContext(ctx, "escalation stopped", "tenant_id", a.TenantID, "alert_id", a.AlertID, "action", a.Action, "cancelled_jobs", cancelled)
+	siblings, err := e.ackIncident(ctx, &a, jobs)
+	if err != nil {
+		return err
+	}
+	e.publishFeedback(ctx, &a)
+	logx.From(ctx).InfoContext(ctx, "escalation stopped", "siblings_acked", len(siblings), "tenant_id", a.TenantID, "alert_id", a.AlertID, "action", a.Action, "cancelled_jobs", cancelled)
 	return nil
 }
 
@@ -304,6 +380,12 @@ func (e *Engine) process(ctx context.Context, j ports.Job) error {
 		return e.processDigest(ctx, j)
 	case ports.KindChat:
 		return e.processChat(ctx, j)
+	case ports.KindIncidentUpdate:
+		return e.processIncidentUpdate(ctx, j)
+	case ports.KindClip:
+		return e.processClip(ctx, j)
+	case ports.KindDeterrence:
+		return e.processDeterrence(ctx, j)
 	}
 	return e.Jobs.Delete(ctx, j.ID)
 }
@@ -371,7 +453,7 @@ func (e *Engine) processAlert(ctx context.Context, j ports.Job) error {
 			e.Metrics.Suppressed.WithLabelValues(reason).Inc()
 			return e.fallback(ctx, j, reason)
 		}
-		if hold, reason, until := domain.Suppress(pol, a.Severity, e.sentLastHour(j.UserID), e.now()); hold && !a.Flags.Panic && !a.Flags.Lockdown {
+		if hold, reason, until := domain.Suppress(pol, a.Severity, e.sentLastHour(j.UserID), e.now()); hold && !a.Flags.Panic && !a.Flags.Lockdown && !domain.LifeSafety(a.RuleID) {
 			return e.holdForDigest(ctx, j, pol, reason, until)
 		}
 	}
@@ -394,6 +476,9 @@ func (e *Engine) processAlert(ctx context.Context, j ports.Job) error {
 			e.Metrics.AlertToSend.Observe(e.now().Sub(a.CreatedAt).Seconds())
 		}
 		e.recordSent(j.UserID)
+		if j.Level == 0 {
+			e.rememberThread(ctx, j, msgID)
+		}
 		e.receipt(ctx, j, "sent", msgID, "")
 		return e.Jobs.Delete(ctx, j.ID)
 	}

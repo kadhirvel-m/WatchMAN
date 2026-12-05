@@ -1,0 +1,151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.watchman.in/v1/http.ai-brain.evidence.narrative.response.json",
+  "title": "EvidenceNarrativeResponse",
+  "description": "Facts F1..Fn each cite an event id (A04); every narrative sentence carries [#ref]. legal_review_required is always true (BSA s.63 certificate wording).",
+  "type": "object",
+  "required": [
+    "facts",
+    "citations",
+    "legal_review_required",
+    "legal_notes",
+    "generated_at"
+  ],
+  "properties": {
+    "incident_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "facts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "event_id",
+          "ref",
+          "at",
+          "rule_id",
+          "text"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^F\\d+$"
+          },
+          "event_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "text": {
+            "type": "object",
+            "required": [
+              "en",
+              "ta"
+            ],
+            "properties": {
+              "en": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "ta": {
+                "type": "string",
+                "maxLength": 2000
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    "citations": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      }
+    },
+    "missing_event_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "narrative": {
+      "type": "object",
+      "required": [
+        "en",
+        "ta"
+      ],
+      "properties": {
+        "en": {
+          "type": "string",
+          "maxLength": 20000
+        },
+        "ta": {
+          "type": "string",
+          "maxLength": 20000
+        }
+      },
+      "additionalProperties": false
+    },
+    "fir_draft": {
+      "type": "object",
+      "required": [
+        "en",
+        "ta"
+      ],
+      "properties": {
+        "en": {
+          "type": "string",
+          "maxLength": 40000
+        },
+        "ta": {
+          "type": "string",
+          "maxLength": 40000
+        }
+      },
+      "additionalProperties": false
+    },
+    "legal_review_required": {
+      "const": true
+    },
+    "legal_notes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "en",
+          "ta"
+        ],
+        "properties": {
+          "en": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "ta": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "method": {
+      "type": "string"
+    }
+  }
+}

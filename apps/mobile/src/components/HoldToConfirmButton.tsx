@@ -10,7 +10,9 @@ import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, Text, View, type AccessibilityActionEvent } from 'react-native';
 
-import { font, useTheme } from '@/theme';
+import { fontFamily } from '@/ds/fonts';
+import { NATIVE_DRIVER } from '@/ds/motion';
+import { useTheme } from '@/ds/theme';
 
 type Props = {
   label: string;
@@ -40,7 +42,8 @@ export function HoldToConfirmButton({
   size = 220,
   testID,
 }: Props) {
-  const { colors } = useTheme();
+  const { c, lang, reduceMotion } = useTheme();
+  const colors = { danger: c.destructive, onDanger: c.destructiveForeground };
   const [elapsed, setElapsed] = useState<number | null>(null);
   const [armedUntil, setArmedUntil] = useState<number | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -65,7 +68,7 @@ export function HoldToConfirmButton({
     if (disabled || timer.current) return;
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => undefined);
     setElapsed(0);
-    Animated.timing(progress, { toValue: 1, duration: holdMs, easing: Easing.linear, useNativeDriver: true }).start();
+    if (!reduceMotion) Animated.timing(progress, { toValue: 1, duration: holdMs, easing: Easing.linear, useNativeDriver: NATIVE_DRIVER }).start();
     const started = Date.now();
     let ticks = 0;
     timer.current = setInterval(() => {
@@ -79,7 +82,7 @@ export function HoldToConfirmButton({
         setElapsed(e);
       }
     }, TICK);
-  }, [disabled, holdMs, progress, stop, fire]);
+  }, [disabled, holdMs, progress, stop, fire, reduceMotion]);
 
   const onPressOut = useCallback(() => {
     if (timer.current) stop();
@@ -123,7 +126,7 @@ export function HoldToConfirmButton({
           pointerEvents="none"
           style={[StyleSheet.absoluteFill, { borderRadius: size / 2, backgroundColor: colors.onDanger, opacity: 0.25, transform: [{ scale }] }]}
         />
-        <Text style={[styles.label, { color: colors.onDanger }]} maxFontSizeMultiplier={1.4} accessibilityLiveRegion="assertive">
+        <Text style={[styles.label, { color: colors.onDanger, fontFamily: fontFamily('700', lang), lineHeight: lang === 'ta' ? 34 : 26 }]} maxFontSizeMultiplier={1.4} accessibilityLiveRegion="assertive">
           {holding ? holdingLabel(secondsLeft) : label}
         </Text>
       </View>
@@ -134,5 +137,5 @@ export function HoldToConfirmButton({
 const styles = StyleSheet.create({
   outer: { borderWidth: 6, padding: 6, alignSelf: 'center' },
   inner: { flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  label: { fontSize: font.xl, fontWeight: '800', textAlign: 'center', paddingHorizontal: 16 },
+  label: { fontSize: 20, textAlign: 'center', paddingHorizontal: 16 },
 });

@@ -41,6 +41,8 @@ pub struct Metrics {
     pub cameras_configured: IntGauge,
     pub clip_routing: IntCounterVec,
     pub emergency_active: IntGaugeVec,
+    /// v1.3 additions (media, recorder health, escrow, bandwidth).
+    pub ext: crate::ext_metrics::ExtMetrics,
 }
 
 fn reg<T: prometheus::core::Collector + Clone + 'static>(r: &Registry, c: T) -> T {
@@ -332,6 +334,7 @@ impl Metrics {
                 )
                 .expect("metric"),
             ),
+            ext: crate::ext_metrics::ExtMetrics::new(&r),
             registry: r,
         }
     }

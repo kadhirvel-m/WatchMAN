@@ -77,6 +77,13 @@ func (a *App) IngestEvent(ctx context.Context, subjectTenant string, raw []byte)
 			return out, err
 		}
 	}
+	if IsCustomRule(ev.RuleID) {
+		// v1.2.1: custom prompt rules are tenant-owned; never DLQ an event of a
+		// rule the tenant configured, never accept another tenant's rule.
+		if def, err = a.customRuleDefinition(ctx, ev.TenantID, ev.RuleID); err != nil {
+			return out, err
+		}
+	}
 	if def == nil {
 		return out, Permanent(fmt.Errorf("unknown rule %s", ev.RuleID))
 	}
@@ -181,7 +188,10 @@ func (a *App) IngestEvent(ctx context.Context, subjectTenant string, raw []byte)
 				}
 			}
 		}
-		if def.Bool("emits_alert") {
+		if shadow, _ := ev.Attributes["shadow_mode"].(bool); shadow {
+			// custom prompt rule in shadow (vision-worker.md §3.3): persisted, never alerted
+			out.Decision = domain.PolicyDecision{Reason: "shadow_mode"}
+		} else if def.Bool("emits_alert") {
 			o, pub, err := a.alertForEvent(ctx, ev, tenant, def, vstatus, "evt:"+ev.EventID)
 			if err != nil {
 				return err
@@ -216,6 +226,9 @@ func (a *App) IngestEvent(ctx context.Context, subjectTenant string, raw []byte)
 		if err := publish(ctx); err != nil {
 			return out, err // redelivery re-publishes (see duplicate branch)
 		}
+	}
+	if ev.RuleID == RuleShutterState && !out.Duplicate {
+		a.shutterAutoArm(ctx, ev.TenantID, ev.SiteID, ev.Attributes)
 	}
 	return out, nil
 }

@@ -1,0 +1,141 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.watchman.in/v1/additions/stream-gateway/recordings.response.json",
+  "title": "Recordings",
+  "description": "GET /v1/cameras/{camera_id}/recordings?from&to&source=auto|buffer|dvr. DVR spans are clock-corrected (V07) to the gateway timeline. Range up to 7 days for search.",
+  "type": "object",
+  "required": [
+    "camera_id",
+    "from",
+    "to",
+    "segments",
+    "gaps",
+    "coverage_ratio",
+    "sources"
+  ],
+  "properties": {
+    "camera_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "from": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "to": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "earliest_available_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "segments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "quality",
+          "source"
+        ],
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "quality": {
+            "enum": [
+              "main",
+              "sub"
+            ]
+          },
+          "source": {
+            "enum": [
+              "buffer",
+              "dvr"
+            ]
+          }
+        }
+      }
+    },
+    "gaps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "reason"
+        ],
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reason": {
+            "enum": [
+              "offline",
+              "no_recording",
+              "retention",
+              "unknown"
+            ]
+          }
+        }
+      }
+    },
+    "coverage_ratio": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "sources": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "enum": [
+              "ok",
+              "not_configured",
+              "error"
+            ]
+          },
+          "detail": {
+            "type": "string"
+          },
+          "earliest_available_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "clock_offset_ms": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    }
+  },
+  "additionalProperties": true
+}

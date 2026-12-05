@@ -18,7 +18,7 @@ import (
 
 // DataRequestSchema validates POST /data-requests (DPDP Act 2023, P09).
 var DataRequestSchema = schema.Obj(schema.S{"tenant_id": schema.UUID(),
-	"request_type": schema.Enum("access", "export", "correction", "erasure", "nomination", "grievance"),
+	"request_type": schema.Enum("access", "export", "correction", "erasure", "nomination", "grievance", "withdraw_consent"),
 	"subject_type": schema.Enum("staff", "user", "visitor", "contact"), "subject_staff_id": schema.UUID(), "subject_profile_id": schema.UUID(),
 	"subject_phone_e164": schema.Phone(), "subject_name": schema.Str(200), "description": schema.Str(5000),
 	"received_via": schema.Enum("web", "mobile", "whatsapp", "email", "paper", "phone")}, "request_type", "subject_type")

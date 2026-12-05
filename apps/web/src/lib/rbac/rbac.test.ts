@@ -67,7 +67,7 @@ describe('role-aware navigation', () => {
 
   it('super admin sees only the admin portal', () => {
     const groups = visibleNav(permissionsForRoles(['super_admin'])).map((g) => g.key);
-    expect(groups).toEqual(['admin']);
+    expect(groups).toEqual(['admin', 'adminBilling', 'adminAi', 'adminOps']);
   });
 
   it('routes each persona to its portal home', () => {

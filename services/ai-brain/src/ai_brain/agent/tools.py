@@ -753,6 +753,8 @@ async def ack_alert(ctx: ToolContext, a: AckAlertArgs) -> ToolResult:
             )
         except Exception as exc:  # DB row is the source of truth; notifier also polls status
             log.warning("ack_publish_failed", error=type(exc).__name__)
+        if a.action in ("false_alarm", "real_incident"):
+            await _publish_feedback(ctx, alert, a.action, a.note or ctx.user_text)
     log.info(
         "alert_acknowledged_via_assistant",
         tenant_id=ctx.principal.tenant_id,
@@ -765,6 +767,31 @@ async def ack_alert(ctx: ToolContext, a: AckAlertArgs) -> ToolResult:
         f"எச்சரிக்கை #{alert.ref} '{a.action}' எனக் குறிக்கப்பட்டது.",
         {"alert": f"#{alert.ref}"},
     )
+
+
+async def _publish_feedback(ctx: ToolContext, alert: Alert, label: str, note: str | None) -> None:
+    """BL-05: enriched false-alarm / real-incident feedback (class hint + object region) for vision-worker."""
+    from ai_brain.controls.feedback import build_feedback
+
+    if ctx.bus is None:
+        return
+    try:
+        evs = await ctx.store.get_events(ctx.principal.tenant_id, [alert.event_id]) if alert.event_id else []
+        fb = build_feedback(
+            alert,
+            evs[0] if evs else None,
+            label,
+            ctx.principal.user_id,
+            note,
+            via="whatsapp" if ctx.principal.channel == "whatsapp" else "api",
+        )
+        await ctx.bus.publish(
+            f"wm.event.feedback.{ctx.principal.tenant_id}",
+            fb.model_dump(exclude_none=True),
+            msg_id=fb.feedback_id,
+        )
+    except Exception as exc:  # feedback is best-effort; the ack itself already went out
+        log.warning("feedback_publish_failed", tenant_id=ctx.principal.tenant_id, error=type(exc).__name__)
 
 
 async def attendance_report(ctx: ToolContext, a: AttendanceArgs) -> ToolResult:

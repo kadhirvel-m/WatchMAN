@@ -24,6 +24,8 @@ const (
 	KindPaymentRequired
 	KindTooLarge
 	KindPrecondition
+	// KindNotImplemented marks an operation that is in the contract but not implemented yet (501).
+	KindNotImplemented
 )
 
 // FieldError describes a single invalid field.
@@ -73,6 +75,12 @@ func Unavailable(detail string, err error) *Error {
 func PaymentRequired(detail string) *Error {
 	return &Error{Kind: KindPaymentRequired, Code: "subscription.read_only", Detail: detail}
 }
+
+// NotImplemented is returned by contract-first stubs (operation specified, backend pending).
+func NotImplemented(op string) *Error {
+	return &Error{Kind: KindNotImplemented, Code: "not_implemented", Detail: op + " is specified in contracts/openapi.yaml but not implemented yet"}
+}
+
 func Internal(err error) *Error {
 	return &Error{Kind: KindInternal, Code: "internal", Detail: "internal error", Err: err}
 }
@@ -100,6 +108,8 @@ func (k Kind) Status() int {
 		return http.StatusRequestEntityTooLarge
 	case KindPrecondition:
 		return http.StatusPreconditionFailed
+	case KindNotImplemented:
+		return http.StatusNotImplemented
 	default:
 		return http.StatusInternalServerError
 	}

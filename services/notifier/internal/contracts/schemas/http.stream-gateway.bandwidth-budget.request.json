@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.watchman.in/v1/http.stream-gateway.bandwidth-budget.request.json",
+  "title": "BandwidthBudgetRequest",
+  "description": "PUT /v1/sites/{site_id}/bandwidth-budget (BL-21). Sent to every shard; omitted fields keep the previous value. Persisted per shard in $WM_DATA_DIR/bandwidth/state.json.",
+  "type": "object",
+  "required": [
+    "tenant_id"
+  ],
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "daily_mb": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100000000,
+      "description": "0 = unlimited"
+    },
+    "monthly_mb": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100000000
+    },
+    "mode": {
+      "enum": [
+        "auto",
+        "normal",
+        "saver",
+        "event_only"
+      ]
+    },
+    "total_cameras": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10000,
+      "description": "Cameras of the site across all shards (budget share = owned/total)."
+    }
+  },
+  "additionalProperties": false
+}

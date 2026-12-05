@@ -127,9 +127,7 @@ func (r *Resource) Public(row ports.Row) ports.Row {
 		delete(out, h)
 	}
 	for _, c := range []string{"credential_secret_id", "key_hash", "template_ciphertext", "nonce"} {
-		if _, ok := out[c]; ok {
-			delete(out, c)
-		}
+		delete(out, c)
 	}
 	if r.Table.Has("credential_secret_id") {
 		out["has_credentials"] = row["credential_secret_id"] != nil

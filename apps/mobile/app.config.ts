@@ -38,7 +38,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   slug: 'watchman-mobile',
   scheme: 'watchman',
   version: '1.0.0',
-  orientation: 'portrait',
+  // Portrait UI; the camera screen unlocks landscape for fullscreen live view (expo-screen-orientation).
+  orientation: 'default',
   userInterfaceStyle: 'automatic',
   runtimeVersion: { policy: 'appVersion' },
   ios: {
@@ -51,7 +52,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       CFBundleAllowMixedLocalizations: true,
       CFBundleLocalizations: ['en', 'ta'],
       NSAppTransportSecurity: { NSAllowsArbitraryLoads: false },
-      UIBackgroundModes: ['remote-notification'],
+      UIBackgroundModes: ['remote-notification', 'audio'],
+      UIRequiresFullScreen: false,
     },
     privacyManifests: {
       NSPrivacyAccessedAPITypes: [
@@ -82,10 +84,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     'expo-router',
     'expo-secure-store',
     'expo-localization',
+    'expo-font',
+    'expo-screen-orientation',
     ['expo-local-authentication', { faceIDPermission: en.permissions.native.faceId }],
     ['expo-image-picker', { cameraPermission: en.permissions.native.camera, photosPermission: en.permissions.native.photos, microphonePermission: en.permissions.native.microphone }],
     ['expo-audio', { microphonePermission: en.permissions.native.microphone }],
-    ['expo-video', { supportsBackgroundPlayback: false, supportsPictureInPicture: false }],
+    ['expo-video', { supportsBackgroundPlayback: false, supportsPictureInPicture: true }],
     ['expo-notifications', { defaultChannel: 'wm-alerts' }],
     ['./plugins/withCertificatePinning', { pins: process.env.WM_CERT_PINS ?? '', expiration: process.env.WM_CERT_PIN_EXPIRY }],
   ],

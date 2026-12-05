@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"github.com/watchman/notifier/internal/adapters/directory"
+	"github.com/watchman/notifier/internal/adapters/ffmpeg"
+	"github.com/watchman/notifier/internal/adapters/gateway"
 	"github.com/watchman/notifier/internal/adapters/kv"
 	"github.com/watchman/notifier/internal/adapters/natsbus"
 	"github.com/watchman/notifier/internal/adapters/push"
@@ -88,7 +90,19 @@ func run() error {
 	media.AllowedHosts = cfg.MediaAllowedHosts
 
 	e := engine.Engine{Jobs: store, State: store, Dir: dir, Media: media, Pub: bus, Clock: clock.Real{}, Log: log, Metrics: metrics,
-		Cfg: engine.Config{Owner: ids.NewV4(), LeaseTTL: cfg.LeaseTTL, Workers: cfg.Workers}}
+		Cfg: engine.Config{Owner: ids.NewV4(), LeaseTTL: cfg.LeaseTTL, Workers: cfg.Workers,
+			IncidentWindow: cfg.IncidentWindow, UpdateMinGap: cfg.IncidentUpdateGap, MoreActions: cfg.AlertMoreActions, TemplatesV2: cfg.TemplatesV2, DrillPageSupport: cfg.DrillPageSupport,
+			MaxClipBytes: cfg.ClipMaxBytes, DeterrenceCooldown: cfg.DeterrenceCooldown}}
+	if cfg.FFmpegPath != "" {
+		e.Transcoder = &ffmpeg.Transcoder{Path: cfg.FFmpegPath, MaxSeconds: cfg.ClipMaxSeconds}
+	} else {
+		log.Warn("WM_FFMPEG_PATH not set: clips that are not small MP4s fall back to snapshot/link (BL-03)")
+	}
+	if cfg.GatewayURL != "" {
+		e.Cmd = gateway.New(cfg.GatewayURL, cfg.GatewayActionToken)
+	} else {
+		log.Warn("WM_GATEWAY_URL not set: automatic deterrence (BL-13) disabled")
+	}
 	var waClient *whatsapp.Client
 	if cfg.WhatsAppToken != "" {
 		waClient = whatsapp.New(cfg.WhatsAppAPIBase, cfg.WhatsAppPhoneID, cfg.WhatsAppToken)
@@ -178,6 +192,16 @@ func run() error {
 	}); err != nil {
 		return err
 	}
+	// BL-03: every replica sees clip.ready; the shared FirstSeen("clip:<request_id>")
+	// claim makes exactly one replica queue the delivery jobs.
+	if err := bus.ConsumeOrdered(ctx, "WM_CTRL", "clip-ready", []string{"wm.cmd.clip.ready.>"}, func(ctx context.Context, _ string, b []byte) error {
+		if err := eng.HandleClipReady(ctx, b); err != nil {
+			log.WarnContext(ctx, "clip.ready not handled", "err", err)
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
 	if err := bus.ConsumeOrdered(ctx, "WM_CTRL", "config-changed", []string{"wm.cmd.config.changed.>"}, func(ctx context.Context, _ string, b []byte) error {
 		var m struct {
 			Kind string `json:"kind"`
@@ -215,7 +239,7 @@ func run() error {
 		}
 	}()
 
-	var smsPort ports.SMS = e.SMS
+	smsPort := e.SMS
 	relay := &opsalert.Relay{SMS: smsPort, State: store, Phones: cfg.OpsOnCallPhones, Template: cfg.OpsAlertTemplate, Language: cfg.OpsAlertLang,
 		Metrics: metrics, Log: log}
 	if waClient != nil {
@@ -226,7 +250,7 @@ func run() error {
 			pollQuality(ctx, waClient, cfg.WhatsAppPhoneID, cfg.QualityPoll, metrics, log)
 		}()
 	}
-	api := &httpapi.Server{Version: cfg.Version, InternalToken: cfg.InternalAPIToken, Ops: relay, Metrics: metrics, Ready: func(context.Context) error { return bus.Ready() }}
+	api := &httpapi.Server{Version: cfg.Version, InternalToken: cfg.InternalAPIToken, Ops: relay, Metrics: metrics, Shares: eng, Ready: func(context.Context) error { return bus.Ready() }}
 	mux := api.Handler()
 	hs := &http.Server{Addr: cfg.HTTPAddr, Handler: mux, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 30 * time.Second}
 	errCh := make(chan error, 1)

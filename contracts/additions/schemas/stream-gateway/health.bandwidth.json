@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.watchman.in/v1/additions/stream-gateway/health.bandwidth.json",
+  "title": "BandwidthReport",
+  "description": "Subject wm.health.bandwidth.<tenant_id> (BL-21). Producer stream-gateway, one message per (site, shard) every WM_BANDWIDTH_REPORT_SECS and immediately when events[] is non-empty. Each shard meters only its own cameras; the gateway sums by site_id over shards (shard/shard_count). Also served by GET /v1/sites/{site_id}/bandwidth-budget.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "tenant_id",
+    "site_id",
+    "shard",
+    "budget",
+    "level",
+    "events",
+    "at"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "site_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "shard": {
+      "type": "integer"
+    },
+    "shard_count": {
+      "type": "integer"
+    },
+    "cameras": {
+      "type": "integer"
+    },
+    "uplink_kbps": {
+      "type": "number"
+    },
+    "day": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "month": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}$"
+    },
+    "day_bytes": {
+      "type": "integer"
+    },
+    "month_bytes": {
+      "type": "integer"
+    },
+    "projected_month_bytes": {
+      "type": "integer"
+    },
+    "budget": {
+      "type": "object",
+      "required": [
+        "daily_bytes",
+        "monthly_bytes",
+        "mode",
+        "share"
+      ],
+      "properties": {
+        "daily_bytes": {
+          "type": "integer",
+          "description": "0 = unlimited"
+        },
+        "monthly_bytes": {
+          "type": "integer"
+        },
+        "mode": {
+          "enum": [
+            "auto",
+            "normal",
+            "saver",
+            "event_only"
+          ]
+        },
+        "share": {
+          "type": "number",
+          "description": "Fraction of the site budget enforced by this shard (owned/total cameras)."
+        }
+      }
+    },
+    "usage_ratio": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "level": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3,
+      "description": "0 normal, 1 low fps + no main stream, 2 keyframe-only decode, 3 snapshot polling."
+    },
+    "level_reason": {
+      "enum": [
+        "emergency_override",
+        "mode_normal",
+        "mode_saver",
+        "mode_event_only",
+        "no_budget",
+        "within_budget",
+        "budget_auto",
+        "current"
+      ]
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "budget_80",
+          "budget_exceeded",
+          "step_down",
+          "step_up"
+        ]
+      }
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "trace_id": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": true
+}

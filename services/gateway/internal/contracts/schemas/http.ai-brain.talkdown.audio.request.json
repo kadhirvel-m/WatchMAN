@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.watchman.in/v1/http.ai-brain.talkdown.audio.request.json",
+  "title": "TalkdownAudioRequest",
+  "description": "POST /v1/talkdown/audio (internal bearer; with user_id requires emergency:trigger). Exactly one of message_key / custom_text.",
+  "type": "object",
+  "required": [
+    "tenant_id"
+  ],
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "user_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "message_key": {
+      "enum": [
+        "warning_recorded",
+        "police_informed",
+        "shop_closed",
+        "move_away_vehicle",
+        "staff_coming",
+        "fire_evacuate"
+      ]
+    },
+    "custom_text": {
+      "type": "object",
+      "properties": {
+        "en": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "ta": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        }
+      },
+      "additionalProperties": false
+    },
+    "language": {
+      "enum": [
+        "en",
+        "ta",
+        "ta+en"
+      ]
+    },
+    "format": {
+      "enum": [
+        "wav",
+        "g711u"
+      ]
+    }
+  },
+  "oneOf": [
+    {
+      "required": [
+        "message_key"
+      ]
+    },
+    {
+      "required": [
+        "custom_text"
+      ]
+    }
+  ],
+  "additionalProperties": false
+}

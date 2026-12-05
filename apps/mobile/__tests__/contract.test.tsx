@@ -5,7 +5,9 @@ import { createApi, emergencyStateFor } from '@/api/endpoints';
 import { SITE_ID, SITE2_ID } from '@/api/mock/fixtures';
 import { mockState } from '@/api/mock/mockFetch';
 import { Alert, Camera, Me } from '@/api/types';
-import { EmergencyControls } from '@/features/emergency/EmergencyControls';
+import { EmergencyScreen } from '@/screens/customer/MoreScreens';
+
+import i18nEn from '@/i18n/locales/en.json';
 
 import { renderWithProviders } from '../test/utils';
 
@@ -95,29 +97,35 @@ describe('contract alignment (openapi.yaml + RESOLUTIONS v1.1)', () => {
 describe('Emergency controls screen', () => {
   it('requires a reason, starts an auto-expiring control and ends it via DELETE', async () => {
     const user = userEvent.setup();
-    await renderWithProviders(<EmergencyControls />);
-    expect(await screen.findByTestId('emergency-mute-state')).toHaveTextContent('OFF');
+    await renderWithProviders(<EmergencyScreen />);
+    const card = await screen.findByTestId('emergency-mute');
+    expect(card).toHaveTextContent(/OFF/);
     const muteBtn = screen.getByRole('button', { name: 'Mute alerts' });
     expect(muteBtn).toBeDisabled();
     await user.type(screen.getByLabelText('Reason (required)'), 'Festival rush');
     await user.press(muteBtn);
-    await waitFor(() => expect(screen.getByTestId('emergency-mute-state')).toHaveTextContent('ON'));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Unmute alerts' })).toBeOnTheScreen());
     const row = [...mockState.emergencies.values()][0]!;
     expect(row).toMatchObject({ action: 'mute', scope: 'site', site_id: SITE_ID });
     await user.press(screen.getByRole('button', { name: 'Unmute alerts' }));
-    await waitFor(() => expect(screen.getByTestId('emergency-mute-state')).toHaveTextContent('OFF'));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Mute alerts' })).toBeOnTheScreen());
     expect(row.ended).toBe(true);
   });
 
-  it('is hidden for viewers', async () => {
-    await renderWithProviders(<EmergencyControls />, { role: 'viewer' });
+  it('is not available for viewers', async () => {
+    await renderWithProviders(<EmergencyScreen />, { role: 'viewer' });
     expect(await screen.findByText('Emergency controls are not available for your role')).toBeOnTheScreen();
   });
 
-  it('site managers can mute but not start lockdown', async () => {
-    await renderWithProviders(<EmergencyControls />, { role: 'site_manager' });
-    await screen.findByTestId('emergency-lockdown-state');
-    expect(screen.getAllByText('Your role cannot change this.')).toHaveLength(2);
+  it('emergency controls need emergency:trigger (owner by default); site managers are told why', async () => {
+    await renderWithProviders(<EmergencyScreen />, { role: 'site_manager' });
+    expect(await screen.findByText(i18nEn.emergency.notAllowed)).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Mute alerts' })).toBeNull();
+  });
+
+  it('owners can mute', async () => {
+    await renderWithProviders(<EmergencyScreen />, { role: 'tenant_owner' });
+    await screen.findByTestId('emergency-lockdown');
     expect(screen.getByRole('button', { name: 'Mute alerts' })).toBeOnTheScreen();
   });
 });

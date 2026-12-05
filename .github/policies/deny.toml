@@ -6,7 +6,13 @@ all-features = true
 [advisories]
 version = 2
 yanked = "deny"
-ignore = []
+ignore = [
+  # Unmaintained, not vulnerable; pulled in by sqlx as well as our own code. Track a move to `time`/`jiff`.
+  { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained notice; no known vulnerability, also required by sqlx" },
+  # Only the opt-in AVX-512 backend (cfg curve25519_dalek_backend="unstable_avx512") is affected; we never enable it.
+  # Reached via async-nats -> nkeys -> ed25519-dalek; remove once a fixed release is available there.
+  { id = "RUSTSEC-2026-0620", reason = "AVX-512 backend not enabled; default serial/AVX2 backends unaffected" },
+]
 
 [licenses]
 version = 2
@@ -16,6 +22,10 @@ allow = [
   "ISC", "Zlib", "0BSD", "Unicode-3.0", "Unicode-DFS-2016", "CC0-1.0", "BSL-1.0", "MPL-2.0",
   "OpenSSL", "CDLA-Permissive-2.0",
 ]
+# Our own unpublished crates (publish = false) carry a proprietary licence and are skipped.
+[licenses.private]
+ignore = true
+
 # Anything not allowed above is denied: GPL-*, AGPL-*, LGPL-* (static linking in Rust), SSPL, BUSL, CC-BY-NC-*.
 
 [bans]

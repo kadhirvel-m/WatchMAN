@@ -1,13 +1,10 @@
-import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
+import { screenMetadata } from '@/components/common/screen-placeholder';
 import { requirePermission } from '@/lib/auth/session';
-import { PlansAdmin } from '@/features/admin/business';
+import { PlansView } from '@/features/admin-plans/plans-view';
 
-export async function generateMetadata(): Promise<Metadata> {
-  return { title: (await getTranslations('nav.items'))('plans') };
-}
+export const generateMetadata = () => screenMetadata('plansAdmin');
 
 export default async function Page() {
   await requirePermission('admin:plans');
-  return <PlansAdmin />;
+  return <PlansView />;
 }

@@ -228,6 +228,21 @@ export interface Me {
   mfa_required: boolean;
   /** Read-only support session (X-WM-View-As). */
   view_as: { tenant_id: UUID; tenant_name: string; impersonated_by: UUID | null } | null;
+  /** Billing state of the active tenant (GET /me billing_state); drives the shell's non-payment banner. */
+  billing?: MeBilling | null;
+  /** Maintenance windows active now for the active tenant (GET /me active_maintenance). */
+  active_maintenance?: GatewayMeMaintenance[];
+  /** Emergencies active now for the active tenant (GET /me active_emergencies). */
+  active_emergencies?: GatewayMeEmergency[];
+}
+
+export type GatewayMeMaintenance = NonNullable<GatewayMe['active_maintenance']>[number];
+export type GatewayMeEmergency = NonNullable<GatewayMe['active_emergencies']>[number];
+export interface MeBilling {
+  state: NonNullable<GatewayMe['billing_state']>;
+  grace_until: string | null;
+  read_only_since: string | null;
+  paused_since: string | null;
 }
 
 /** Normalised [x, y] in 0..1 relative to the frame (contracts: bbox normalised). */

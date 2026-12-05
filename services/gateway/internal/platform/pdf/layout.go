@@ -10,7 +10,6 @@ type Layout struct {
 	Y      float64
 	// Footer is drawn on every page when the layout is finished (page, total).
 	Footer func(d *Doc, page, total int)
-	pageAt []int
 }
 
 // Align is a table column alignment.
@@ -106,7 +105,7 @@ func valueFont(s string) Font {
 
 func isHexish(s string) bool {
 	for _, c := range s {
-		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F' || c == ':' || c == '-') {
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') && (c < 'A' || c > 'F') && c != ':' && c != '-' {
 			return false
 		}
 	}

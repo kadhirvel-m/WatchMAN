@@ -34,9 +34,11 @@ from ai_brain.agent.tools import (
 from ai_brain.bus.bus import Bus
 from ai_brain.catalog_data import RULES
 from ai_brain.contracts import ChatOutbound, OutPart
+from ai_brain.media.media import Storage
 from ai_brain.nlp.timeparse import TimeRange
 from ai_brain.observability import Metrics, get_logger
 from ai_brain.repo.models import Principal, ReportRecipient, Store
+from ai_brain.scheduler.chart import bar_chart
 
 log = get_logger(__name__)
 
@@ -51,6 +53,10 @@ HEAD = {
     },
 }
 ANOMALY = {"en": "⚠️ Unusual today", "ta": "⚠️ இன்று வழக்கத்திற்கு மாறானவை"}
+CHART_CAPTION = {
+    "daily_summary": {"en": "Events by type today", "ta": "இன்றைய நிகழ்வுகள் வகை வாரியாக"},
+    "weekly": {"en": "Events per day (last 7 days)", "ta": "நாள் வாரியான நிகழ்வுகள் (கடந்த 7 நாட்கள்)"},
+}
 
 
 @dataclass
@@ -81,7 +87,14 @@ class ReportScheduler:
         metrics: Metrics,
         cfg: ScheduleConfig,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        *,
+        storage: Storage | None = None,
+        bucket: str = "assistant",
+        charts: bool = True,
     ) -> None:
+        self._storage = storage
+        self._bucket = bucket
+        self._charts = charts
         self._store = store
         self._bus = bus
         self._metrics = metrics
@@ -153,14 +166,22 @@ class ReportScheduler:
             return 0
         try:
             text, summary = await self.build(tenant, site, locale, tz, kind, s_utc, e_utc)
+            chart = summary.pop("chart", None)
+            parts = [OutPart(type="text", text=text[:4000])]
+            image = await self._chart_part(tenant, site, kind, locale, s_utc, chart)
+            if image is not None:
+                parts.append(image)
             for r in recips:
                 out = ChatOutbound(
                     reply_to=None,
                     tenant_id=tenant,
                     user_id=r.user_id,
                     phone_e164=r.phone_e164,
-                    parts=[OutPart(type="text", text=text[:4000])],
+                    parts=parts,
                     locale="ta" if locale == "ta" else "en",
+                    kind="report",
+                    # outside the 24 h window the notifier sends template wm_report_v1 (image header)
+                    template_params=[summary.get("site_name", "")[:60], str(summary.get("events", 0))],
                 )
                 await self._bus.publish(f"wm.chat.outbound.{tenant}", out.payload(), msg_id=out.message_id)
             await self._store.mark_report(tenant, site, kind, s_utc, locale, "sent", summary)
@@ -175,6 +196,32 @@ class ReportScheduler:
             except Exception as exc:
                 log.warning("report_mark_failed", error=type(exc).__name__)
             return 0
+
+    async def _chart_part(
+        self, tenant: str, site: str, kind: str, locale: str, start: datetime, chart: Any
+    ) -> OutPart | None:
+        """Renders and uploads the digest chart (best-effort: the text digest is always sent)."""
+        if not self._charts or self._storage is None or not isinstance(chart, dict):
+            return None
+        labels, values = chart.get("labels") or [], chart.get("values") or []
+        if not values or sum(values) == 0:
+            return None
+        try:
+            png = bar_chart(labels, values, chart.get("title", ""), highlight=chart.get("highlight"))
+            key = f"{tenant}/assistant/reports/{site}/{kind}-{start.strftime('%Y%m%d')}-{locale}.png"
+            stored = await self._storage.upload(self._bucket, key, png, "image/png")
+        except Exception as exc:
+            log.warning("report_chart_failed", tenant_id=tenant, error=type(exc).__name__)
+            return None
+        legend = chart.get("legend") or ""
+        caption = CHART_CAPTION[kind]["ta" if locale == "ta" else "en"] + (f"\n{legend}" if legend else "")
+        return OutPart(
+            type="image",
+            storage_key=stored,
+            storage_bucket="assistant",
+            mime="image/png",
+            caption=caption[:1024],
+        )
 
     async def build(
         self, tenant: str, site: str, locale: str, tz: str, kind: str, start: datetime, end: datetime
@@ -205,6 +252,8 @@ class ReportScheduler:
         if cams.data.get("problems"):
             lines.append(cams.summary(locale))
         summary["camera_problems"] = cams.data.get("problems", 0)
+        summary["site_name"] = site_name
+        summary["chart"] = await self._chart_data(tenant, site, locale, tz, kind, start, end, tr.data)
         rule_ids = set((tr.data.get("by_rule") or {}).keys())
         if any(r.startswith("jewellery.sales") for r in rule_ids):
             lines.append((await sales_footfall_report(ctx, FootfallArgs())).summary(locale))
@@ -227,3 +276,37 @@ class ReportScheduler:
                 lines.append(f"{ANOMALY[locale]}: " + "; ".join(names))
                 summary["anomalies"] = [a[0] for a in anomalies]
         return "\n\n".join(x for x in lines if x), summary
+
+    async def _chart_data(
+        self,
+        tenant: str,
+        site: str,
+        locale: str,
+        tz: str,
+        kind: str,
+        start: datetime,
+        end: datetime,
+        data: dict[str, Any],
+    ) -> dict[str, Any]:
+        li = 1 if locale == "ta" else 0
+        if kind == "weekly":
+            labels, values = [], []
+            for d in range(7):
+                ds = start + timedelta(days=d)
+                counts = await self._store.count_events_by_rule(
+                    tenant, frozenset({site}), ds, ds + timedelta(days=1)
+                )
+                labels.append(ds.astimezone(ZoneInfo(tz)).strftime("%a").upper()[:3])
+                values.append(int(sum(counts.values())))
+            hi = max(range(7), key=lambda i: values[i]) if any(values) else None
+            return {"labels": labels, "values": values, "title": "EVENTS PER DAY", "highlight": hi}
+        by_rule = data.get("by_rule") or {}
+        top = sorted(by_rule.items(), key=lambda kv: -int(kv[1]))[:6]
+        labels = [f"R{i + 1}" for i in range(len(top))]
+        legend = "; ".join(f"R{i + 1} {RULES.get(r, (r, r, ''))[li]}: {n}" for i, (r, n) in enumerate(top))
+        return {
+            "labels": labels,
+            "values": [int(n) for _, n in top],
+            "title": "EVENTS TODAY",
+            "legend": legend,
+        }

@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.watchman.in/v1/cmd.face.enrol.json",
+  "title": "CmdFaceEnrol",
+  "description": "Subject wm.cmd.face.enrol.<tenant_id> (stream WM_CMD work-queue, contract v1.2). Producer gateway POST /staff/{id}/face-templates after the face_attendance consent check. Consumer (v1.2.1): vision-worker durable pull consumer vision-worker-face-enrol. It claims the job with vision_start_face_enrolment, re-checks consent, analyses each photo with YuNet + SFace (exactly one large, confident, sharp face), encrypts the embeddings with AES-256-GCM (WM_FACE_TEMPLATE_KEYS) and stores them with vision_complete_face_enrolment, which replaces the staff member's templates and closes face_enrolment_jobs (enrolled|failed + rejected[]). Photos are in bucket imports under <tenant>/face-enrolment/<job>/ and are deleted after processing whatever the outcome; keys outside that prefix are rejected. Malformed or cross-tenant messages are terminated; transient failures are redelivered with backoff.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "job_id",
+    "tenant_id",
+    "staff_id",
+    "consent_id",
+    "bucket",
+    "photo_keys",
+    "at"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "job_id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "staff_id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "consent_id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "bucket": {
+      "const": "imports"
+    },
+    "photo_keys": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5,
+      "items": {
+        "type": "string",
+        "maxLength": 512
+      }
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "additionalProperties": true
+}

@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.watchman.in/v1/http.stream-gateway.live-session.response.json",
+  "title": "LiveSession",
+  "description": "Response of POST .../live-sessions (201), GET .../live-sessions/{session_id} and POST .../renew. URLs are relative to the shard; the gateway proxies /v1/media/** to the owning shard and prefixes its public origin. Token in the path: base64url(claims).base64url(HMAC-SHA256).",
+  "type": "object",
+  "required": [
+    "session_id",
+    "camera_id",
+    "mode",
+    "url",
+    "token",
+    "expires_at",
+    "ttl_seconds",
+    "fallback"
+  ],
+  "properties": {
+    "session_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "camera_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "site_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "mode": {
+      "enum": [
+        "hls",
+        "mjpeg",
+        "snapshot"
+      ]
+    },
+    "quality": {
+      "enum": [
+        "main",
+        "sub"
+      ]
+    },
+    "url": {
+      "type": "string"
+    },
+    "hls_url": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "mjpeg_url": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "snapshot_url": {
+      "type": "string"
+    },
+    "token": {
+      "type": "string"
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "ttl_seconds": {
+      "type": "integer"
+    },
+    "session_expires_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "max_seconds": {
+      "type": "integer"
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "viewers": {
+      "type": "integer"
+    },
+    "stream_state": {
+      "enum": [
+        "connecting",
+        "online",
+        "degraded",
+        "offline",
+        "auth_failed",
+        "unreachable",
+        "disabled"
+      ]
+    },
+    "latency_hint_seconds": {
+      "type": "integer"
+    },
+    "fallback": {
+      "type": "object",
+      "properties": {
+        "snapshot_url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "refresh_seconds": {
+          "type": "integer"
+        },
+        "reason": {
+          "enum": [
+            "browser_unsupported",
+            "bandwidth",
+            "camera_offline",
+            "max_viewers",
+            null
+          ]
+        }
+      }
+    }
+  },
+  "additionalProperties": true
+}

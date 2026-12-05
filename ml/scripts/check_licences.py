@@ -54,7 +54,15 @@ def check_models(path: Path) -> list[str]:
                 errs.append(f"model {key}: {field} {lic!r} not on permissive allow-list")
             elif BAD_LICENCE.search(str(lic)):
                 errs.append(f"model {key}: {field} {lic!r} is copyleft / non-commercial")
-        blob = " ".join(str(m.get(k, "")) for k in ("family", "source", "file", "notes", "name"))
+        if m.get("url"):
+            # third-party artifact used as published: must be pinned so fetch_models.py can verify it
+            if not re.fullmatch(r"[0-9a-f]{64}", str(m.get("sha256", ""))):
+                errs.append(f"model {key}: has a url but no pinned sha256")
+            if not isinstance(m.get("size_bytes"), int):
+                errs.append(f"model {key}: has a url but no size_bytes")
+            if not str(m["url"]).startswith("https://"):
+                errs.append(f"model {key}: url must be https")
+        blob = " ".join(str(m.get(k, "")) for k in ("family", "source", "file", "notes", "name", "url"))
         denied = DENIED_FAMILIES.search(blob)
         if denied:
             errs.append(f"model {key}: references a denied model family ({denied.group()})")

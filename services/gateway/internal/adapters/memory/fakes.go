@@ -89,12 +89,15 @@ func (Signer) SignedURL(_ context.Context, bucket, key string, ttl time.Duration
 type IdP struct {
 	mu      sync.Mutex
 	Invited map[string]string
+	// Redirects records the redirect URL of every invitation (the invitation link).
+	Redirects []string
 }
 
 // InviteUser implements ports.IdentityProvider.
-func (p *IdP) InviteUser(_ context.Context, email, phone, _, _ string) (string, error) {
+func (p *IdP) InviteUser(_ context.Context, email, phone, _, redirectTo string) (string, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	p.Redirects = append(p.Redirects, redirectTo)
 	if p.Invited == nil {
 		p.Invited = map[string]string{}
 	}

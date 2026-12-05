@@ -3,7 +3,7 @@
  * mock mode. Tokens are kept only in SecureStore (via the Supabase storage adapter
  * or directly for the mock).
  */
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from '@/platform/secureStore';
 import { AppState, type AppStateStatus } from 'react-native';
 
 import { mockTokenForRole } from '@/api/mock/mockFetch';
@@ -19,6 +19,9 @@ export type AuthBackend = {
   verifyPhoneOtp(phoneE164: string, code: string): Promise<void>;
   signInWithEmail(email: string, password: string): Promise<void>;
   signOut(): Promise<void>;
+  /** After a primary sign-in: is a second factor (TOTP, AAL2) still required? */
+  mfaRequired(): Promise<boolean>;
+  verifyMfa(code: string): Promise<void>;
   /** Subscribes to server-side sign-outs (revoked refresh token etc). Returns unsubscribe. */
   onSignedOut(cb: () => void): () => void;
 };
@@ -91,6 +94,17 @@ export function createSupabaseBackend(): AuthBackend {
     async signOut() {
       await sb.auth.signOut({ scope: 'local' });
     },
+    async mfaRequired() {
+      const { data } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+      return data?.nextLevel === 'aal2' && data.currentLevel !== 'aal2';
+    },
+    async verifyMfa(code) {
+      const { data: f } = await sb.auth.mfa.listFactors();
+      const factor = f?.totp?.[0];
+      if (!factor) throw new AuthError('invalid_code');
+      const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: factor.id, code });
+      if (error) throw mapSupabaseError(error);
+    },
     onSignedOut(cb) {
       const { data } = sb.auth.onAuthStateChange((event) => {
         if (event === 'SIGNED_OUT') cb();
@@ -101,16 +115,32 @@ export function createSupabaseBackend(): AuthBackend {
 }
 
 const MOCK_KEY = 'wm.mock.session';
+const MOCK_MFA_KEY = 'wm.mock.mfa';
 export const MOCK_OTP = '123456';
 
+/** Mock identity from a sign-in identifier (see README "Mock logins"). */
+export function mockIdentity(id: { phone?: string; email?: string }): { role: Role; tenant: 'lakshmi' | 'kaveri'; mfa: boolean } {
+  if (id.phone) {
+    if (id.phone.endsWith('0000')) return { role: 'technician', tenant: 'lakshmi', mfa: false };
+    return { role: 'tenant_owner', tenant: id.phone.endsWith('1111') ? 'kaveri' : 'lakshmi', mfa: false };
+  }
+  const [local = '', domain = ''] = (id.email ?? '').toLowerCase().split('@');
+  const role = (ROLES as readonly string[]).includes(local) ? (local as Role) : 'tenant_owner';
+  return { role, tenant: domain.includes('kaveri') ? 'kaveri' : 'lakshmi', mfa: local === 'tenant_owner' || local === 'mfa' };
+}
+
 /**
- * Mock backend. Role is derived from the identifier:
- *  - email local-part equal to a role name (e.g. technician@demo.in) → that role
- *  - phone ending in 0000 → technician; otherwise tenant_owner
+ * Mock backend. Identity comes from the identifier (mockIdentity): email local part = role,
+ * a "kaveri" domain selects Kaveri Logistics, tenant_owner@/mfa@ emails require the TOTP step,
+ * phone …0000 = technician, …1111 = Kaveri owner, otherwise Lakshmi Jewellers owner.
  */
 export function createMockBackend(): AuthBackend {
   const listeners = new Set<() => void>();
-  const save = (role: Role) => SecureStore.setItemAsync(MOCK_KEY, mockTokenForRole(role));
+  const save = async (who: ReturnType<typeof mockIdentity>) => {
+    await SecureStore.setItemAsync(MOCK_KEY, mockTokenForRole(who.role, who.tenant));
+    if (who.mfa) await SecureStore.setItemAsync(MOCK_MFA_KEY, '1');
+    else await SecureStore.deleteItemAsync(MOCK_MFA_KEY);
+  };
   return {
     async hasSession() {
       return (await SecureStore.getItemAsync(MOCK_KEY)) !== null;
@@ -124,15 +154,22 @@ export function createMockBackend(): AuthBackend {
     },
     async verifyPhoneOtp(phone, code) {
       if (code !== MOCK_OTP) throw new AuthError('invalid_code');
-      await save(phone.endsWith('0000') ? 'technician' : 'tenant_owner');
+      await save(mockIdentity({ phone }));
     },
     async signInWithEmail(email, password) {
       if (password.length < 6) throw new AuthError('invalid_credentials');
-      const local = email.split('@')[0] ?? '';
-      await save((ROLES as readonly string[]).includes(local) ? (local as Role) : 'tenant_owner');
+      await save(mockIdentity({ email }));
+    },
+    async mfaRequired() {
+      return (await SecureStore.getItemAsync(MOCK_MFA_KEY)) === '1';
+    },
+    async verifyMfa(code) {
+      if (code !== MOCK_OTP) throw new AuthError('invalid_code');
+      await SecureStore.deleteItemAsync(MOCK_MFA_KEY);
     },
     async signOut() {
       await SecureStore.deleteItemAsync(MOCK_KEY);
+      await SecureStore.deleteItemAsync(MOCK_MFA_KEY);
       listeners.forEach((l) => l());
     },
     onSignedOut(cb) {

@@ -72,7 +72,7 @@ Errors use RFC 9457 `application/problem+json`. Body limits are 20 MB for `/v1/v
 |---|---|---|
 | `wm.event.detected.>` | consume → caption + embed | bootstrap durable `ai-brain-events` (WM_EVENTS) |
 | `wm.chat.inbound.>` | consume → assistant | bootstrap durable `ai-brain-chat-inbound` (WM_CHAT) |
-| `wm.cmd.config.changed.*` | consume → invalidate AI policy | ephemeral ordered consumer on WM_CTRL (per replica) |
+| `wm.cmd.config.changed.*` | consume → invalidate AI policy | Ephemeral ordered consumer on WM_CTRL (per replica). v1.2.1: `wm.cmd.config.changed.global` (nil tenant, `scope: platform`) with kind `models`, `ai_policy` or `subscription` invalidates every tenant's policy, and the nil UUID is never treated as a tenant |
 | `wm.cmd.clip.ready.*` | consume (each replica acts only on its own pending requests) | ephemeral ordered consumer on WM_CTRL |
 | `wm.chat.outbound.<tenant>` | publish (assistant replies, late clips, reports) | – |
 | `wm.cmd.clip.request.<tenant>.<camera>` | publish (R1/R9: WM_CMD work-queue, partitioned per stream-gateway shard) | – |
@@ -148,6 +148,16 @@ Offline eval (FakeLLM, 48 cases: 15 Tamil/Tanglish, 7 refusals): tool choice 1.0
 | P03 | `/readyz` fails when the DB is down. The policy store keeps serving the last known policy. Usage accounting failures don't fail requests. Captions are retried through JetStream. | `test_api.py::test_health_ready_metrics`, `test_router.py::test_policy_store_survives_db_outage_P03` |
 | P14 | Times stored in UTC, parsed in the tenant's time zone, labelled IST. | `test_timeparse.py::test_P14_*` (100+ cases) |
 | V10 (consumer side) | A failed or partial clip produces a text reply plus the snapshot. A late clip is delivered asynchronously. | `test_chat_service.py::test_V10_*`, `test_clip_late_delivery_after_timeout` |
+
+## Backlog features (contracts/additions/ai-brain.md)
+
+- **BL-04 controls** (`controls/`): alert buttons (snooze 30m/2h/today, call, speaker) and Tamil/English/Tanglish commands (arm, disarm, extend hours, holiday, snooze camera/rule, mute, status). Each command is checked against permissions, needs confirmation where it changes protection (`CONFIRM`/`CANCEL`, 5 min) and runs through the gateway at `POST /internal/v1/actions`, which audits it. Life-safety rules can never be snoozed.
+- **BL-05:** false-alarm feedback is published on `wm.event.feedback.<tenant>`.
+- **BL-07 / BL-22** (`scheduler/duty.py`): closing checklist and night-watchman prompts. A missed check escalates to the owner and raises a platform alert.
+- **BL-08** `POST /v1/evidence/narrative`: incident narrative and FIR draft in en+ta with event citations. The BSA s.63 text is flagged for legal review.
+- **BL-11** `POST /v1/rules/compile`: prompt or voice note → compiled rule, with cost estimate, per-tenant daily VLM cap and rejection of unsafe asks. Evals are in `evals/prompt_rules.jsonl`.
+- **BL-13** `GET /v1/talkdown/library`, `POST /v1/talkdown/audio`: cached ta+en talk-down clips (WAV or G.711 µ-law).
+- `POST /v1/search` searches events in natural language with appearance filters. Digests include a PNG chart.
 
 ## Known limitations / needs real credentials
 - No live provider calls were made. Every adapter is verified against documented REST shapes with mocked HTTP; the SigV4 signer is checked against the AWS reference vector. Live checks need a GCP service account (Vertex, `asia-south1`), Anthropic, OpenAI and Azure keys, AWS credentials, a Sarvam key and a vLLM endpoint.

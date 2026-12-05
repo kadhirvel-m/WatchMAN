@@ -56,7 +56,8 @@ def export_rfdetr(ckpt: Path, out: Path, size: int, variant: str) -> Path:
 def export_repo_script(repo: Path, script: str, config: Path, ckpt: Path, out: Path) -> Path:
     """D-FINE / RT-DETR ship their own exporters producing the deploy (postprocessed) graph."""
     cmd = [sys.executable, str(repo / script), "-c", str(config), "-r", str(ckpt), "--check"]
-    subprocess.run(cmd, cwd=repo, check=True)  # noqa: S603 - fixed argv, no shell
+    # Fixed argv, no shell (ruff S603 and semgrep reviewed).
+    subprocess.run(cmd, cwd=repo, check=True)  # noqa: S603 # nosemgrep
     produced = ckpt.with_suffix(".onnx")
     shutil.move(str(produced), out)
     return out
@@ -65,7 +66,8 @@ def export_repo_script(repo: Path, script: str, config: Path, ckpt: Path, out: P
 def export_torch(ckpt: Path, out: Path, size: tuple[int, int]) -> Path:
     import torch
 
-    model = torch.load(ckpt, map_location="cpu", weights_only=False)  # trusted in-house artifact only
+    # Trusted in-house checkpoint only: full-model pickles need weights_only=False.
+    model = torch.load(ckpt, map_location="cpu", weights_only=False)  # nosemgrep
     model.eval()
     dummy = torch.zeros(1, 3, *size)
     torch.onnx.export(

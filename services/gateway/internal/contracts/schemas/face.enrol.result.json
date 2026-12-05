@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.watchman.in/v1/face.enrol.result.json",
+  "title": "FaceEnrolResult",
+  "description": "Outcome of a consented staff face enrolment job (contract v1.2.2). Written by vision-worker through vision_complete_face_enrolment into face_enrolment_jobs (rejected[] items carry `key`, the photo file name inside <tenant>/face-enrolment/<job>/, e.g. `2.jpg`) and by the gateway's upload pre-check (items carry `index`, the position in the multipart photos[] upload). The gateway passes the reasons through unchanged on POST /staff/{id}/face-templates and GET /staff/{id}/face-templates/jobs/{job_id} (where `key` is turned into `index`). This file is the single list of rejection reasons: the gateway, vision-worker, web and mobile tests read it and every reason has an English and Tamil message.",
+  "type": "object",
+  "required": [
+    "status",
+    "rejected"
+  ],
+  "properties": {
+    "status": {
+      "enum": [
+        "queued",
+        "processing",
+        "enrolled",
+        "failed"
+      ]
+    },
+    "error": {
+      "description": "Why the whole job failed (null when enrolled or still running). consent_inactive: consent was withdrawn or expired before processing; no_usable_face: every photo was rejected; face_models_unavailable / encryption_key_unavailable / photo_download_failed: the worker gave up after its retries (operations issue, try again later).",
+      "enum": [
+        null,
+        "consent_inactive",
+        "no_usable_face",
+        "face_models_unavailable",
+        "encryption_key_unavailable",
+        "photo_download_failed"
+      ]
+    },
+    "rejected": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          },
+          "reason": {
+            "$ref": "#/$defs/rejection_reason"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "$defs": {
+    "rejection_reason": {
+      "description": "no_face: no face found; multiple_faces: more than one face; face_too_small: the face is too small in the frame (move closer); low_confidence: a face-like region but not confidently a face (light, angle, covering); blurry: the face is not sharp; low_quality: the file is too small or too compressed to analyse; too_large: the file exceeds the size limit; unsupported_type: not a JPEG/PNG image (or cannot be decoded); photo_missing: the uploaded photo could not be read back from storage.",
+      "enum": [
+        "no_face",
+        "multiple_faces",
+        "face_too_small",
+        "low_confidence",
+        "blurry",
+        "low_quality",
+        "too_large",
+        "unsupported_type",
+        "photo_missing"
+      ]
+    }
+  },
+  "additionalProperties": true
+}

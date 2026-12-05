@@ -10,7 +10,8 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { http, HttpResponse } from 'msw';
 import { MOCK_ROUTES, MOCK_ROUTE_HEADER, MOCK_HEADERS } from './handlers';
-import { hasOperation, matchSpecPath, specOperations, validateResponse } from '@/test/contract';
+import { hasOperation, matchSpecPath, publicOperations, specOperations, stubOperations, validateResponse } from '@/test/contract';
+import { PUBLIC_MOCK_ROUTES } from './public';
 import { actAs, getTestDb, server, takeContractViolations } from '@/test/msw';
 
 const OWNER = '00000000-0000-4000-8009-000000000004';
@@ -24,6 +25,16 @@ describe('MSW handlers ⊆ openapi.yaml', () => {
     expect(MOCK_ROUTES.length).toBeGreaterThan(100);
     const missing = MOCK_ROUTES.filter((r) => !hasOperation(r.method, r.path)).map((r) => `${r.method.toUpperCase()} ${r.path}`);
     expect(missing).toEqual([]);
+  });
+
+  it('every contract-first (stub) operation has a mock, and area routes are tagged with their owner', () => {
+    // The backend has implemented the former contract-first operations, so the stub list may be empty; any operation
+    // still marked x-implementation: stub must have a mock.
+    const stubs = stubOperations();
+    const mocked = new Set(MOCK_ROUTES.map((r) => `${r.method} ${r.path}`));
+    expect(stubs.filter((o) => !mocked.has(`${o.method} ${o.path}`)).map((o) => `${o.method.toUpperCase()} ${o.path}`)).toEqual([]);
+    expect(MOCK_ROUTES.every((r) => r.area)).toBe(true);
+    expect(MOCK_ROUTES.filter((r) => r.area === 'platform').length).toBeGreaterThanOrEqual(25);
   });
 
   it('the contract watcher flags schema violations and unmatched requests', async () => {
@@ -40,23 +51,47 @@ describe('MSW handlers ⊆ openapi.yaml', () => {
   });
 });
 
+let faceJob = { id: '', job_id: '' };
+let ruleTestJob = '';
+/** First id of list routes whose rows are derived (not stored in the fixture DB); filled before the GET loop. */
+const listed: Record<string, string> = {};
 /** Fills `{param}` segments with an id from the fixture DB so every GET route can be exercised. */
 function sampleParams(path: string): Record<string, string> | null {
   const db = getTestDb();
   const first = <X extends { id?: string | number | null }>(xs: X[]) => String(xs[0]?.id ?? '');
+  type Row = { id?: string | null };
+  const ext = <S,>(area: string) => (db.ext[area] ?? {}) as S;
   const table: Record<string, () => string> = {
     '/sites/{id}': () => first(db.sites), '/sites/{id}/health': () => first(db.sites), '/cameras/{id}': () => first(db.cameras),
     '/cameras/{id}/snapshot': () => first(db.cameras), '/zones/{id}': () => first(db.zones), '/config-versions/{id}': () => first(db.configVersions),
     '/rule-definitions/{id}': () => first(db.ruleDefinitions), '/rule-configs/{id}': () => first(db.ruleConfigs), '/alerts/{id}': () => first(db.alerts),
     '/events/{id}': () => first(db.events), '/tenants/{id}': () => first(db.tenants), '/dealers/{id}/commissions': () => first(db.dealers),
-    '/technician/jobs/{id}': () => first(db.surveys), '/site-surveys/{id}': () => first(db.surveys),
+    '/technician/jobs/{id}': () => first(db.surveys), '/site-surveys/{id}': () => first(db.surveys), '/technician/jobs/{id}/connector': () => first(db.surveys),
     '/clips/{id}/url': () => first(db.clips), '/evidence-packs/{id}/verify': () => first(db.evidencePacks),
     '/evidence-packs/{id}/download': () => first(db.evidencePacks), '/alerts/{id}/snapshot-url': () => first(db.alerts.filter((a) => a.snapshot_key)),
     '/invoices/{id}/pdf': () => first(db.invoices.filter((i) => i.status !== 'draft' && i.status !== 'void')),
     '/data-requests/{id}/certificate': () => first(db.dataRequests.filter((d) => d.status === 'completed' && d.certificate_sha256)),
     '/assistant/conversations/{id}/messages': () => first(db.conversations), '/dealer-leads/{id}': () => first(db.dealerLeads),
-    '/tenants/{id}/retention': () => first(db.tenants),
+    '/tenants/{id}/retention': () => first(db.tenants), '/cameras/{id}/recordings': () => first(db.cameras),
+    // competitor-backlog (BL-xx) additions
+    '/sites/{id}/escrow-config': () => first(db.sites), '/sites/{id}/checklists': () => first(db.sites), '/sites/{id}/bandwidth': () => first(db.sites),
+    '/sites/{id}/patrol-config': () => first(db.sites), '/sites/{id}/placement-scores': () => first(db.sites), '/recorders/{id}/health': () => first(db.recorders),
+    '/cameras/{id}/privacy-masks': () => first(db.cameras), '/vehicles-seen/{id}/photos': () => first(db.vehicles),
+    '/alert-threads/{id}': () => listed['/alert-threads'] ?? '', '/billing-exceptions/{id}': () => listed['/billing-exceptions'] ?? '',
+    '/shipments/{id}': () => listed['/shipments'] ?? '',
+    // org area (UI v2)
+    '/staff/{id}': () => first(db.staff), '/invoices/{id}': () => first(db.invoices), '/data-requests/{id}': () => first(db.dataRequests),
+    '/legal-holds/{id}': () => first((db.ext.org as { legalHolds: { id?: string | null }[] }).legalHolds), '/support-tickets/{id}': () => first(db.tickets), '/audit-logs/{id}': () => first(db.audit),
+    // configure area (UI v2)
+    '/recorders/{id}': () => first(db.recorders), '/schedules/{id}': () => first(ext<{ schedules: Row[] }>('configure').schedules),
+    '/escalation-policies/{id}': () => first(db.escalationPolicies), '/integrations/{id}': () => first(db.integrations), '/integration-runs/{id}': () => first(db.integrationRuns),
+    '/sites/{id}/arm-state': () => first(db.sites),
+    // monitor area (UI v2)
+    '/clips/{id}': () => first(db.clips), '/evidence-packs/{id}': () => first(db.evidencePacks), '/incidents/{id}': () => first(db.incidents.filter((i) => i.tenant_id)),
+    '/vehicles-seen/{id}': () => first(db.vehicles), '/reports/{id}': () => first(ext<{ reports: Row[] }>('monitor').reports),
   };
+  if (path === '/rules/test/{job_id}') return { job_id: ruleTestJob };
+  if (path === '/staff/{id}/face-templates/jobs/{job_id}') return faceJob;
   if (!path.includes('{')) return {};
   const f = table[path];
   return f ? { id: f() } : null;
@@ -66,8 +101,9 @@ const USERS_FOR: [RegExp, string][] = [
   [/^\/(admin|feature-flags|ai-provider-configs|ai-usage|incidents|incident-timeline|support-tickets|maintenance-windows|plans|dealers$|tenants)/, ADMIN],
   [/^\/dealers\/\{id\}\/commissions/, DEALER],
   [/^\/dealer-leads/, DEALER],
+  [/^\/inventory/, DEALER],
   [/^\/(technician|site-surveys)/, TECH],
-  [/^\/vehicles-seen/, KAVERI_OWNER],
+  [/^\/(vehicles-seen|shipments|packing|weighbridge)/, KAVERI_OWNER],
 ];
 
 describe('mock fixture responses validate against the response schemas', () => {
@@ -77,6 +113,21 @@ describe('mock fixture responses validate against the response schemas', () => {
     actAs(OWNER);
     const pack = await fetch('/api/v1/evidence-packs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: 'Case 1', reason: 'Insurance claim', event_ids: [getTestDb().events[0]!.id] }) });
     expect(pack.status).toBe(201);
+    const job = await fetch('/api/v1/rules/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rule_id: getTestDb().ruleDefinitions[0]!.id, camera_id: getTestDb().cameras[0]!.id, from: new Date(Date.now() - 600_000).toISOString(), to: new Date(Date.now() - 60_000).toISOString() }) });
+    expect(job.status).toBe(202);
+    ruleTestJob = ((await job.json()) as { job_id: string }).job_id;
+    const db = getTestDb();
+    const consented = db.staffConsents.find((c) => c.purpose === 'face_attendance' && !c.withdrawn_at && db.staff.some((st) => st.id === c.staff_id && st.tenant_id === db.tenants[0]?.id))?.staff_id ?? '';
+    const fd = new FormData();
+    fd.append('photos', new File(['x'], 'front.jpg', { type: 'image/jpeg' }));
+    const enrol = await fetch(`/api/v1/staff/${consented}/face-templates`, { method: 'POST', body: fd });
+    expect(enrol.status).toBe(202);
+    faceJob = { id: consented, job_id: ((await enrol.json()) as { job_id: string }).job_id };
+    for (const [path, user] of [['/alert-threads', OWNER], ['/billing-exceptions', OWNER], ['/shipments', KAVERI_OWNER]] as const) {
+      actAs(user);
+      const list = (await (await fetch(`/api/v1${path}`)).json()) as { items: { id: string }[] };
+      listed[path] = list.items[0]?.id ?? '';
+    }
     for (const r of MOCK_ROUTES.filter((x) => x.method === 'get')) {
       const params = sampleParams(r.path);
       if (!params) {
@@ -173,6 +224,32 @@ describe('web app API calls ⊆ openapi.yaml', () => {
     const need = ['get /dashboard', 'get /admin/overview', 'post /recorders/test', 'post /recorders/discover', 'post /assistant/query', 'get /notification-settings', 'put /notification-settings', 'get /reports/summary', 'post /admin/dlq/replay', 'post /admin/impersonations', 'delete /admin/impersonations/{id}', 'post /push/subscriptions', 'delete /push/subscriptions', 'get /me'];
     const have = new Set(specOperations().map((o) => `${o.method} ${o.path}`));
     expect(need.filter((n) => !have.has(n))).toEqual([]);
+  });
+});
+
+describe('public (no-login) mock routes ⊆ openapi.yaml', () => {
+  it('serves exactly the /public/* operations of the contract, with schema-valid answers', async () => {
+    const ops = publicOperations().map((o) => `${o.method} ${o.path}`).sort();
+    expect(PUBLIC_MOCK_ROUTES.map((r) => `${r.method} ${r.path}`).sort()).toEqual(ops);
+    const db = getTestDb();
+    const pack = db.evidencePacks.find((p) => p.status === 'sealed' && p.manifest_sha256);
+    const calls: [string, string, number, unknown?][] = [
+      ['GET', `/public/verify/${pack?.manifest_sha256 ?? 'a'.repeat(64)}`, 200],
+      ['GET', `/public/verify/${'0'.repeat(64)}`, 200],
+      ['GET', '/public/verify/not-a-hash', 422],
+      ['POST', '/public/live-shares/demo-live/session', 201],
+      ['POST', '/public/live-shares/demo-expired/session', 404],
+      ['GET', '/public/proof/demo-proof', 200],
+      ['GET', '/public/proof/nope', 404],
+      ['POST', '/public/privacy-requests', 201, { code: 'LJ-TNR-01', name: 'Revathi', request_type: 'access', subject_type: 'visitor', phone: '+919840055667', details: 'Visited on 28 Nov' }],
+      ['POST', '/public/privacy-requests', 404, { code: 'LJ-OLD-09', name: 'Revathi', request_type: 'access', subject_type: 'visitor' }],
+      ['POST', '/public/privacy-requests', 422, { code: 'LJ-TNR-01', name: '', request_type: 'withdraw', subject_type: 'visitor' }],
+    ];
+    for (const [method, path, status, body] of calls) {
+      const res = await fetch(`/api${path}`, { method, headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
+      expect(res.status, `${method} ${path}`).toBe(status);
+    }
+    expect(await takeContractViolations()).toEqual([]);
   });
 });
 

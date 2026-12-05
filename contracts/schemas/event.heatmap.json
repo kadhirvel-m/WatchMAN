@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.watchman.in/v1/event.heatmap.json",
+  "title": "FootfallHeatmapHour",
+  "description": "Subject wm.event.heatmap.<tenant_id> (stream WM_EVENTS). Producer: vision-worker for cameras with cameras.heatmap.enabled (BL-19), one message per camera per tenant-local hour (plus a partial bucket on camera release / shutdown). Msg-Id hm:<camera_id>:<hour_start>:<0|1>; a later full bucket for the same hour replaces a partial one. Consumer: api-gateway -> heatmap_hourly (upsert on camera_id, hour_start). Person foot points only, no identities; cells with fewer than min_visits_per_cell distinct tracks are dropped (k-anonymity) and counted in suppressed_cells.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "tenant_id",
+    "site_id",
+    "camera_id",
+    "hour_start",
+    "hour_end",
+    "hour_start_local",
+    "grid_w",
+    "grid_h",
+    "cells",
+    "people",
+    "entries",
+    "exits",
+    "partial"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "tenant_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "site_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "camera_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "hour_start": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$"
+    },
+    "hour_end": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$"
+    },
+    "hour_start_local": {
+      "type": "string",
+      "description": "ISO-8601 with the site offset, e.g. 2026-12-01T11:00:00+05:30"
+    },
+    "grid_w": {
+      "type": "integer",
+      "minimum": 4,
+      "maximum": 128
+    },
+    "grid_h": {
+      "type": "integer",
+      "minimum": 4,
+      "maximum": 128
+    },
+    "cells": {
+      "type": "array",
+      "maxItems": 16384,
+      "items": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 3,
+        "prefixItems": [
+          {
+            "type": "integer",
+            "minimum": 0
+          },
+          {
+            "type": "number",
+            "minimum": 0
+          },
+          {
+            "type": "integer",
+            "minimum": 1
+          }
+        ]
+      },
+      "description": "[cell_index (row-major), dwell_seconds, distinct_visitors]"
+    },
+    "suppressed_cells": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "total_dwell_s": {
+      "type": "number",
+      "minimum": 0
+    },
+    "people": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "distinct person tracks this hour (not unique visitors across cameras)"
+    },
+    "entries": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "LINE zone crossings in the zone's in-direction"
+    },
+    "exits": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "counter_visits": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "tracks that dwelt >= counter_min_dwell_s in a CUSTOMER zone (conversion proxy numerator; the gateway divides by entries / bills)"
+    },
+    "partial": {
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.watchman.in/v1/event.escrow.json",
+  "title": "EscrowManifest",
+  "description": "Subject wm.event.escrow.<tenant_id> (BL-01). Producer stream-gateway every WM_ESCROW_MANIFEST_FLUSH_SECS when objects were uploaded or dropped (<=500 objects per message). Consumer gateway: insert into escrow_objects (idempotent on object_id), surface in the evidence timeline. Objects are write-once in Supabase Storage bucket `evidence`.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "tenant_id",
+    "objects",
+    "at"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "shard": {
+      "type": "integer"
+    },
+    "objects": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "required": [
+          "object_id",
+          "kind",
+          "site_id",
+          "camera_id",
+          "bucket",
+          "key",
+          "sha256",
+          "bytes",
+          "captured_at"
+        ],
+        "properties": {
+          "object_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "enum": [
+              "keyframe"
+            ]
+          },
+          "site_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "camera_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bucket": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string",
+            "pattern": "^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}/escrow/\\d{4}/\\d{2}/\\d{2}/\\d{2}/\\d+\\.jpg$"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "bytes": {
+            "type": "integer"
+          },
+          "captured_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "uploaded_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "trigger": {
+            "enum": [
+              "emergency",
+              "override",
+              "schedule",
+              "hint"
+            ]
+          },
+          "hint_kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "dropped": {
+      "type": "integer",
+      "description": "Spool items discarded (full/expired/rejected) since the last manifest (P04)."
+    },
+    "spool_items": {
+      "type": "integer"
+    },
+    "spool_bytes": {
+      "type": "integer"
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "trace_id": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": true
+}

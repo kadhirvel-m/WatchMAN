@@ -5,6 +5,21 @@
 #   docker build -f services/vision-worker/Dockerfile --build-arg WITH_TENSORRT=1 -t watchman/vision-worker:gpu-trt .
 ARG CUDA_IMAGE=nvidia/cuda:12.6.3-cudnn-runtime-ubuntu24.04
 
+# ---- third-party face weights (ml/models.yaml entries with a pinned url): fetched, size + sha256
+# verified (a mismatch fails the build), baked read-only into /app/models. Separate stage so the
+# 38 MB layer is cached independently of code changes. Air-gapped builds: --build-arg
+# WM_MODELS_MIRROR=https://artifacts.internal/watchman-models (files at <mirror>/<registry file path>).
+FROM python:3.12-slim-bookworm AS models
+ENV PIP_NO_CACHE_DIR=1 PYTHONDONTWRITEBYTECODE=1
+ARG WM_MODELS_MIRROR=
+RUN pip install "pyyaml==6.0.4"
+COPY ml/models.yaml /src/ml/models.yaml
+COPY ml/scripts/check_licences.py ml/scripts/fetch_models.py /src/ml/scripts/
+COPY ml/licenses /app/models/LICENSES
+RUN --mount=type=cache,target=/root/.cache/watchman/model-blobs \
+    python /src/ml/scripts/fetch_models.py --dest /app/models ${WM_MODELS_MIRROR:+--mirror "$WM_MODELS_MIRROR"} \
+    && python /src/ml/scripts/fetch_models.py --dest /app/models --verify-only
+
 FROM ${CUDA_IMAGE} AS base
 ENV DEBIAN_FRONTEND=noninteractive PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 RUN apt-get update && apt-get install -y --no-install-recommends python3.12 python3.12-venv libgl1 libglib2.0-0 tzdata ca-certificates \
@@ -30,8 +45,10 @@ RUN groupadd --system --gid 10001 vw && useradd --system --uid 10001 --gid vw --
     && chown -R vw:vw /var/lib/vision-worker
 COPY --from=build /opt/venv /opt/venv
 COPY ml/models.yaml /app/ml/models.yaml
+COPY --from=models /app/models /app/models
 COPY contracts /app/contracts
 ENV PATH=/opt/venv/bin:$PATH WM_MODELS_FILE=/app/ml/models.yaml WM_MODELS_DIR=/models \
+    WM_MODELS_EXTRA_DIRS=/app/models \
     WM_EVENT_SCHEMA_PATH=/app/contracts/schemas/event.detected.json TZ=UTC \
     LD_LIBRARY_PATH=/opt/venv/lib/python3.12/site-packages/tensorrt_libs:${LD_LIBRARY_PATH}
 USER 10001:10001

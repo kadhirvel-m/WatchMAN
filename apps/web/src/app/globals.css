@@ -3,66 +3,153 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * WatchMAN design tokens. Direction: a calm, dense "control room" console.
- * Neutral slate surfaces, one teal signal accent, and a dedicated severity scale
- * (never colour-only: severity always ships with a text label + icon).
+ * WatchMAN design tokens (v2). Direction: a dark-first security-operations console.
+ * Ink-teal neutrals, one deep-teal signal colour, gold reserved for brand moments and
+ * "needs a human" emphasis, and a severity scale that never relies on hue alone:
+ * every severity ships a distinct glyph shape + text label, and the ramp is ordered by
+ * luminance so it survives protanopia / deuteranopia / greyscale.
+ *
+ * Dark is the default (class="dark" on <html>); `:root` holds the light theme.
  */
 :root {
-  --background: #f7f8f9;
-  --foreground: #11181c;
+  /* surfaces */
+  --background: #f4f6f7;
   --surface: #ffffff;
-  --surface-2: #f1f3f5;
-  --muted-foreground: #52606b;
-  --border: #dde2e6;
-  --input: #c9d1d7;
-  --ring: #0f766e;
-  --primary: #0f766e;
-  --primary-hover: #115e59;
+  --surface-2: #f3f5f6;
+  --surface-3: #e9edef;
+  --inset: #eef1f3;
+  --overlay: rgb(15 23 28 / 0.45);
+  /* borders */
+  --border: #dfe5e8;
+  --border-subtle: #e9edf0;
+  --border-strong: #c3cdd3;
+  --input: #c3cdd3;
+  /* text tiers */
+  --foreground: #0d1518;
+  --muted-foreground: #47555d;
+  --faint: #5f6e77;
+  /* brand */
+  --primary: #0b7268;
+  --primary-hover: #095e56;
   --primary-foreground: #ffffff;
-  --accent: #e6f3f1;
-  --destructive: #b91c1c;
+  --accent: #e2f3f0;
+  --brand-line: #0b726833;
+  --gold: #8a5e00;
+  --gold-solid: #d8a531;
+  --gold-foreground: #2a1c00;
+  --gold-muted: #fbf1d8;
+  --ring: #0b7268;
+  /* status */
+  --destructive: #c21f3a;
   --destructive-foreground: #ffffff;
-  --warning: #92400e;
-  --warning-bg: #fef3c7;
-  --success: #166534;
-  --success-bg: #dcfce7;
-  --sev-info: #1d4ed8;
-  --sev-low: #475569;
-  --sev-medium: #854d0e;
-  --sev-high: #9a3412;
-  --sev-critical: #b91c1c;
-  --shadow-1: 0 1px 2px rgb(16 24 40 / 0.06), 0 1px 3px rgb(16 24 40 / 0.08);
-  --shadow-2: 0 8px 24px rgb(16 24 40 / 0.12), 0 2px 6px rgb(16 24 40 / 0.08);
+  --destructive-muted: #fde8ec;
+  --warning: #8a5a00;
+  --warning-bg: #fdf0cc;
+  --success: #12703f;
+  --success-bg: #dff5e7;
+  --info: #1a5fb8;
+  --info-bg: #e2eefc;
+  /* severity (fg / tinted bg) */
+  --sev-critical: #c21f3a;
+  --sev-high: #a23d05;
+  --sev-medium: #85600a;
+  --sev-low: #1a5fb8;
+  --sev-info: #55646d;
+  --sev-critical-bg: #fde8ec;
+  --sev-high-bg: #fdebdc;
+  --sev-medium-bg: #fbf1d0;
+  --sev-low-bg: #e2eefc;
+  --sev-info-bg: #edf0f2;
+  /* chart fills (stronger than text tones so marks read on white) */
+  --chart-critical: #d92d4b;
+  --chart-high: #e8731f;
+  --chart-medium: #dba713;
+  --chart-low: #3f86de;
+  --chart-info: #8fa0ab;
+  --chart-1: #0b8f82;
+  --chart-2: #d8a531;
+  --chart-3: #3f86de;
+  --chart-4: #9a6adf;
+  --chart-5: #e8731f;
+  --chart-grid: #e4e9ec;
+  --chart-axis: #5f6e77;
+  /* video surfaces stay dark in both themes */
+  --video: #06090a;
+  --video-foreground: #e9eef0;
+  /* elevation */
+  --shadow-1: 0 1px 2px rgb(13 21 24 / 0.05), 0 1px 1px rgb(13 21 24 / 0.03);
+  --shadow-2: 0 4px 12px -2px rgb(13 21 24 / 0.1), 0 2px 4px -2px rgb(13 21 24 / 0.06);
+  --shadow-3: 0 18px 44px -10px rgb(13 21 24 / 0.22), 0 6px 14px -6px rgb(13 21 24 / 0.1);
+  --highlight: inset 0 1px 0 rgb(255 255 255 / 0.7);
+  /* shape + motion */
   --radius: 10px;
+  --dur-fast: 120ms;
+  --dur-base: 180ms;
+  --dur-slow: 320ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   color-scheme: light;
 }
 
 .dark {
-  --background: #0c1114;
-  --foreground: #e7ecef;
-  --surface: #131a1f;
-  --surface-2: #1a232a;
-  --muted-foreground: #9aa8b2;
-  --border: #26323a;
-  --input: #33424c;
-  --ring: #2dd4bf;
-  --primary: #2dd4bf;
-  --primary-hover: #5eead4;
-  --primary-foreground: #04201d;
-  --accent: #10302d;
-  --destructive: #f87171;
-  --destructive-foreground: #1b0606;
-  --warning: #fbbf24;
-  --warning-bg: #3a2a07;
-  --success: #4ade80;
-  --success-bg: #0d2a17;
-  --sev-info: #60a5fa;
-  --sev-low: #94a3b8;
-  --sev-medium: #facc15;
-  --sev-high: #fb923c;
-  --sev-critical: #f87171;
-  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
-  --shadow-2: 0 8px 24px rgb(0 0 0 / 0.5);
+  --background: #080b0d;
+  --surface: #0e1316;
+  --surface-2: #141a1e;
+  --surface-3: #1b2328;
+  --inset: #06090a;
+  --overlay: rgb(2 4 5 / 0.66);
+  --border: #1f282e;
+  --border-subtle: #171e23;
+  --border-strong: #303d45;
+  --input: #303d45;
+  --foreground: #edf1f3;
+  --muted-foreground: #a3b0b8;
+  --faint: #7c8a93;
+  --primary: #2fd1bd;
+  --primary-hover: #5fe0d0;
+  --primary-foreground: #03201c;
+  --accent: #0f2a28;
+  --brand-line: #2fd1bd40;
+  --gold: #e6b955;
+  --gold-solid: #e0ad3e;
+  --gold-foreground: #231700;
+  --gold-muted: #2b2210;
+  --ring: #2fd1bd;
+  --destructive: #ff6b7d;
+  --destructive-foreground: #2a0308;
+  --destructive-muted: #2c1217;
+  --warning: #f2c14e;
+  --warning-bg: #2a2110;
+  --success: #4ad98a;
+  --success-bg: #0e2a1b;
+  --info: #72b3ff;
+  --info-bg: #10233a;
+  --sev-critical: #ff6b7d;
+  --sev-high: #ff9d52;
+  --sev-medium: #f0cb52;
+  --sev-low: #72b3ff;
+  --sev-info: #98a6af;
+  --sev-critical-bg: #2c1217;
+  --sev-high-bg: #2c1b0e;
+  --sev-medium-bg: #29220d;
+  --sev-low-bg: #10233a;
+  --sev-info-bg: #1a2126;
+  --chart-critical: #ff6b7d;
+  --chart-high: #ff9d52;
+  --chart-medium: #f0cb52;
+  --chart-low: #72b3ff;
+  --chart-info: #66747d;
+  --chart-1: #2fd1bd;
+  --chart-2: #e6b955;
+  --chart-3: #72b3ff;
+  --chart-4: #b79bff;
+  --chart-5: #ff9d52;
+  --chart-grid: #1a2227;
+  --chart-axis: #7c8a93;
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.5);
+  --shadow-2: 0 8px 20px -6px rgb(0 0 0 / 0.6), 0 2px 6px -2px rgb(0 0 0 / 0.5);
+  --shadow-3: 0 24px 60px -12px rgb(0 0 0 / 0.75), 0 8px 18px -8px rgb(0 0 0 / 0.6);
+  --highlight: inset 0 1px 0 rgb(255 255 255 / 0.035);
   color-scheme: dark;
 }
 
@@ -71,30 +158,64 @@
   --color-foreground: var(--foreground);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-inset: var(--inset);
+  --color-overlay: var(--overlay);
   --color-muted-foreground: var(--muted-foreground);
+  --color-faint: var(--faint);
   --color-border: var(--border);
+  --color-border-subtle: var(--border-subtle);
+  --color-border-strong: var(--border-strong);
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
   --color-accent: var(--accent);
+  --color-brand-line: var(--brand-line);
+  --color-gold: var(--gold);
+  --color-gold-solid: var(--gold-solid);
+  --color-gold-foreground: var(--gold-foreground);
+  --color-gold-muted: var(--gold-muted);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-muted: var(--destructive-muted);
   --color-warning: var(--warning);
   --color-warning-bg: var(--warning-bg);
   --color-success: var(--success);
   --color-success-bg: var(--success-bg);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
   --color-sev-info: var(--sev-info);
   --color-sev-low: var(--sev-low);
   --color-sev-medium: var(--sev-medium);
   --color-sev-high: var(--sev-high);
   --color-sev-critical: var(--sev-critical);
-  --shadow-card: var(--shadow-1);
-  --shadow-pop: var(--shadow-2);
+  --color-sev-info-bg: var(--sev-info-bg);
+  --color-sev-low-bg: var(--sev-low-bg);
+  --color-sev-medium-bg: var(--sev-medium-bg);
+  --color-sev-high-bg: var(--sev-high-bg);
+  --color-sev-critical-bg: var(--sev-critical-bg);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-video: var(--video);
+  --color-video-foreground: var(--video-foreground);
+  --shadow-card: var(--shadow-1), var(--highlight);
+  --shadow-raised: var(--shadow-2), var(--highlight);
+  --shadow-pop: var(--shadow-3), var(--highlight);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
-  --font-sans: ui-sans-serif, system-ui, 'Segoe UI', Roboto, 'Noto Sans', 'Noto Sans Tamil', 'Latha', 'Nirmala UI', 'Helvetica Neue', Arial, sans-serif;
+  --radius-xl: calc(var(--radius) + 4px);
+  --ease-out: var(--ease-out);
+  --ease-in-out: var(--ease-in-out);
+  --font-sans: var(--font-inter), var(--font-inter-ext), var(--font-tamil), ui-sans-serif, system-ui, 'Segoe UI', Roboto, 'Noto Sans', 'Noto Sans Tamil', 'Latha', 'Nirmala UI', 'Helvetica Neue', Arial, sans-serif;
   --font-mono: ui-monospace, 'SFMono-Regular', 'JetBrains Mono', Menlo, Consolas, monospace;
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
 }
 
 @layer base {
@@ -105,12 +226,20 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-size-adjust: 100%;
+    font-feature-settings: 'cv11', 'ss03', 'calt';
+    scrollbar-color: var(--border-strong) transparent;
   }
   body {
     background: var(--background);
     color: var(--foreground);
     font-family: var(--font-sans);
     min-width: 320px;
+  }
+  /* Tamil glyphs are taller and wider: relax leading and never letter-space them. */
+  :lang(ta) {
+    letter-spacing: 0 !important;
+    line-height: 1.6;
+    text-transform: none !important;
   }
   h1,
   h2,
@@ -126,6 +255,9 @@
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
+  ::selection {
+    background: color-mix(in srgb, var(--primary) 30%, transparent);
+  }
   img.media {
     outline: 1px solid rgb(0 0 0 / 0.1);
     outline-offset: -1px;
@@ -134,7 +266,7 @@
     outline-color: rgb(255 255 255 / 0.1);
   }
   @media (prefers-reduced-motion: reduce) {
-    *,
+    *:not(.wm-sim-el),
     *::before,
     *::after {
       animation-duration: 0.01ms !important;
@@ -148,6 +280,30 @@
 @utility tabular {
   font-variant-numeric: tabular-nums;
 }
+/* Small caps-style section label; falls back to sentence case for Tamil (no case, no tracking). */
+@utility eyebrow {
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+}
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+/* Hairline dotted grid used behind hero charts and video placeholders. */
+@utility bg-grid {
+  background-image: linear-gradient(to right, color-mix(in srgb, var(--border) 60%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--border) 60%, transparent) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
 
 @keyframes wm-enter {
   from {
@@ -160,16 +316,185 @@
   }
 }
 @utility animate-enter {
-  animation: wm-enter 160ms ease-out;
+  animation: wm-enter 220ms var(--ease-out) both;
+}
+@keyframes wm-pop {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@utility animate-pop {
+  animation: wm-pop 160ms var(--ease-out) both;
+}
+@keyframes wm-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@utility animate-fade {
+  animation: wm-fade 160ms ease-out both;
+}
+@keyframes wm-slide-in-start {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@keyframes wm-slide-in-end {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@keyframes wm-slide-in-bottom {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@utility animate-slide-start {
+  animation: wm-slide-in-start 260ms var(--ease-out) both;
+}
+@utility animate-slide-end {
+  animation: wm-slide-in-end 260ms var(--ease-out) both;
+}
+@utility animate-slide-bottom {
+  animation: wm-slide-in-bottom 260ms var(--ease-out) both;
 }
 @keyframes wm-pulse-ring {
   0% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--sev-critical) 50%, transparent);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--pulse, var(--sev-critical)) 55%, transparent);
   }
   100% {
-    box-shadow: 0 0 0 8px transparent;
+    box-shadow: 0 0 0 7px transparent;
   }
 }
 @utility animate-live {
-  animation: wm-pulse-ring 1.6s ease-out infinite;
+  animation: wm-pulse-ring 1.8s ease-out infinite;
+}
+@keyframes wm-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+@utility animate-shimmer {
+  background-image: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--foreground) 6%, transparent) 50%, transparent 100%);
+  background-size: 200% 100%;
+  animation: wm-shimmer 1.6s linear infinite;
+}
+@keyframes wm-flash {
+  0%,
+  100% {
+    box-shadow: inset 0 0 0 2px transparent;
+  }
+  50% {
+    box-shadow: inset 0 0 0 2px var(--flash, var(--sev-critical)), inset 0 0 28px color-mix(in srgb, var(--flash, var(--sev-critical)) 35%, transparent);
+  }
+}
+@utility animate-flash {
+  animation: wm-flash 1.4s ease-in-out infinite;
+}
+@keyframes wm-blink {
+  0%,
+  60% {
+    opacity: 1;
+  }
+  61%,
+  100% {
+    opacity: 0.25;
+  }
+}
+@utility animate-blink {
+  animation: wm-blink 1.6s steps(1) infinite;
+}
+
+/* Simulated camera scenes (mock mode only): time-driven so the player can scrub them. */
+@keyframes wm-sim-cross {
+  0% {
+    transform: translate(-60px, 0);
+  }
+  100% {
+    transform: translate(520px, 0);
+  }
+}
+@keyframes wm-sim-cross-back {
+  0% {
+    transform: translate(520px, 0);
+  }
+  100% {
+    transform: translate(-60px, 0);
+  }
+}
+@keyframes wm-sim-pace {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  25% {
+    transform: translate(46px, 4px);
+  }
+  50% {
+    transform: translate(92px, 0);
+  }
+  75% {
+    transform: translate(40px, -5px);
+  }
+}
+@keyframes wm-sim-approach {
+  0% {
+    transform: translate(0, -18px) scale(0.82);
+  }
+  45%,
+  70% {
+    transform: translate(34px, 26px) scale(1.06);
+  }
+  100% {
+    transform: translate(120px, -18px) scale(0.82);
+  }
+}
+@keyframes wm-sim-truck {
+  0% {
+    transform: translate(-260px, 0);
+  }
+  30%,
+  62% {
+    transform: translate(60px, 0);
+  }
+  100% {
+    transform: translate(520px, 0);
+  }
+}
+@keyframes wm-sim-scan {
+  0% {
+    transform: translateY(-20px);
+  }
+  100% {
+    transform: translateY(290px);
+  }
+}
+@keyframes wm-sim-barrier {
+  0%,
+  28%,
+  70%,
+  100% {
+    transform: rotate(0deg);
+  }
+  36%,
+  62% {
+    transform: rotate(-78deg);
+  }
 }

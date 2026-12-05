@@ -16,11 +16,8 @@ import { DealerLeads } from '@/features/dealer/dealer-views';
 import { BillingView } from '@/features/billing/billing-view';
 import { PrivacyView } from '@/features/privacy/privacy-view';
 import { IntegrationsView } from '@/features/integrations/integrations-view';
-import { AiAdmin, HealthAdmin } from '@/features/admin/ops';
-import { InvoicesAdmin, PlansAdmin, TenantsAdmin } from '@/features/admin/business';
 import { isSafeDocumentUrl } from '@/components/common/document-button';
 
-const ADMIN = '00000000-0000-4000-8009-000000000001';
 const MANAGER = '00000000-0000-4000-8009-000000000005';
 const VIEWER = '00000000-0000-4000-8009-000000000006';
 const DEALER = '00000000-0000-4000-8009-000000000009';
@@ -152,14 +149,15 @@ describe('dealer leads', () => {
     const user = userEvent.setup();
     actAs(DEALER);
     renderWithProviders(<DealerLeads />, { me: testMe(DEALER) });
-    expect(await screen.findAllByTestId('lead-row')).toHaveLength(2);
+    const before = (await screen.findAllByTestId('lead-row')).length;
+    expect(before).toBeGreaterThanOrEqual(2);
     await user.click(screen.getByTestId('lead-add'));
     await user.type(screen.getByRole('textbox', { name: /Business/ }), 'Kovai Gold');
     await user.click(screen.getByTestId('lead-save'));
     expect(await screen.findByText('Enter a mobile number or an email.')).toBeInTheDocument();
     await user.type(screen.getByRole('textbox', { name: /Owner mobile/ }), '98765 11111');
     await user.click(screen.getByTestId('lead-save'));
-    await waitFor(() => expect(screen.getAllByTestId('lead-row')).toHaveLength(3));
+    await waitFor(() => expect(screen.getAllByTestId('lead-row')).toHaveLength(before + 1));
     const row = screen.getAllByTestId('lead-row').find((r) => r.textContent?.includes('Kovai Gold'))!;
     await user.selectOptions(within(row).getByRole('combobox'), 'contacted');
     await waitFor(() => expect(getTestDb().dealerLeads.find((l) => l.business_name === 'Kovai Gold')?.status).toBe('contacted'));
@@ -176,67 +174,7 @@ describe('dealer leads', () => {
   });
 });
 
-describe('super admin', () => {
-  it('runs a live AI provider test', async () => {
-    const user = userEvent.setup();
-    actAs(ADMIN);
-    renderWithProviders(<AiAdmin />, { me: testMe(ADMIN) });
-    await user.click(await screen.findByTestId('provider-test'));
-    expect(await screen.findByTestId('provider-test-result')).toHaveTextContent(/answered in 142 ms/);
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Provider' }), 'bedrock');
-    await user.click(screen.getByTestId('provider-test'));
-    await waitFor(() => expect(screen.getByTestId('provider-test-result')).toHaveTextContent(/failed: auth failed/));
-  });
-
-  it('records a manual payment against an issued invoice', async () => {
-    const user = userEvent.setup();
-    actAs(ADMIN);
-    renderWithProviders(<InvoicesAdmin />, { me: testMe(ADMIN) });
-    const buttons = await screen.findAllByTestId('record-payment');
-    await user.click(buttons[0]!);
-    await user.type(screen.getByRole('textbox', { name: /Reference/ }), 'UTR 4455');
-    await user.click(screen.getByTestId('record-payment-save'));
-    await waitFor(() => expect(getTestDb().payments).toHaveLength(1));
-    expect(getTestDb().payments[0]!.provider_payment_id).toBe('manual:upi:UTR 4455');
-    expect(getTestDb().invoices.find((i) => i.id === getTestDb().payments[0]!.invoice_id)?.status).toBe('paid');
-  });
-
-  it('suspends a tenant with a reason', async () => {
-    const user = userEvent.setup();
-    actAs(ADMIN);
-    renderWithProviders(<TenantsAdmin />, { me: testMe(ADMIN) });
-    const buttons = await screen.findAllByTestId('tenant-status');
-    await user.click(buttons[0]!);
-    await user.click(screen.getByTestId('tenant-status-save'));
-    expect(await screen.findByText(/below the allowed minimum/i)).toBeInTheDocument();
-    await user.type(screen.getByRole('textbox', { name: /Reason/ }), 'Chargeback dispute');
-    await user.click(screen.getByTestId('tenant-status-save'));
-    await waitFor(() => expect(getTestDb().tenants.some((t) => t.status === 'paused' && t.status_reason === 'Chargeback dispute')).toBe(true));
-  });
-
-  it('edits a plan retention tier', async () => {
-    const user = userEvent.setup();
-    actAs(ADMIN);
-    renderWithProviders(<PlansAdmin />, { me: testMe(ADMIN) });
-    const select = await screen.findByRole('combobox', { name: 'Retention tier of Pro' });
-    await user.selectOptions(select, '90');
-    const row = select.closest('tr')!;
-    await user.click(within(row).getByRole('button', { name: 'Save' }));
-    await user.type(await screen.findByRole('textbox', { name: /Reason/ }), 'Diwali offer');
-    await user.click(screen.getAllByRole('button', { name: 'Save' }).at(-1)!);
-    await waitFor(() => expect(getTestDb().plans.find((p) => p.code === 'pro')?.retention_days).toBe(90));
-  });
-
-  it('shows GPU and queue-depth panels from Prometheus', async () => {
-    actAs(ADMIN);
-    renderWithProviders(<HealthAdmin />, { me: testMe(ADMIN) });
-    const panel = await screen.findByTestId('capacity');
-    expect(within(panel).getAllByText('NVIDIA L4')).toHaveLength(2);
-    expect(within(panel).getByText('91.2%')).toBeInTheDocument();
-    expect(within(panel).getByText('gateway-events')).toBeInTheDocument();
-    expect(within(panel).getByText('Dead-letter queue: 2 messages.')).toBeInTheDocument();
-  });
-});
+// The v1 super-admin screens (src/features/admin) were replaced by the admin-* v2 features, which carry their own tests.
 
 describe('tenant self-service', () => {
   it('lowers the retention tier within the plan with a data-loss confirmation', async () => {

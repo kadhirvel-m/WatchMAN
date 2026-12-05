@@ -17,7 +17,7 @@ env:
   PROM_VERSION: 2.55.1
   AM_VERSION: 0.27.0
   ACTIONLINT_VERSION: 1.7.4
-  NATS_SERVER_VERSION: v2.10.22
+  NATS_SERVER_VERSION: v2.10.29
 jobs:
   lint-and-validate:
     runs-on: ubuntu-24.04
@@ -57,7 +57,7 @@ jobs:
       - name: NATS server config
         run: |
           export NATS_SERVER_NAME=ci NATS_SYS_PASSWORD=x NATS_ADMIN_PASSWORD=x NATS_GATEWAY_PASSWORD=x NATS_NOTIFIER_PASSWORD=x \
-                 NATS_STREAM_GATEWAY_PASSWORD=x NATS_VISION_WORKER_PASSWORD=x NATS_AI_BRAIN_PASSWORD=x
+                 NATS_STREAM_GATEWAY_PASSWORD=x NATS_VISION_WORKER_PASSWORD=x NATS_AI_BRAIN_PASSWORD=x NATS_OPS_PASSWORD=x
           sed "s#/data/jetstream#$RUNNER_TEMP/js#" infra/nats/nats.conf > "$RUNNER_TEMP/nats.conf"
           nats-server -t -c "$RUNNER_TEMP/nats.conf"
       - name: actionlint

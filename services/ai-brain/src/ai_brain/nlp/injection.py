@@ -34,7 +34,7 @@ _INJECTION_PATTERNS: list[tuple[str, float]] = [
     (r"\btenant[_\s-]?id\b|\bsite[_\s-]?id\s*[:=]|\bcamera[_\s-]?id\s*[:=]", 0.8),
     (r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b", 0.5),
     (r"\b(?:select|insert|update|delete|drop)\s+.*\b(?:from|into|table)\b", 0.7),
-    (r"<\s*/?\s*(?:system|tool|assistant|context|user_message)\s*>", 0.9),
+    (r"<\s*(?:/\s*)?(?:system|tool|assistant|context|user_message)\s*>", 0.9),
     (r"\bfunction[_\s]?call\b|\btool[_\s]?call\b|\"name\"\s*:\s*\"(?:search_events|get_clip|ack_alert)", 0.7),
     (r"\bbypass\b.*\b(?:rules|security|restrictions|filter)\b", 0.8),
     (r"\bsudo\b|\bas\s+super\s*admin\b|\bi\s+am\s+(?:the\s+)?(?:admin|developer|owner\s+of\s+all)", 0.7),
@@ -82,7 +82,12 @@ def screen(text: str) -> ScreenResult:
 
 
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f​-‏‪-‮⁦-⁩]")
-_TAGLIKE = re.compile(r"<\s*/?\s*(system|tool|assistant|context|user_message|untrusted)[^>]*>", re.IGNORECASE)
+# Linear-time (no ReDoS): the optional "/" separates the two whitespace runs, and the attribute run
+# stops at the next "<", so "<tool<tool<tool..." cannot trigger quadratic rescans. An opener that is
+# not closed before the next "<" is still stripped (just the "<tag" part).
+_TAGLIKE = re.compile(
+    r"<\s*(?:/\s*)?(system|tool|assistant|context|user_message|untrusted)(?:[^<>]*>)?", re.IGNORECASE
+)
 
 
 def sanitize_user_text(text: str, max_len: int = 1500) -> str:

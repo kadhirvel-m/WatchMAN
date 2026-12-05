@@ -4,6 +4,28 @@ package tables
 
 import "github.com/watchman/gateway/internal/ports"
 
+// AccessEvents is public.access_events.
+var AccessEvents = &ports.Table{
+	Name: "public.access_events", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "site_id", Type: ports.TUUID},
+		{Name: "source", Type: ports.TText},
+		{Name: "vendor", Type: ports.TText},
+		{Name: "kind", Type: ports.TText},
+		{Name: "door", Type: ports.TText},
+		{Name: "person_ref", Type: ports.TText},
+		{Name: "at", Type: ports.TTime},
+		{Name: "camera_id", Type: ports.TUUID},
+		{Name: "clip_id", Type: ports.TUUID},
+		{Name: "alert_id", Type: ports.TUUID},
+		{Name: "external_id", Type: ports.TText},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+	},
+}
+
 // AiProviderConfigs is public.ai_provider_configs.
 var AiProviderConfigs = &ports.Table{
 	Name: "public.ai_provider_configs", PK: "id", TenantCol: "tenant_id", SiteCol: "", SoftDelete: false,
@@ -108,6 +130,52 @@ var AlertRecipients = &ports.Table{
 	},
 }
 
+// AlertSnoozes is public.alert_snoozes.
+var AlertSnoozes = &ports.Table{
+	Name: "public.alert_snoozes", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "site_id", Type: ports.TUUID},
+		{Name: "camera_id", Type: ports.TUUID},
+		{Name: "rule_id", Type: ports.TText},
+		{Name: "scope", Type: ports.TText},
+		{Name: "set_by", Type: ports.TUUID},
+		{Name: "channel", Type: ports.TText, Default: "web"},
+		{Name: "reason", Type: ports.TText},
+		{Name: "action_id", Type: ports.TUUID},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "expires_at", Type: ports.TTime},
+		{Name: "cancelled_at", Type: ports.TTime},
+		{Name: "cancelled_by", Type: ports.TUUID},
+	},
+}
+
+// AlertThreads is public.alert_threads.
+var AlertThreads = &ports.Table{
+	Name: "public.alert_threads", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "site_id", Type: ports.TUUID},
+		{Name: "status", Type: ports.TText, Default: "open"},
+		{Name: "severity", Type: ports.TEnum, PGType: "public.severity"},
+		{Name: "title", Type: ports.TJSON, Default: map[string]any{}},
+		{Name: "rule_family", Type: ports.TText},
+		{Name: "alert_count", Type: ports.TInt, Default: int64(1)},
+		{Name: "first_alert_at", Type: ports.TTime},
+		{Name: "last_alert_at", Type: ports.TTime},
+		{Name: "acknowledged_at", Type: ports.TTime},
+		{Name: "acknowledged_by", Type: ports.TUUID},
+		{Name: "whatsapp_messages", Type: ports.TInt, Default: int64(0)},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+		{Name: "ack_action", Type: ports.TText},
+	},
+}
+
 // Alerts is public.alerts.
 var Alerts = &ports.Table{
 	Name: "public.alerts", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
@@ -143,6 +211,7 @@ var Alerts = &ports.Table{
 		{Name: "legal_hold", Type: ports.TBool, Default: false},
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
 		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+		{Name: "thread_id", Type: ports.TUUID},
 	},
 }
 
@@ -167,6 +236,44 @@ var ApiKeys = &ports.Table{
 		{Name: "revoked_by", Type: ports.TUUID},
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
 		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+	},
+}
+
+// AppearanceEmbeddings is public.appearance_embeddings.
+var AppearanceEmbeddings = &ports.Table{
+	Name: "public.appearance_embeddings", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "site_id", Type: ports.TUUID},
+		{Name: "camera_id", Type: ports.TUUID},
+		{Name: "kind", Type: ports.TText},
+		{Name: "track_id", Type: ports.TText},
+		{Name: "event_id", Type: ports.TUUID},
+		{Name: "at", Type: ports.TTime},
+		{Name: "attributes", Type: ports.TJSON, Default: map[string]any{}},
+		{Name: "snapshot_key", Type: ports.TText},
+		{Name: "embedding_model", Type: ports.TText, Default: "hsv-hist-v1"},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "first_seen_at", Type: ports.TTime},
+		{Name: "samples", Type: ports.TInt, Default: int64(1)},
+	},
+}
+
+// AssistantPendingActions is public.assistant_pending_actions.
+var AssistantPendingActions = &ports.Table{
+	Name: "public.assistant_pending_actions", PK: "id", TenantCol: "tenant_id", SiteCol: "", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "user_id", Type: ports.TUUID},
+		{Name: "token", Type: ports.TText},
+		{Name: "payload", Type: ports.TJSON},
+		{Name: "expires_at", Type: ports.TTime},
+		{Name: "consumed_at", Type: ports.TTime},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
 	},
 }
 
@@ -215,6 +322,56 @@ var AuditLogs = &ports.Table{
 	},
 }
 
+// BandwidthUsage is public.bandwidth_usage.
+var BandwidthUsage = &ports.Table{
+	Name: "public.bandwidth_usage", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "site_id", Type: ports.TUUID},
+		{Name: "day", Type: ports.TDate},
+		{Name: "bytes", Type: ports.TBigInt, Default: int64(0)},
+		{Name: "uplink_kbps", Type: ports.TFloat},
+		{Name: "level", Type: ports.TInt, Default: int64(0)},
+		{Name: "level_reason", Type: ports.TText},
+		{Name: "reported_at", Type: ports.TTime, Default: "now()"},
+		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+		{Name: "shard", Type: ports.TInt, Default: int64(0)},
+	},
+}
+
+// BillingExceptions is public.billing_exceptions.
+var BillingExceptions = &ports.Table{
+	Name: "public.billing_exceptions", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "site_id", Type: ports.TUUID},
+		{Name: "rule_key", Type: ports.TText},
+		{Name: "erp_record_id", Type: ports.TUUID},
+		{Name: "bill_no", Type: ports.TText},
+		{Name: "bill_at", Type: ports.TTime},
+		{Name: "amount_paise", Type: ports.TBigInt, Default: int64(0)},
+		{Name: "discount_pct", Type: ports.TFloat},
+		{Name: "staff_name", Type: ports.TText},
+		{Name: "counter", Type: ports.TText},
+		{Name: "camera_id", Type: ports.TUUID},
+		{Name: "clip_id", Type: ports.TUUID},
+		{Name: "clip_from", Type: ports.TTime},
+		{Name: "clip_to", Type: ports.TTime},
+		{Name: "clock_offset_s", Type: ports.TFloat},
+		{Name: "status", Type: ports.TText, Default: "new"},
+		{Name: "reviewed_by", Type: ports.TUUID},
+		{Name: "reviewed_at", Type: ports.TTime},
+		{Name: "note", Type: ports.TText},
+		{Name: "version", Type: ports.TInt, Default: int64(1)},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+	},
+}
+
 // BillingSettings is public.billing_settings.
 var BillingSettings = &ports.Table{
 	Name: "public.billing_settings", PK: "id", TenantCol: "", SiteCol: "", SoftDelete: false,
@@ -246,6 +403,70 @@ var CameraHealth = &ports.Table{
 		{Name: "consecutive_failures", Type: ports.TInt, Default: int64(0)},
 		{Name: "reported_at", Type: ports.TTime},
 		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+	},
+}
+
+// CameraHeatmaps is public.camera_heatmaps.
+var CameraHeatmaps = &ports.Table{
+	Name: "public.camera_heatmaps", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "site_id", Type: ports.TUUID},
+		{Name: "camera_id", Type: ports.TUUID},
+		{Name: "window_start", Type: ports.TTime},
+		{Name: "window_end", Type: ports.TTime},
+		{Name: "payload", Type: ports.TJSON, Default: map[string]any{}},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+	},
+}
+
+// CameraPrivacy is public.camera_privacy.
+var CameraPrivacy = &ports.Table{
+	Name: "public.camera_privacy", PK: "camera_id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "camera_id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "site_id", Type: ports.TUUID},
+		{Name: "masks", Type: ports.TJSON, Default: []any{}},
+		{Name: "face_blur_exports", Type: ports.TBool, Default: false},
+		{Name: "purpose", Type: ports.TJSON, Default: map[string]any{}},
+		{Name: "lawful_basis", Type: ports.TText, Default: "legitimate_use"},
+		{Name: "audio", Type: ports.TBool, Default: false},
+		{Name: "version", Type: ports.TInt, Default: int64(1)},
+		{Name: "updated_by", Type: ports.TUUID},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+	},
+}
+
+// CameraQuality is public.camera_quality.
+var CameraQuality = &ports.Table{
+	Name: "public.camera_quality", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "site_id", Type: ports.TUUID},
+		{Name: "camera_id", Type: ports.TUUID},
+		{Name: "score", Type: ports.TFloat},
+		{Name: "sharpness", Type: ports.TFloat},
+		{Name: "exposure", Type: ports.TFloat},
+		{Name: "ir_ok", Type: ports.TBool},
+		{Name: "noise", Type: ports.TFloat},
+		{Name: "blobs", Type: ports.TInt, Default: int64(0)},
+		{Name: "status", Type: ports.TText, Default: "unknown"},
+		{Name: "issues", Type: ports.TTextArr, Default: []string{}},
+		{Name: "snapshot_key", Type: ports.TText},
+		{Name: "ticket_id", Type: ports.TUUID},
+		{Name: "checked_at", Type: ports.TTime},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "overall", Type: ports.TFloat},
+		{Name: "scores", Type: ports.TJSON, Default: map[string]any{}},
+		{Name: "profile", Type: ports.TText},
+		{Name: "obstructed_cells", Type: ports.TTextArr, Default: []string{}},
 	},
 }
 
@@ -296,6 +517,12 @@ var Cameras = &ports.Table{
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
 		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
 		{Name: "deleted_at", Type: ports.TTime},
+		{Name: "heatmap", Type: ports.TJSON, Default: map[string]any{}},
+		{Name: "escrow", Type: ports.TJSON, Default: map[string]any{}},
+		{Name: "role", Type: ports.TText},
+		{Name: "priority", Type: ports.TInt, Default: int64(0)},
+		{Name: "day_night", Type: ports.TText},
+		{Name: "detector", Type: ports.TText},
 	},
 }
 
@@ -319,6 +546,27 @@ var ChatMessages = &ports.Table{
 		{Name: "input_tokens", Type: ports.TInt},
 		{Name: "output_tokens", Type: ports.TInt},
 		{Name: "redacted_at", Type: ports.TTime},
+	},
+}
+
+// ChecklistRuns is public.checklist_runs.
+var ChecklistRuns = &ports.Table{
+	Name: "public.checklist_runs", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "site_id", Type: ports.TUUID},
+		{Name: "kind", Type: ports.TText},
+		{Name: "status", Type: ports.TText, Default: "pending"},
+		{Name: "shutter_state", Type: ports.TText, Default: "unknown"},
+		{Name: "started_at", Type: ports.TTime, Default: "now()"},
+		{Name: "completed_at", Type: ports.TTime},
+		{Name: "by_name", Type: ports.TText},
+		{Name: "items", Type: ports.TJSON, Default: []any{}},
+		{Name: "source_ref", Type: ports.TText},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
 	},
 }
 
@@ -415,6 +663,30 @@ var Conversations = &ports.Table{
 	},
 }
 
+// CrimeAlerts is public.crime_alerts.
+var CrimeAlerts = &ports.Table{
+	Name: "public.crime_alerts", PK: "id", TenantCol: "tenant_id", SiteCol: "", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "author_id", Type: ports.TUUID},
+		{Name: "title", Type: ports.TText},
+		{Name: "body", Type: ports.TText},
+		{Name: "plates", Type: ports.TTextArr, Default: []string{}},
+		{Name: "district", Type: ports.TText},
+		{Name: "occurred_at", Type: ports.TTime},
+		{Name: "still_keys", Type: ports.TTextArr, Default: []string{}},
+		{Name: "status", Type: ports.TText, Default: "pending"},
+		{Name: "moderated_by", Type: ports.TUUID},
+		{Name: "moderated_at", Type: ports.TTime},
+		{Name: "moderation_note", Type: ports.TText},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "expires_at", Type: ports.TTime},
+		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+	},
+}
+
 // DataRequests is public.data_requests.
 var DataRequests = &ports.Table{
 	Name: "public.data_requests", PK: "id", TenantCol: "tenant_id", SiteCol: "", SoftDelete: false,
@@ -447,6 +719,7 @@ var DataRequests = &ports.Table{
 		{Name: "subject_phone_masked", Type: ports.TText},
 		{Name: "certificate_pdf_key", Type: ports.TText},
 		{Name: "certificate_pdf_sha256", Type: ports.TText},
+		{Name: "declared_subject_type", Type: ports.TText},
 	},
 }
 
@@ -518,6 +791,173 @@ var Dealers = &ports.Table{
 	},
 }
 
+// DeterrenceMessages is public.deterrence_messages.
+var DeterrenceMessages = &ports.Table{
+	Name: "public.deterrence_messages", PK: "id", TenantCol: "tenant_id", SiteCol: "", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "name", Type: ports.TJSON},
+		{Name: "language", Type: ports.TText},
+		{Name: "duration_s", Type: ports.TFloat},
+		{Name: "audio_key", Type: ports.TText},
+		{Name: "builtin", Type: ports.TBool, Default: false},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+	},
+}
+
+// DeterrenceOutputs is public.deterrence_outputs.
+var DeterrenceOutputs = &ports.Table{
+	Name: "public.deterrence_outputs", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: true,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "site_id", Type: ports.TUUID},
+		{Name: "name", Type: ports.TText},
+		{Name: "kind", Type: ports.TText},
+		{Name: "recorder_id", Type: ports.TUUID},
+		{Name: "channel", Type: ports.TInt},
+		{Name: "status", Type: ports.TText, Default: "unknown"},
+		{Name: "cooldown_s", Type: ports.TInt, Default: int64(60)},
+		{Name: "auto_trigger", Type: ports.TBool, Default: false},
+		{Name: "last_triggered_at", Type: ports.TTime},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+		{Name: "deleted_at", Type: ports.TTime},
+		{Name: "camera_id", Type: ports.TUUID},
+		{Name: "config", Type: ports.TJSON, Default: map[string]any{}},
+	},
+}
+
+// DeterrenceTriggers is public.deterrence_triggers.
+var DeterrenceTriggers = &ports.Table{
+	Name: "public.deterrence_triggers", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "site_id", Type: ports.TUUID},
+		{Name: "output_id", Type: ports.TUUID},
+		{Name: "message_id", Type: ports.TUUID},
+		{Name: "alert_id", Type: ports.TUUID},
+		{Name: "status", Type: ports.TText},
+		{Name: "duration_s", Type: ports.TInt, Default: int64(10)},
+		{Name: "reason", Type: ports.TText},
+		{Name: "source", Type: ports.TText, Default: "manual"},
+		{Name: "triggered_by", Type: ports.TUUID},
+		{Name: "triggered_at", Type: ports.TTime, Default: "now()"},
+		{Name: "cooldown_until", Type: ports.TTime},
+		{Name: "exec_status", Type: ports.TText},
+		{Name: "executed_at", Type: ports.TTime},
+		{Name: "exec_result", Type: ports.TJSON, Default: map[string]any{}},
+		{Name: "exec_error", Type: ports.TText},
+	},
+}
+
+// DockAssignments is public.dock_assignments.
+var DockAssignments = &ports.Table{
+	Name: "public.dock_assignments", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "site_id", Type: ports.TUUID},
+		{Name: "dock_key", Type: ports.TText},
+		{Name: "shipment_id", Type: ports.TUUID},
+		{Name: "shipment_ref", Type: ports.TText},
+		{Name: "lr_number", Type: ports.TText},
+		{Name: "active", Type: ports.TBool, Default: true},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+		{Name: "assigned_at", Type: ports.TTime, Default: "now()"},
+		{Name: "released_at", Type: ports.TTime},
+	},
+}
+
+// DutyCheckConfigs is public.duty_check_configs.
+var DutyCheckConfigs = &ports.Table{
+	Name: "public.duty_check_configs", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "site_id", Type: ports.TUUID},
+		{Name: "kind", Type: ports.TText},
+		{Name: "enabled", Type: ports.TBool, Default: true},
+		{Name: "config", Type: ports.TJSON, Default: map[string]any{}},
+		{Name: "updated_by", Type: ports.TUUID},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+	},
+}
+
+// DutyCheckRuns is public.duty_check_runs.
+var DutyCheckRuns = &ports.Table{
+	Name: "public.duty_check_runs", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "site_id", Type: ports.TUUID},
+		{Name: "kind", Type: ports.TText},
+		{Name: "slot_at", Type: ports.TTime},
+		{Name: "due_at", Type: ports.TTime},
+		{Name: "status", Type: ports.TText, Default: "pending"},
+		{Name: "sent_at", Type: ports.TTime},
+		{Name: "responder_user_id", Type: ports.TUUID},
+		{Name: "responded_at", Type: ports.TTime},
+		{Name: "note", Type: ports.TText},
+		{Name: "payload", Type: ports.TJSON, Default: map[string]any{}},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+	},
+}
+
+// EdgeBoxes is public.edge_boxes.
+var EdgeBoxes = &ports.Table{
+	Name: "public.edge_boxes", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "site_id", Type: ports.TUUID},
+		{Name: "serial", Type: ports.TText},
+		{Name: "model", Type: ports.TText},
+		{Name: "status", Type: ports.TText, Default: "offline"},
+		{Name: "version", Type: ports.TText},
+		{Name: "last_seen_at", Type: ports.TTime},
+		{Name: "queue_events", Type: ports.TInt, Default: int64(0)},
+		{Name: "queue_bytes", Type: ports.TBigInt, Default: int64(0)},
+		{Name: "sms_fallback", Type: ports.TBool, Default: false},
+		{Name: "gpu_util_pct", Type: ports.TFloat},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+	},
+}
+
+// EmergencyDrills is public.emergency_drills.
+var EmergencyDrills = &ports.Table{
+	Name: "public.emergency_drills", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "site_id", Type: ports.TUUID},
+		{Name: "status", Type: ports.TText, Default: "scheduled"},
+		{Name: "scheduled_at", Type: ports.TTime, Default: "now()"},
+		{Name: "started_at", Type: ports.TTime},
+		{Name: "completed_at", Type: ports.TTime},
+		{Name: "steps", Type: ports.TJSON, Default: []any{}},
+		{Name: "next_due_at", Type: ports.TTime},
+		{Name: "created_by", Type: ports.TUUID},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+		{Name: "alert_id", Type: ports.TUUID},
+		{Name: "result", Type: ports.TJSON, Default: map[string]any{}},
+	},
+}
+
 // EmergencyStates is public.emergency_states.
 var EmergencyStates = &ports.Table{
 	Name: "public.emergency_states", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
@@ -538,6 +978,7 @@ var EmergencyStates = &ports.Table{
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
 		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
 		{Name: "camera_id", Type: ports.TUUID},
+		{Name: "is_drill", Type: ports.TBool, Default: false},
 	},
 }
 
@@ -563,6 +1004,7 @@ var ErpRecords = &ports.Table{
 		{Name: "data", Type: ports.TJSON, Default: map[string]any{}},
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
 		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+		{Name: "seal_number", Type: ports.TText},
 	},
 }
 
@@ -583,6 +1025,32 @@ var EscalationPolicies = &ports.Table{
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
 		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
 		{Name: "deleted_at", Type: ports.TTime},
+	},
+}
+
+// EscrowObjects is public.escrow_objects.
+var EscrowObjects = &ports.Table{
+	Name: "public.escrow_objects", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "site_id", Type: ports.TUUID},
+		{Name: "camera_id", Type: ports.TUUID},
+		{Name: "kind", Type: ports.TText},
+		{Name: "trigger", Type: ports.TText},
+		{Name: "alert_id", Type: ports.TUUID},
+		{Name: "incident_id", Type: ports.TUUID},
+		{Name: "started_at", Type: ports.TTime},
+		{Name: "ended_at", Type: ports.TTime},
+		{Name: "bytes", Type: ports.TBigInt, Default: int64(0)},
+		{Name: "sha256", Type: ports.TText},
+		{Name: "bucket", Type: ports.TText, Default: "evidence"},
+		{Name: "storage_key", Type: ports.TText},
+		{Name: "object_lock_until", Type: ports.TTime},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "hint_kind", Type: ports.TText},
+		{Name: "uploaded_at", Type: ports.TTime},
 	},
 }
 
@@ -638,6 +1106,29 @@ var Events = &ports.Table{
 	},
 }
 
+// EvidenceCertificates is public.evidence_certificates.
+var EvidenceCertificates = &ports.Table{
+	Name: "public.evidence_certificates", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "site_id", Type: ports.TUUID},
+		{Name: "evidence_pack_id", Type: ports.TUUID},
+		{Name: "variant", Type: ports.TText},
+		{Name: "status", Type: ports.TText, Default: "ready"},
+		{Name: "language", Type: ports.TText, Default: "en"},
+		{Name: "signer_name", Type: ports.TText},
+		{Name: "signer_designation", Type: ports.TText},
+		{Name: "insurer_template", Type: ports.TText},
+		{Name: "storage_key", Type: ports.TText},
+		{Name: "sha256", Type: ports.TText},
+		{Name: "legal_hold_id", Type: ports.TUUID},
+		{Name: "created_by", Type: ports.TUUID},
+		{Name: "generated_at", Type: ports.TTime, Default: "now()"},
+	},
+}
+
 // EvidencePacks is public.evidence_packs.
 var EvidencePacks = &ports.Table{
 	Name: "public.evidence_packs", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
@@ -662,6 +1153,31 @@ var EvidencePacks = &ports.Table{
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
 		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
 		{Name: "pdf_sha256", Type: ports.TText},
+	},
+}
+
+// FaceEnrolmentJobs is public.face_enrolment_jobs.
+var FaceEnrolmentJobs = &ports.Table{
+	Name: "public.face_enrolment_jobs", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "site_id", Type: ports.TUUID},
+		{Name: "staff_id", Type: ports.TUUID},
+		{Name: "consent_id", Type: ports.TUUID},
+		{Name: "status", Type: ports.TText, Default: "queued"},
+		{Name: "accepted", Type: ports.TInt, Default: int64(0)},
+		{Name: "rejected", Type: ports.TJSON, Default: []any{}},
+		{Name: "photo_keys", Type: ports.TTextArr, Default: []string{}},
+		{Name: "error", Type: ports.TText},
+		{Name: "created_by", Type: ports.TUUID},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+		{Name: "started_at", Type: ports.TTime},
+		{Name: "finished_at", Type: ports.TTime},
+		{Name: "template_ids", Type: ports.TUUIDArr, Default: []string{}},
+		{Name: "attempts", Type: ports.TInt, Default: int64(0)},
 	},
 }
 
@@ -799,6 +1315,48 @@ var Integrations = &ports.Table{
 	},
 }
 
+// InventoryItems is public.inventory_items.
+var InventoryItems = &ports.Table{
+	Name: "public.inventory_items", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "dealer_id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "site_id", Type: ports.TUUID},
+		{Name: "technician_id", Type: ports.TUUID},
+		{Name: "sku", Type: ports.TText},
+		{Name: "name", Type: ports.TText},
+		{Name: "kind", Type: ports.TText},
+		{Name: "serial", Type: ports.TText},
+		{Name: "status", Type: ports.TText, Default: "in_stock"},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+	},
+}
+
+// Invitations is public.invitations.
+var Invitations = &ports.Table{
+	Name: "public.invitations", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "site_id", Type: ports.TUUID},
+		{Name: "user_id", Type: ports.TUUID},
+		{Name: "membership_id", Type: ports.TUUID},
+		{Name: "role_key", Type: ports.TText},
+		{Name: "scope_type", Type: ports.TText},
+		{Name: "invited_by", Type: ports.TUUID},
+		{Name: "locale", Type: ports.TEnum, PGType: "public.locale"},
+		{Name: "token_hash", Type: ports.TText},
+		{Name: "expires_at", Type: ports.TTime},
+		{Name: "accepted_at", Type: ports.TTime},
+		{Name: "revoked_at", Type: ports.TTime},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+	},
+}
+
 // InvoiceLines is public.invoice_lines.
 var InvoiceLines = &ports.Table{
 	Name: "public.invoice_lines", PK: "id", TenantCol: "tenant_id", SiteCol: "", SoftDelete: false,
@@ -882,6 +1440,28 @@ var LegalHolds = &ports.Table{
 	},
 }
 
+// LiveShares is public.live_shares.
+var LiveShares = &ports.Table{
+	Name: "public.live_shares", PK: "id", TenantCol: "tenant_id", SiteCol: "", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "camera_ids", Type: ports.TUUIDArr},
+		{Name: "label", Type: ports.TText},
+		{Name: "recipient_phone", Type: ports.TText},
+		{Name: "token_hash", Type: ports.TText},
+		{Name: "views", Type: ports.TInt, Default: int64(0)},
+		{Name: "last_viewer_ip_masked", Type: ports.TText},
+		{Name: "last_viewed_at", Type: ports.TTime},
+		{Name: "created_by", Type: ports.TUUID},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "expires_at", Type: ports.TTime},
+		{Name: "revoked_at", Type: ports.TTime},
+		{Name: "revoked_by", Type: ports.TUUID},
+	},
+}
+
 // MaintenanceWindows is public.maintenance_windows.
 var MaintenanceWindows = &ports.Table{
 	Name: "public.maintenance_windows", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
@@ -902,6 +1482,31 @@ var MaintenanceWindows = &ports.Table{
 	},
 }
 
+// MediaSessions is public.media_sessions.
+var MediaSessions = &ports.Table{
+	Name: "public.media_sessions", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "site_id", Type: ports.TUUID},
+		{Name: "camera_id", Type: ports.TUUID},
+		{Name: "kind", Type: ports.TEnum, PGType: "public.media_session_kind"},
+		{Name: "mode", Type: ports.TText},
+		{Name: "quality", Type: ports.TText, Default: "sub"},
+		{Name: "user_id", Type: ports.TUUID},
+		{Name: "live_share_id", Type: ports.TUUID},
+		{Name: "upstream_session_id", Type: ports.TText},
+		{Name: "shard", Type: ports.TInt},
+		{Name: "viewer_ip_masked", Type: ports.TText},
+		{Name: "from_ts", Type: ports.TTime},
+		{Name: "to_ts", Type: ports.TTime},
+		{Name: "expires_at", Type: ports.TTime},
+		{Name: "ended_at", Type: ports.TTime},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+	},
+}
+
 // Memberships is public.memberships.
 var Memberships = &ports.Table{
 	Name: "public.memberships", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
@@ -917,6 +1522,27 @@ var Memberships = &ports.Table{
 		{Name: "granted_by", Type: ports.TUUID},
 		{Name: "expires_at", Type: ports.TTime},
 		{Name: "revoked_at", Type: ports.TTime},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+	},
+}
+
+// ModelVersions is public.model_versions.
+var ModelVersions = &ports.Table{
+	Name: "public.model_versions", PK: "id", TenantCol: "", SiteCol: "", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TText},
+		{Name: "task", Type: ports.TText},
+		{Name: "name", Type: ports.TText},
+		{Name: "version", Type: ports.TText},
+		{Name: "stage", Type: ports.TText, Default: "shadow"},
+		{Name: "canary_percent", Type: ports.TInt, Default: int64(0)},
+		{Name: "tenant_ids", Type: ports.TUUIDArr, Default: []string{}},
+		{Name: "pinned", Type: ports.TBool, Default: false},
+		{Name: "metrics", Type: ports.TJSON, Default: map[string]any{}},
+		{Name: "previous_stage", Type: ports.TText},
+		{Name: "promoted_at", Type: ports.TTime},
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
 		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
 	},
@@ -964,6 +1590,97 @@ var NotificationsInbox = &ports.Table{
 	},
 }
 
+// OperatorQueueItems is public.operator_queue_items.
+var OperatorQueueItems = &ports.Table{
+	Name: "public.operator_queue_items", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "site_id", Type: ports.TUUID},
+		{Name: "alert_id", Type: ports.TUUID},
+		{Name: "severity", Type: ports.TEnum, PGType: "public.severity"},
+		{Name: "priority", Type: ports.TInt, Default: int64(0)},
+		{Name: "sla_due_at", Type: ports.TTime},
+		{Name: "status", Type: ports.TText, Default: "waiting"},
+		{Name: "claimed_by", Type: ports.TUUID},
+		{Name: "claimed_at", Type: ports.TTime},
+		{Name: "disposition", Type: ports.TText},
+		{Name: "note", Type: ports.TText},
+		{Name: "talk_down", Type: ports.TBool},
+		{Name: "called_customer", Type: ports.TBool},
+		{Name: "disposed_by", Type: ports.TUUID},
+		{Name: "disposed_at", Type: ports.TTime},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+	},
+}
+
+// PackingClips is public.packing_clips.
+var PackingClips = &ports.Table{
+	Name: "public.packing_clips", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "site_id", Type: ports.TUUID},
+		{Name: "camera_id", Type: ports.TUUID},
+		{Name: "station_id", Type: ports.TText},
+		{Name: "station_name", Type: ports.TText},
+		{Name: "order_id", Type: ports.TText},
+		{Name: "scanned_at", Type: ports.TTime},
+		{Name: "clip_from", Type: ports.TTime},
+		{Name: "clip_to", Type: ports.TTime},
+		{Name: "clip_id", Type: ports.TUUID},
+		{Name: "status", Type: ports.TText, Default: "pending"},
+		{Name: "source", Type: ports.TText, Default: "scanner"},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+	},
+}
+
+// PatrolRounds is public.patrol_rounds.
+var PatrolRounds = &ports.Table{
+	Name: "public.patrol_rounds", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "site_id", Type: ports.TUUID},
+		{Name: "night", Type: ports.TDate},
+		{Name: "armed_from", Type: ports.TTime},
+		{Name: "armed_to", Type: ports.TTime},
+		{Name: "compliance_pct", Type: ports.TFloat},
+		{Name: "checkpoints", Type: ports.TJSON, Default: []any{}},
+		{Name: "guard_post_empty_minutes", Type: ports.TInt, Default: int64(0)},
+		{Name: "sleeping_alerts", Type: ports.TInt, Default: int64(0)},
+		{Name: "alert_ids", Type: ports.TUUIDArr, Default: []string{}},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+	},
+}
+
+// PaymentLinks is public.payment_links.
+var PaymentLinks = &ports.Table{
+	Name: "public.payment_links", PK: "id", TenantCol: "tenant_id", SiteCol: "", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "invoice_id", Type: ports.TUUID},
+		{Name: "provider", Type: ports.TText, Default: "razorpay"},
+		{Name: "link_id", Type: ports.TText},
+		{Name: "url", Type: ports.TText},
+		{Name: "amount_paise", Type: ports.TBigInt},
+		{Name: "status", Type: ports.TText, Default: "created"},
+		{Name: "expires_at", Type: ports.TTime},
+		{Name: "created_by", Type: ports.TUUID},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+		{Name: "paid_at", Type: ports.TTime},
+	},
+}
+
 // Payments is public.payments.
 var Payments = &ports.Table{
 	Name: "public.payments", PK: "id", TenantCol: "tenant_id", SiteCol: "", SoftDelete: false,
@@ -987,6 +1704,28 @@ var Payments = &ports.Table{
 	},
 }
 
+// PeriodicCertificates is public.periodic_certificates.
+var PeriodicCertificates = &ports.Table{
+	Name: "public.periodic_certificates", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "site_id", Type: ports.TUUID},
+		{Name: "kind", Type: ports.TText},
+		{Name: "period", Type: ports.TText},
+		{Name: "status", Type: ports.TText, Default: "generating"},
+		{Name: "metrics", Type: ports.TJSON, Default: map[string]any{}},
+		{Name: "storage_key", Type: ports.TText},
+		{Name: "sha256", Type: ports.TText},
+		{Name: "error", Type: ports.TText},
+		{Name: "generated_at", Type: ports.TTime},
+		{Name: "created_by", Type: ports.TUUID},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+	},
+}
+
 // Permissions is public.permissions.
 var Permissions = &ports.Table{
 	Name: "public.permissions", PK: "key", TenantCol: "", SiteCol: "", SoftDelete: false,
@@ -999,6 +1738,50 @@ var Permissions = &ports.Table{
 		{Name: "platform_only", Type: ports.TBool, Default: false},
 		{Name: "sensitive", Type: ports.TBool, Default: false},
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+	},
+}
+
+// PlacementScores is public.placement_scores.
+var PlacementScores = &ports.Table{
+	Name: "public.placement_scores", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "site_id", Type: ports.TUUID},
+		{Name: "camera_id", Type: ports.TUUID},
+		{Name: "pack", Type: ports.TText},
+		{Name: "result", Type: ports.TText},
+		{Name: "reasons", Type: ports.TJSON, Default: []any{}},
+		{Name: "metrics", Type: ports.TJSON, Default: map[string]any{}},
+		{Name: "override", Type: ports.TBool, Default: false},
+		{Name: "override_reason", Type: ports.TText},
+		{Name: "scored_by", Type: ports.TUUID},
+		{Name: "scored_at", Type: ports.TTime, Default: "now()"},
+	},
+}
+
+// PlanChangeRequests is public.plan_change_requests.
+var PlanChangeRequests = &ports.Table{
+	Name: "public.plan_change_requests", PK: "id", TenantCol: "tenant_id", SiteCol: "", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "subscription_id", Type: ports.TUUID},
+		{Name: "current_plan_id", Type: ports.TUUID},
+		{Name: "plan_id", Type: ports.TUUID},
+		{Name: "effective", Type: ports.TText},
+		{Name: "effective_at", Type: ports.TTime},
+		{Name: "proration_paise", Type: ports.TBigInt, Default: int64(0)},
+		{Name: "new_monthly_paise", Type: ports.TBigInt, Default: int64(0)},
+		{Name: "gst_paise", Type: ports.TBigInt, Default: int64(0)},
+		{Name: "status", Type: ports.TText, Default: "requested"},
+		{Name: "requires_approval", Type: ports.TBool, Default: false},
+		{Name: "ticket_id", Type: ports.TUUID},
+		{Name: "requested_by", Type: ports.TUUID},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
 	},
 }
 
@@ -1035,6 +1818,26 @@ var Plans = &ports.Table{
 	},
 }
 
+// PrivacyIntakeCodes is public.privacy_intake_codes.
+var PrivacyIntakeCodes = &ports.Table{
+	Name: "public.privacy_intake_codes", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "site_id", Type: ports.TUUID},
+		{Name: "code", Type: ports.TText},
+		{Name: "size", Type: ports.TText, Default: "A4"},
+		{Name: "languages", Type: ports.TTextArr},
+		{Name: "grievance", Type: ports.TJSON, Default: map[string]any{}},
+		{Name: "storage_key", Type: ports.TText},
+		{Name: "sha256", Type: ports.TText},
+		{Name: "revoked_at", Type: ports.TTime},
+		{Name: "created_by", Type: ports.TUUID},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+	},
+}
+
 // Profiles is public.profiles.
 var Profiles = &ports.Table{
 	Name: "public.profiles", PK: "id", TenantCol: "", SiteCol: "", SoftDelete: true,
@@ -1061,6 +1864,19 @@ var Profiles = &ports.Table{
 	},
 }
 
+// PromptRuleVlmSpend is public.prompt_rule_vlm_spend.
+var PromptRuleVlmSpend = &ports.Table{
+	Name: "public.prompt_rule_vlm_spend", PK: "", TenantCol: "tenant_id", SiteCol: "", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "day", Type: ports.TDate},
+		{Name: "paise", Type: ports.TBigInt, Default: int64(0)},
+		{Name: "calls", Type: ports.TInt, Default: int64(0)},
+		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+	},
+}
+
 // PushSubscriptions is public.push_subscriptions.
 var PushSubscriptions = &ports.Table{
 	Name: "public.push_subscriptions", PK: "id", TenantCol: "tenant_id", SiteCol: "", SoftDelete: false,
@@ -1079,6 +1895,21 @@ var PushSubscriptions = &ports.Table{
 		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
 		{Name: "last_seen_at", Type: ports.TTime, Default: "now()"},
 		{Name: "revoked_at", Type: ports.TTime},
+	},
+}
+
+// RecorderHealth is public.recorder_health.
+var RecorderHealth = &ports.Table{
+	Name: "public.recorder_health", PK: "recorder_id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "recorder_id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "site_id", Type: ports.TUUID},
+		{Name: "status", Type: ports.TText},
+		{Name: "report", Type: ports.TJSON, Default: map[string]any{}},
+		{Name: "polled_at", Type: ports.TTime},
+		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
 	},
 }
 
@@ -1260,6 +2091,31 @@ var RuleDefinitions = &ports.Table{
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
 		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
 		{Name: "internal", Type: ports.TBool, Default: false},
+		{Name: "custom_tenant_id", Type: ports.TUUID},
+	},
+}
+
+// RuleTestJobs is public.rule_test_jobs.
+var RuleTestJobs = &ports.Table{
+	Name: "public.rule_test_jobs", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "site_id", Type: ports.TUUID},
+		{Name: "camera_id", Type: ports.TUUID},
+		{Name: "clip_id", Type: ports.TUUID},
+		{Name: "rule_id", Type: ports.TText},
+		{Name: "status", Type: ports.TEnum, PGType: "public.job_status", Default: "queued"},
+		{Name: "progress", Type: ports.TFloat, Default: int64(0)},
+		{Name: "request", Type: ports.TJSON, Default: map[string]any{}},
+		{Name: "result", Type: ports.TJSON},
+		{Name: "error", Type: ports.TText},
+		{Name: "created_by", Type: ports.TUUID},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "started_at", Type: ports.TTime},
+		{Name: "finished_at", Type: ports.TTime},
+		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
 	},
 }
 
@@ -1280,6 +2136,76 @@ var Schedules = &ports.Table{
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
 		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
 		{Name: "deleted_at", Type: ports.TTime},
+	},
+}
+
+// ShipmentShares is public.shipment_shares.
+var ShipmentShares = &ports.Table{
+	Name: "public.shipment_shares", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "site_id", Type: ports.TUUID},
+		{Name: "shipment_id", Type: ports.TUUID},
+		{Name: "contact_name", Type: ports.TText},
+		{Name: "phone_e164", Type: ports.TText},
+		{Name: "email", Type: ports.TText},
+		{Name: "channel", Type: ports.TText},
+		{Name: "token_hash", Type: ports.TText},
+		{Name: "expires_at", Type: ports.TTime},
+		{Name: "opened_at", Type: ports.TTime},
+		{Name: "opens", Type: ports.TInt, Default: int64(0)},
+		{Name: "revoked_at", Type: ports.TTime},
+		{Name: "created_by", Type: ports.TUUID},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "wa_status", Type: ports.TText},
+		{Name: "wa_message_id", Type: ports.TText},
+		{Name: "wa_error", Type: ports.TText},
+	},
+}
+
+// Shipments is public.shipments.
+var Shipments = &ports.Table{
+	Name: "public.shipments", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "site_id", Type: ports.TUUID},
+		{Name: "lr_number", Type: ports.TText},
+		{Name: "client_name", Type: ports.TText},
+		{Name: "dock", Type: ports.TText},
+		{Name: "direction", Type: ports.TText},
+		{Name: "vehicle_plate", Type: ports.TText},
+		{Name: "started_at", Type: ports.TTime},
+		{Name: "ended_at", Type: ports.TTime},
+		{Name: "matched_by", Type: ports.TText, Default: "none"},
+		{Name: "proof_status", Type: ports.TText, Default: "pending"},
+		{Name: "summary_clip_id", Type: ports.TUUID},
+		{Name: "still_keys", Type: ports.TTextArr, Default: []string{}},
+		{Name: "case_count", Type: ports.TInt},
+		{Name: "auto_send", Type: ports.TBool, Default: false},
+		{Name: "erp_record_id", Type: ports.TUUID},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+	},
+}
+
+// SiteConfigs is public.site_configs.
+var SiteConfigs = &ports.Table{
+	Name: "public.site_configs", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "site_id", Type: ports.TUUID},
+		{Name: "kind", Type: ports.TEnum, PGType: "public.site_config_kind"},
+		{Name: "config", Type: ports.TJSON, Default: map[string]any{}},
+		{Name: "version", Type: ports.TInt, Default: int64(1)},
+		{Name: "updated_by", Type: ports.TUUID},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
 	},
 }
 
@@ -1351,6 +2277,13 @@ var Sites = &ports.Table{
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
 		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
 		{Name: "deleted_at", Type: ports.TTime},
+		{Name: "armed", Type: ports.TBool},
+		{Name: "armed_mode", Type: ports.TText},
+		{Name: "armed_at", Type: ports.TTime},
+		{Name: "armed_by", Type: ports.TUUID},
+		{Name: "armed_until", Type: ports.TTime},
+		{Name: "armed_reason", Type: ports.TText},
+		{Name: "armed_source", Type: ports.TText},
 	},
 }
 
@@ -1421,6 +2354,25 @@ var StaffFaceTemplates = &ports.Table{
 		{Name: "quality_score", Type: ports.TFloat},
 		{Name: "enrolled_by", Type: ports.TUUID},
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+	},
+}
+
+// StatusIncidents is public.status_incidents.
+var StatusIncidents = &ports.Table{
+	Name: "public.status_incidents", PK: "id", TenantCol: "", SiteCol: "", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "title", Type: ports.TJSON},
+		{Name: "status", Type: ports.TText, Default: "investigating"},
+		{Name: "impact", Type: ports.TText, Default: "degraded"},
+		{Name: "components", Type: ports.TTextArr, Default: []string{}},
+		{Name: "updates", Type: ports.TJSON, Default: []any{}},
+		{Name: "started_at", Type: ports.TTime, Default: "now()"},
+		{Name: "resolved_at", Type: ports.TTime},
+		{Name: "created_by", Type: ports.TUUID},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
 	},
 }
 
@@ -1528,6 +2480,85 @@ var SupportTickets = &ports.Table{
 	},
 }
 
+// SuppressionRules is public.suppression_rules.
+var SuppressionRules = &ports.Table{
+	Name: "public.suppression_rules", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "site_id", Type: ports.TUUID},
+		{Name: "camera_id", Type: ports.TUUID},
+		{Name: "rule_id", Type: ports.TText},
+		{Name: "classes", Type: ports.TTextArr, Default: []string{}},
+		{Name: "region", Type: ports.TJSON},
+		{Name: "region_polygon", Type: ports.TJSON},
+		{Name: "min_overlap", Type: ports.TFloat, Default: float64(0.3)},
+		{Name: "exemplars", Type: ports.TJSON, Default: []any{}},
+		{Name: "embedding_model", Type: ports.TText},
+		{Name: "similarity", Type: ports.TFloat, Default: float64(0.86)},
+		{Name: "time_of_day", Type: ports.TJSON},
+		{Name: "status", Type: ports.TText, Default: "active"},
+		{Name: "source", Type: ports.TText, Default: "manual"},
+		{Name: "reason", Type: ports.TText},
+		{Name: "alert_id", Type: ports.TUUID},
+		{Name: "source_event_id", Type: ports.TUUID},
+		{Name: "source_feedback_id", Type: ports.TUUID},
+		{Name: "created_by", Type: ports.TUUID},
+		{Name: "accepted_at", Type: ports.TTime},
+		{Name: "accepted_by", Type: ports.TUUID},
+		{Name: "revoked_at", Type: ports.TTime},
+		{Name: "revoked_by", Type: ports.TUUID},
+		{Name: "expires_at", Type: ports.TTime},
+		{Name: "max_idle_days", Type: ports.TFloat, Default: int64(14)},
+		{Name: "hit_count", Type: ports.TInt, Default: int64(0)},
+		{Name: "last_hit_at", Type: ports.TTime},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+		{Name: "note", Type: ports.TText},
+	},
+}
+
+// SynopsisReels is public.synopsis_reels.
+var SynopsisReels = &ports.Table{
+	Name: "public.synopsis_reels", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "site_id", Type: ports.TUUID},
+		{Name: "night", Type: ports.TDate},
+		{Name: "armed_from", Type: ports.TTime},
+		{Name: "armed_to", Type: ports.TTime},
+		{Name: "status", Type: ports.TText, Default: "building"},
+		{Name: "objects", Type: ports.TInt, Default: int64(0)},
+		{Name: "duration_s", Type: ports.TFloat},
+		{Name: "video_key", Type: ports.TText},
+		{Name: "thumbnail_key", Type: ports.TText},
+		{Name: "summary", Type: ports.TJSON, Default: map[string]any{}},
+		{Name: "items", Type: ports.TJSON, Default: []any{}},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+	},
+}
+
+// TenantConfigs is public.tenant_configs.
+var TenantConfigs = &ports.Table{
+	Name: "public.tenant_configs", PK: "id", TenantCol: "tenant_id", SiteCol: "", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "kind", Type: ports.TEnum, PGType: "public.tenant_config_kind"},
+		{Name: "config", Type: ports.TJSON, Default: map[string]any{}},
+		{Name: "secret_id", Type: ports.TUUID},
+		{Name: "version", Type: ports.TInt, Default: int64(1)},
+		{Name: "updated_by", Type: ports.TUUID},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+	},
+}
+
 // Tenants is public.tenants.
 var Tenants = &ports.Table{
 	Name: "public.tenants", PK: "id", TenantCol: "id", SiteCol: "", SoftDelete: true,
@@ -1575,6 +2606,25 @@ var TokenRevocations = &ports.Table{
 	},
 }
 
+// UserSessions is public.user_sessions.
+var UserSessions = &ports.Table{
+	Name: "public.user_sessions", PK: "session_id", TenantCol: "", SiteCol: "", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "session_id", Type: ports.TText},
+		{Name: "user_id", Type: ports.TUUID},
+		{Name: "aal", Type: ports.TText, Default: "aal1"},
+		{Name: "user_agent", Type: ports.TText},
+		{Name: "device", Type: ports.TText},
+		{Name: "ip_masked", Type: ports.TText},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "last_seen_at", Type: ports.TTime, Default: "now()"},
+		{Name: "expires_at", Type: ports.TTime},
+		{Name: "revoked_at", Type: ports.TTime},
+		{Name: "revoked_by", Type: ports.TUUID},
+	},
+}
+
 // VehiclesSeen is public.vehicles_seen.
 var VehiclesSeen = &ports.Table{
 	Name: "public.vehicles_seen", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
@@ -1602,6 +2652,101 @@ var VehiclesSeen = &ports.Table{
 		{Name: "status", Type: ports.TText, Default: "on_site"},
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
 		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+		{Name: "photo_frames", Type: ports.TJSON, Default: []any{}},
+		{Name: "seal_ocr", Type: ports.TText},
+		{Name: "seal_erp", Type: ports.TText},
+		{Name: "damage_notes", Type: ports.TText},
+	},
+}
+
+// WatchlistEntries is public.watchlist_entries.
+var WatchlistEntries = &ports.Table{
+	Name: "public.watchlist_entries", PK: "id", TenantCol: "tenant_id", SiteCol: "", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "incident_id", Type: ports.TUUID},
+		{Name: "label", Type: ports.TText},
+		{Name: "reason", Type: ports.TText},
+		{Name: "photo_keys", Type: ports.TTextArr, Default: []string{}},
+		{Name: "status", Type: ports.TText, Default: "active"},
+		{Name: "matches", Type: ports.TInt, Default: int64(0)},
+		{Name: "created_by", Type: ports.TUUID},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "expires_at", Type: ports.TTime},
+		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+	},
+}
+
+// WatchlistMatches is public.watchlist_matches.
+var WatchlistMatches = &ports.Table{
+	Name: "public.watchlist_matches", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "site_id", Type: ports.TUUID},
+		{Name: "entry_id", Type: ports.TUUID},
+		{Name: "camera_id", Type: ports.TUUID},
+		{Name: "at", Type: ports.TTime},
+		{Name: "score", Type: ports.TFloat},
+		{Name: "snapshot_key", Type: ports.TText},
+		{Name: "review", Type: ports.TText, Default: "pending"},
+		{Name: "reviewed_by", Type: ports.TUUID},
+		{Name: "reviewed_at", Type: ports.TTime},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+	},
+}
+
+// WeighbridgeTickets is public.weighbridge_tickets.
+var WeighbridgeTickets = &ports.Table{
+	Name: "public.weighbridge_tickets", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "site_id", Type: ports.TUUID},
+		{Name: "ticket_no", Type: ports.TText},
+		{Name: "plate", Type: ports.TText},
+		{Name: "weighed_at", Type: ports.TTime},
+		{Name: "gross_kg", Type: ports.TFloat},
+		{Name: "tare_kg", Type: ports.TFloat},
+		{Name: "net_kg", Type: ports.TFloat},
+		{Name: "vehicle_seen_id", Type: ports.TUUID},
+		{Name: "match", Type: ports.TText, Default: "unmatched"},
+		{Name: "alert_id", Type: ports.TUUID},
+		{Name: "source", Type: ports.TText, Default: "csv"},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
+		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
+	},
+}
+
+// ZoneMetrics is public.zone_metrics.
+var ZoneMetrics = &ports.Table{
+	Name: "public.zone_metrics", PK: "id", TenantCol: "tenant_id", SiteCol: "site_id", SoftDelete: false,
+	AppendOnly: false,
+	Cols: []ports.Col{
+		{Name: "id", Type: ports.TUUID},
+		{Name: "tenant_id", Type: ports.TUUID},
+		{Name: "site_id", Type: ports.TUUID},
+		{Name: "zone_id", Type: ports.TUUID},
+		{Name: "camera_id", Type: ports.TUUID},
+		{Name: "kind", Type: ports.TText},
+		{Name: "bucket_start", Type: ports.TTime},
+		{Name: "bucket_seconds", Type: ports.TInt, Default: int64(3600)},
+		{Name: "max_count", Type: ports.TInt, Default: int64(0)},
+		{Name: "avg_count", Type: ports.TFloat, Default: int64(0)},
+		{Name: "entries", Type: ports.TInt, Default: int64(0)},
+		{Name: "exits", Type: ports.TInt, Default: int64(0)},
+		{Name: "visits", Type: ports.TInt, Default: int64(0)},
+		{Name: "avg_wait_s", Type: ports.TFloat},
+		{Name: "p90_wait_s", Type: ports.TFloat},
+		{Name: "median_greet_s", Type: ports.TFloat},
+		{Name: "p90_greet_s", Type: ports.TFloat},
+		{Name: "abandoned", Type: ports.TInt, Default: int64(0)},
+		{Name: "alerts", Type: ports.TInt, Default: int64(0)},
+		{Name: "created_at", Type: ports.TTime, Default: "now()"},
 	},
 }
 
@@ -1626,82 +2771,135 @@ var Zones = &ports.Table{
 		{Name: "created_at", Type: ports.TTime, Default: "now()"},
 		{Name: "updated_at", Type: ports.TTime, Default: "now()"},
 		{Name: "deleted_at", Type: ports.TTime},
+		{Name: "group_key", Type: ports.TText},
+		{Name: "in_direction", Type: ports.TInt, Default: int64(1)},
 	},
 }
 
 // All lists every generated table.
 var All = map[string]*ports.Table{
-	"public.ai_provider_configs":     AiProviderConfigs,
-	"public.ai_usage":                AiUsage,
-	"public.alert_acks":              AlertAcks,
-	"public.alert_deliveries":        AlertDeliveries,
-	"public.alert_recipients":        AlertRecipients,
-	"public.alerts":                  Alerts,
-	"public.api_keys":                ApiKeys,
-	"public.attendance":              Attendance,
-	"public.audit_logs":              AuditLogs,
-	"public.billing_settings":        BillingSettings,
-	"public.camera_health":           CameraHealth,
-	"public.camera_status_changes":   CameraStatusChanges,
-	"public.cameras":                 Cameras,
-	"public.chat_messages":           ChatMessages,
-	"public.clips":                   Clips,
-	"public.commissions":             Commissions,
-	"public.config_versions":         ConfigVersions,
-	"public.conversations":           Conversations,
-	"public.data_requests":           DataRequests,
-	"public.dealer_leads":            DealerLeads,
-	"public.dealer_tenants":          DealerTenants,
-	"public.dealers":                 Dealers,
-	"public.emergency_states":        EmergencyStates,
-	"public.erp_records":             ErpRecords,
-	"public.escalation_policies":     EscalationPolicies,
-	"public.event_embeddings":        EventEmbeddings,
-	"public.events":                  Events,
-	"public.evidence_packs":          EvidencePacks,
-	"public.feature_flags":           FeatureFlags,
-	"public.idempotency_keys":        IdempotencyKeys,
-	"public.incident_timeline":       IncidentTimeline,
-	"public.incidents":               Incidents,
-	"public.integration_runs":        IntegrationRuns,
-	"public.integrations":            Integrations,
-	"public.invoice_lines":           InvoiceLines,
-	"public.invoices":                Invoices,
-	"public.legal_holds":             LegalHolds,
-	"public.maintenance_windows":     MaintenanceWindows,
-	"public.memberships":             Memberships,
-	"public.notification_policies":   NotificationPolicies,
-	"public.notifications_inbox":     NotificationsInbox,
-	"public.payments":                Payments,
-	"public.permissions":             Permissions,
-	"public.plans":                   Plans,
-	"public.profiles":                Profiles,
-	"public.push_subscriptions":      PushSubscriptions,
-	"public.recorders":               Recorders,
-	"public.reports":                 Reports,
-	"public.retention_policies":      RetentionPolicies,
-	"public.retention_runs":          RetentionRuns,
-	"public.role_permissions":        RolePermissions,
-	"public.roles":                   Roles,
-	"public.rule_aliases":            RuleAliases,
-	"public.rule_configs":            RuleConfigs,
-	"public.rule_definitions":        RuleDefinitions,
-	"public.schedules":               Schedules,
-	"public.site_connectors":         SiteConnectors,
-	"public.site_surveys":            SiteSurveys,
-	"public.sites":                   Sites,
-	"public.staff":                   Staff,
-	"public.staff_consents":          StaffConsents,
-	"public.staff_face_templates":    StaffFaceTemplates,
-	"public.storage_purge_queue":     StoragePurgeQueue,
-	"public.subscription_items":      SubscriptionItems,
-	"public.subscriptions":           Subscriptions,
-	"public.support_ticket_comments": SupportTicketComments,
-	"public.support_tickets":         SupportTickets,
-	"public.tenants":                 Tenants,
-	"public.token_revocations":       TokenRevocations,
-	"public.vehicles_seen":           VehiclesSeen,
-	"public.zones":                   Zones,
+	"public.access_events":             AccessEvents,
+	"public.ai_provider_configs":       AiProviderConfigs,
+	"public.ai_usage":                  AiUsage,
+	"public.alert_acks":                AlertAcks,
+	"public.alert_deliveries":          AlertDeliveries,
+	"public.alert_recipients":          AlertRecipients,
+	"public.alert_snoozes":             AlertSnoozes,
+	"public.alert_threads":             AlertThreads,
+	"public.alerts":                    Alerts,
+	"public.api_keys":                  ApiKeys,
+	"public.appearance_embeddings":     AppearanceEmbeddings,
+	"public.assistant_pending_actions": AssistantPendingActions,
+	"public.attendance":                Attendance,
+	"public.audit_logs":                AuditLogs,
+	"public.bandwidth_usage":           BandwidthUsage,
+	"public.billing_exceptions":        BillingExceptions,
+	"public.billing_settings":          BillingSettings,
+	"public.camera_health":             CameraHealth,
+	"public.camera_heatmaps":           CameraHeatmaps,
+	"public.camera_privacy":            CameraPrivacy,
+	"public.camera_quality":            CameraQuality,
+	"public.camera_status_changes":     CameraStatusChanges,
+	"public.cameras":                   Cameras,
+	"public.chat_messages":             ChatMessages,
+	"public.checklist_runs":            ChecklistRuns,
+	"public.clips":                     Clips,
+	"public.commissions":               Commissions,
+	"public.config_versions":           ConfigVersions,
+	"public.conversations":             Conversations,
+	"public.crime_alerts":              CrimeAlerts,
+	"public.data_requests":             DataRequests,
+	"public.dealer_leads":              DealerLeads,
+	"public.dealer_tenants":            DealerTenants,
+	"public.dealers":                   Dealers,
+	"public.deterrence_messages":       DeterrenceMessages,
+	"public.deterrence_outputs":        DeterrenceOutputs,
+	"public.deterrence_triggers":       DeterrenceTriggers,
+	"public.dock_assignments":          DockAssignments,
+	"public.duty_check_configs":        DutyCheckConfigs,
+	"public.duty_check_runs":           DutyCheckRuns,
+	"public.edge_boxes":                EdgeBoxes,
+	"public.emergency_drills":          EmergencyDrills,
+	"public.emergency_states":          EmergencyStates,
+	"public.erp_records":               ErpRecords,
+	"public.escalation_policies":       EscalationPolicies,
+	"public.escrow_objects":            EscrowObjects,
+	"public.event_embeddings":          EventEmbeddings,
+	"public.events":                    Events,
+	"public.evidence_certificates":     EvidenceCertificates,
+	"public.evidence_packs":            EvidencePacks,
+	"public.face_enrolment_jobs":       FaceEnrolmentJobs,
+	"public.feature_flags":             FeatureFlags,
+	"public.idempotency_keys":          IdempotencyKeys,
+	"public.incident_timeline":         IncidentTimeline,
+	"public.incidents":                 Incidents,
+	"public.integration_runs":          IntegrationRuns,
+	"public.integrations":              Integrations,
+	"public.inventory_items":           InventoryItems,
+	"public.invitations":               Invitations,
+	"public.invoice_lines":             InvoiceLines,
+	"public.invoices":                  Invoices,
+	"public.legal_holds":               LegalHolds,
+	"public.live_shares":               LiveShares,
+	"public.maintenance_windows":       MaintenanceWindows,
+	"public.media_sessions":            MediaSessions,
+	"public.memberships":               Memberships,
+	"public.model_versions":            ModelVersions,
+	"public.notification_policies":     NotificationPolicies,
+	"public.notifications_inbox":       NotificationsInbox,
+	"public.operator_queue_items":      OperatorQueueItems,
+	"public.packing_clips":             PackingClips,
+	"public.patrol_rounds":             PatrolRounds,
+	"public.payment_links":             PaymentLinks,
+	"public.payments":                  Payments,
+	"public.periodic_certificates":     PeriodicCertificates,
+	"public.permissions":               Permissions,
+	"public.placement_scores":          PlacementScores,
+	"public.plan_change_requests":      PlanChangeRequests,
+	"public.plans":                     Plans,
+	"public.privacy_intake_codes":      PrivacyIntakeCodes,
+	"public.profiles":                  Profiles,
+	"public.prompt_rule_vlm_spend":     PromptRuleVlmSpend,
+	"public.push_subscriptions":        PushSubscriptions,
+	"public.recorder_health":           RecorderHealth,
+	"public.recorders":                 Recorders,
+	"public.reports":                   Reports,
+	"public.retention_policies":        RetentionPolicies,
+	"public.retention_runs":            RetentionRuns,
+	"public.role_permissions":          RolePermissions,
+	"public.roles":                     Roles,
+	"public.rule_aliases":              RuleAliases,
+	"public.rule_configs":              RuleConfigs,
+	"public.rule_definitions":          RuleDefinitions,
+	"public.rule_test_jobs":            RuleTestJobs,
+	"public.schedules":                 Schedules,
+	"public.shipment_shares":           ShipmentShares,
+	"public.shipments":                 Shipments,
+	"public.site_configs":              SiteConfigs,
+	"public.site_connectors":           SiteConnectors,
+	"public.site_surveys":              SiteSurveys,
+	"public.sites":                     Sites,
+	"public.staff":                     Staff,
+	"public.staff_consents":            StaffConsents,
+	"public.staff_face_templates":      StaffFaceTemplates,
+	"public.status_incidents":          StatusIncidents,
+	"public.storage_purge_queue":       StoragePurgeQueue,
+	"public.subscription_items":        SubscriptionItems,
+	"public.subscriptions":             Subscriptions,
+	"public.support_ticket_comments":   SupportTicketComments,
+	"public.support_tickets":           SupportTickets,
+	"public.suppression_rules":         SuppressionRules,
+	"public.synopsis_reels":            SynopsisReels,
+	"public.tenant_configs":            TenantConfigs,
+	"public.tenants":                   Tenants,
+	"public.token_revocations":         TokenRevocations,
+	"public.user_sessions":             UserSessions,
+	"public.vehicles_seen":             VehiclesSeen,
+	"public.watchlist_entries":         WatchlistEntries,
+	"public.watchlist_matches":         WatchlistMatches,
+	"public.weighbridge_tickets":       WeighbridgeTickets,
+	"public.zone_metrics":              ZoneMetrics,
+	"public.zones":                     Zones,
 }
 
 // Generated lists columns computed by the database (never written).

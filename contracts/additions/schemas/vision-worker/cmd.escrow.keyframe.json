@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.watchman.in/v1/additions/vision-worker/cmd.escrow.keyframe.json",
+  "title": "EscrowKeyframeSelection",
+  "description": "Subject wm.cmd.escrow.keyframe.<tenant_id>.<camera_id> (canonical lowercase UUIDs). Proposed stream binding: add wm.cmd.escrow.keyframe.> to WM_CMD (work-queue) with the same camera partition transform as wm.cmd.clip.request.> so the stream-gateway shard that buffers the camera receives it (durable stream-gateway-escrow-keyframe per partition). Producer: vision-worker (BL-01) - one selection per camera per escrow.interval_s while the site is armed (reason armed_interval), and immediately for every critical event (reason critical_event, carries event_id). Msg-Id esc:<camera_id>:<frame_ts>. stream-gateway copies that frame (nearest buffered frame to frame_ts, privacy masks applied) write-once to the evidence bucket under the 72 h rolling trail and records jpeg_sha256 of the frame vision-worker analysed for audit.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "tenant_id",
+    "site_id",
+    "camera_id",
+    "selection_id",
+    "reason",
+    "frame_ts",
+    "window_start",
+    "window_end",
+    "jpeg_sha256",
+    "at"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "tenant_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "site_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "camera_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "selection_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "reason": {
+      "enum": [
+        "armed_interval",
+        "critical_event"
+      ]
+    },
+    "event_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "frame_ts": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$"
+    },
+    "window_start": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$"
+    },
+    "window_end": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$"
+    },
+    "score": {
+      "type": "number",
+      "minimum": 0
+    },
+    "persons": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "vehicles": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "jpeg_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$"
+    }
+  },
+  "additionalProperties": false
+}

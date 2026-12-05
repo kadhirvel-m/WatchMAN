@@ -24,9 +24,15 @@ test('Tamil toggle translates the login page and the app, and persists', async (
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 });
 
-test('dark theme can be selected', async ({ page }) => {
+test('dark is the default theme; light can be selected and persists', async ({ page }) => {
   await login(page, USERS.manager);
+  await expect(page.locator('html')).toHaveClass(/dark/);
   await page.getByRole('button', { name: 'Colour theme' }).click();
-  await page.getByRole('menuitem', { name: 'Dark' }).click();
+  await page.getByRole('menuitemradio', { name: 'Light' }).click();
+  await expect(page.locator('html')).toHaveClass(/light/);
+  await page.reload();
+  await expect(page.locator('html')).toHaveClass(/light/);
+  await page.getByRole('button', { name: 'Colour theme' }).click();
+  await page.getByRole('menuitemradio', { name: 'Dark' }).click();
   await expect(page.locator('html')).toHaveClass(/dark/);
 });

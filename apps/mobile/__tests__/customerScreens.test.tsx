@@ -1,88 +1,207 @@
-import { fireEvent, screen, userEvent, waitFor } from '@testing-library/react-native';
+/**
+ * Every customer screen: renders its happy path from the mock gateway, plus the shared hard
+ * states (loading skeleton, empty, error with retry, offline, read-only, permission denied).
+ */
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { onlineManager } from '@tanstack/react-query';
+import type { ReactElement } from 'react';
 
-import { AssistantChat } from '@/features/assistant/AssistantChat';
-import { LoginScreen } from '@/features/auth/LoginScreen';
-import { CameraList } from '@/features/cameras/CameraList';
-import { SettingsScreen } from '@/features/settings/SettingsScreen';
-import { i18n } from '@/i18n';
+import { buildApi, setTokenProvider } from '@/api';
+import { mockTokenForRole, resetMockState } from '@/api/mock/mockFetch';
+import { useScenario } from '@/demo/scenario';
+import { AlertDetailScreen } from '@/screens/customer/AlertDetailScreen';
+import { AlertsScreen } from '@/screens/customer/AlertsScreen';
+import { ArmScreen, ChecklistScreen, SnoozesScreen } from '@/screens/customer/ArmScreens';
+import { AssistantScreen } from '@/screens/customer/AssistantScreen';
+import { CameraScreen } from '@/screens/customer/CameraScreen';
+import { ClipDetailScreen, ClipsScreen, EvidenceNewScreen, ShareLiveScreen } from '@/screens/customer/ClipScreens';
+import { EscrowScreen, QualityScreen, RecorderScreen, SiteDetailScreen, SitesScreen } from '@/screens/customer/HealthScreens';
+import { HomeScreen } from '@/screens/customer/HomeScreen';
+import { IncidentDetailScreen, IncidentsScreen } from '@/screens/customer/IncidentScreens';
+import { LiveScreen } from '@/screens/customer/LiveScreen';
+import {
+  AboutScreen,
+  AppearanceScreen,
+  EmergencyScreen,
+  HelpScreen,
+  InboxScreen,
+  LanguageScreen,
+  MoreScreen,
+  NotificationSettingsScreen,
+  ProfileScreen,
+  QuietHoursScreen,
+  RecipientsScreen,
+  ReportsScreen,
+  SessionsScreen,
+} from '@/screens/customer/MoreScreens';
+import { PlaybackScreen } from '@/screens/customer/PlaybackScreen';
+import { SearchScreen } from '@/screens/customer/SearchScreen';
+import { RobberyScreen, SosScreen } from '@/screens/customer/SosScreens';
 
-import { fakeBackend, renderWithProviders } from '../test/utils';
+import { renderWithProviders, setRouteParams } from '../test/utils';
 
-describe('Assistant chat', () => {
-  it('sends a question and renders the answer with image and clip parts', async () => {
-    const user = userEvent.setup();
-    await renderWithProviders(<AssistantChat />);
-    await user.type(screen.getByLabelText('Message to WatchMAN assistant'), 'Show today alerts');
-    await user.press(screen.getByRole('button', { name: 'Send' }));
-    expect(await screen.findByText(/Today there are 2 open alerts/)).toBeOnTheScreen();
-    expect(screen.getByLabelText('Counter 2 overhead')).toBeOnTheScreen();
-    expect(screen.getByTestId('video-view')).toBeOnTheScreen();
-  });
+async function ids() {
+  resetMockState();
+  setTokenProvider({ getAccessToken: async () => mockTokenForRole('tenant_owner'), refresh: async () => false });
+  const api = buildApi();
+  const [alerts, cams, threads, clips, recs] = await Promise.all([api.listAlerts({}), api.listCameras(), api.listThreads(), api.listClips({}), api.listRecorders()]);
+  return { alert: alerts.items[0]!, camera: cams.items[0]!, thread: threads.items[0]!, clip: clips.items[0]!, recorder: recs.items[0]!, site: cams.items[0]!.site_id };
+}
 
-  it('records and sends a voice note', async () => {
-    const user = userEvent.setup();
-    await renderWithProviders(<AssistantChat />);
-    await user.press(await screen.findByRole('button', { name: 'Voice' }));
-    await user.press(await screen.findByRole('button', { name: /Stop and send/ }));
-    expect(await screen.findByText('Voice note (3 s)')).toBeOnTheScreen();
-    expect(await screen.findByText(/voice note/)).toBeOnTheScreen();
+afterEach(() => {
+  useScenario.getState().reset();
+  onlineManager.setOnline(true);
+});
+
+describe('every customer screen renders from the mock gateway', () => {
+  const cases: [string, () => ReactElement, string, (i: Awaited<ReturnType<typeof ids>>) => Record<string, string>][] = [
+    ['home', () => <HomeScreen />, 'home', () => ({})],
+    ['alert inbox', () => <AlertsScreen />, 'alerts', () => ({})],
+    ['alert detail', () => <AlertDetailScreen />, 'alert-detail', (i) => ({ id: i.alert.alert_id })],
+    ['incidents', () => <IncidentsScreen />, 'incidents', () => ({})],
+    ['incident detail', () => <IncidentDetailScreen />, 'incident-detail', (i) => ({ id: i.thread.id })],
+    ['live', () => <LiveScreen />, 'live', () => ({})],
+    ['camera', () => <CameraScreen />, 'camera', (i) => ({ id: i.camera.camera_id })],
+    ['playback', () => <PlaybackScreen />, 'playback', (i) => ({ camera: i.camera.camera_id })],
+    ['search', () => <SearchScreen />, 'search', () => ({})],
+    ['clips', () => <ClipsScreen />, 'clips', () => ({})],
+    ['clip detail', () => <ClipDetailScreen />, 'clip-detail', (i) => ({ id: i.clip.clip_id })],
+    ['evidence pack', () => <EvidenceNewScreen />, 'evidence-new', (i) => ({ alert: i.alert.alert_id })],
+    ['share live', () => <ShareLiveScreen />, 'share-live', () => ({})],
+    ['sos', () => <SosScreen />, 'sos', () => ({})],
+    ['robbery', () => <RobberyScreen />, 'robbery', () => ({})],
+    ['arm', () => <ArmScreen />, 'arm', () => ({})],
+    ['snoozes', () => <SnoozesScreen />, 'snoozes', () => ({})],
+    ['checklist', () => <ChecklistScreen />, 'checklist', () => ({})],
+    ['sites', () => <SitesScreen />, 'sites', () => ({})],
+    ['site detail', () => <SiteDetailScreen />, 'site-detail', (i) => ({ id: i.site })],
+    ['recorder', () => <RecorderScreen />, 'recorder', (i) => ({ id: i.recorder.recorder_id })],
+    ['escrow', () => <EscrowScreen />, 'escrow', () => ({})],
+    ['quality', () => <QualityScreen />, 'quality', () => ({})],
+    ['assistant', () => <AssistantScreen />, 'assistant', () => ({})],
+    ['reports', () => <ReportsScreen />, 'reports', () => ({})],
+    ['inbox', () => <InboxScreen />, 'inbox', () => ({})],
+    ['emergency', () => <EmergencyScreen />, 'emergency', () => ({})],
+    ['notification settings', () => <NotificationSettingsScreen />, 'notification-settings', () => ({})],
+    ['quiet hours', () => <QuietHoursScreen />, 'quiet-hours', () => ({})],
+    ['recipients', () => <RecipientsScreen />, 'recipients', () => ({})],
+    ['profile', () => <ProfileScreen />, 'profile', () => ({})],
+    ['language', () => <LanguageScreen />, 'language', () => ({})],
+    ['appearance', () => <AppearanceScreen />, 'appearance', () => ({})],
+    ['sessions', () => <SessionsScreen />, 'sessions', () => ({})],
+    ['help', () => <HelpScreen />, 'help', () => ({})],
+    ['about', () => <AboutScreen />, 'about', () => ({})],
+    ['more', () => <MoreScreen />, 'more', () => ({})],
+  ];
+  it.each(cases)('%s', async (_name, el, testID, params) => {
+    setRouteParams(params(await ids()));
+    await renderWithProviders(el());
+    expect(await screen.findByTestId(testID)).toBeOnTheScreen();
+    await waitFor(() => expect(screen.queryByTestId('state-error')).toBeNull());
   });
 });
 
-describe('Login (mock Supabase backend)', () => {
-  it('rejects an invalid phone number with a localized message', async () => {
-    const user = userEvent.setup();
-    await renderWithProviders(<LoginScreen />, { backend: fakeBackend(null) });
-    await user.type(screen.getByLabelText('Mobile number'), '123');
-    await user.press(screen.getByRole('button', { name: 'Send code' }));
-    expect(await screen.findByText(/Enter a valid mobile number/)).toBeOnTheScreen();
+describe('shared states', () => {
+  it('home shows what needs attention, KPIs and the arm hero', async () => {
+    setRouteParams({});
+    await renderWithProviders(<HomeScreen />);
+    expect(await screen.findByTestId('kpi-open')).toBeOnTheScreen();
+    expect(await screen.findByTestId('arm-hero')).toBeOnTheScreen();
+    expect(screen.getByText('Needs you now')).toBeOnTheScreen();
   });
 
-  it('sends an OTP to a normalised +91 number and asks for the code', async () => {
-    const backend = fakeBackend(null);
-    const send = jest.spyOn(backend, 'sendPhoneOtp');
-    const user = userEvent.setup();
-    await renderWithProviders(<LoginScreen />, { backend });
-    await user.type(screen.getByLabelText('Mobile number'), '98765 43210');
-    await user.press(screen.getByRole('button', { name: 'Send code' }));
-    expect(await screen.findByText(/number ending 3210/)).toBeOnTheScreen();
-    expect(send).toHaveBeenCalledWith('+919876543210');
-  });
-});
-
-describe('Cameras', () => {
-  it('lists cameras with status labels (not colour-only)', async () => {
-    await renderWithProviders(<CameraList active={false} />);
-    expect(await screen.findByText('Counter 2 overhead')).toBeOnTheScreen();
-    expect(screen.getByText('2 of 5 cameras online')).toBeOnTheScreen();
-    expect(screen.getAllByText('Tampered').length).toBeGreaterThan(0);
-    expect(screen.getByText('The camera view looks covered or blocked')).toBeOnTheScreen();
-  });
-});
-
-describe('Settings', () => {
-  afterEach(async () => {
-    await i18n.changeLanguage('en');
+  it('shows the empty state for an empty tenant', async () => {
+    useScenario.getState().apply({ empty: true });
+    await renderWithProviders(<IncidentsScreen />);
+    expect(await screen.findByText('No incidents')).toBeOnTheScreen();
   });
 
-  it('switches the app language to Tamil', async () => {
-    const user = userEvent.setup();
-    await renderWithProviders(<SettingsScreen showNotificationPrefs={false} />);
-    await user.press(await screen.findByTestId('lang-ta'));
-    await waitFor(() => expect(screen.getByText('மொழி')).toBeOnTheScreen());
+  it('shows a loading skeleton before data arrives', async () => {
+    useScenario.getState().apply({ slow: true });
+    await renderWithProviders(<SitesScreen />);
+    expect(screen.getAllByTestId('state-loading').length).toBeGreaterThan(0);
   });
 
-  it('validates quiet hours and saves notification settings', async () => {
-    const user = userEvent.setup();
-    await renderWithProviders(<SettingsScreen />);
-    await fireEvent(await screen.findByRole('switch', { name: 'Quiet hours' }), 'valueChange', true);
-    const start = await screen.findByLabelText('Start (HH:MM)');
-    await user.clear(start);
-    await user.type(start, '25:00');
-    expect(screen.getByText(/Enter times as HH:MM/)).toBeOnTheScreen();
-    await user.clear(start);
-    await user.type(start, '22:30');
-    await user.press(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Saved')).toBeOnTheScreen();
+  it('shows the read-only (non-payment) banner and blocks responses', async () => {
+    useScenario.getState().apply({ readOnly: true });
+    const { alert } = await ids();
+    setRouteParams({ id: alert.alert_id });
+    useScenario.getState().apply({ readOnly: true });
+    await renderWithProviders(<AlertDetailScreen />);
+    expect(await screen.findByTestId('banner-readonly')).toBeOnTheScreen();
   });
+
+  it('shows the offline banner', async () => {
+    onlineManager.setOnline(false);
+    await renderWithProviders(<HomeScreen />);
+    expect(await screen.findByTestId('banner-offline')).toBeOnTheScreen();
+  });
+
+  it('shows the emergency banner while an emergency is active', async () => {
+    useScenario.getState().apply({ emergency: true });
+    await renderWithProviders(<HomeScreen />);
+    expect(await screen.findByTestId('banner-emergency')).toBeOnTheScreen();
+  });
+
+  it('shows the maintenance banner during a maintenance window', async () => {
+    useScenario.getState().apply({ maintenance: true });
+    await renderWithProviders(<HomeScreen />);
+    expect(await screen.findByTestId('banner-maintenance')).toBeOnTheScreen();
+  });
+
+  it('shows the payment-grace banner from the /me billing state', async () => {
+    useScenario.getState().apply({ grace: true });
+    await renderWithProviders(<HomeScreen />);
+    expect(await screen.findByTestId('banner-grace')).toBeOnTheScreen();
+    expect(screen.getByText(/Payment overdue — pay by/)).toBeOnTheScreen();
+    expect(screen.queryByTestId('banner-readonly')).toBeNull();
+  });
+
+  it('shows the monitoring-paused banner (and not read-only) when billing is paused', async () => {
+    useScenario.getState().apply({ paused: true });
+    await renderWithProviders(<HomeScreen />);
+    expect(await screen.findByTestId('banner-paused')).toBeOnTheScreen();
+    expect(screen.queryByTestId('banner-readonly')).toBeNull();
+  });
+
+  it('shows /me active emergencies (drill flag) to roles that cannot list emergencies', async () => {
+    useScenario.getState().apply({ emergency: true });
+    await renderWithProviders(<HomeScreen />, { role: 'viewer' });
+    expect(await screen.findByTestId('banner-emergency')).toBeOnTheScreen();
+    expect(screen.getByText(/drill/)).toBeOnTheScreen();
+  });
+
+  it('shows site maintenance from /me active_maintenance', async () => {
+    useScenario.getState().apply({ maintenance: true });
+    await renderWithProviders(<HomeScreen />);
+    expect(await screen.findByText(/Maintenance at your site until/)).toBeOnTheScreen();
+  });
+
+  it('arm screen sends contract actions and can return to the schedule', async () => {
+    await renderWithProviders(<ArmScreen />);
+    const state = await screen.findByTestId('arm-state');
+    expect(state).toBeOnTheScreen();
+    expect(screen.getByText('Following schedule')).toBeOnTheScreen();
+    fireEvent.press(screen.getByTestId('arm-toggle'));
+    fireEvent.press(await screen.findByTestId('arm-confirm'));
+    expect(await screen.findByText('Armed', {}, { timeout: 8000 })).toBeOnTheScreen();
+    fireEvent.press(await screen.findByTestId('arm-schedule'));
+    expect(await screen.findByText('Following schedule', {}, { timeout: 8000 })).toBeOnTheScreen();
+  }, 20000);
+
+  it('shows permission denied for roles without access', async () => {
+    await renderWithProviders(<AssistantScreen />, { role: 'auditor' });
+    expect(await screen.findByTestId('state-denied')).toBeOnTheScreen();
+  });
+  it('shows an error with retry when lists fail, and recovers', async () => {
+    useScenario.getState().apply({ failLists: true });
+    await renderWithProviders(<AlertsScreen />);
+    expect(await screen.findByTestId('state-error', {}, { timeout: 15000 })).toBeOnTheScreen();
+    await act(async () => {
+      useScenario.getState().apply({ failLists: false });
+    });
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByTestId('state-error')).toBeNull(), { timeout: 15000 });
+  }, 40000);
+
 });

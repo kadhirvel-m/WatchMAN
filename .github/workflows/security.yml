@@ -33,7 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: Trivy filesystem (vulns, secrets, IaC misconfig, licences)
-        uses: aquasecurity/trivy-action@915b19bbe73b92a6cf82a1bc12b087c9a19a5fe2 # v0.28.0
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -44,13 +44,13 @@ jobs:
           output: trivy-fs.sarif
           skip-dirs: "**/node_modules,**/target,**/.venv"
           trivyignores: .github/policies/.trivyignore
-      - uses: github/codeql-action/upload-sarif@f09c1c0a94de965c15400f5634aa42fac8fb8f88 # v3.27.5
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         if: always()
         with:
           sarif_file: trivy-fs.sarif
           category: trivy-fs
       - name: Fail on HIGH/CRITICAL
-        uses: aquasecurity/trivy-action@915b19bbe73b92a6cf82a1bc12b087c9a19a5fe2 # v0.28.0
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -68,7 +68,7 @@ jobs:
       contents: read
       security-events: write
     container:
-      image: semgrep/semgrep:1.97.0
+      image: semgrep/semgrep:1.188.0@sha256:6b9720fe4840fd9469f9189ce61a8cfa5ff6200c786e7ef5a822c3ec58f880c8 # 1.97 ignored nosemgrep markers
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: semgrep (OWASP Top 10, secrets, language packs)
@@ -76,9 +76,9 @@ jobs:
           semgrep scan --config p/default --config p/owasp-top-ten --config p/secrets \
             --config p/golang --config p/python --config p/typescript --config p/rust \
             --config p/dockerfile --config p/kubernetes --config p/terraform \
-            --sarif --output semgrep.sarif --error --severity ERROR \
+            --text --sarif-output=semgrep.sarif --error --severity ERROR \
             --exclude node_modules --exclude target --exclude '*.min.js'
-      - uses: github/codeql-action/upload-sarif@f09c1c0a94de965c15400f5634aa42fac8fb8f88 # v3.27.5
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         if: always()
         with:
           sarif_file: semgrep.sarif

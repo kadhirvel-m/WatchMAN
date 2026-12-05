@@ -1,13 +1,10 @@
-import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
+import { screenMetadata } from '@/components/common/screen-placeholder';
 import { requirePermission } from '@/lib/auth/session';
-import { FlagsAdmin } from '@/features/admin/ops';
+import { FlagsView } from '@/features/admin-flags/flags-view';
 
-export async function generateMetadata(): Promise<Metadata> {
-  return { title: (await getTranslations('nav.items'))('flags') };
-}
+export const generateMetadata = () => screenMetadata('featureFlags');
 
 export default async function Page() {
   await requirePermission('admin:flags');
-  return <FlagsAdmin />;
+  return <FlagsView />;
 }

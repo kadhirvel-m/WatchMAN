@@ -41,6 +41,19 @@ type Config struct {
 	OpsAlertTemplate string
 	OpsAlertLang     string
 	QualityPoll      time.Duration
+
+	// Backlog additions (contracts/additions/notifier.md §7).
+	IncidentWindow     time.Duration // BL-06 (0 disables grouping)
+	IncidentUpdateGap  time.Duration // BL-06
+	AlertMoreActions   bool          // BL-04
+	TemplatesV2        bool          // BL-04 (needs wm_alert_v2 approved by Meta)
+	DrillPageSupport   bool          // v1.2.1: drills may page the WatchMAN support desk
+	ClipMaxBytes       int64         // BL-03
+	FFmpegPath         string        // BL-03 ("" = no transcoding)
+	ClipMaxSeconds     int           // BL-03
+	DeterrenceCooldown time.Duration // BL-13
+	GatewayURL         string        // BL-13 POST /internal/v1/actions
+	GatewayActionToken string        // BL-13
 }
 
 // Load reads and validates configuration.
@@ -69,6 +82,32 @@ func Load(r *envcfg.Reader) (Config, error) {
 		NATSAutoCreate:  r.Bool("WM_NATS_AUTO_CREATE", false), InternalAPIToken: r.String("WM_INTERNAL_API_TOKEN", ""),
 		OpsOnCallPhones: r.List("WM_OPS_ONCALL_PHONES", nil), OpsAlertTemplate: r.String("WM_OPS_ALERT_TEMPLATE", "wm_ops_alert"),
 		OpsAlertLang: r.String("WM_OPS_ALERT_LANGUAGE", "en"), QualityPoll: r.Duration("WM_WHATSAPP_QUALITY_POLL", 15*time.Minute),
+	}
+	c.IncidentWindow = r.Duration("WM_INCIDENT_WINDOW", 3*time.Minute)
+	c.IncidentUpdateGap = r.Duration("WM_INCIDENT_UPDATE_MIN_GAP", time.Minute)
+	c.AlertMoreActions = r.Bool("WM_ALERT_MORE_ACTIONS", true)
+	c.TemplatesV2 = r.Bool("WM_WHATSAPP_TEMPLATES_V2", false)
+	c.DrillPageSupport = r.Bool("WM_DRILL_PAGE_SUPPORT", false)
+	c.ClipMaxBytes = int64(r.Int("WM_CLIP_MAX_MB", 16)) << 20
+	c.FFmpegPath = r.String("WM_FFMPEG_PATH", "")
+	c.ClipMaxSeconds = r.Int("WM_CLIP_MAX_SECONDS", 60)
+	c.DeterrenceCooldown = r.Duration("WM_DETERRENCE_COOLDOWN", 2*time.Minute)
+	c.GatewayURL = r.String("WM_GATEWAY_URL", "")
+	c.GatewayActionToken = r.String("WM_GATEWAY_ACTION_TOKEN", "")
+	if c.IncidentWindow < 0 || c.IncidentWindow > 30*time.Minute {
+		r.Fail("WM_INCIDENT_WINDOW must be within [0, 30m]")
+	}
+	if c.IncidentUpdateGap < 10*time.Second || c.IncidentUpdateGap > 10*time.Minute {
+		r.Fail("WM_INCIDENT_UPDATE_MIN_GAP must be within [10s, 10m]")
+	}
+	if c.ClipMaxBytes < 1<<20 || c.ClipMaxBytes > 16<<20 {
+		r.Fail("WM_CLIP_MAX_MB must be 1..16 (WhatsApp video limit)")
+	}
+	if c.DeterrenceCooldown < 30*time.Second || c.DeterrenceCooldown > time.Hour {
+		r.Fail("WM_DETERRENCE_COOLDOWN must be within [30s, 1h]")
+	}
+	if c.GatewayURL != "" && len(c.GatewayActionToken) < 32 {
+		r.Fail("WM_GATEWAY_ACTION_TOKEN (>= 32 chars) is required with WM_GATEWAY_URL")
 	}
 	if c.Env != "dev" && c.Env != "staging" && c.Env != "prod" {
 		r.Fail("WM_ENV must be dev, staging or prod")
@@ -147,7 +186,7 @@ func Load(r *envcfg.Reader) (Config, error) {
 	if c.APNsEnv != "production" && c.APNsEnv != "sandbox" {
 		r.Fail("WM_APNS_ENV must be production or sandbox")
 	}
-	if c.VAPIDPrivateKey != "" && !(strings.HasPrefix(c.VAPIDSubject, "mailto:") || strings.HasPrefix(c.VAPIDSubject, "https://")) {
+	if c.VAPIDPrivateKey != "" && !strings.HasPrefix(c.VAPIDSubject, "mailto:") && !strings.HasPrefix(c.VAPIDSubject, "https://") {
 		r.Fail("WM_VAPID_SUBJECT must be a mailto: or https: contact URI (RFC 8292) when WM_VAPID_PRIVATE_KEY is set")
 	}
 	if c.TickInterval < 100*time.Millisecond || c.TickInterval > 10*time.Second {

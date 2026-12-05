@@ -58,6 +58,12 @@ spec:
             - { name: WM_WORKER_COUNT, value: "1" }   # keep equal to spec.replicas (overlays patch both)
             - { name: WM_METRICS_PORT, value: "9100" }
             - { name: WM_MODELS_DIR, value: /models }
+            # Third-party face weights (YuNet MIT / SFace Apache-2.0) are baked into the image at
+            # /app/models by ml/scripts/fetch_models.py (sha256-verified at build AND at startup).
+            # The PVC above stays for our own exported models; it wins when it holds the same file.
+            - { name: WM_MODELS_EXTRA_DIRS, value: /app/models }
+            - { name: WM_FACE_DNN_TARGET, value: cpu }        # face path is light; cuda needs a CUDA OpenCV build
+            - { name: WM_FACE_MODELS_REQUIRED, value: "false" }  # "true" on attendance sites: /readyz gates on faces
             - { name: WM_SPOOL_DIR, value: /var/lib/wm/spool }
             - { name: WM_STATE_DIR, value: /var/lib/wm/state }
             - { name: WM_TRT_CACHE_DIR, value: /var/lib/wm/trt-cache }
@@ -106,7 +112,9 @@ spec:
         resources: { requests: { storage: 20Gi } }
 ---
 # Model registry cache (version-pinned weights, A08). Filled by the model-sync job from the
-# private registry; read-only to workers. ReadOnlyMany needs NFS/Longhorn; on a single GPU node
+# private registry; read-only to workers. Face models do not need it (baked into the image); to serve
+# them from here instead, run `python ml/scripts/fetch_models.py --dest <pvc-root>` in the model-sync
+# job (add --offline --cache <dir> or --mirror <url> in air-gapped clusters). ReadOnlyMany needs NFS/Longhorn; on a single GPU node
 # local-path RWO works because all workers share the node.
 apiVersion: v1
 kind: PersistentVolumeClaim

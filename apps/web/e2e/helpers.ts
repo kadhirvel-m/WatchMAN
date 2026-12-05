@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 export const PASSWORD = 'WatchMAN@demo1';
 export const OTP = '123456';
@@ -29,4 +29,9 @@ export async function login(page: Page, email: string, landing: RegExp = /\/(das
     await page.getByRole('button', { name: 'Verify' }).click();
   }
   await page.waitForURL(landing);
+}
+
+/** Base URL of the app under test (the project's baseURL: E2E_BASE_URL or http://127.0.0.1:${E2E_PORT}). */
+export function baseUrl(): string {
+  return String(test.info().project.use.baseURL ?? process.env.E2E_BASE_URL ?? `http://127.0.0.1:${process.env.E2E_PORT ?? 3100}`);
 }

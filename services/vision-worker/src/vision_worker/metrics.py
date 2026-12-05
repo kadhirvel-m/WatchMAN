@@ -69,3 +69,43 @@ CONFIG_RELOADS = Counter("wm_vw_config_reloads_total", "Config reloads", ["resul
 PAUSED = Gauge("wm_vw_analysis_paused", "1 when analysis is paused by an emergency command", ["scope"])
 TAMPER_STATUS = Gauge("wm_vw_tamper_state", "1 when a tamper condition is currently observed", ["camera_id"])
 MODEL_INFO = Gauge("wm_vw_model_info", "Model versions in use", ["name", "version", "role"])
+MODEL_INTEGRITY_FAILURES = Counter(
+    "wm_vw_model_integrity_failures_total",
+    "Model artifacts refused at load (missing|unrecorded|size_mismatch|sha256_mismatch|load_error)",
+    ["name", "reason"],
+)
+FACE_MODELS_READY = Gauge(
+    "wm_vw_face_models_ready", "1 if YuNet + SFace are present, sha256-verified and loaded, else 0"
+)
+
+# --- competitor backlog (contracts/additions/vision-worker.md §7) --------------------------------
+CAMERA_QUALITY = Gauge(
+    "wm_vw_camera_quality_score", "Image-quality overall score 0..1 (BL-20)", ["camera_id"]
+)
+QUALITY_REPORTS = Counter("wm_vw_quality_reports_total", "Image-quality reports published", ["status"])
+LEARNED_SUPPRESSED = Counter(
+    "wm_vw_learned_suppressed_total", "Candidates dropped by a learned suppression (BL-05)", ["rule_id"]
+)
+SUPPRESSION_PROPOSALS = Counter(
+    "wm_vw_suppression_proposals_total", "Suppression proposals built from false-alarm feedback", ["result"]
+)
+APPEARANCE_RECORDS = Counter(
+    "wm_vw_appearance_records_total", "Appearance descriptors published (opt-in, BL-15)", ["object_class"]
+)
+HEATMAP_BUCKETS = Counter("wm_vw_heatmap_buckets_total", "Hourly heat-map buckets published (BL-19)")
+ESCROW_SELECTIONS = Counter("wm_vw_escrow_keyframes_total", "Escrow keyframes selected (BL-01)", ["reason"])
+VLM_BUDGET_DENIED = Counter(
+    "wm_vw_vlm_budget_denied_total",
+    "Custom-rule VLM checks skipped by the daily cap / rate (BL-11)",
+    ["reason"],
+)
+RULE_TEST_JOBS = Counter("wm_vw_rule_test_jobs_total", "Rule test-on-clip jobs (BL-11)", ["status"])
+RULE_TEST_SECONDS = Histogram(
+    "wm_vw_rule_test_seconds", "Rule test-on-clip job duration", buckets=(1, 5, 15, 60, 300, 900, 3600)
+)
+
+FACE_ENROLMENTS = Counter(
+    "wm_vw_face_enrolments_total",
+    "wm.cmd.face.enrol jobs by outcome (enrolled|failed|replayed|malformed|photo_delete_failed)",
+    ["outcome"],
+)

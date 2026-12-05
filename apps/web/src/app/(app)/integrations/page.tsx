@@ -1,13 +1,10 @@
-import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
 import { requirePermission } from '@/lib/auth/session';
-import { IntegrationsView } from '@/features/integrations/integrations-view';
+import { screenMetadata } from '@/components/common/screen-placeholder';
+import { IntegrationsHub } from '@/features/configure-integrations/connectors';
 
-export async function generateMetadata(): Promise<Metadata> {
-  return { title: (await getTranslations('nav.items'))('integrations') };
-}
+export const generateMetadata = () => screenMetadata('integrations');
 
 export default async function Page() {
   await requirePermission('integrations:read');
-  return <IntegrationsView />;
+  return <IntegrationsHub />;
 }

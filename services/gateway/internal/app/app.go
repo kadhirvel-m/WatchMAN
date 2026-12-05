@@ -14,6 +14,7 @@ import (
 	"github.com/watchman/gateway/internal/domain"
 	"github.com/watchman/gateway/internal/platform/clock"
 	"github.com/watchman/gateway/internal/platform/ids"
+	"github.com/watchman/gateway/internal/platform/logx"
 	"github.com/watchman/gateway/internal/platform/problem"
 	"github.com/watchman/gateway/internal/platform/telemetry"
 	"github.com/watchman/gateway/internal/ports"
@@ -33,6 +34,8 @@ type Config struct {
 	APIKeyPepper         []byte
 	APIKeyEnv            string // live | test
 	SupportUserIDs       []string
+	DrillPageSupport     bool          // v1.2.1: drills may page WatchMAN support
+	DrillAckWindow       time.Duration // v1.2.1: drill passes when acked within this window
 	SupplierStateCode    string
 	SupplierGSTIN        string
 	PublicBaseURL        string
@@ -79,6 +82,14 @@ type App struct {
 	// NetGuard is the outbound-destination (SSRF) policy for tenant-supplied
 	// hosts; nil means netguard.Default().
 	NetGuard *netguard.Guard
+	// Streams is the stream-gateway media/control API (live, playback, arm, budget, recorder health).
+	Streams ports.MediaGateway
+	// AI is the ai-brain feature API (prompt rules, narratives, search).
+	AI ports.AIFeatures
+	// Payments creates hosted payment links (Razorpay).
+	Payments ports.PaymentLinker
+	// Shares sends shipment proofs over WhatsApp via the notifier (nil: link only).
+	Shares ports.ShareSender
 }
 
 // netGuard returns the configured SSRF policy or the default one.
@@ -105,6 +116,9 @@ func New(store ports.Store, secrets ports.SecretStore, pub ports.Publisher, sign
 	}
 	if cfg.EmergencyDefault <= 0 {
 		cfg.EmergencyDefault = 2 * time.Hour
+	}
+	if cfg.DrillAckWindow <= 0 {
+		cfg.DrillAckWindow = 15 * time.Minute
 	}
 	if cfg.ClipURLTTL <= 0 {
 		cfg.ClipURLTTL = 15 * time.Minute
@@ -347,7 +361,7 @@ func (a *App) Audit(ctx context.Context, e AuditEntry) error {
 		}
 	}
 	if _, _, err := a.Store.Insert(ctx, tables.AuditLogs, row, ports.InsertOpts{}); err != nil {
-		a.Log.ErrorContext(ctx, "audit insert failed", "action", e.Action, "err", err)
+		a.Log.ErrorContext(ctx, "audit insert failed", "action", logx.Safe(e.Action), "err", logx.SafeErr(err))
 		return a.StoreErr(err, "audit log")
 	}
 	return nil
@@ -399,6 +413,6 @@ func (a *App) ConfigChanged(ctx context.Context, tenantID, siteID, cameraID, kin
 	}
 	if err := a.Publish(ctx, "wm.cmd.config.changed."+tenantID, ids.NewV7(), payload); err != nil {
 		// config is persisted; consumers also poll config_version, so log only.
-		a.Log.WarnContext(ctx, "config.changed publish failed", "tenant_id", tenantID, "kind", kind, "err", err)
+		a.Log.WarnContext(ctx, "config.changed publish failed", "tenant_id", logx.Safe(tenantID), "kind", logx.Safe(kind), "err", logx.SafeErr(err))
 	}
 }
