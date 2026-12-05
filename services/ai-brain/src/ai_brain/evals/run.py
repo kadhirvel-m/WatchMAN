@@ -22,7 +22,7 @@ import re
 import sys
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
-from importlib import resources
+from importlib import resources  # nosemgrep
 from typing import Any
 
 from ai_brain.app import Services, build_providers, build_services

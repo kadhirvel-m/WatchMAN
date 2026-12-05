@@ -48,5 +48,5 @@ jobs:
           rust-version: "1.97" # the action's bundled cargo is older than the crate's edition 2024 / MSRV
           manifest-path: services/stream-gateway/Cargo.toml
           command: check
-          arguments: --all-features
-          command-arguments: --config ${{ github.workspace }}/.github/policies/deny.toml
+          # cargo-deny >= 0.17 takes --config as a global option (before `check`)
+          arguments: --all-features --config ${{ github.workspace }}/.github/policies/deny.toml
