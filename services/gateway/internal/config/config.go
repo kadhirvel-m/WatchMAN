@@ -13,6 +13,9 @@ import (
 	"github.com/watchman/gateway/internal/platform/envcfg"
 )
 
+// MaxDBConns bounds WM_DB_MAX_CONNS (the pool size is passed to pgx as int32).
+const MaxDBConns = 1000
+
 // Config is the full gateway configuration.
 type Config struct {
 	Service       string
@@ -316,6 +319,9 @@ func Load(r *envcfg.Reader) (Config, error) {
 	}
 	if c.JWTMaxTTL <= 0 || c.JWTMaxTTL > 24*time.Hour {
 		r.Fail("WM_JWT_MAX_TTL must be within (0, 24h]")
+	}
+	if c.DBMaxConns < 1 || c.DBMaxConns > MaxDBConns {
+		r.Fail("WM_DB_MAX_CONNS must be within [1,1000]")
 	}
 	if c.MaxBodyBytes < 1024 {
 		r.Fail("WM_MAX_BODY_BYTES too small")

@@ -101,3 +101,20 @@ func From(ctx context.Context) *slog.Logger {
 	}
 	return slog.Default()
 }
+
+// Safe strips CR and LF from a user-influenced value before it is logged, so
+// a crafted value cannot forge additional log lines in text sinks (CWE-117).
+// The JSON handler already escapes control characters; this keeps the value
+// safe for any handler and makes the intent explicit at the call site.
+func Safe(s string) string {
+	s = strings.ReplaceAll(s, "\n", "")
+	return strings.ReplaceAll(s, "\r", "")
+}
+
+// SafeErr is Safe applied to err.Error(); a nil error logs as "".
+func SafeErr(err error) string {
+	if err == nil {
+		return ""
+	}
+	return Safe(err.Error())
+}

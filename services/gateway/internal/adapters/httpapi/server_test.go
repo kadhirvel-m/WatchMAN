@@ -340,6 +340,9 @@ func TestWhatsAppWebhook(t *testing.T) {
 	if rec := e.do(t, "GET", "/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=nope&hub.challenge=1", "", ""); rec.Code != 403 {
 		t.Fatal("bad verify token")
 	}
+	if rec := e.do(t, "GET", "/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=verify-me&hub.challenge=%3Cscript%3E", "", ""); rec.Code != 422 && rec.Code != 400 {
+		t.Fatalf("non-alphanumeric challenge must be rejected: %d", rec.Code)
+	}
 	body := []byte(`{"object":"whatsapp_business_account","entry":[{"id":"1","changes":[{"field":"messages","value":{"messaging_product":"whatsapp","metadata":{"phone_number_id":"99"},
 	"messages":[{"from":"919800000010","id":"wamid.HBg1","timestamp":"1764594000","type":"text","text":{"body":"இன்று எத்தனை எச்சரிக்கைகள்?"}},
 	{"from":"919800000013","id":"wamid.HBg2","timestamp":"1764594001","type":"interactive","interactive":{"type":"button_reply","button_reply":{"id":"ACK:00000000-0000-4000-8000-000000000000","title":"OK"}}}]}}]}]}`)

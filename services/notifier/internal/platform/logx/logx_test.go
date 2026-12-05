@@ -2,6 +2,7 @@ package logx
 
 import (
 	"bytes"
+	"errors"
 	"strings"
 	"testing"
 )
@@ -39,5 +40,17 @@ func TestSA04_PhoneNumbersMaskedInLogs(t *testing.T) {
 	}
 	if ScrubPhones("no numbers 2026-12-02 12345") != "no numbers 2026-12-02 12345" {
 		t.Fatal("non-phone text changed")
+	}
+}
+
+func TestSafeStripsLineBreaks(t *testing.T) {
+	if got := Safe("a\r\nfake=entry\nb"); got != "afake=entryb" {
+		t.Fatalf("Safe = %q", got)
+	}
+	if SafeErr(nil) != "" {
+		t.Fatal("SafeErr(nil) should be empty")
+	}
+	if got := SafeErr(errors.New("x\ny")); got != "xy" {
+		t.Fatalf("SafeErr = %q", got)
 	}
 }

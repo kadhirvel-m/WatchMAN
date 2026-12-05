@@ -2,7 +2,9 @@ package httpapi
 
 import (
 	"context"
+	"html"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -540,6 +542,10 @@ func (s *Server) PublicRoutes() []Route {
 	return routes
 }
 
+// hubChallengeRe is the shape of Meta's hub.challenge (an opaque integer
+// token); anything else is rejected rather than echoed.
+var hubChallengeRe = regexp.MustCompile(`^[A-Za-z0-9_.-]*$`)
+
 func (s *Server) whatsappVerify(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	if q.Get("hub.mode") != "subscribe" || !whatsapp.VerifyToken(s.Opt.WhatsAppVerifyToken, q.Get("hub.verify_token")) {
@@ -551,9 +557,15 @@ func (s *Server) whatsappVerify(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, problem.Validation("challenge", "challenge too long"))
 		return
 	}
+	if !hubChallengeRe.MatchString(ch) {
+		s.fail(w, r, problem.Validation("challenge", "challenge must be alphanumeric"))
+		return
+	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write([]byte(ch))
+	// the allow-list above already excludes HTML metacharacters; escaping keeps
+	// the echo inert even if the response passes through a wrapping writer
+	_, _ = w.Write([]byte(html.EscapeString(ch)))
 }
 
 func (s *Server) whatsappInbound(w http.ResponseWriter, r *http.Request) {

@@ -62,6 +62,12 @@ func (c *Client) do(ctx context.Context, method, path string, body any, out any)
 	return resp.StatusCode, nil
 }
 
+// isRelativePath reports whether s is a path-absolute reference ("/x") and not
+// a network-path reference ("//host", "/\\host") that would change the host.
+func isRelativePath(s string) bool {
+	return strings.HasPrefix(s, "/") && !strings.HasPrefix(s, "//") && !strings.HasPrefix(s, "/\\")
+}
+
 func escapeKey(key string) string {
 	parts := strings.Split(key, "/")
 	for i, p := range parts {
@@ -84,10 +90,14 @@ func (c *Client) SignedURL(ctx context.Context, bucket, key string, ttl time.Dur
 	if out.SignedURL == "" {
 		return "", errors.New("supabase returned no signed url")
 	}
-	if strings.HasPrefix(out.SignedURL, "/") {
+	if isRelativePath(out.SignedURL) {
 		return c.BaseURL + "/storage/v1" + out.SignedURL, nil
 	}
-	return out.SignedURL, nil
+	if u, err := url.Parse(out.SignedURL); err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != "" {
+		return out.SignedURL, nil
+	}
+	// anything else, e.g. a "//host" or "/\host" network-path reference, is rejected
+	return "", errors.New("supabase returned an invalid signed url")
 }
 
 // InviteUser implements ports.IdentityProvider: email → /auth/v1/invite,

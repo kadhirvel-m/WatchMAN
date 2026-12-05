@@ -66,7 +66,11 @@ func run() error {
 	var readyDB func(context.Context) error
 	switch cfg.Store {
 	case "postgres":
-		pg, err := postgres.Open(ctx, cfg.DatabaseURL, int32(cfg.DBMaxConns), postgres.Options{KEK: cfg.DBSecretKEK, StatementTimeout: cfg.DBStatementTimeout})
+		maxConns := cfg.DBMaxConns
+		if maxConns < 1 || maxConns > config.MaxDBConns {
+			return fmt.Errorf("WM_DB_MAX_CONNS must be within [1,%d]", config.MaxDBConns)
+		}
+		pg, err := postgres.Open(ctx, cfg.DatabaseURL, int32(maxConns), postgres.Options{KEK: cfg.DBSecretKEK, StatementTimeout: cfg.DBStatementTimeout})
 		if err != nil {
 			return err
 		}

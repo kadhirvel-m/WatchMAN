@@ -17,6 +17,7 @@ import (
 
 	"github.com/watchman/gateway/internal/domain"
 	"github.com/watchman/gateway/internal/platform/ids"
+	"github.com/watchman/gateway/internal/platform/logx"
 	"github.com/watchman/gateway/internal/platform/problem"
 	"github.com/watchman/gateway/internal/ports"
 	"github.com/watchman/gateway/internal/tables"
@@ -862,7 +863,7 @@ func (a *App) pushArmState(ctx context.Context, site ports.Row, actor string) {
 	}
 	if _, err := a.Streams.SetArmState(ctx, site.Str("tenant_id"), site.Str("id"), a.armBody(site, actor)); err != nil && err != ports.ErrUpstreamNotFound {
 		a.Metrics.Upstream.WithLabelValues("arm_state", "error").Inc()
-		a.Log.Warn("arm state push failed", "site_id", site.Str("id"), "err", err)
+		a.Log.Warn("arm state push failed", "site_id", logx.Safe(site.Str("id")), "err", logx.SafeErr(err))
 	}
 }
 

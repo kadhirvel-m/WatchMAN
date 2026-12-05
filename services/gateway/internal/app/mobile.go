@@ -634,7 +634,7 @@ func (a *App) AssistantVoice(ctx context.Context, v VoiceNote) (ports.AssistantR
 		}
 		return out, problem.Unavailable("assistant unavailable", err)
 	}
-	logx.From(ctx).InfoContext(ctx, "assistant voice query", "tenant_id", tenantID, "duration_s", v.DurationS, "bytes", len(v.Audio))
+	logx.From(ctx).InfoContext(ctx, "assistant voice query", "tenant_id", logx.Safe(tenantID), "duration_s", v.DurationS, "bytes", len(v.Audio))
 	return a.signParts(ctx, tenantID, res), nil
 }
 
@@ -660,12 +660,12 @@ func (a *App) signParts(ctx context.Context, tenantID string, res ports.Assistan
 			bucket = map[string]string{"video": "clips", "image": "snapshots", "audio": "assistant"}[fmt.Sprint(part["type"])]
 		}
 		if !assistantBuckets[bucket] || !strings.HasPrefix(strings.ToLower(key), strings.ToLower(tenantID)+"/") || strings.Contains(key, "..") {
-			logx.From(ctx).WarnContext(ctx, "assistant part references a foreign or invalid object; dropped", "tenant_id", tenantID, "bucket", bucket)
+			logx.From(ctx).WarnContext(ctx, "assistant part references a foreign or invalid object; dropped", "tenant_id", logx.Safe(tenantID), "bucket", logx.Safe(bucket))
 			a.Metrics.AuthFailures.WithLabelValues("assistant_part_scope").Inc()
 		} else if u, err := a.Signer.SignedURL(ctx, bucket, key, 15*time.Minute); err == nil {
 			part["url"] = u
 		} else {
-			logx.From(ctx).WarnContext(ctx, "assistant part could not be signed", "tenant_id", tenantID, "bucket", bucket, "error", err)
+			logx.From(ctx).WarnContext(ctx, "assistant part could not be signed", "tenant_id", logx.Safe(tenantID), "bucket", logx.Safe(bucket), "error", logx.SafeErr(err))
 		}
 		delete(part, "storage_key")
 		delete(part, "storage_bucket")

@@ -188,7 +188,7 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 	p := problem.From(err, r.URL.Path, telemetry.TraceID(r.Context()))
 	if p.Status >= 500 {
-		logx.From(r.Context()).ErrorContext(r.Context(), "request failed", "status", p.Status, "path", r.URL.Path, "err", err)
+		logx.From(r.Context()).ErrorContext(r.Context(), "request failed", "status", p.Status, "path", logx.Safe(r.URL.Path), "err", logx.SafeErr(err))
 	}
 	if p.Status == http.StatusTooManyRequests {
 		w.Header().Set("Retry-After", "60")
@@ -292,7 +292,7 @@ func (s *Server) base(next http.Handler) http.Handler {
 		ctx = context.WithValue(ctx, keyReqID, rid)
 		ctx = context.WithValue(ctx, keyIP, ip)
 		ctx = app.WithRequestMeta(ctx, app.RequestMeta{IP: ip, UserAgent: r.UserAgent(), RequestID: rid})
-		log := s.Log.With("request_id", rid, "trace_id", telemetry.TraceID(ctx))
+		log := s.Log.With("request_id", logx.Safe(rid), "trace_id", telemetry.TraceID(ctx))
 		ctx = logx.With(ctx, log)
 		sw := &statusWriter{ResponseWriter: w}
 		h := sw.Header()
@@ -324,7 +324,7 @@ func (s *Server) base(next http.Handler) http.Handler {
 			s.App.Metrics.HTTPRequests.WithLabelValues(pattern, r.Method, strconv.Itoa(st)).Inc()
 			s.App.Metrics.HTTPDuration.WithLabelValues(pattern, r.Method).Observe(time.Since(start).Seconds())
 			if pattern != "/healthz" && pattern != "/readyz" && pattern != "/metrics" {
-				log.InfoContext(ctx, "http", "method", r.Method, "route", pattern, "status", st, "bytes", sw.n, "duration_ms", time.Since(start).Milliseconds())
+				log.InfoContext(ctx, "http", "method", logx.Safe(r.Method), "route", logx.Safe(pattern), "status", st, "bytes", sw.n, "duration_ms", time.Since(start).Milliseconds())
 			}
 		}()
 		next.ServeHTTP(sw, r.WithContext(ctx))
@@ -471,7 +471,7 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 				s.fail(w, r, &problem.Error{Kind: problem.KindForbidden, Code: "view_as_read_only", Detail: "view-as sessions are read-only"})
 				return
 			}
-			ctx = logx.With(ctx, logx.From(ctx).With("impersonation_id", v.ID, "impersonated_user_id", v.TargetID, "actor_user_id", p.UserID))
+			ctx = logx.With(ctx, logx.From(ctx).With("impersonation_id", logx.Safe(v.ID), "impersonated_user_id", logx.Safe(v.TargetID), "actor_user_id", logx.Safe(p.UserID)))
 			w.Header().Set("X-WM-View-As-User", v.TargetID)
 			p = target
 		}

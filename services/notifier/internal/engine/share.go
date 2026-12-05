@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/watchman/notifier/internal/platform/logx"
 	"github.com/watchman/notifier/internal/ports"
 )
 
@@ -94,7 +95,7 @@ func (e *Engine) SendShipmentProof(ctx context.Context, raw []byte) (ShareResult
 	if err != nil {
 		return ShareResult{}, err
 	}
-	e.Log.InfoContext(ctx, "shipment proof sent", "tenant_id", r.TenantID, "share_id", r.ShareID, "to", maskTail(r.To))
+	e.Log.InfoContext(ctx, "shipment proof sent", "tenant_id", logx.Safe(r.TenantID), "share_id", logx.Safe(r.ShareID), "to", maskTail(logx.Safe(r.To)))
 	return ShareResult{Status: "sent", MessageID: id}, nil
 }
 

@@ -1,7 +1,8 @@
 const { chromium } = require('/opt/node-tools/node_modules/playwright');
 const OUT = process.env.OUT || '/home/user/watchman/docs/ui-rebuild/mobile';
 const BASE = 'http://localhost:8089';
-const only = process.argv[2] ? new RegExp(process.argv[2]) : null;
+// Filter: literal substrings of the shot file name, separated by "|" or "," (e.g. "01-home|02-alerts").
+const only = process.argv[2] ? process.argv[2].split(/[|,]/).filter(Boolean) : null;
 const uid = (g, n) => `0193a${String(g).padStart(3, '0')}-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const SITE = '0193a000-0000-7000-8000-0000000000a1';
 const KSITE = '0193a000-0000-7000-8000-0000000000b1';
@@ -76,7 +77,7 @@ const shots = [
     return (ctxs[as] = p);
   };
   for (const [file, as, path, o] of shots) {
-    if (only && !only.test(file)) continue;
+    if (only && !only.some((s) => file.includes(s))) continue;
     const p = await ctxFor(as ?? 'anon-' + file);
     const errs = (p._errs = []);
     const q = new URLSearchParams({ theme: o.theme, lang: o.lang, motion: 'reduce', ...(o.demo ? { demo: o.demo } : {}) });

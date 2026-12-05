@@ -44,7 +44,8 @@ for (const [path, item] of Object.entries(spec.paths)) {
   }
 }
 
-const esc = (s) => String(s).replace(/\|/g, '\\|').replace(/\n/g, ' ');
+// Backslashes first, so an input "\|" cannot turn the added escape into a literal backslash + cell break.
+const esc = (s) => String(s).replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\n/g, ' ');
 const perm = (p) => (p === null ? '—' : typeof p === 'string' ? `\`${p}\`` : 'anyOf' in p ? `any of ${p.anyOf.map((x) => `\`${x}\``).join(', ')}` : `all of ${p.allOf.map((x) => `\`${x}\``).join(', ')}`);
 const code = (xs) => (xs.length ? xs.map((x) => `\`${esc(x)}\``).join('<br>') : '—');
 const count = (area, st) => screens.filter((s) => s.area === area && (!st || s.status === st)).length;

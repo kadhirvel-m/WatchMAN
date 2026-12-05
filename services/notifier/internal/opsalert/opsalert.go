@@ -154,7 +154,7 @@ func (r *Relay) Handle(ctx context.Context, raw []byte) (Result, error) {
 		delivered := 0
 		for _, phone := range r.Phones {
 			if err := r.send(ctx, phone, title, body); err != nil {
-				log.WarnContext(ctx, "ops alert send failed", "phone", logx.MaskPhone(phone), "alert", a.Labels["alertname"], "err", err)
+				log.WarnContext(ctx, "ops alert send failed", "phone", logx.MaskPhone(logx.Safe(phone)), "alert", logx.Safe(a.Labels["alertname"]), "err", logx.SafeErr(err))
 				continue
 			}
 			delivered++

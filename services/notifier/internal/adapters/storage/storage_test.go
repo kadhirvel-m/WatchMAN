@@ -36,3 +36,11 @@ func TestFetchAndSign(t *testing.T) {
 		t.Fatal(u, err)
 	}
 }
+
+func TestIsRelativePath(t *testing.T) {
+	for s, want := range map[string]bool{"/object/sign/x": true, "//evil.example/x": false, `/\evil.example`: false, "https://x/y": false, "": false} {
+		if got := isRelativePath(s); got != want {
+			t.Errorf("isRelativePath(%q) = %v, want %v", s, got, want)
+		}
+	}
+}

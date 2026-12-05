@@ -14,6 +14,7 @@ import (
 	"github.com/watchman/gateway/internal/domain"
 	"github.com/watchman/gateway/internal/platform/clock"
 	"github.com/watchman/gateway/internal/platform/ids"
+	"github.com/watchman/gateway/internal/platform/logx"
 	"github.com/watchman/gateway/internal/platform/problem"
 	"github.com/watchman/gateway/internal/platform/telemetry"
 	"github.com/watchman/gateway/internal/ports"
@@ -360,7 +361,7 @@ func (a *App) Audit(ctx context.Context, e AuditEntry) error {
 		}
 	}
 	if _, _, err := a.Store.Insert(ctx, tables.AuditLogs, row, ports.InsertOpts{}); err != nil {
-		a.Log.ErrorContext(ctx, "audit insert failed", "action", e.Action, "err", err)
+		a.Log.ErrorContext(ctx, "audit insert failed", "action", logx.Safe(e.Action), "err", logx.SafeErr(err))
 		return a.StoreErr(err, "audit log")
 	}
 	return nil
@@ -412,6 +413,6 @@ func (a *App) ConfigChanged(ctx context.Context, tenantID, siteID, cameraID, kin
 	}
 	if err := a.Publish(ctx, "wm.cmd.config.changed."+tenantID, ids.NewV7(), payload); err != nil {
 		// config is persisted; consumers also poll config_version, so log only.
-		a.Log.WarnContext(ctx, "config.changed publish failed", "tenant_id", tenantID, "kind", kind, "err", err)
+		a.Log.WarnContext(ctx, "config.changed publish failed", "tenant_id", logx.Safe(tenantID), "kind", logx.Safe(kind), "err", logx.SafeErr(err))
 	}
 }

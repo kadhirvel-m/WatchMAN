@@ -21,6 +21,7 @@ import (
 	"github.com/watchman/gateway/internal/contracts"
 	"github.com/watchman/gateway/internal/domain"
 	"github.com/watchman/gateway/internal/platform/ids"
+	"github.com/watchman/gateway/internal/platform/logx"
 	"github.com/watchman/gateway/internal/platform/problem"
 	"github.com/watchman/gateway/internal/ports"
 	"github.com/watchman/gateway/internal/tables"
@@ -150,11 +151,11 @@ func (a *App) ExecuteAction(ctx context.Context, headerTenant, idemKey string, r
 	details := map[string]any{"kind": req.Kind, "source": req.Source, "params": redactParams(req.Params), "reason": firstN(req.Reason, 500),
 		"conversation_id": nilIfEmpty(req.ConversationID), "status": out.status, "error": nilIfEmpty(out.errCode), "confirmed": req.Confirmed}
 	if err := a.Audit(actx, AuditEntry{TenantID: req.TenantID, SiteID: req.SiteID, Action: "action." + req.Kind, ResourceType: "actions", ResourceID: req.ActionID, Details: details}); err != nil {
-		a.Log.Warn("action audit failed", "action_id", req.ActionID, "err", err)
+		a.Log.Warn("action audit failed", "action_id", logx.Safe(req.ActionID), "err", logx.SafeErr(err))
 	}
 	if _, err := a.Store.Update(sys, tables.IdempotencyKeys, ports.Query{TenantIDs: []string{req.TenantID}, Filters: []ports.Filter{{Col: "key", Op: ports.OpEq, Val: key},
 		{Col: "method", Op: ports.OpEq, Val: "ACTION"}}}, ports.Row{"response_status": int64(200), "response_body": resp, "locked_until": nil}); err != nil {
-		a.Log.Warn("action idempotency record failed", "action_id", req.ActionID, "err", err)
+		a.Log.Warn("action idempotency record failed", "action_id", logx.Safe(req.ActionID), "err", logx.SafeErr(err))
 	}
 	return resp, nil
 }

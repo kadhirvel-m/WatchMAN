@@ -10,6 +10,7 @@ import (
 	"github.com/watchman/gateway/internal/alerttext"
 	"github.com/watchman/gateway/internal/domain"
 	"github.com/watchman/gateway/internal/platform/ids"
+	"github.com/watchman/gateway/internal/platform/logx"
 	"github.com/watchman/gateway/internal/platform/telemetry"
 	"github.com/watchman/gateway/internal/ports"
 	"github.com/watchman/gateway/internal/tables"
@@ -366,7 +367,7 @@ func (a *App) RaiseAlert(ctx context.Context, spec AlertSpec) (ports.Row, func(c
 	var ruleName *alerttext.I18n
 	def, derr := a.ruleDefinition(ctx, spec.RuleID)
 	if derr != nil {
-		a.Log.WarnContext(ctx, "rule definition lookup failed; alert text falls back to the rule id", "rule_id", spec.RuleID, "err", derr)
+		a.Log.WarnContext(ctx, "rule definition lookup failed; alert text falls back to the rule id", "rule_id", logx.Safe(spec.RuleID), "err", logx.SafeErr(derr))
 	}
 	if def != nil {
 		if n := def.Map("name"); n != nil {
@@ -469,8 +470,8 @@ func (a *App) RaiseAlert(ctx context.Context, spec AlertSpec) (ports.Row, func(c
 			return err
 		}
 		a.Metrics.AlertsRaised.WithLabelValues(spec.Severity).Inc()
-		a.Log.InfoContext(ctx, "alert raised", "tenant_id", spec.TenantID, "site_id", spec.SiteID, "camera_id", spec.CameraID,
-			"alert_id", alertID, "rule_id", spec.RuleID, "severity", spec.Severity, "recipients", len(recips))
+		a.Log.InfoContext(ctx, "alert raised", "tenant_id", logx.Safe(spec.TenantID), "site_id", logx.Safe(spec.SiteID), "camera_id", logx.Safe(spec.CameraID),
+			"alert_id", logx.Safe(alertID), "rule_id", logx.Safe(spec.RuleID), "severity", logx.Safe(spec.Severity), "recipients", len(recips))
 		return nil
 	}
 	return saved, publish, nil

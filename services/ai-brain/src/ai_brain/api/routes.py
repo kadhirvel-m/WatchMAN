@@ -18,9 +18,12 @@ from starlette.routing import Match, Route
 
 from ai_brain.app import Services, readiness
 from ai_brain.media.media import MediaTooLarge, MediaUnavailable, estimate_duration_s
+from ai_brain.observability import get_logger
 from ai_brain.repo.models import Principal
 from ai_brain.router.types import AllProvidersFailed, BudgetExceeded, Capability, Task
 from ai_brain.verify.service import VerifyRequest, VerifyResponse
+
+log = get_logger("ai_brain.api")
 
 MAX_BODY_VERIFY = 20 * 1024 * 1024
 MAX_BODY_DEFAULT = 256 * 1024
@@ -253,7 +256,15 @@ def install_routes(app: FastAPI) -> None:
         try:
             return await svc.verify.verify(body, request_id=request.headers.get("x-request-id"))
         except ValueError as exc:
-            return problem(422, "Invalid frames", str(exc))
+            # Exception text stays server-side; the client gets a fixed description of the limits.
+            log.info("verify_invalid_frames", error=type(exc).__name__, reason=str(exc)[:200])
+            s = svc.settings
+            return problem(
+                422,
+                "Invalid frames",
+                f"frames must be base64 JPEGs: at most {s.verify_max_frames} frames "
+                f"of {s.verify_max_frame_bytes} bytes each",
+            )
 
     @app.post("/v1/assistant/query")
     async def assistant_query(

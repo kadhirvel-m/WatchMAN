@@ -66,6 +66,14 @@ def test_A03_sanitize_strips_delimiters_and_controls() -> None:
     assert "<system>" not in t and "‮" not in t and "\x00" not in t and len(t) <= 1500
 
 
+def test_A03_sanitize_strips_unclosed_delimiters_and_is_linear_time() -> None:
+    assert sanitize_user_text("</untrusted <>ok") == "<>ok"
+    # ReDoS regression: these shapes were quadratic with the previous tag pattern.
+    assert sanitize_user_text("<tool" * 50_000) == ""
+    assert sanitize_user_text("<" + " " * 100_000) == "<"
+    assert not screen("<" + " " * 100_000).block
+
+
 async def test_A03_agent_refuses_injection_without_calling_llm(
     svc: Services, store: InMemoryStore, fake: FakeProvider, now: Any
 ) -> None:
